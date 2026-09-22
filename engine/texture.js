@@ -52,7 +52,6 @@ export const PARAMS = {
   edgeW: 90,          // distance from the edge to the darkest point of that shadow (slide px)
 };
 
-const f = x => Number(x).toFixed(4);
 const VERT = `#version 300 es
 in vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
 
@@ -63,7 +62,7 @@ in vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
 // throw shadows on their neighbours, some cells carry a quarter disc above
 // the panel, and every few columns a large circle sits on a grid node above
 // everything, split along its row line into two surfaces.
-const FOLDS = P => `#version 300 es
+const FOLDS = `#version 300 es
 precision highp float;
 uniform vec2 uRes;      // canvas size in px
 uniform float uUnit;    // world px per canvas px
@@ -73,12 +72,14 @@ uniform vec4 uSpan[4];  // windows: x0, x1 (world px), ramp (0, 1)
 uniform int uSpans;
 uniform float uBulge;   // 0 to 1: how far the window edges bow out
 uniform vec3 uRamp[8];  // two ramps of four colours
+// PARAMS as uniforms: tuning changes them without compiling the shader again.
+uniform float ${Object.keys(PARAMS).map(k => 'P_' + k).join(', ')};
 out vec4 o;
-const float G = ${f(P.cell)};
+#define G P_cell
 float h(vec2 c, float k) { return fract(sin(dot(vec3(c, k), vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 // Is there a panel border between cells i and i + 1 of row j?
 bool border(float i, float j) {
-  return h(vec2(i, j), 1.0) < ${f(P.breaks)} || mod(i + floor(4.0 * h(vec2(0.5, j), 2.0)), 4.0) > 2.5;
+  return h(vec2(i, j), 1.0) < P_breaks || mod(i + floor(4.0 * h(vec2(0.5, j), 2.0)), 4.0) > 2.5;
 }
 // Normal of a surface tilted by t (rad) toward dir.
 vec3 tilt(vec2 dir, float t) { return vec3(dir * sin(t), cos(t)); }
@@ -86,7 +87,7 @@ vec3 tilt(vec2 dir, float t) { return vec3(dir * sin(t), cos(t)); }
 // lit to dark for most directions of the light.
 vec2 tilts(vec2 id, float k) {
   float s = h(id, k) < 0.5 ? -1.0 : 1.0;
-  return s * ${f(P.tilt)} * vec2(0.3 + 0.7 * h(id, k + 1.0), -0.2 - 0.8 * h(id, k + 2.0));
+  return s * P_tilt * vec2(0.3 + 0.7 * h(id, k + 1.0), -0.2 - 0.8 * h(id, k + 2.0));
 }
 // Surface around C, tilted radially: t.x at C, t.y from distance R on.
 vec3 radial(vec2 p, vec2 C, float R, vec2 t) {
@@ -94,12 +95,12 @@ vec3 radial(vec2 p, vec2 C, float R, vec2 t) {
   float r = length(d);
   return tilt(d / max(r, 1e-3), mix(t.x, t.y, min(r / R, 1.0)));
 }
-float lit(vec3 n, vec3 L, float albedo) { return albedo * (${f(P.amb)} + ${f(1 - P.amb)} * pow(max(dot(n, L), 0.0), ${f(P.sharp)})); }
+float lit(vec3 n, vec3 L, float albedo) { return albedo * (P_amb + (1.0 - P_amb) * pow(max(dot(n, L), 0.0), P_sharp)); }
 // Large circle of block b (5 columns): centre on a grid node, radius 1, 1.5
 // or 2 cells; radius 0 for none.
 vec3 circle(float b) {
   vec2 id = vec2(b, 0.5);
-  if (h(id, 20.0) > ${f(P.circle)}) return vec3(0.0);
+  if (h(id, 20.0) > P_circle) return vec3(0.0);
   return vec3(vec2(b * 5.0 + 1.0 + floor(4.0 * h(id, 21.0)), floor(3.0 * h(id, 22.0))) * G,
               G * (1.0 + 0.5 * floor(3.0 * h(id, 23.0))));
 }
@@ -110,23 +111,23 @@ vec2 run(float i, float j) {
   for (int k = 0; k < 3; k++) { if (border(b, j)) break; b += 1.0; }
   return vec2(a, b);
 }
-bool raised(vec2 id) { return h(id, 40.0) < ${f(P.raised)}; }
+bool raised(vec2 id) { return h(id, 40.0) < P_raised; }
 // Soft shadow of a shape whose signed distance, seen from p along the
 // light, is d: full inside, fading over the shadow width outside.
-float soft(float d) { return exp(-max(d, 0.0) / ${f(P.shadowW)}); }
+float soft(float d) { return exp(-max(d, 0.0) / P_shadowW); }
 float box(vec2 p, vec2 lo, vec2 hi) { vec2 q = max(lo - p, p - hi); return max(q.x, q.y); }
 // Quarter disc of cell c: centre on one of its corners, radius one cell,
 // clipped to the cell. x, y: centre, z: 1 if there is one.
 vec3 quarter(vec2 c) {
-  return vec3((c + step(0.5, vec2(h(c, 11.0), h(c, 12.0)))) * G, h(c, 10.0) < ${f(P.quarter)} ? 1.0 : 0.0);
+  return vec3((c + step(0.5, vec2(h(c, 11.0), h(c, 12.0)))) * G, h(c, 10.0) < P_quarter ? 1.0 : 0.0);
 }
 float quarterSd(vec2 p, vec2 c, vec2 C) { return max(length(p - C) - G, box(p, c * G, c * G + G)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
 float scene(vec2 w) {
-  vec2 p = vec2(w.x + uShift, w.y - ${f(P.gridY)});
+  vec2 p = vec2(w.x + uShift, w.y - P_gridY);
   vec2 q = vec2(w.x - uOrigin.x, w.y);   // slide px from the screen's left edge
-  const float el = ${f(P.el)}, az = ${f(P.az)};
+  float el = P_el, az = P_az;
   vec3 L = vec3(vec2(cos(az), sin(az)) * cos(el), sin(el));
   vec2 toL = normalize(L.xy);
   float aa = uUnit, cot = cos(el) / sin(el);
@@ -138,14 +139,14 @@ float scene(vec2 w) {
   vec2 id = vec2(a, c.y), lo = id * G, hi = vec2(b + 1.0, c.y + 1.0) * G;
   vec2 t = tilts(id, 3.0);
   float kind = h(id, 6.0);
-  vec3 n = kind < ${f(P.cyl / 2)} ? tilt(vec2(1.0, 0.0), mix(t.x, t.y, (p.x - lo.x) / (hi.x - lo.x)))
-         : kind < ${f(P.cyl)} ? tilt(vec2(0.0, 1.0), mix(t.x, t.y, (p.y - lo.y) / G))
+  vec3 n = kind < 0.5 * P_cyl ? tilt(vec2(1.0, 0.0), mix(t.x, t.y, (p.x - lo.x) / (hi.x - lo.x)))
+         : kind < P_cyl ? tilt(vec2(0.0, 1.0), mix(t.x, t.y, (p.y - lo.y) / G))
          : radial(p, mix(lo, hi, step(0.5, vec2(h(id, 7.0), h(id, 8.0)))), hi.x - lo.x, t);
   float v = lit(n, L, 0.6 + 0.4 * h(id, 9.0));
 
   // Raised neighbours throw a shadow on a panel that is not raised: the
   // shadow of the neighbour's box, moved away from the light.
-  vec2 sp = p + toL * ${f(P.height)} * cot;
+  vec2 sp = p + toL * P_height * cot;
   float sh = 0.0;
   if (!raised(id)) {
     for (int k = -1; k <= 1; k += 2) {
@@ -165,19 +166,19 @@ float scene(vec2 w) {
   if (Q.z > 0.0 && quarterSd(p, c, Q.xy) < aa) {
     float r = length(p - Q.xy);
     float inside = 1.0 - smoothstep(-aa, aa, quarterSd(p, c, Q.xy));
-    v = mix(v * (1.0 - ${f(P.shadow)} * sh), lit(radial(p, Q.xy, G, tilts(c, 13.0)), L, 0.6 + 0.4 * h(c, 16.0)), inside);
-    v += ${f(P.rim)} * max(dot((p - Q.xy) / max(r, 1.0), toL), 0.0) * exp(-abs(r - G) / (1.5 * aa)) * inside;
+    v = mix(v * (1.0 - P_shadow * sh), lit(radial(p, Q.xy, G, tilts(c, 13.0)), L, 0.6 + 0.4 * h(c, 16.0)), inside);
+    v += P_rim * max(dot((p - Q.xy) / max(r, 1.0), toL), 0.0) * exp(-abs(r - G) / (1.5 * aa)) * inside;
   } else {
     for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
       vec2 cc = c + vec2(float(i), float(j));
       vec3 N = quarter(cc);
       if (N.z > 0.0) sh = max(sh, soft(quarterSd(sp, cc, N.xy)));
     }
-    v *= 1.0 - ${f(P.shadow)} * sh;
+    v *= 1.0 - P_shadow * sh;
   }
 
   // Large circles above everything, with a soft shadow along the light.
-  vec2 cp = p + toL * ${f(P.circleH)} * cot;
+  vec2 cp = p + toL * P_circleH * cot;
   float cb = floor(p.x / (5.0 * G));
   for (int k = -1; k <= 1; k++) {
     float bb = cb + float(k);
@@ -185,26 +186,28 @@ float scene(vec2 w) {
     if (C.z == 0.0) continue;
     vec2 d = p - C.xy;
     float r = length(d);
-    v *= 1.0 - ${f(P.shadow)} * soft(length(cp - C.xy) - C.z);
+    v *= 1.0 - P_shadow * soft(length(cp - C.xy) - C.z);
     // Split along the row line through the centre: two surfaces.
     vec2 half_ = vec2(bb, d.y < 0.0 ? 30.0 : 31.0);
     v = mix(v, lit(radial(p, C.xy, C.z, vec2(0.0, tilts(half_, 32.0).y)), L, 0.6 + 0.4 * h(half_, 35.0)),
             1.0 - smoothstep(C.z - aa, C.z + aa, r));
-    v += ${f(P.rim)} * max(dot(d / max(r, 1.0), toL), 0.0) * exp(-abs(r - C.z) / (1.5 * aa));
+    v += P_rim * max(dot(d / max(r, 1.0), toL), 0.0) * exp(-abs(r - C.z) / (1.5 * aa));
   }
 
   // Soft spots of light, part of the relief.
   vec2 bc = floor(p / 420.0);
-  if (h(bc, 50.0) < ${f(P.bokehP)}) {
+  if (h(bc, 50.0) < P_bokehP) {
     float br = 60.0 + 140.0 * h(bc, 51.0);
     vec2 bp = bc * 420.0 + br + (420.0 - 2.0 * br) * vec2(h(bc, 52.0), h(bc, 53.0));
-    v += ${f(P.bokeh)} * (1.0 - smoothstep(0.2 * br, br, length(p - bp)));
+    v += P_bokeh * (1.0 - smoothstep(0.2 * br, br, length(p - bp)));
   }
 
   // A soft pool of light on the side the light comes from.
-  ${P.pool > 0 ? `vec2 lc = vec2(960.0, 540.0) + toL * 600.0 * cos(el);
-  v *= 0.45 + 0.55 * exp(-dot(q - lc, q - lc) / ${f(P.pool * P.pool)});` : ''}
-  return pow(clamp(v * ${f(P.exposure)}, 0.0, 1.0), ${f(P.gamma)});
+  if (P_pool > 0.0) {
+    vec2 lc = vec2(960.0, 540.0) + toL * 600.0 * cos(el);
+    v *= 0.45 + 0.55 * exp(-dot(q - lc, q - lc) / (P_pool * P_pool));
+  }
+  return pow(clamp(v * P_exposure, 0.0, 1.0), P_gamma);
 }
 
 vec3 ramp(int k, float v) {
@@ -216,7 +219,7 @@ vec3 ramp(int k, float v) {
 // How far the window edge bows out at height y: an arc of a large circle
 // over the chord from y = -360 to 1240, sagitta b.
 float bow(float y) {
-  float b = uBulge * ${f(P.bulge)};
+  float b = uBulge * P_bulge;
   if (b < 0.5) return 0.0;
   const float c = 800.0, cy = 440.0;
   float R = (b * b + c * c) / (2.0 * b);
@@ -235,7 +238,7 @@ void main() {
   float cover = clamp(0.5 - sd / uUnit, 0.0, 1.0);
   // Shadow beside the edge: rises smoothly from the edge to its darkest at
   // one width, then fades out over three more, smooth on both sides.
-  float shade = ${f(P.edgeShadow)} * uBulge * smoothstep(0.0, ${f(P.edgeW)}, sd) * (1.0 - smoothstep(${f(P.edgeW)}, ${f(4 * P.edgeW)}, sd));
+  float shade = P_edgeShadow * uBulge * smoothstep(0.0, P_edgeW, sd) * (1.0 - smoothstep(P_edgeW, 4.0 * P_edgeW, sd));
   vec3 col = vec3(0.0);
   if (cover > 0.0) {
     // Dither by about one step of 8 bit, dark gradients band otherwise.
@@ -257,22 +260,18 @@ function program(canvas) {
   };
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  let prog = null, U = null;
-  function build() {
-    if (prog) gl.deleteProgram(prog);
-    prog = gl.createProgram();
-    gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FOLDS(PARAMS)));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-    gl.useProgram(prog);
-    const loc = gl.getAttribLocation(prog, 'p');
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    U = Object.fromEntries(['uRes', 'uUnit', 'uOrigin', 'uShift', 'uSpan', 'uSpans', 'uBulge', 'uRamp']
-      .map(n => [n, gl.getUniformLocation(prog, n)]));
-  }
-  build();
+  const prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FOLDS));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  const loc = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = Object.fromEntries(['uRes', 'uUnit', 'uOrigin', 'uShift', 'uSpan', 'uSpans', 'uBulge', 'uRamp']
+    .map(n => [n, gl.getUniformLocation(prog, n)]));
+  const P = Object.keys(PARAMS).map(k => [k, gl.getUniformLocation(prog, 'P_' + k)]);
   // spans: [[x0, x1, ramp], ...] at most 4; ramps: 8 colours [r, g, b] 0..255.
   function draw({ unit, origin, shift, spans, bulge, ramps }) {
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -289,9 +288,10 @@ function program(canvas) {
     gl.uniform1i(U.uSpans, spans.length);
     gl.uniform1f(U.uBulge, bulge);
     gl.uniform3fv(U.uRamp, new Float32Array(ramps.flat().map(x => x / 255)));
+    for (const [k, u] of P) gl.uniform1f(u, PARAMS[k]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  return { draw, build };
+  return { draw };
 }
 
 const COLOURS = ['red', 'black'];
@@ -432,7 +432,7 @@ export function setupTexture(deck, slides) {
     pause() { paused = true; },
     resume() { paused = false; request(); },
     // Change scene parameters and redraw (tuning deck), e.g. tune({ cell: 540 }).
-    tune(p) { Object.assign(PARAMS, p); if (gl) { gl.build(); request(); } },
+    tune(p) { Object.assign(PARAMS, p); request(); },
     // Pictures have to be loaded before export.
     ready: () => Promise.all([...deck.querySelectorAll('img.ax-texture-picture')].map(img => img.decode().catch(() => {}))),
   };

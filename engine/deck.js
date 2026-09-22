@@ -15,7 +15,7 @@ import { setupTexture } from './texture.js';
 import { setupGrading } from './grade.js';
 import { warn, checkDeck } from './warn.js';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.10.1';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
