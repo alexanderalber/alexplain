@@ -4,7 +4,8 @@
 
 Ohne Argument (Run-Button) fragt ein Dialog nach dem Vortragsordner. Die alte
 Engine bleibt als engine.bak/ liegen, bis zum nächsten Update. Folien, Assets
-und Demos werden nicht angefasst. Nur Standardbibliothek.
+und Demos werden nicht angefasst; fehlt ein Startskript der Vorlage (etwa
+export.py in älteren Vorträgen), wird es ergänzt. Nur Standardbibliothek.
 """
 import pathlib
 import shutil
@@ -12,6 +13,8 @@ import sys
 
 REPO = pathlib.Path(__file__).resolve().parent
 ENGINE = REPO / "engine"
+TEMPLATE = REPO / "template"
+SCRIPTS = ["export.py"]   # Startskripte der Vorlage, die ältere Vorträge noch nicht haben
 
 
 def ask_folder():
@@ -41,6 +44,10 @@ def update(deck: pathlib.Path):
     old.rename(backup)
     shutil.copytree(ENGINE, old)
     print(f"Engine in {deck}: {before} -> {after}. Alte Engine liegt in engine.bak/.")
+    for name in SCRIPTS:
+        if not (deck / name).exists():
+            shutil.copy2(TEMPLATE / name, deck / name)
+            print(f"Ergänzt: {name}")
 
 
 def main():

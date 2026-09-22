@@ -1,0 +1,374 @@
+"""Exportiert einen alexplain-Vortrag als PDF und als PPTX (ein Bild pro Folie).
+
+    python export.py [VORTRAGSORDNER] [--pdf] [--pptx] [--theme light] [--scale 2]
+
+Ohne Argumente (Run-Button) exportiert es den Vortrag, in dem diese Engine-Kopie
+liegt, in beiden Formaten nach export/ im Vortragsordner. Im Framework-Repo ist
+das examples/showcase.
+
+Braucht Chrome oder Edge, sonst nur die Standardbibliothek. Der Browser läuft
+unsichtbar (headless) und zeigt die Seite mit ?print: dieselbe Druckansicht,
+die auch Strg+P im Browser benutzt. Der Server kommt aus serve.py des Vortrags,
+eine dort geänderte ROOT gilt also auch hier.
+
+PDF: Text und Diagramme bleiben Vektoren, Streudiagramme auch.
+PPTX: jede Folie ein Bild, nicht editierbar (bewusst, siehe REFERENCE.md).
+"""
+import argparse
+import base64
+import functools
+import http.server
+import importlib.util
+import json
+import os
+import pathlib
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+import urllib.request
+import zipfile
+from xml.sax.saxutils import escape
+
+ENGINE = pathlib.Path(__file__).resolve().parent
+BROWSERS = [
+    r"%ProgramFiles%\Google\Chrome\Application\chrome.exe",
+    r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe",
+    r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe",
+    r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe",
+    r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "google-chrome", "chromium", "chromium-browser", "microsoft-edge",
+]
+W, H = 1920, 1080
+
+
+def default_deck():
+    deck = ENGINE.parent
+    if (deck / "index.html").exists():
+        return deck
+    return ENGINE.parent / "examples" / "showcase"   # Framework-Repo
+
+
+def find_browser():
+    for b in BROWSERS:
+        p = os.path.expandvars(b)
+        if os.path.isabs(p) and os.path.exists(p):
+            return p
+        if not os.path.isabs(p) and shutil.which(p):
+            return shutil.which(p)
+    raise SystemExit("Kein Chrome oder Edge gefunden. Export braucht einen der beiden.")
+
+
+# --- Server -------------------------------------------------------------------
+
+def start_server(deck):
+    """Server wie in serve.py des Vortrags (ROOT, MIME-Typen), auf freiem Port."""
+    root, handler = deck, http.server.SimpleHTTPRequestHandler
+    serve = deck / "serve.py"
+    if serve.exists():
+        spec = importlib.util.spec_from_file_location("alexplain_deck_serve", serve)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        root, handler = pathlib.Path(mod.ROOT), mod.Handler
+
+    class Quiet(handler):
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(root)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    rel = (deck / "index.html").resolve().relative_to(root.resolve()).as_posix()
+    return server, f"http://127.0.0.1:{server.server_address[1]}/{rel}"
+
+
+# --- DevTools-Protokoll über einen minimalen WebSocket-Client -----------------
+
+class CDP:
+    def __init__(self, ws_url):
+        u = urllib.parse.urlparse(ws_url)
+        self.sock = socket.create_connection((u.hostname, u.port), timeout=120)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.sock.sendall((f"GET {u.path} HTTP/1.1\r\nHost: {u.hostname}:{u.port}\r\n"
+                           "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                           f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        data = b""
+        while b"\r\n\r\n" not in data:
+            chunk = self.sock.recv(4096)
+            if not chunk:
+                raise RuntimeError("DevTools-Verbindung abgelehnt")
+            data += chunk
+        head, self.buf = data.split(b"\r\n\r\n", 1)
+        if b" 101 " not in head.split(b"\r\n")[0]:
+            raise RuntimeError("DevTools-Verbindung abgelehnt: " + head.split(b"\r\n")[0].decode())
+        self.seq = 0
+        self.errors = []
+
+    def _read(self, n):
+        while len(self.buf) < n:
+            chunk = self.sock.recv(max(65536, n - len(self.buf)))
+            if not chunk:
+                raise RuntimeError("DevTools-Verbindung beendet")
+            self.buf += chunk
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+    def _send(self, payload, opcode=1):
+        head = bytes([0x80 | opcode])
+        n = len(payload)
+        if n < 126:
+            head += bytes([0x80 | n])
+        elif n < 65536:
+            head += bytes([0x80 | 126]) + struct.pack(">H", n)
+        else:
+            head += bytes([0x80 | 127]) + struct.pack(">Q", n)
+        mask = os.urandom(4)
+        masked = (int.from_bytes(payload, "big") ^ int.from_bytes((mask * (n // 4 + 1))[:n], "big")).to_bytes(n, "big") if n else b""
+        self.sock.sendall(head + mask + masked)
+
+    def _message(self):
+        parts = []
+        while True:
+            b0, b1 = self._read(2)
+            n = b1 & 0x7F
+            if n == 126:
+                n = struct.unpack(">H", self._read(2))[0]
+            elif n == 127:
+                n = struct.unpack(">Q", self._read(8))[0]
+            payload = self._read(n)
+            opcode = b0 & 0x0F
+            if opcode == 9:
+                self._send(payload, 10)
+                continue
+            if opcode == 8:
+                raise RuntimeError("DevTools-Verbindung geschlossen")
+            if opcode in (0, 1, 2):
+                parts.append(payload)
+                if b0 & 0x80:
+                    return json.loads(b"".join(parts))
+
+    def call(self, method, **params):
+        self.seq += 1
+        self._send(json.dumps({"id": self.seq, "method": method, "params": params}).encode())
+        while True:
+            msg = self._message()
+            if msg.get("id") == self.seq:
+                if "error" in msg:
+                    raise RuntimeError(f"{method}: {msg['error'].get('message')}")
+                return msg.get("result", {})
+            self._event(msg)
+
+    def _event(self, msg):
+        m, p = msg.get("method"), msg.get("params", {})
+        if m == "Runtime.exceptionThrown":
+            d = p["exceptionDetails"]
+            self.errors.append(d.get("exception", {}).get("description") or d.get("text"))
+        elif m == "Runtime.consoleAPICalled" and p.get("type") == "error":
+            self.errors.append(" ".join(str(a.get("value", a.get("description", ""))) for a in p.get("args", [])))
+        elif m == "Log.entryAdded" and p["entry"].get("level") == "error":
+            self.errors.append(p["entry"].get("text", "") + " " + p["entry"].get("url", ""))
+
+    def js(self, expr):
+        r = self.call("Runtime.evaluate", expression=expr, awaitPromise=True, returnByValue=True)
+        if "exceptionDetails" in r:
+            d = r["exceptionDetails"]
+            raise RuntimeError(d.get("exception", {}).get("description") or d.get("text"))
+        return r["result"].get("value")
+
+
+def open_browser(exe, profile):
+    proc = subprocess.Popen([exe, "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={profile}",
+                             f"--window-size={W},{H}", "--hide-scrollbars", "--no-first-run",
+                             "--no-default-browser-check", "--disable-extensions", "about:blank"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    port_file = pathlib.Path(profile) / "DevToolsActivePort"
+    for _ in range(150):
+        if port_file.exists() and port_file.read_text().strip():
+            port = port_file.read_text().split()[0]
+            try:
+                targets = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5))
+                page = next(t for t in targets if t["type"] == "page")
+                return proc, CDP(page["webSocketDebuggerUrl"])
+            except (OSError, StopIteration, ValueError):
+                pass
+        time.sleep(0.1)
+    proc.kill()
+    raise SystemExit("Browser startet nicht (keine DevTools-Verbindung).")
+
+
+# --- PPTX: ein Bild pro Folie ---------------------------------------------------
+
+NS = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+      'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"')
+REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+CT = "application/vnd.openxmlformats-officedocument"
+EMU_W, EMU_H = 12192000, 6858000   # 16:9, 13,333 × 7,5 Zoll
+XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+EMPTY_TREE = ('<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
+              '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/>'
+              '<a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>{}</p:spTree>')
+
+
+def rels(items):
+    return (XML + f'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            + "".join(f'<Relationship Id="{i}" Type="{t}" Target="{target}"/>' for i, t, target in items)
+            + "</Relationships>")
+
+
+def theme_xml():
+    colors = [("dk1", "000000"), ("lt1", "FFFFFF"), ("dk2", "1B1E23"), ("lt2", "C9CFD2"),
+              ("accent1", "6FE3D2"), ("accent2", "0F8F80"), ("accent3", "AAB1B6"), ("accent4", "7B8187"),
+              ("accent5", "55595F"), ("accent6", "22262B"), ("hlink", "0F8F80"), ("folHlink", "5D646B")]
+    clr = "".join(f'<a:{n}><a:srgbClr val="{v}"/></a:{n}>' for n, v in colors)
+    font = '<a:latin typeface="Inter"/><a:ea typeface=""/><a:cs typeface=""/>'
+    fill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'
+    line = '<a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>'
+    effect = '<a:effectStyle><a:effectLst/></a:effectStyle>'
+    return (XML + '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="alexplain">'
+            f'<a:themeElements><a:clrScheme name="alexplain">{clr}</a:clrScheme>'
+            f'<a:fontScheme name="alexplain"><a:majorFont>{font}</a:majorFont><a:minorFont>{font}</a:minorFont></a:fontScheme>'
+            f'<a:fmtScheme name="alexplain"><a:fillStyleLst>{fill * 3}</a:fillStyleLst><a:lnStyleLst>{line * 3}</a:lnStyleLst>'
+            f'<a:effectStyleLst>{effect * 3}</a:effectStyleLst><a:bgFillStyleLst>{fill * 3}</a:bgFillStyleLst></a:fmtScheme>'
+            '</a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>')
+
+
+def write_pptx(path, pngs, title):
+    n = len(pngs)
+    z = zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED)
+    ct = [f'<Override PartName="/ppt/slides/slide{i}.xml" ContentType="{CT}.presentationml.slide+xml"/>' for i in range(1, n + 1)]
+    z.writestr("[Content_Types].xml", XML +
+               '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+               '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+               '<Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'
+               f'<Override PartName="/ppt/presentation.xml" ContentType="{CT}.presentationml.presentation.main+xml"/>'
+               f'<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="{CT}.presentationml.slideMaster+xml"/>'
+               f'<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="{CT}.presentationml.slideLayout+xml"/>'
+               f'<Override PartName="/ppt/theme/theme1.xml" ContentType="{CT}.theme+xml"/>'
+               '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+               f'<Override PartName="/docProps/app.xml" ContentType="{CT}.extended-properties+xml"/>'
+               + "".join(ct) + "</Types>")
+    z.writestr("_rels/.rels", rels([
+        ("rId1", f"{REL}/officeDocument", "ppt/presentation.xml"),
+        ("rId2", "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties", "docProps/core.xml"),
+        ("rId3", f"{REL}/extended-properties", "docProps/app.xml")]))
+    z.writestr("docProps/core.xml", XML +
+               '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+               'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>' + escape(title) + '</dc:title>'
+               '<dc:creator>alexplain</dc:creator></cp:coreProperties>')
+    z.writestr("docProps/app.xml", XML +
+               '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">'
+               f'<Application>alexplain</Application><Slides>{n}</Slides></Properties>')
+    ids = "".join(f'<p:sldId id="{255 + i}" r:id="rId{i + 2}"/>' for i in range(1, n + 1))
+    z.writestr("ppt/presentation.xml", XML + f'<p:presentation {NS}>'
+               '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>'
+               f'<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx="{EMU_W}" cy="{EMU_H}"/>'
+               '<p:notesSz cx="6858000" cy="9144000"/></p:presentation>')
+    z.writestr("ppt/_rels/presentation.xml.rels", rels(
+        [("rId1", f"{REL}/slideMaster", "slideMasters/slideMaster1.xml"), ("rId2", f"{REL}/theme", "theme/theme1.xml")]
+        + [(f"rId{i + 2}", f"{REL}/slide", f"slides/slide{i}.xml") for i in range(1, n + 1)]))
+    z.writestr("ppt/theme/theme1.xml", theme_xml())
+    clr_map = ('bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" '
+               'accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"')
+    z.writestr("ppt/slideMasters/slideMaster1.xml", XML + f'<p:sldMaster {NS}><p:cSld>{EMPTY_TREE.format("")}</p:cSld>'
+               f'<p:clrMap {clr_map}/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>'
+               '</p:sldMaster>')
+    z.writestr("ppt/slideMasters/_rels/slideMaster1.xml.rels", rels(
+        [("rId1", f"{REL}/slideLayout", "../slideLayouts/slideLayout1.xml"), ("rId2", f"{REL}/theme", "../theme/theme1.xml")]))
+    z.writestr("ppt/slideLayouts/slideLayout1.xml", XML + f'<p:sldLayout {NS} type="blank" preserve="1">'
+               f'<p:cSld name="Leer">{EMPTY_TREE.format("")}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>')
+    z.writestr("ppt/slideLayouts/_rels/slideLayout1.xml.rels", rels(
+        [("rId1", f"{REL}/slideMaster", "../slideMasters/slideMaster1.xml")]))
+    for i, png in enumerate(pngs, 1):
+        pic = (f'<p:pic><p:nvPicPr><p:cNvPr id="2" name="Folie {i}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/>'
+               '</p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch>'
+               f'</p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{EMU_W}" cy="{EMU_H}"/></a:xfrm>'
+               '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>')
+        z.writestr(f"ppt/slides/slide{i}.xml", XML + f'<p:sld {NS}><p:cSld>{EMPTY_TREE.format(pic)}</p:cSld>'
+                   '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>')
+        z.writestr(f"ppt/slides/_rels/slide{i}.xml.rels", rels(
+            [("rId1", f"{REL}/slideLayout", "../slideLayouts/slideLayout1.xml"),
+             ("rId2", f"{REL}/image", f"../media/image{i}.png")]))
+        z.write(png, f"ppt/media/image{i}.png", compress_type=zipfile.ZIP_STORED)
+    z.close()
+
+
+# --- Ablauf -------------------------------------------------------------------------
+
+def export(deck, pdf=True, pptx=True, theme=None, scale=1.0):
+    deck = deck.resolve()
+    if not (deck / "index.html").exists():
+        raise SystemExit(f"Abbruch: {deck} enthält keine index.html.")
+    out = deck / "export"
+    out.mkdir(exist_ok=True)
+    name = deck.name
+    server, url = start_server(deck)
+    url += "?print" + (f"&theme={theme}" if theme else "")
+    profile = tempfile.mkdtemp(prefix="alexplain-export-")
+    proc, cdp = open_browser(find_browser(), profile)
+    try:
+        for d in ("Runtime", "Log", "Page"):
+            cdp.call(d + ".enable")
+        cdp.call("Emulation.setDeviceMetricsOverride", width=W, height=H, deviceScaleFactor=scale, mobile=False)
+        cdp.call("Page.navigate", url=url)
+        for _ in range(300):
+            if cdp.js("document.readyState === 'complete' && !!window.alexplain"):
+                break
+            time.sleep(0.1)
+        else:
+            raise SystemExit(f"Vortrag lädt nicht: {url}")
+        cdp.js("window.alexplain.ready")
+        total = cdp.js("window.alexplain.total")
+        title = cdp.js("document.title") or name
+        print(f"{name}: {total} Folien")
+        if pdf:
+            r = cdp.call("Page.printToPDF", printBackground=True, preferCSSPageSize=True,
+                         marginTop=0, marginBottom=0, marginLeft=0, marginRight=0)
+            target = out / f"{name}.pdf"
+            target.write_bytes(base64.b64decode(r["data"]))
+            print(f"  PDF:  {target}")
+        if pptx:
+            pngdir = out / "png"
+            if pngdir.exists():
+                shutil.rmtree(pngdir)
+            pngdir.mkdir()
+            pngs = []
+            for i in range(total):
+                cdp.js(f"window.alexplain.printOnly({i}); new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+                data = cdp.call("Page.captureScreenshot", format="png")["data"]
+                png = pngdir / f"{i + 1:03d}.png"
+                png.write_bytes(base64.b64decode(data))
+                pngs.append(png)
+            cdp.js("window.alexplain.printOnly(null)")
+            target = out / f"{name}.pptx"
+            write_pptx(target, pngs, title)
+            print(f"  PPTX: {target}  (Bilder in {pngdir})")
+        for e in dict.fromkeys(cdp.errors):
+            print("  Fehler im Vortrag:", e, file=sys.stderr)
+    finally:
+        proc.kill()
+        proc.wait()
+        server.shutdown()
+        shutil.rmtree(profile, ignore_errors=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="alexplain-Vortrag als PDF und PPTX exportieren")
+    ap.add_argument("deck", nargs="?", type=pathlib.Path, default=None, help="Vortragsordner (Standard: der eigene)")
+    ap.add_argument("--pdf", action="store_true", help="nur PDF")
+    ap.add_argument("--pptx", action="store_true", help="nur PPTX")
+    ap.add_argument("--theme", choices=["grey", "dark", "light"], help="Theme für den Export (Standard: das des Vortrags)")
+    ap.add_argument("--scale", type=float, default=1.0, help="Bildgröße für PPTX: 1 = 1920×1080, 2 = 3840×2160")
+    a = ap.parse_args()
+    both = not a.pdf and not a.pptx
+    export(a.deck or default_deck(), pdf=a.pdf or both, pptx=a.pptx or both, theme=a.theme, scale=a.scale)
+
+
+if __name__ == "__main__":
+    main()

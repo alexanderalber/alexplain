@@ -26,6 +26,7 @@ assets/        Bilder, Daten (CSV/JSON), SVG-Grafiken
 demos/         Live-Demos als eigene HTML-Seiten
 engine/        Kopie der Engine, nicht bearbeiten
 serve.py       Server starten: python serve.py (öffnet den Browser)
+export.py      PDF und PPTX nach export/ (siehe Export)
 ```
 
 Der Vortrag braucht einen lokalen Server (ES-Module, Demos). Doppelklick auf `index.html`
@@ -411,10 +412,33 @@ Themes: `grey` (Hausstil, weiß auf Mittelgrau), `dark` (weiß auf fast Schwarz)
   Engine nicht belauschen, dort hilft nur „Maus raus“.
 - Demos außerhalb des Vortragsordners (etwa `../docs/simulation.html`): in `serve.py` `ROOT` auf
   den gemeinsamen Elternordner setzen, sonst sind sie nicht erreichbar.
-- `still="assets/simulation.png"`: Standbild für den späteren PDF-Export (noch ohne Wirkung).
+- `still="assets/simulation.png"`: Standbild für Druck und Export; es ersetzt dort die Demo.
+  Ohne `still` zeigt der Export die Demo so, wie sie direkt nach dem Laden aussieht.
 - **Theme an Demos:** Die Engine schickt jeder Demo per `postMessage`
   `{alexplain: true, type: 'theme', theme: 'grey'|'dark'|'light'}`, beim Laden und bei jedem
   Wechsel. Eine Demo kann darauf hören, muss aber nicht.
+
+## Export: PDF und PPTX
+
+```
+python export.py                 PDF und PPTX nach export/ (Run-Button geht auch)
+python export.py --pdf           nur PDF
+python export.py --theme light   in einem anderen Theme, etwa hell zum Ausdrucken
+python export.py --scale 2       PPTX-Bilder in 3840 × 2160 statt 1920 × 1080
+```
+
+- Braucht Chrome oder Edge (läuft unsichtbar im Hintergrund), sonst nichts.
+- Jede Folie wird eine Seite, so wie sie aussieht, wenn man auf ihr steht: mit Parallax-Bändern
+  an ihrer Stelle, Fußzeile und Fortschrittsbalken. Übergänge und Morph gibt es auf Papier nicht.
+- **PDF:** Text, SVG, Diagramme und Streudiagramme bleiben Vektoren (scharf, Text durchsuchbar).
+- **PPTX:** jede Folie ein Bild, nicht editierbar. Gedacht für fremde Rechner, auf denen nur
+  PowerPoint läuft. Die Bilder liegen zusätzlich als PNG in `export/png/`.
+- Demos: `still` setzen, wenn der Zustand direkt nach dem Laden nichts zeigt.
+- Tabellen mit Scrollbalken erscheinen so, wie sie auf der Folie stehen: nur der sichtbare Teil.
+  Für den Export lieber `rows` setzen.
+- Strg+P im Browser druckt dieselbe Ansicht. Dort fehlen aber Demos, die noch nie geladen
+  wurden; `export.py` wartet auf alles.
+- `export/` gehört nicht ins Repo des Vortrags (die Vorlage bringt eine `.gitignore` mit).
 
 ## Tasten beim Vortrag
 
@@ -438,9 +462,13 @@ fahren über die Fläche.
 
 `alexplain.index`, `.total`, `.theme`, `.go(i)`, `.next()`, `.prev()`, `.setTheme(name)`.
 Bei jedem Folienwechsel feuert `document` das Ereignis `alexplain:slide` mit
-`detail = {index, slide}`.
+`detail = {index, slide}`. `alexplain.ready` ist ein Promise, das erfüllt ist, wenn Schriften,
+Daten und Bilder geladen sind.
+
+Adresszusätze: `?theme=light` startet in diesem Theme, `?print` zeigt die Druckansicht (alle
+Folien untereinander, wie im Export), `?print=5` nur Folie 5.
 
 ## Noch nicht vorhanden (nicht benutzen)
 
-Pfad-Morph (eine Form wird zu einer anderen), gebogene Pfeile, PDF-/PPTX-Export.
+Pfad-Morph (eine Form wird zu einer anderen), gebogene Pfeile, editierbarer PPTX-Export.
 Sie kommen in späteren Engine-Versionen und werden dann hier beschrieben.

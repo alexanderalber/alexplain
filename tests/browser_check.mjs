@@ -451,6 +451,36 @@ try {
   await shot('tabellen-light');
   await key('t'); await sleep(100);
 
+  // --- Print and export -------------------------------------------------------
+  const openUrl = async url => {
+    await cdp('Page.navigate', { url });
+    for (let i = 0; i < 50; i++) { if (await js('document.readyState === "complete" && !!window.alexplain').catch(() => false)) break; await sleep(100); }
+    await js('window.alexplain.ready');
+  };
+  // Ctrl+P on the live deck: beforeprint lays out every slide, afterprint restores the talk.
+  await openUrl(`${base}/examples/scatter/index.html#3`);
+  const pdf = Buffer.from((await cdp('Page.printToPDF', { printBackground: true, preferCSSPageSize: true })).data, 'base64').toString('latin1');
+  const pages = (pdf.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+  const boxes = [...new Set(pdf.match(/\/MediaBox\s*\[[^\]]*\]/g))];
+  check('Druck aus dem Vortrag: eine Seite pro Folie, 16:9', pages === 10 && boxes.length === 1 && boxes[0].includes('1440 810'), `${pages} ${boxes}`);
+  check('nach dem Druck wieder Vortragsansicht', await js(`!document.documentElement.classList.contains('ax-print') && !document.querySelector('.ax-print-hud')
+    && document.querySelectorAll('slide.ax-far').length > 0 && getComputedStyle(document.querySelector('slide#farbe scatter canvas')).display !== 'none'
+    && document.querySelectorAll('slide#farbe scatter circle:not(.ax-scatter-ring)').length === 0`));
+  await openUrl(`${base}/examples/scatter/index.html?print`);
+  check('?print: Folien untereinander, je 1080 hoch', await js(`[...document.querySelectorAll('slide')].every((s, i) => Math.abs(s.getBoundingClientRect().top - i * 1080) < 0.5)`));
+  check('?print: Punkte als SVG-Kreise', await js(`document.querySelectorAll('slide#wolke-a scatter circle').length >= 5000
+    && [...document.querySelectorAll('scatter canvas')].every(c => getComputedStyle(c).display === 'none')`));
+  check('?print: Fußzeile pro Folie', await js(`[...document.querySelectorAll('.ax-print-hud .ax-footer')].map(f => f.lastElementChild.textContent).join() === '2 / 10,3 / 10,4 / 10,5 / 10,6 / 10,7 / 10,8 / 10,9 / 10'`),
+    await js(`[...document.querySelectorAll('.ax-print-hud .ax-footer')].map(f => f.lastElementChild.textContent).join()`));
+  await js('window.alexplain.printOnly(2)'); await sleep(100);
+  check('printOnly zeigt eine Folie', await js(`[...document.querySelectorAll('slide')].filter(s => s.getBoundingClientRect().height > 0).length === 1`));
+  await shot('print-scatter-03');
+  await openUrl(`${base}/examples/landschaft/index.html?print&theme=light`);
+  check('?print: Bänder in jeder Folie, ?theme=light', await js(`document.querySelectorAll('slide > .ax-print-back').length === document.querySelectorAll('slide').length
+    && document.documentElement.dataset.axTheme === 'light'`));
+  await js('window.alexplain.printOnly(2)'); await sleep(100);
+  await shot('print-landschaft-03-light');
+
   check('keine Konsolenfehler', errors.length === 0, '\n  ' + errors.join('\n  '));
 } catch (e) {
   failed++;

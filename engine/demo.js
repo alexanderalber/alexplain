@@ -51,18 +51,30 @@ export function setupDemos(slides, { onNav }) {
   }, 0);
   for (const ev of ['blur', 'focus', 'focusin', 'focusout']) window.addEventListener(ev, sync, true);
 
+  const load = demo => {
+    const iframe = demo.querySelector('iframe');
+    if (loaded.has(iframe)) return;
+    loaded.add(iframe);
+    iframe.src = demo.getAttribute('src');
+  };
+
   return {
     // Load demos on the current slide and its neighbours. Once loaded, a demo
     // stays loaded, so its state survives going back and forth.
     prepare(index) {
-      for (let i = index - 1; i <= index + 1; i++) {
-        for (const demo of perSlide[i] || []) {
-          const iframe = demo.querySelector('iframe');
-          if (loaded.has(iframe)) continue;
-          loaded.add(iframe);
-          iframe.src = demo.getAttribute('src');
-        }
-      }
+      for (let i = index - 1; i <= index + 1; i++) for (const demo of perSlide[i] || []) load(demo);
+    },
+    // For export: load every demo that has no still image. Resolves once all
+    // of them have loaded (or after `timeout` ms, a demo may never finish).
+    loadAll(timeout = 10000) {
+      const waits = allDemos.filter(d => !d.hasAttribute('still')).map(demo => {
+        const iframe = demo.querySelector('iframe');
+        const done = loaded.has(iframe) && iframe.contentDocument?.readyState === 'complete';
+        const p = done ? null : new Promise(r => iframe.addEventListener('load', r, { once: true }));
+        load(demo);
+        return p;
+      });
+      return Promise.race([Promise.all(waits), new Promise(r => setTimeout(r, timeout))]);
     },
     broadcast(message) {
       sticky.set(message.type, message);

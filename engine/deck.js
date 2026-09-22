@@ -12,7 +12,7 @@ import { setupScatters } from './scatter.js';
 import { setupDiagrams } from './diagram.js';
 import { setupTables } from './table.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -36,6 +36,10 @@ export function boot() {
   const ids = slides.map(s => s.id || '');
   const total = slides.length;
   const duration = Number(deck.getAttribute('speed') || 1200);
+  // ?print shows the print layout on screen (export.py uses it), ?theme=light
+  // starts in that theme.
+  const params = new URLSearchParams(location.search);
+  const printParam = params.get('print');
   const userGap = Number(deck.getAttribute('gap') || 0);
 
   // --- DOM skeleton -----------------------------------------------------
@@ -129,8 +133,12 @@ export function boot() {
     for (const part of footerTpl.split('|')) footer.append(el('span'));
     hud.append(footer);
   }
+  const fillFooter = (node, i) => footerTpl.split('|').forEach((part, k) => {
+    node.children[k].textContent = fillTemplate(part.trim(), i + 1, total);
+  });
   const progress = el('div', 'ax-progress');
   progress.append(el('div'));
+  const progressWidth = i => (total > 1 ? (i / (total - 1)) * 100 : 100) + '%';
   if (deck.hasAttribute('progress')) hud.append(progress);
   const gotoBox = el('div', 'ax-goto');
   const blank = el('div', 'ax-blank');
@@ -144,6 +152,7 @@ export function boot() {
   // later background layers) extend into them, via --ax-bleed-x/-y. The gap
   // between slides grows with the bleed, so a neighbour never peeks in.
   function fit() {
+    if (printed) return;
     const W = deck.clientWidth, H = deck.clientHeight;
     if (!W || !H) return;
     const s = Math.min(W / SLIDE_W, H / SLIDE_H);
@@ -168,7 +177,9 @@ export function boot() {
   if (startTheme && !themes.includes(startTheme)) themes.unshift(startTheme);
   const themeKey = 'alexplain-theme:' + location.pathname;
   const savedTheme = sessionStorage.getItem(themeKey);
-  let theme = themes.includes(savedTheme) ? savedTheme : (startTheme || themes[0]);
+  const urlTheme = params.get('theme');
+  let theme = urlTheme && /^(grey|dark|light)$/.test(urlTheme) ? urlTheme
+    : themes.includes(savedTheme) ? savedTheme : (startTheme || themes[0]);
   function setTheme(t) {
     theme = t;
     document.documentElement.dataset.axTheme = t;
@@ -196,6 +207,7 @@ export function boot() {
   });
 
   function markVisible() {
+    if (printed) return;   // on paper every slide is rendered
     slides.forEach((s, i) => s.classList.toggle('ax-far', i < range[0] || i > range[1]));
     scatters.refresh(slides[current], duration);
     diagrams.refresh();
@@ -234,11 +246,8 @@ export function boot() {
   }
 
   function update() {
-    const n = current + 1;
-    if (footerTpl !== null) {
-      footerTpl.split('|').forEach((part, k) => { footer.children[k].textContent = fillTemplate(part.trim(), n, total); });
-    }
-    progress.firstChild.style.width = (total > 1 ? (current / (total - 1)) * 100 : 100) + '%';
+    if (footerTpl !== null) fillFooter(footer, current);
+    progress.firstChild.style.width = progressWidth(current);
     hud.classList.toggle('ax-bare', slides[current].hasAttribute('bare'));
     history.replaceState(null, '', formatHash(current, ids));
     demos.prepare(current);
@@ -247,6 +256,78 @@ export function boot() {
 
   const demos = setupDemos(slides, { onNav: a => (a === 'next' ? go(current + 1) : go(current - 1)) });
   setTheme(theme);
+
+  // --- Print and export ----------------------------------------------------
+  // Printing (Ctrl+P, or ?print for export.py) stacks the slides one per page,
+  // each as it looks when the camera stands on it: backdrops at their parallax
+  // offset, footer and progress bar of its own, scatter points as SVG.
+  // Transitions do not exist on paper.
+  let printed = null;   // nodes added for print, removed afterwards
+  function enterPrint() {
+    if (printed) return;
+    endTransition();
+    printed = [];
+    document.documentElement.classList.add('ax-print');
+    help.classList.remove('ax-on');
+    blank.classList.remove('ax-on');
+    for (const s of slides) s.classList.remove('ax-far');
+    diagrams.refresh();
+    scatters.setVector(true);
+    const behind = bands.filter(b => b.f < 1).sort((a, b) => a.f - b.f);
+    const before = bands.filter(b => b.f > 1).sort((a, b) => a.f - b.f);
+    slides.forEach((slide, i) => {
+      const add = node => { slide.append(node); printed.push(node); };
+      for (const [list, cls] of [[behind, 'ax-print-back'], [before, 'ax-print-front']]) {
+        if (!list.length) continue;
+        const box = el('div', cls);
+        for (const b of list) {
+          const c = b.el.cloneNode(true);
+          for (const n of [c, ...c.querySelectorAll('[id]')]) n.removeAttribute('id');
+          c.style.left = (parseFloat(b.el.style.left) - poses[i].x * b.f) + 'px';
+          box.append(c);
+        }
+        add(box);
+      }
+      if (slide.hasAttribute('bare')) return;
+      const h = el('div', 'ax-hud ax-print-hud');
+      if (footerTpl !== null) { const f = footer.cloneNode(true); fillFooter(f, i); h.append(f); }
+      if (deck.hasAttribute('progress')) {
+        const p = progress.cloneNode(true);
+        p.firstChild.style.width = progressWidth(i);
+        h.append(p);
+      }
+      add(h);
+    });
+  }
+  function leavePrint() {
+    if (!printed || printParam !== null) return;
+    for (const n of printed) n.remove();
+    printed = null;
+    document.documentElement.classList.remove('ax-print');
+    scatters.setVector(false);
+    fit();
+    markVisible();
+  }
+  // Show one page only (export.py takes a picture of each), null for all.
+  function printOnly(i) {
+    slides.forEach((s, k) => s.classList.toggle('ax-print-hidden', i !== null && k !== i));
+  }
+  window.addEventListener('beforeprint', enterPrint);
+  window.addEventListener('afterprint', leavePrint);
+
+  // Everything the slides need: fonts, data, pictures; in print mode also the
+  // demos. Resolves after the next frame has been painted.
+  const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const images = [...deck.querySelectorAll('img')].map(img => img.decode().catch(() => {}));
+  const ready = Promise.all([document.fonts.ready, scatters.ready, ...images])
+    .then(() => (printParam !== null ? demos.loadAll() : null))
+    .then(() => {
+      if (printParam === null) return;
+      enterPrint();
+      const n = Number(printParam);
+      if (printParam && n >= 1 && n <= total) printOnly(n - 1);
+    })
+    .then(frame).then(() => true);
 
   // --- Keyboard -------------------------------------------------------------
   let digits = '';
@@ -329,6 +410,8 @@ export function boot() {
     next: () => go(current + 1),
     prev: () => go(current - 1),
     setTheme,
+    ready,
+    printOnly,
   };
 }
 

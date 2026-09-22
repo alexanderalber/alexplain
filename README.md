@@ -23,6 +23,7 @@ vortrag/
   demos/         Live-Demos
   engine/        Kopie der Engine aus diesem Repo (samt REFERENCE.md)
   serve.py       startet Server und Browser
+  export.py      PDF und PPTX (ein Bild pro Folie) nach export/
   AGENTS.md, CLAUDE.md   Hinweise für KI-Assistenten
 ```
 
@@ -33,6 +34,12 @@ der er gebaut wurde. Eine neuere Engine holt man bewusst mit `python update_deck
 ## Vortragen
 
 `python serve.py` im Vortragsordner, dann F für Vollbild. H zeigt alle Tasten.
+
+## Export
+
+`python export.py` im Vortragsordner schreibt `export/<name>.pdf` (Vektoren, Text durchsuchbar)
+und `export/<name>.pptx` (ein Bild pro Folie, für Rechner mit nur PowerPoint). Braucht Chrome
+oder Edge. Im Framework-Repo exportiert `python engine/export.py examples/scatter` ein Beispiel.
 
 ## Doku
 

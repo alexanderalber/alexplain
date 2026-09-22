@@ -18,7 +18,8 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - M3 fertig: Streudiagramme (`<data>`, `<scatter>`), Morph Punkt für Punkt, Beeswarm, Colormaps.
 - M4 fertig: Diagramme (`<diagram>`, `<box>`, `<arrow>` auf Raster, Morph Kasten für Kasten)
   und Tabellen (`<table>`-Stil, `<datatable>` mit Sortierung und Live-Filter).
-- Nächste Meilensteine: M5 PDF-/Bild-PPTX-Export und Farbschemata
+- M5 Export fertig: Druckansicht (`?print`, Strg+P), `engine/export.py` für PDF und Bild-PPTX.
+- Nächste Meilensteine: M5 Farbschemata
   (auch für Bilder, Algorithmus aus `alexanderalber.github.io/miscellaneous/tools/color-grading.html`),
   M6 Pfad-Morph (manim-Ansatz). Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
@@ -34,11 +35,12 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   Jede sichtbare Änderung an Tags, Attributen oder Tasten dort nachziehen, im selben Commit.
   `skill/SKILL.md` und `template/AGENTS.md` verweisen nur darauf und bleiben dünn.
 - Bei Änderungen an der Engine `engine/VERSION` und `VERSION` in `engine/deck.js` gemeinsam hochzählen.
+- Export: `python engine/export.py examples/scatter` (braucht Chrome/Edge).
 - Python-Skripte nur Standardbibliothek (kein venv nötig), ohne Argumente lauffähig.
 
 ## Tests
 
 - `node tests/_selftest.mjs`: reine Logik.
 - `node tests/browser_check.mjs`: startet eigenen Static-Server und Headless-Chrome/Edge per
-  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Streudiagramme, Diagramme, Tabellen, Konsolenfehler; Screenshots nach
+  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Streudiagramme, Diagramme, Tabellen, Druckansicht, Konsolenfehler; Screenshots nach
   `tests/_shots/` (gitignored). Screenshots nach Layout-Änderungen ansehen.

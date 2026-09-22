@@ -240,6 +240,31 @@ datatable th.ax-sorted-desc::after { content: " \2193"; }
 .ax-filter:focus { border-bottom-color: var(--ax-accent); }
 datatable[data-ax-error]::before { content: "<datatable>: " attr(data-ax-error); color: var(--ax-muted); }
 
+/* --- Print and export ------------------------------------------------------ */
+/* The engine sets html.ax-print before printing (and for ?print, which
+   export.py uses): one slide per page, 1920 x 1080, as seen when standing on
+   it. Backdrops and HUD are copied into every slide, see enterPrint(). */
+@page { size: 1920px 1080px; margin: 0; }
+@media print { html { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+html.ax-print, html.ax-print body { height: auto; overflow: visible; }
+html.ax-print deck { position: static; overflow: visible; }
+html.ax-print .ax-stage { position: static; transform: none !important; height: auto;
+  --ax-bleed-x: 0px !important; --ax-bleed-y: 0px !important; }
+html.ax-print :is(.ax-world, .ax-main) { position: static; transform: none !important; }
+html.ax-print :is(.ax-layer:not(.ax-main), .ax-morph, .ax-stage > .ax-hud, .ax-scatter-tip) { display: none !important; }
+html.ax-print slide { position: relative; left: 0 !important; top: 0 !important; isolation: isolate;
+  overflow: hidden; break-after: page; break-inside: avoid; }
+html.ax-print slide.ax-print-hidden { display: none; }
+.ax-print-back, .ax-print-front { position: absolute; inset: 0; pointer-events: none; }
+.ax-print-back { z-index: -1; }
+.ax-print-front { z-index: 3; }
+.ax-print-hud { z-index: 4; }
+html.ax-print scatter > canvas { display: none; }
+/* Demos print their still picture where they have one, the live page otherwise. */
+html.ax-print demo > .ax-still { display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none; object-fit: contain; }
+html.ax-print demo:has(> .ax-still) > iframe { display: none; }
+
 /* --- HUD: footer, progress, overlays --------------------------------- */
 .ax-hud { position: absolute; inset: 0; pointer-events: none; }
 .ax-footer {

@@ -9,6 +9,9 @@ import { parseColor } from './core/morph.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const plots = new WeakMap();
+// For print and export the points go into the SVG as circles, otherwise a
+// PDF would carry them as pixels.
+let vector = false;
 
 export function setupScatters(deck, tables) {
   const cmaps = new Map();
@@ -22,6 +25,11 @@ export function setupScatters(deck, tables) {
   // points does not stall the start of a transition.
   let timer = 0;
   return {
+    ready: Promise.all(list.map(p => p.ready?.catch(() => {}))),
+    setVector(on) {
+      vector = on;
+      for (const p of list) { p.hover(null); p.draw(true); }
+    },
     refresh(slide, later = 0) {
       clearTimeout(timer);
       for (const p of list) if (p.el.closest('slide') === slide) p.draw();
@@ -131,7 +139,7 @@ class Plot {
     resolveFills(L, colors);
     const o = { x: 0, y: 0 };
     this.frame = blendScatter(L, L, o, o, 1);
-    paint(this.canvas, this.svg, this.frame, { x: 0, y: 0, w: L.box.w, h: L.box.h }, k);
+    paint(this.canvas, this.svg, this.frame, { x: 0, y: 0, w: L.box.w, h: L.box.h }, k, vector);
   }
 
   hover(e) {
@@ -184,8 +192,13 @@ function pixelRatio(el) {
 }
 
 // Draw one frame. rect: the area the canvas covers, in frame coordinates.
-// k: device pixels per slide pixel.
-function paint(canvas, svg, frame, rect, k) {
+// k: device pixels per slide pixel. vector: points as SVG circles instead.
+function paint(canvas, svg, frame, rect, k, vector = false) {
+  if (vector) {
+    canvas.width = canvas.height = 0;
+    svg.firstElementChild.innerHTML = circles(frame) + scene(frame);
+    return;
+  }
   const pad = 40;
   const W = Math.ceil((rect.w + 2 * pad) * k), H = Math.ceil((rect.h + 2 * pad) * k);
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
@@ -212,6 +225,16 @@ function paint(canvas, svg, frame, rect, k) {
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n = v => Math.round(v * 10) / 10;
+
+// Points as SVG markup, in the order the canvas paints them.
+function circles(f) {
+  const out = [];
+  for (const p of f.points) {
+    if (p.alpha <= 0.002) continue;
+    out.push(`<circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(p.r)}" fill="${p.style}" fill-opacity="${n(p.alpha * 85) / 100}"/>`);
+  }
+  return out.join('');
+}
 
 // The SVG part of a frame as markup: axis lines, ticks, titles, labels, legends.
 function scene(f) {
