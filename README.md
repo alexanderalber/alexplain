@@ -51,5 +51,8 @@ node tests/browser_check.mjs   Showcase in Headless-Chrome/Edge, Screenshots in 
 
 ## Lizenzen
 
+Der Code steht unter der MIT-Lizenz, siehe [LICENSE](LICENSE). Eine Kopie liegt in
+`engine/LICENSE` und reist so mit jedem Vortrag mit.
+
 Die mitgelieferten Schriften (Inter, Computer Modern Unicode) stehen unter der SIL Open Font
 License, siehe [engine/fonts/FONTS.txt](engine/fonts/FONTS.txt).
