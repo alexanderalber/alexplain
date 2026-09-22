@@ -19,8 +19,8 @@
 /* Beyond the text colours a theme sets the defaults for data and pictures:
    --ax-cmap     colormap of <scatter> without cmap=
    --ax-grade    palette that <img grade> is graded toward: "#hex share, ..."
-   --ax-texture  when set, a textured background: noise in flat levels from
-                 --ax-bg up to this colour, or <deck texture="picture">.
+   --ax-texture  when set, a textured background (engine/texture.js) from
+                 --ax-bg to this colour: folds, noise or <deck texture="picture">.
    Elements that need an opaque backing (tooltips, table headers) use --ax-bg. */
 
 /* grey: white on mid grey, one turquoise accent. */
@@ -48,10 +48,10 @@
   --ax-accent-2: #cc0000;
   --ax-cmap: plasma;
   --ax-grade: #ffffff 1, #b3b3b3 2, #737373 2, #4d4d4d 2, #262626 3, #0c0c0c 3, #fa000f 1;
-  --ax-texture: #262626;
+  --ax-texture: #333;
   color-scheme: dark;
 }
-/* light: black on white, red accents, neutral greys. */
+/* light: black on a white textured background, red accents, neutral greys. */
 :root[data-ax-theme="light"] {
   --ax-bg: #ffffff;
   --ax-fg: #0c0c0c;
@@ -62,7 +62,7 @@
   --ax-accent-2: #cc0000;
   --ax-cmap: ax-red;
   --ax-grade: #ffffff 4, #f4f4f4 2, #d9d9d9 2, #b3b3b3 2, #737373 2, #4d4d4d 2, #222222 1, #0c0c0c 2, #fa000f 1, #cc0000 1;
-  --ax-texture: none;
+  --ax-texture: #c8c8c8;
   color-scheme: light;
 }
 

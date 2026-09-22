@@ -530,15 +530,15 @@ try {
   const light = await gradedSrcs();
   await js(`window.alexplain.go(${await js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === 'colormap')`)})`); await settle(); await sleep(200);
   const cmLight = await cmapTop();
-  check('Theme light: Bilder angeglichen, Colormap ax-red, keine Textur', !light.includes('x') && cmLight === 'rgb(125,0,8)' && !(await textureOn()), `${light} ${cmLight}`);
+  check('Theme light: Bilder angeglichen, Colormap ax-red, Textur an', !light.includes('x') && cmLight === 'rgb(125,0,8)' && (await textureOn()), `${light} ${cmLight}`);
   await toggleTheme(); await js('window.alexplain.ready'); await sleep(300);
   const grey = await gradedSrcs(), cmGrey = await cmapTop();
-  check('T auf grey: neu angeglichen, Colormap ax-teal', !grey.includes('x') && grey !== light && cmGrey === 'rgb(200,245,238)', `${grey} ${cmGrey}`);
+  check('T auf grey: neu angeglichen, Colormap ax-teal, keine Textur', !grey.includes('x') && grey !== light && cmGrey === 'rgb(200,245,238)' && !(await textureOn()), `${grey} ${cmGrey}`);
   await toggleTheme(); await sleep(300);
   for (let i = 0; i < 100 && (await gradedSrcs()) === grey; i++) await sleep(50);
   check('T auf dark: Textur an, Bilder neu', (await textureOn()) && (await js('document.documentElement.dataset.axTheme')) === 'dark' && !(await gradedSrcs()).includes('x'));
   check('Textur liegt hinter den Folien, WebGL', await js(`(() => { const t = document.querySelector('.ax-texture'); return t.parentElement.tagName === 'DECK' && !!(t.compareDocumentPosition(document.querySelector('.ax-stage')) & Node.DOCUMENT_POSITION_FOLLOWING)
-    && t.classList.contains('ax-live'); })()`));
+    && t.classList.contains('ax-live') && t.dataset.kind === 'folds'; })()`));
   const texShot = `document.querySelector('.ax-texture canvas').toDataURL()`;
   const tex1 = await js(texShot); await sleep(1500);
   check('Textur ändert sich mit der Zeit', tex1 !== (await js(texShot)));
@@ -547,7 +547,7 @@ try {
     await shot('farben-dark-' + String(i + 1).padStart(2, '0') + '-' + (await js(`document.querySelectorAll('slide')[${i}].id`)));
   }
   await toggleTheme(); await sleep(300);
-  check('T zurück auf light: Textur aus, erste Angleichung aus dem Cache', !(await textureOn()) && (await gradedSrcs()) === light);
+  check('T zurück auf light: Textur an, erste Angleichung aus dem Cache', (await textureOn()) && (await gradedSrcs()) === light);
 
   // --- Print and export -------------------------------------------------------
   const openUrl = async url => {
@@ -555,6 +555,8 @@ try {
     for (let i = 0; i < 50; i++) { if (await js('document.readyState === "complete" && !!window.alexplain').catch(() => false)) break; await sleep(100); }
     await js('window.alexplain.ready');
   };
+  await openUrl(`${base}/tests/texture-noise.html?theme=dark`);
+  check('texture="noise": Rauschen per WebGL statt Falten', await js(`!!document.querySelector('.ax-texture.ax-on.ax-live[data-kind="noise"] canvas')`));
   // Ctrl+P on the live deck: beforeprint lays out every slide, afterprint restores the talk.
   await openUrl(`${base}/examples/scatter/index.html#3`);
   const pdf = Buffer.from((await cdp('Page.printToPDF', { printBackground: true, preferCSSPageSize: true })).data, 'base64').toString('latin1');

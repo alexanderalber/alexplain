@@ -20,7 +20,7 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   und Tabellen (`<table>`-Stil, `<datatable>` mit Sortierung und Live-Filter).
 - M5 Export fertig: Druckansicht (`?print`, Strg+P), `engine/export.py` für PDF und Bild-PPTX.
 - M5 Farbschemata fertig: Themes grey/light/dark mit zweitem Akzent, Colormap pro Theme,
-  Textur (driftendes Hintergrundbild, Platzhalter Rauschen) für dark, `<img grade>` gleicht
+  Textur für dark und light (generative Falten mit Parallax; alternativ Rauschen oder Bild), `<img grade>` gleicht
   Fotos an die Theme-Palette an (portiert aus `alexanderalber.github.io/miscellaneous/tools/color-grading.html`).
 - M6 fertig: Pfad-Morph (`morph` auf SVG-Formen, manim-Ansatz), `engine/core/path.js` und `engine/shape.js`.
 - Kein Meilenstein offen. Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.

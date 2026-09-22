@@ -66,7 +66,7 @@ Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 | `themes="grey light"` | Reihenfolge, durch die die Taste T schaltet | `grey light` |
 | `font="serif"` | ganzer Vortrag in Computer Modern statt Inter | Inter |
 | `sans="Name"` | eine auf dem Rechner installierte Schrift statt Inter; fehlt sie, gilt Inter | Inter |
-| `texture="assets/grund.jpg"` | Hintergrundbild für Themes mit Textur (`dark`), siehe Farben und Themes | Rauschen |
+| `texture="folds"` | Hintergrund für Themes mit Textur (`dark`, `light`): `folds` (Falten), `noise` (Rauschen), `none` (aus) oder ein Bild wie `assets/grund.jpg`; siehe Farben und Themes | `folds` |
 | `footer="links \| rechts"` | Fußzeile; `\|` trennt linkes und rechtes Ende. `{n}` = Foliennummer, `{total}` = Anzahl | keine |
 | `progress` | dünner Fortschrittsbalken am unteren Rand | aus |
 | `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung) | 1200 |
@@ -437,12 +437,16 @@ Theme wischt dabei weich von oben rechts herein, angeglichene Bilder sind schon 
 | Theme | Aussehen | Colormap |
 |---|---|---|
 | `grey` | weiß auf Mittelgrau, Akzent Türkis | `ax-teal` |
-| `light` | schwarz auf weiß, Akzente Rot, dazu neutrale Grautöne | `ax-red` |
+| `light` | schwarz auf weiß mit Textur, Akzente Rot, dazu neutrale Grautöne | `ax-red` |
 | `dark` | weiß auf fast Schwarz mit Textur, Akzent Rot | `plasma` |
 
-**Textur (`dark`):** Ohne Angabe liegt hinter den Folien ein Rauschen in drei Stufen
-zwischen Schwarz und Dunkelgrau. Es rückt beim Blättern ein Stück nach links (Parallax) und
-verändert sich langsam von selbst, ohne sichtbar zu wandern. Ein eigenes Bild statt dessen:
+**Textur (`dark` und `light`, nicht `grey`):** Ohne Angabe liegt hinter den Folien ein Relief
+auf einem rechtwinkligen Raster: gewölbte Felder, Viertelkreise und große Kreise mit
+Schlagschatten, in dark fast schwarz, in light fast weiß. Es rückt beim Blättern als Ganzes ein
+Stück nach links (Parallax) und geht beliebig weit. Die Formen selbst stehen still; bewegt
+wird nur das Licht, dessen Richtung sich langsam dreht, so dass Verläufe und Schatten wandern.
+`<deck texture="noise">` nimmt statt dessen ein Rauschen in drei Stufen, `texture="none"`
+schaltet die Textur ganz ab. Ein eigenes Bild:
 `<deck texture="assets/grund.jpg">`; es driftet langsam, unabhängig vom Blättern. Es sollte
 mindestens so groß sein wie der Bildschirm plus 12 % (für 1920 × 1080 also etwa 2200 × 1250).
 Text steht direkt darauf. Im Export liegt die Textur auf jeder Seite, still.
