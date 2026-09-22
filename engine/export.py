@@ -109,6 +109,7 @@ class CDP:
             raise RuntimeError("DevTools-Verbindung abgelehnt: " + head.split(b"\r\n")[0].decode())
         self.seq = 0
         self.errors = []
+        self.warnings = []
 
     def _read(self, n):
         while len(self.buf) < n:
@@ -171,6 +172,11 @@ class CDP:
             self.errors.append(d.get("exception", {}).get("description") or d.get("text"))
         elif m == "Runtime.consoleAPICalled" and p.get("type") == "error":
             self.errors.append(" ".join(str(a.get("value", a.get("description", ""))) for a in p.get("args", [])))
+        elif m == "Runtime.consoleAPICalled" and p.get("type") == "warning":
+            # Only the engine's own warnings; their first argument is the whole message.
+            first = str((p.get("args") or [{}])[0].get("value", ""))
+            if first.startswith("alexplain:"):
+                self.warnings.append(first)
         elif m == "Log.entryAdded" and p["entry"].get("level") == "error":
             self.errors.append(p["entry"].get("text", "") + " " + p["entry"].get("url", ""))
 
@@ -351,6 +357,8 @@ def export(deck, pdf=True, pptx=True, theme=None, scale=1.0):
             print(f"  PPTX: {target}  (Bilder in {pngdir})")
         for e in dict.fromkeys(cdp.errors):
             print("  Fehler im Vortrag:", e, file=sys.stderr)
+        for w in dict.fromkeys(cdp.warnings):
+            print("  Warnung:", w, file=sys.stderr)
     finally:
         proc.kill()
         proc.wait()
@@ -359,6 +367,12 @@ def export(deck, pdf=True, pptx=True, theme=None, scale=1.0):
 
 
 def main():
+    # Piped output (an editor task, an agent's shell) gets UTF-8 instead of the
+    # Windows ANSI code page, so umlauts survive; line buffering keeps messages
+    # and progress in order.
+    for stream in (sys.stdout, sys.stderr):
+        if not stream.isatty():
+            stream.reconfigure(encoding="utf-8", line_buffering=True)
     ap = argparse.ArgumentParser(description="alexplain-Vortrag als PDF und PPTX exportieren")
     ap.add_argument("deck", nargs="?", type=pathlib.Path, default=None, help="Vortragsordner (Standard: der eigene)")
     ap.add_argument("--pdf", action="store_true", help="nur PDF")

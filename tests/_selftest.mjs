@@ -15,6 +15,7 @@ import { parseGrid, parseCells, parseEnd, parseVia, extent, layoutDiagram, route
 import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
 import { noiseTexture, levelsBetween } from '../engine/core/texture.js';
+import { checkAttrs, closest } from '../engine/core/check.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -785,6 +786,17 @@ test('mixPaint: none fades, colours blend', () => {
   assert.equal(mixPaint('none', 'none', 0.5), 'none');
   assert.equal(mixPaint('none', 'rgb(200, 100, 0)', 0.5), 'rgba(200, 100, 0, 0.5)');
   assert.equal(mixPaint('rgb(0, 0, 0)', 'rgb(200, 100, 0)', 0.5), 'rgba(100, 50, 0, 1)');
+});
+
+test('checkAttrs: typos and bad values warn, known and global attributes do not', () => {
+  assert.deepEqual(checkAttrs('slide', [['id', 'a'], ['bare', ''], ['layout', 'split'], ['class', 'x'], ['data-x', '1']]), []);
+  assert.deepEqual(checkAttrs('slide', [['layuot', 'split']]), ['<slide>: unbekanntes Attribut layuot (gemeint: layout?)']);
+  assert.deepEqual(checkAttrs('slide', [['layout', 'splt']]), ['<slide layout="splt">: erlaubt sind full, split']);
+  assert.deepEqual(checkAttrs('arrow', [['colour', 'x']]), ['<arrow>: unbekanntes Attribut colour']);
+  assert.deepEqual(checkAttrs('scatter', [['x-lable', 'a']]), ['<scatter>: unbekanntes Attribut x-lable (gemeint: x-label?)']);
+  assert.deepEqual(checkAttrs('p', [['whatever', '1']]), [], 'plain HTML is not checked');
+  assert.equal(closest('slied', ['slide', 'deck']), 'slide');
+  assert.equal(closest('banana', ['slide', 'deck']), null);
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }

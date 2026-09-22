@@ -6,6 +6,7 @@ import { parseAxis, parseRange, parseList, parseWhere, layoutScatter, resolveFil
          formatNumber } from './core/scatter.js';
 import { colormap, colormapFromHex, sampleColormap } from './core/colormaps.js';
 import { parseColor } from './core/morph.js';
+import { warn, slideOf } from './warn.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const plots = new WeakMap();
@@ -96,7 +97,7 @@ class Plot {
     this.cmapName = name;
     return loadColormap(name, this.cmaps).then(stops => {
       if (this.cmapName !== name) return;
-      if (!stops) console.warn('alexplain: unbekannte Colormap', name, this.el);
+      if (!stops) warn(`<scatter>: unbekannte Colormap ${name}`, this.el);
       this.stops = stops || colormap('viridis');
       this.layout = null;
     });
@@ -104,7 +105,7 @@ class Plot {
 
   fail(msg) {
     this.error = msg;
-    console.error('alexplain: <scatter>:', msg, this.el);
+    console.error(`alexplain: ${slideOf(this.el)}<scatter>: ${msg}`, this.el);
     this.el.dataset.axError = msg;
   }
 

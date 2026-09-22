@@ -61,11 +61,13 @@ await new Promise(r => ws.addEventListener('open', r, { once: true }));
 let seq = 0;
 const pending = new Map();
 const errors = [];
+const warnings = [];
 ws.addEventListener('message', ev => {
   const msg = JSON.parse(ev.data);
   if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); return; }
   if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
   if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
+  if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'warning' && String(msg.params.args[0]?.value).startsWith('alexplain:')) warnings.push(msg.params.args[0].value);
   if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') errors.push(msg.params.entry.text + ' ' + (msg.params.entry.url || ''));
 });
 function cdp(method, params = {}) {
@@ -585,6 +587,7 @@ try {
   await shot('print-farben-03-dark');
 
   check('keine Konsolenfehler', errors.length === 0, '\n  ' + errors.join('\n  '));
+  check('keine Warnungen der Engine', warnings.length === 0, '\n  ' + [...new Set(warnings)].join('\n  '));
 } catch (e) {
   failed++;
   console.log('FAIL Abbruch:', e.message);

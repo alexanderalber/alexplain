@@ -8,4 +8,8 @@ aus dem alexplain-Repo ersetzt.
 Tags und Attribute, der Stil und die Regeln. Sie gilt genau für die Engine-Version in
 `engine/VERSION`.
 
-Starten: `python serve.py` (nur Standardbibliothek), öffnet den Browser.
+Starten: `python serve.py` (nur Standardbibliothek), öffnet den Browser und läuft, bis man es
+beendet.
+
+Prüfen ohne Browser: `python export.py --pptx` meldet Fehler und Warnungen mit Foliennummer und
+schreibt jede Folie als Bild nach `export/png/`. Geänderte Folien dort ansehen.

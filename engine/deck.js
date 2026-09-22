@@ -13,8 +13,9 @@ import { setupDiagrams } from './diagram.js';
 import { setupTables } from './table.js';
 import { setupTexture } from './texture.js';
 import { setupGrading } from './grade.js';
+import { warn, checkDeck } from './warn.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.7.1';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -54,6 +55,7 @@ export function boot() {
   stage.append(world, hud);
   deck.append(stage);
   slides.forEach((slide, i) => { slide.dataset.axIndex = String(i); layer.append(slide); });
+  checkDeck(deck);
   layer.append(overlay);
   const texture = setupTexture(deck);
   const grading = setupGrading(deck);
@@ -75,7 +77,7 @@ export function boot() {
   const bands = [];
   for (const node of backdrops) {
     const f = parseLayer(node.getAttribute('layer') || 'bg', factors);
-    if (f === null || f === 1) { console.warn('alexplain: ungültiges layer=', node.getAttribute('layer'), node); node.remove(); continue; }
+    if (f === null || f === 1) { warn(`ungültiges layer="${node.getAttribute('layer')}"`, node); node.remove(); continue; }
     let lay = layers.find(l => l.f === f);
     if (!lay) { lay = { el: el('div', 'ax-layer'), f }; layers.push(lay); }
     lay.el.append(node);
@@ -129,7 +131,7 @@ export function boot() {
   // Boxes in a <diagram> count at= in grid cells, see diagram.js.
   for (const node of layer.querySelectorAll('[at]:not(diagram > *)')) {
     const at = parseAt(node.getAttribute('at'));
-    if (!at) { console.warn('alexplain: ungültiges at=', node.getAttribute('at'), node); continue; }
+    if (!at) { warn(`ungültiges at="${node.getAttribute('at')}"`, node); continue; }
     Object.assign(node.style, { left: at.x + 'px', top: at.y + 'px' });
     if (at.w !== undefined) Object.assign(node.style, { width: at.w + 'px', height: at.h + 'px' });
   }

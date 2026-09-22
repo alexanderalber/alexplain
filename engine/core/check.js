@@ -1,0 +1,75 @@
+// Checks the attributes of alexplain's own tags against what the engine reads,
+// so a typo (layuot="split", to="tase") becomes a warning instead of silently
+// doing nothing. No DOM access here; deck.js walks the elements.
+
+// Attributes every element may carry, alexplain tags included.
+const GLOBAL = new Set(['id', 'class', 'style', 'title', 'lang', 'hidden', 'morph', 'at']);
+
+// Tag -> attributes the engine reads. Keep in step with engine/REFERENCE.md.
+export const TAGS = {
+  deck: ['theme', 'themes', 'font', 'sans', 'texture', 'footer', 'progress', 'speed', 'gap', 'parallax'],
+  slide: ['bare', 'layout', 'transition'],
+  backdrop: ['layer'],
+  demo: ['src', 'still', 'keys'],
+  data: ['src', 'key'],
+  scatter: ['data', 'x', 'y', 'color', 'cmap', 'size', 'r', 'x-label', 'y-label', 'color-label',
+            'x-range', 'y-range', 'color-range', 'where', 'highlight', 'label'],
+  diagram: ['grid', 'show-grid'],
+  box: ['name', 'shape', 'fill'],
+  arrow: ['from', 'to', 'route', 'via', 'head', 'dashed', 'flip'],
+  datatable: ['data', 'columns', 'sort', 'rows', 'where', 'highlight', 'filter'],
+};
+
+// "tag attr" -> allowed values, for attributes with a fixed set of values.
+const VALUES = {
+  'deck theme': ['grey', 'dark', 'light'],
+  'deck font': ['serif'],
+  'slide layout': ['full', 'split'],
+  'slide transition': ['travel', 'stay', 'cut'],
+  'box shape': ['rect', 'round', 'circle', 'none'],
+  'arrow route': ['straight', 'hv', 'vh'],
+  'arrow head': ['end', 'both', 'none'],
+  'demo keys': ['demo'],
+};
+
+// Warnings for one element: attrs is a list of [name, value]. Returns strings.
+export function checkAttrs(tag, attrs) {
+  const known = TAGS[tag];
+  if (!known) return [];
+  const out = [];
+  for (const [name, value] of attrs) {
+    if (GLOBAL.has(name) || name.startsWith('data-') || name.startsWith('aria-')) continue;
+    if (!known.includes(name)) {
+      const near = closest(name, known);
+      out.push(`<${tag}>: unbekanntes Attribut ${name}` + (near ? ` (gemeint: ${near}?)` : ''));
+      continue;
+    }
+    const allowed = VALUES[`${tag} ${name}`];
+    if (allowed && !allowed.includes(String(value).trim())) {
+      out.push(`<${tag} ${name}="${value}">: erlaubt sind ${allowed.join(', ')}`);
+    }
+  }
+  return out;
+}
+
+// The known name within edit distance 2, or null.
+export function closest(word, names) {
+  let best = null, bestD = 3;
+  for (const n of names) {
+    const d = editDistance(word, n);
+    if (d < bestD) { best = n; bestD = d; }
+  }
+  return best;
+}
+
+function editDistance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}

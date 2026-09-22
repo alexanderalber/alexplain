@@ -1,0 +1,31 @@
+// Warnings about the deck source. export.py prints every console warning that
+// starts with "alexplain:", so the text has to stand on its own; the node goes
+// along as a second argument for the browser's developer tools.
+
+import { TAGS, checkAttrs, closest } from './core/check.js';
+
+export function warn(msg, node) {
+  if (node) console.warn(`alexplain: ${slideOf(node)}${msg}`, node);
+  else console.warn(`alexplain: ${msg}`);
+}
+
+// "Folie 3: " for a node on the third slide, "" outside slides.
+export function slideOf(node) {
+  const i = node?.closest?.('slide')?.dataset.axIndex;
+  return i !== undefined ? `Folie ${Number(i) + 1}: ` : '';
+}
+
+// Unknown tags and unknown or misspelt attributes on alexplain's own tags.
+// Runs once at boot, before the engine adds anything to the DOM.
+export function checkDeck(deck) {
+  const names = Object.keys(TAGS);
+  for (const node of [deck, ...deck.querySelectorAll('*')]) {
+    const tag = node.localName;
+    if (node instanceof HTMLUnknownElement && !names.includes(tag)) {
+      const near = closest(tag, names);
+      warn(`unbekanntes Tag <${tag}>` + (near ? ` (gemeint: <${near}>?)` : ''), node);
+      continue;
+    }
+    for (const msg of checkAttrs(tag, [...node.attributes].map(a => [a.name, a.value]))) warn(msg, node);
+  }
+}

@@ -309,7 +309,7 @@ Auto-Layout. Pfeile docken selbst an den Rand ihrer Kästen an.
 ```html
 <slide>
   <h1>Vom Korn zum Brot</h1>
-  <diagram grid="11 3">
+  <diagram grid="8 3">
     <box name="korn" at="0 1 2 1">Korn</box>
     <box name="mehl" at="3 1 2 1">Mehl</box>
     <box name="brot" at="6 1 2 1" class="accent">Brot</box>
@@ -325,7 +325,7 @@ quadratisch, und mittig gesetzt.
 
 | Attribut | Wirkung |
 |---|---|
-| `grid="11 3"` | Raster: Spalten und Zeilen. Ohne Angabe gerade groß genug für alle Kästen. Bei einem Aufbau über mehrere Folien auf allen dasselbe `grid` setzen, sonst ändert sich der Maßstab. |
+| `grid="8 3"` | Raster: Spalten und Zeilen. Ohne Angabe gerade groß genug für alle Kästen. Das ganze Raster wird mittig gesetzt, nicht die Kästen: Leere Spalten rechts schieben das Diagramm also nach links. Bei einem Aufbau über mehrere Folien auf allen dasselbe `grid` setzen, sonst ändert sich der Maßstab. |
 | `morph="name"` | Morph mit dem Diagramm gleichen Namens auf der Nachbarfolie, Kasten für Kasten (siehe unten) |
 | `show-grid` | zeigt Rasterlinien mit Nummern, als Hilfe beim Platzieren. Vor dem Vortrag entfernen. |
 
@@ -518,6 +518,13 @@ python export.py --scale 2       PPTX-Bilder in 3840 × 2160 statt 1920 × 1080
 - Demos: `still` setzen, wenn der Zustand direkt nach dem Laden nichts zeigt.
 - Tabellen mit Scrollbalken erscheinen so, wie sie auf der Folie stehen: nur der sichtbare Teil.
   Für den Export lieber `rows` setzen.
+- **Meldungen:** Am Ende nennt `export.py` Fehler und Warnungen aus dem Vortrag, mit
+  Foliennummer: unbekannte Tags, unbekannte oder falsch geschriebene Attribute an den
+  alexplain-Tags, ungültige Werte (`layout="splt"`), Pfeile zu Kästen, die es nicht gibt,
+  fehlende Datenspalten. Dieselben Meldungen stehen in der Browser-Konsole.
+- **Folien ansehen ohne Browser** (etwa als KI-Assistent): `python export.py --pptx` schreibt
+  jede Folie als `export/png/001.png` usw. und dauert nur Sekunden. Übergänge und Morph zeigt
+  das nicht, nur den Zustand jeder Folie.
 - Strg+P im Browser druckt dieselbe Ansicht. Dort fehlen aber Demos, die noch nie geladen
   wurden; `export.py` wartet auf alles.
 - `export/` gehört nicht ins Repo des Vortrags (die Vorlage bringt eine `.gitignore` mit).

@@ -13,5 +13,9 @@ description: Vorträge und Folien mit alexplain bauen (HTML-Präsentationsframew
 3. Nur `index.html`, `assets/` und `demos/` bearbeiten. **`engine/` nie ändern**: Fehlt der
    Engine etwas, das dem Nutzer sagen (das gehört ins alexplain-Repo), statt es im Vortrag
    nachzubauen.
-4. Prüfen: `python serve.py` im Vortragsordner startet Server und Browser. Folien, die du
-   geändert hast, per Adresse `#nummer` oder `#id` direkt ansehen.
+4. **Prüfen:** `python export.py --pptx` im Vortragsordner. Es meldet Fehler und Warnungen
+   (Tippfehler in Tags und Attributen, Pfeile ins Leere) mit Foliennummer und schreibt jede
+   Folie als Bild nach `export/png/`. Diese Bilder ansehen, bevor du Folien als fertig
+   meldest. `serve.py` ist für den Menschen: Es öffnet einen Browser und läuft, bis man es
+   beendet, also nicht im Vordergrund starten. Morph und Übergänge kann nur der Nutzer im
+   Browser beurteilen.

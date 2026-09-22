@@ -4,6 +4,7 @@
 import { parseColumns, parseSort, buildTable } from './core/table.js';
 import { parseWhere, parseList } from './core/scatter.js';
 import { readNumber } from './core/data.js';
+import { slideOf } from './warn.js';
 
 export function setupTables(deck, tables) {
   for (const el of deck.querySelectorAll('slide datatable')) new DataTable(el, tables);
@@ -66,7 +67,7 @@ class DataTable {
   }
 
   fail(msg) {
-    console.error('alexplain: <datatable>:', msg, this.el);
+    console.error(`alexplain: ${slideOf(this.el)}<datatable>: ${msg}`, this.el);
     this.el.dataset.axError = msg;
   }
 

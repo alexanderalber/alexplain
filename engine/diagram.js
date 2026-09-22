@@ -6,6 +6,7 @@ import { parseGrid, parseCells, parseEnd, parseVia, layoutDiagram, arrowPaths, m
 import { mixColor } from './core/morph.js';
 import { lerp } from './core/tween.js';
 import { MIX, snapshot, makeClone } from './ghost.js';
+import { warn } from './warn.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const diagrams = new WeakMap();
@@ -36,7 +37,8 @@ class Diagram {
     this.svg.setAttribute('class', 'ax-diagram-lines');
     el.prepend(this.svg);
     this.drawnKey = '';
-    for (const b of this.boxes) if (!parseCells(b.getAttribute('at'))) console.warn('alexplain: <box> ohne gültiges at=', b);
+    for (const b of this.boxes) if (!parseCells(b.getAttribute('at'))) warn(`<box> ohne gültiges at= (${b.textContent.trim() || b.getAttribute('name')})`, b);
+    this.warned = new Set();
   }
 
   // Layout for the current size, or null while the slide is not rendered.
@@ -69,7 +71,10 @@ class Diagram {
     const byIndex = new Map(L.arrows.map(a => [a.index, a]));
     this.arrows.forEach((el, i) => {
       const a = byIndex.get(i);
-      if (!a) console.warn('alexplain: <arrow> mit unbekanntem from/to', el);
+      if (!a && !this.warned.has(el)) {
+        this.warned.add(el);
+        warn(`<arrow from="${el.getAttribute('from')}" to="${el.getAttribute('to')}">: kein Kasten mit diesem name und kein Rasterpunkt`, el);
+      }
       el.style.visibility = a?.at ? '' : 'hidden';
       if (a?.at) Object.assign(el.style, { left: a.at.x + 'px', top: a.at.y + 'px' });
     });
