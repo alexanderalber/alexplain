@@ -9,6 +9,23 @@ export function lerpPose(a, b, t) {
   return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), s: lerp(a.s, b.s, t) };
 }
 
+// A plain eased 0..1 animation. onFrame(e) gets the eased value; cancel()
+// stops it without calling onDone.
+export function animate({ duration, onFrame, onDone = () => {}, ease = easeInOutCubic,
+                          now = () => performance.now(), raf = cb => requestAnimationFrame(cb) }) {
+  const start = now();
+  let live = true;
+  const step = () => {
+    if (!live) return;
+    const t = duration > 0 ? Math.min(1, (now() - start) / duration) : 1;
+    onFrame(ease(t));
+    if (t < 1) raf(step);
+    else { live = false; onDone(); }
+  };
+  raf(step);
+  return { cancel() { live = false; }, get running() { return live; } };
+}
+
 // apply(pose, progress) is called on every frame. A new target while moving
 // starts from the current pose with ease-out, so holding the arrow key or
 // clicking fast does not stutter through repeated slow starts.

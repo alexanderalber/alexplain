@@ -71,31 +71,40 @@ deck:not(.ax-ready) > slide { display: none; }
   font-family: var(--ax-font); font-size: var(--ax-fs); line-height: 1.25;
 }
 .ax-world, .ax-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+/* Stand-ins for morph pairs live here, in world coordinates, above the slides. */
+.ax-morph { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
 
 /* --- Slides --------------------------------------------------------- */
-slide {
+/* .ax-ghost holds the parallax elements of one slide in another layer; it is
+   laid out like an empty slide, but does not clip, so background layers can
+   reach into the bleed strips. .ax-morph holds morph stand-ins. Rules for
+   slide content below apply to all three. */
+slide, .ax-ghost {
   position: absolute; top: 0; width: 1920px; height: 1080px; box-sizing: border-box;
   padding: var(--ax-pad-y) var(--ax-pad-x);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 48px; text-align: center; overflow: hidden;
+  gap: 48px; text-align: center;
 }
-slide.ax-far { content-visibility: hidden; }
+slide { overflow: hidden; }
+.ax-ghost { pointer-events: none; }
+.ax-ghost > * { pointer-events: auto; }
+slide.ax-far, .ax-ghost.ax-far { content-visibility: hidden; }
 
-slide h1, slide h2, slide h3, slide p, slide ul, slide ol { margin: 0; font-size: 1em; }
+:is(slide, .ax-ghost, .ax-morph) :is(h1, h2, h3, p, ul, ol) { margin: 0; font-size: 1em; }
 /* <deck font="serif"> switches the whole deck; .serif / .sans switch one element. */
 deck[font="serif"] { --ax-font: var(--ax-serif); }
-slide .serif { font-family: var(--ax-serif); }
-slide .sans { font-family: var(--ax-sans); }
+:is(slide, .ax-ghost, .ax-morph) .serif { font-family: var(--ax-serif); }
+:is(slide, .ax-ghost, .ax-morph) .sans { font-family: var(--ax-sans); }
 
 /* Headings are not bold: same font, same size, same weight as the text.
    What makes a title a title is its position. Use <b> where emphasis is wanted. */
-slide h1, slide h2, slide h3 { font-weight: 400; }
-slide ul, slide ol { text-align: left; padding-left: 1.2em; }
-slide li + li { margin-top: 0.35em; }
-slide a { color: var(--ax-accent); }
-slide .muted { color: var(--ax-muted); }
-slide .accent { color: var(--ax-accent); }
-slide small, slide .small { font-size: 0.55em; color: var(--ax-muted); }
+:is(slide, .ax-ghost, .ax-morph) :is(h1, h2, h3) { font-weight: 400; }
+:is(slide, .ax-ghost, .ax-morph) :is(ul, ol) { text-align: left; padding-left: 1.2em; }
+:is(slide, .ax-ghost, .ax-morph) li + li { margin-top: 0.35em; }
+:is(slide, .ax-ghost, .ax-morph) a { color: var(--ax-accent); }
+:is(slide, .ax-ghost, .ax-morph) .muted { color: var(--ax-muted); }
+:is(slide, .ax-ghost, .ax-morph) .accent { color: var(--ax-accent); }
+:is(slide, .ax-ghost, .ax-morph) :is(small, .small) { font-size: 0.55em; color: var(--ax-muted); }
 
 /* The title (a direct h1 child) always sits at the same spot, top left, in
    every layout. The rest is centred in the space below it. */
@@ -105,7 +114,7 @@ slide > h1 {
 }
 slide:has(> h1) { padding-top: calc(var(--ax-pad-y) + 1.25em + 48px); }
 
-slide img, slide video, slide canvas, slide > svg {
+:is(slide, .ax-ghost) :is(img, video, canvas), :is(slide, .ax-ghost) > svg {
   flex: 0 1 auto; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain;
 }
 
@@ -126,7 +135,7 @@ slide[layout="split"] {
 }
 
 /* at="x y w h": absolute placement in slide pixels (set by the engine). */
-slide [at] { position: absolute; box-sizing: border-box; margin: 0; }
+:is(slide, .ax-ghost) [at] { position: absolute; box-sizing: border-box; margin: 0; }
 
 /* --- Demos --------------------------------------------------------- */
 demo { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; }

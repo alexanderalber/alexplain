@@ -1,7 +1,9 @@
 // Selftests for the DOM-free engine parts. Run: node tests/_selftest.mjs
 import assert from 'node:assert/strict';
-import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, widenRange } from '../engine/core/nav.js';
-import { Camera, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
+import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, widenRange,
+         parseParallax, parseLayer, parallaxSteps } from '../engine/core/nav.js';
+import { Camera, animate, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
+import { transitionKind, matchPairs, parseColor, mixColor, lerpRect, progressAlong } from '../engine/core/morph.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -48,6 +50,32 @@ test('layoutSlides puts slides in a row', () => {
   const p = layoutSlides(3, 100);
   assert.deepEqual(p.map(q => q.x), [0, 2020, 4040]);
   assert.ok(p.every(q => q.y === 0 && q.s === 1));
+});
+
+test('layoutSlides honours wider steps', () => {
+  assert.deepEqual(layoutSlides(3, 0, [4000, 0]).map(q => q.x), [0, 4000, 5920]);
+});
+
+test('parseParallax and parseLayer', () => {
+  assert.deepEqual(parseParallax(null), { bg: 0.5, fg: 1.5 });
+  assert.deepEqual(parseParallax('0.3 2'), { bg: 0.3, fg: 2 });
+  assert.deepEqual(parseParallax('2 0.5'), { bg: 0.5, fg: 1.5 }, 'swapped values fall back');
+  const f = { bg: 0.3, fg: 2 };
+  assert.equal(parseLayer('bg', f), 0.3);
+  assert.equal(parseLayer('fg', f), 2);
+  assert.equal(parseLayer('0.8', f), 0.8);
+  assert.equal(parseLayer('', f), null);
+  assert.equal(parseLayer('-1', f), null);
+  assert.equal(parseLayer('mitte', f), null);
+});
+
+test('parallaxSteps keeps lagging neighbours out of sight', () => {
+  // Slide 1 has a bg layer at 0.5: both of its steps must be 2 * visible width.
+  assert.deepEqual(parallaxSteps([1, 0.5, 1, 1], 1920), [3840, 3840, 0]);
+  assert.deepEqual(parallaxSteps([1, 1], 1920), [0]);
+  // At rest on slide i the neighbour copy starts at step * f: exactly the edge.
+  const [step] = parallaxSteps([0.4, 1], 2100);
+  assert.ok(step * 0.4 >= 2100);
 });
 
 test('widenRange keeps the path visible, a jump resets it', () => {
@@ -112,6 +140,60 @@ test('camera: retarget mid-flight continues from the current pose', () => {
   tick(200);
   assert.equal(cam.pose.x, 2000);
   assert.equal(settles.length, 1, 'the abandoned move must not settle');
+});
+
+test('transitionKind: attribute wins, morph pairs default to stay', () => {
+  assert.equal(transitionKind(null, false), 'travel');
+  assert.equal(transitionKind(null, true), 'stay');
+  assert.equal(transitionKind('travel', true), 'travel');
+  assert.equal(transitionKind('stay', false), 'stay');
+  assert.equal(transitionKind('cut', true), 'cut');
+  assert.equal(transitionKind('quatsch', true), 'stay');
+});
+
+test('matchPairs: by name, first wins, unmatched ignored', () => {
+  const pairs = matchPairs(
+    [{ name: 'a', item: 1 }, { name: 'b', item: 2 }, { name: 'a', item: 3 }, { name: '', item: 4 }],
+    [{ name: 'a', item: 10 }, { name: 'c', item: 11 }, { name: 'a', item: 12 }]);
+  assert.deepEqual(pairs, [[1, 10]]);
+});
+
+test('parseColor / mixColor', () => {
+  assert.deepEqual(parseColor('rgb(1, 2, 3)'), [1, 2, 3, 1]);
+  assert.deepEqual(parseColor('rgba(1, 2, 3, 0.5)'), [1, 2, 3, 0.5]);
+  assert.deepEqual(parseColor('rgb(1 2 3 / 0.25)'), [1, 2, 3, 0.25]);
+  assert.equal(parseColor('none'), null);
+  assert.equal(mixColor('rgb(0, 0, 0)', 'rgb(200, 100, 50)', 0.5), 'rgba(100, 50, 25, 1)');
+  // From transparent: the colour is the target colour right away, only alpha grows.
+  assert.equal(mixColor('rgba(0, 0, 0, 0)', 'rgb(200, 100, 50)', 0.5), 'rgba(200, 100, 50, 0.5)');
+  assert.equal(mixColor('none', 'rgb(1, 2, 3)', 0.4), 'none');
+  assert.equal(mixColor('none', 'rgb(1, 2, 3)', 0.6), 'rgb(1, 2, 3)');
+});
+
+test('lerpRect and progressAlong', () => {
+  assert.deepEqual(lerpRect({ x: 0, y: 0, w: 10, h: 10 }, { x: 100, y: 50, w: 30, h: 10 }, 0.5), { x: 50, y: 25, w: 20, h: 10 });
+  const a = { x: 0, y: 0 }, b = { x: 1920, y: 0 };
+  assert.equal(progressAlong({ x: 960, y: 0 }, a, b), 0.5);
+  assert.equal(progressAlong({ x: -50, y: 0 }, a, b), 0);
+  assert.equal(progressAlong({ x: 5000, y: 0 }, a, b), 1);
+  assert.ok(Math.abs(progressAlong({ x: 1000, y: 0 }, b, a) - 920 / 1920) < 1e-12, 'backwards works too');
+  assert.equal(progressAlong(a, a, a), 1);
+});
+
+test('animate: eased frames, onDone once, cancel stops', () => {
+  let t = 0, queue = [];
+  const raf = cb => queue.push(cb), now = () => t;
+  const tick = dt => { t += dt; const q = queue; queue = []; q.forEach(cb => cb()); };
+  const frames = []; let done = 0;
+  const a = animate({ duration: 100, onFrame: e => frames.push(e), onDone: () => done++, now, raf });
+  tick(0); tick(50); tick(60); tick(10);
+  assert.equal(frames[0], 0);
+  assert.equal(frames.at(-1), 1);
+  assert.equal(done, 1);
+  assert.equal(a.running, false);
+  const b = animate({ duration: 100, onFrame: () => {}, onDone: () => done++, now, raf });
+  b.cancel(); tick(200);
+  assert.equal(done, 1);
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }

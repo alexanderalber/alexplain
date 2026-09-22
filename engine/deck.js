@@ -2,11 +2,13 @@
 // the keyboard. Exposes window.alexplain for tests and for demos.
 
 import { SLIDE_W, SLIDE_H, clamp, parseHash, formatHash, fillTemplate, parseAt,
-         layoutSlides, widenRange } from './core/nav.js';
+         layoutSlides, widenRange, parseParallax, parseLayer, parallaxSteps } from './core/nav.js';
 import { Camera } from './core/tween.js';
+import { transitionKind } from './core/morph.js';
 import { setupDemos, releaseFocus } from './demo.js';
+import { findPairs, startTransition } from './morph.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -30,27 +32,64 @@ export function boot() {
   const total = slides.length;
   const duration = Number(deck.getAttribute('speed') || 700);
   const userGap = Number(deck.getAttribute('gap') || 0);
-  let poses = layoutSlides(total, userGap);
 
   // --- DOM skeleton -----------------------------------------------------
   const stage = el('div', 'ax-stage');
   const world = el('div', 'ax-world');
-  const layer = el('div', 'ax-layer');
+  const layer = el('div', 'ax-layer ax-main');
+  const overlay = el('div', 'ax-morph');
   const hud = el('div', 'ax-hud');
   world.append(layer);
   stage.append(world, hud);
   deck.append(stage);
+  slides.forEach((slide, i) => { slide.dataset.axIndex = String(i); layer.append(slide); });
+  layer.append(overlay);
 
+  // --- Parallax layers ----------------------------------------------------
+  // Direct children with layer="bg|fg|factor" move into a layer of their own
+  // that the camera shifts by -x * factor. Per slide and layer there is a
+  // "ghost": an empty slide-sized box at slide.x * factor, laid out like a
+  // slide, so at rest the element stands exactly where it was written.
+  const factors = parseParallax(deck.getAttribute('parallax'));
+  const layers = [{ el: layer, f: 1 }];
+  const ghosts = slides.map(() => []);
+  slides.forEach((slide, i) => {
+    for (const node of slide.querySelectorAll(':scope > [layer]')) {
+      const f = parseLayer(node.getAttribute('layer'), factors);
+      if (f === null) { console.warn('alexplain: ungültiges layer=', node.getAttribute('layer'), node); continue; }
+      if (f === 1) continue;
+      let lay = layers.find(l => l.f === f);
+      if (!lay) { lay = { el: el('div', 'ax-layer'), f }; layers.push(lay); }
+      let ghost = ghosts[i].find(g => g.f === f);
+      if (!ghost) {
+        ghost = { el: el('div', 'ax-ghost'), f };
+        ghost.el.dataset.axIndex = String(i);
+        lay.el.append(ghost.el);
+        ghosts[i].push(ghost);
+      }
+      ghost.el.append(node);
+    }
+  });
+  // Paint order follows depth: slow layers behind the slides, fast ones in front.
+  layers.sort((a, b) => a.f - b.f);
+  world.append(...layers.map(l => l.el));
+  const lags = ghosts.map(gs => Math.min(1, ...gs.map(g => g.f)));
+
+  let poses = [];
+  function layoutAll(bleed) {
+    poses = layoutSlides(total, userGap + 2 * bleed, parallaxSteps(lags, SLIDE_W + 2 * bleed));
+    placeSlides();
+  }
   function placeSlides() {
     slides.forEach((slide, i) => {
       slide.style.left = poses[i].x + 'px';
       slide.style.top = poses[i].y + 'px';
+      for (const g of ghosts[i]) { g.el.style.left = poses[i].x * g.f + 'px'; g.el.style.top = poses[i].y * g.f + 'px'; }
     });
   }
-  slides.forEach((slide, i) => { slide.dataset.axIndex = String(i); layer.append(slide); });
-  placeSlides();
+  layoutAll(0);
 
-  for (const node of layer.querySelectorAll('[at]')) {
+  for (const node of world.querySelectorAll('[at]')) {
     const at = parseAt(node.getAttribute('at'));
     if (!at) { console.warn('alexplain: ungültiges at=', node.getAttribute('at'), node); continue; }
     Object.assign(node.style, { left: at.x + 'px', top: at.y + 'px' });
@@ -91,8 +130,8 @@ export function boot() {
     stage.style.setProperty('--ax-bleed-y', by + 'px');
     if (bx !== bleedX) {
       bleedX = bx;
-      poses = layoutSlides(total, userGap + 2 * bx);
-      placeSlides();
+      endTransition();
+      layoutAll(bx);
       if (camera) camera.moveTo(poses[current], { instant: !camera.moving, duration });
     }
   }
@@ -116,26 +155,50 @@ export function boot() {
   let current = 0;
   let range = null;
   let camera = null;
+  let transition = null;
   camera = new Camera({
     apply: pose => {
-      layer.style.transform = `scale(${pose.s}) translate(${-pose.x}px, ${-pose.y}px)`;
+      for (const l of layers) l.el.style.transform = `scale(${pose.s}) translate(${-pose.x * l.f}px, ${-pose.y * l.f}px)`;
+      transition?.update(pose);
     },
-    onSettle: () => { range = widenRange(null, current, total, true); markVisible(); },
+    onSettle: () => {
+      if (transition?.kind === 'travel') endTransition();
+      range = widenRange(null, current, total, true);
+      markVisible();
+    },
   });
 
   function markVisible() {
-    slides.forEach((s, i) => s.classList.toggle('ax-far', i < range[0] || i > range[1]));
+    slides.forEach((s, i) => {
+      const far = i < range[0] || i > range[1];
+      s.classList.toggle('ax-far', far);
+      for (const g of ghosts[i]) g.el.classList.toggle('ax-far', far);
+    });
   }
+
+  function endTransition() { transition?.finish(); transition = null; }
+  const unit = i => ({ slide: slides[i], ghosts: ghosts[i], pose: poses[i] });
 
   function go(i, { instant = false } = {}) {
     i = clamp(i, total);
     if (i === current && !instant) return;
-    const jump = instant || Math.abs(i - current) > 1;
+    endTransition();
+    const from = current;
+    const jump = instant || Math.abs(i - from) > 1;
     current = i;
     releaseFocus();
     range = widenRange(range, i, total, jump);
     markVisible();
-    camera.moveTo(poses[i], { duration, instant: jump });
+    // A single step uses the transition set on the later slide of the pair,
+    // in both directions. Jumps are always cuts.
+    const pairs = jump ? [] : findPairs(slides[from], slides[i]);
+    const kind = jump ? 'cut' : transitionKind(slides[Math.max(from, i)].getAttribute('transition'), pairs.length > 0);
+    if (kind === 'stay' || (kind === 'travel' && pairs.length)) {
+      const t = startTransition({ kind, pairs, from: unit(from), to: unit(i), overlay, duration, pose: camera.pose,
+        onDone: () => { if (transition === t) transition = null; placeSlides(); } });
+      transition = t;
+    }
+    camera.moveTo(poses[i], { duration, instant: kind !== 'travel' });
     update();
   }
 
@@ -228,7 +291,7 @@ export function boot() {
     get index() { return current; },
     get total() { return total; },
     get theme() { return theme; },
-    get moving() { return camera.moving; },
+    get moving() { return camera.moving || transition !== null; },
     go: i => go(i),
     next: () => go(current + 1),
     prev: () => go(current - 1),

@@ -13,7 +13,8 @@ Aktueller Stand, offene Punkte und nächste Schritte: **`HANDOFF.md`** (gilt vor
 
 - M1 (Kern) fertig: Fläche und Kamera, Navigation, Themes, Skalierung, `<demo>` mit
   Fokus-Regeln, Footer/Fortschritt, `at`-Platzierung, zwei Schriften.
-- Nächste Meilensteine: M2 Parallax-Ebenen und Morph per ID, M3 Scatter-Engine (mit
+- M2 fertig: Parallax-Ebenen (`layer`), Übergänge `travel`/`stay`/`cut`, Morph per `morph="name"`.
+- Nächste Meilensteine: M3 Scatter-Engine (mit
   Beeswarm-Morph), M4 Diagramme und Tabellen, M5 PDF-/Bild-PPTX-Export und Farbschemata
   (auch für Bilder, Algorithmus aus `alexanderalber.github.io/miscellaneous/tools/color-grading.html`),
   M6 Pfad-Morph (manim-Ansatz). Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
@@ -35,5 +36,5 @@ Aktueller Stand, offene Punkte und nächste Schritte: **`HANDOFF.md`** (gilt vor
 
 - `node tests/_selftest.mjs`: reine Logik.
 - `node tests/browser_check.mjs`: startet eigenen Static-Server und Headless-Chrome/Edge per
-  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Konsolenfehler; Screenshots nach
+  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Konsolenfehler; Screenshots nach
   `tests/_shots/` (gitignored). Screenshots nach Layout-Änderungen ansehen.

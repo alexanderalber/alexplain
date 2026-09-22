@@ -67,6 +67,7 @@ auch `<demo ...></demo>`.
 | `progress` | dünner Fortschrittsbalken am unteren Rand | aus |
 | `speed="700"` | Dauer des Folienwechsels in ms | 700 |
 | `gap="0"` | Abstand zwischen Folien auf der Fläche, in px | 0 |
+| `parallax="0.5 1.5"` | Geschwindigkeit der Ebenen `bg` und `fg` relativ zur Folie (siehe Parallax) | `0.5 1.5` |
 
 ## `<slide>`: Attribute und Layouts
 
@@ -82,6 +83,7 @@ Bildschirmrand.
 | `bare` | Fußzeile und Fortschrittsbalken auf dieser Folie ausblenden (Titel- und Schlussfolie) |
 | `layout="full"` | das erste `<img>`/`<video>` füllt die ganze Folie (Anschnitt); ein `<h1>` liegt darüber |
 | `layout="split"` | zwei Spalten nebeneinander, je ein Kindelement; ein `<h1>` steht darüber |
+| `transition="stay"` | Übergang von der vorigen Folie zu dieser: `travel`, `stay` oder `cut` (siehe Übergänge) |
 
 **Standard-Layout:** Alle Kinder stehen zentriert untereinander (horizontal und vertikal).
 
@@ -105,6 +107,69 @@ in Folienpixeln, gemessen von oben links:
 ```
 
 Freie Platzierung mit normalem Fluss auf derselben Folie zu mischen geht, ist aber selten nötig.
+
+## Parallax: `layer`
+
+Ein direktes Kind einer Folie mit `layer="bg"` liegt auf einer Hintergrundebene, die beim
+Folienwechsel langsamer mitfährt als die Folie; `layer="fg"` liegt davor und fährt schneller.
+Im Stand steht das Element genau dort, wo es geschrieben wurde. Das ist der Tiefeneffekt beim
+Blättern.
+
+```html
+<slide>
+  <svg layer="bg" at="0 560 1920 520" viewBox="0 0 1920 520" fill="none" stroke="var(--ax-faint)"> ... </svg>
+  <h2>Parallax</h2>
+  <img layer="fg" src="assets/blatt.svg" at="1480 170 220 220" alt="">
+</slide>
+```
+
+- Ebenen-Elemente sind aus dem Fluss der Folie herausgenommen. Ohne `at` stehen sie zentriert
+  wie auf einer eigenen leeren Folie, mit `at` an fester Stelle. Meist will man `at`.
+- `layer="0.3"` (eine Zahl) setzt die Geschwindigkeit direkt: unter 1 dahinter, über 1 davor.
+  Die Standardwerte für `bg` und `fg` ändert `<deck parallax="0.5 1.5">`.
+- Hintergrund-Elemente dürfen in die Randstreifen reichen (negative `at`-Werte), aber nicht
+  weiter als eine Folienbreite; die Engine hält nur so die Nachbarfolien sauber auseinander.
+- Folien mit einer Hintergrundebene liegen weiter auseinander (bei 0.5 doppelt so weit),
+  damit der Hintergrund der Nachbarfolie im Stand nicht hereinragt. Die Fahrt dauert gleich
+  lang, ist aber schneller.
+- Nur für Dekoration: keine Demos und keine `morph`-Elemente auf Ebenen.
+
+## Übergänge und Morph
+
+Zwischen zwei aufeinanderfolgenden Folien gibt es drei Übergänge. Das Attribut
+`transition` steht auf der **späteren** Folie und gilt für beide Richtungen:
+
+| Wert | Wirkung |
+|---|---|
+| `travel` | die Kamera fährt seitwärts zur nächsten Folie (Standard) |
+| `stay` | die Kamera bleibt stehen, die Folien blenden an Ort und Stelle über |
+| `cut` | harter Schnitt, keine Animation |
+
+**Morph:** Elemente mit demselben `morph="name"` auf zwei aufeinanderfolgenden Folien gelten als
+dasselbe Ding. Beim Wechsel gleitet es von der alten an die neue Stelle und ändert dabei
+Größe, Farbe, Hintergrund, Rahmenfarbe und Deckkraft fließend. Alles andere blendet über.
+
+```html
+<slide>
+  <h1 morph="titel">Messung</h1>
+  <div morph="box" at="200 380 300 300" style="border: var(--ax-stroke) solid var(--ax-line)"></div>
+</slide>
+<slide>
+  <h1 morph="titel">Messung</h1>
+  <div morph="box" at="1120 260 560 560" style="background: var(--ax-accent)"></div>
+</slide>
+```
+
+- Haben zwei Folien Morph-Paare, bleibt die Kamera standardmäßig stehen (`stay`), wie in
+  PowerPoint. Mit `transition="travel"` auf der späteren Folie fährt sie und die Paare gleiten
+  mit.
+- Namen sind pro Folie eindeutig. Ein Name, den es nur auf einer der beiden Folien gibt, hat
+  keine Wirkung.
+- Morphbar ist jedes HTML-Element und jedes ganze `<svg>`, nicht aber einzelne Formen
+  innerhalb eines SVG.
+- Ist der Inhalt gleich (etwa derselbe Titel), bleibt er ruhig stehen oder gleitet. Ist er
+  verschieden, blendet der alte Inhalt in den neuen über, während die Box gleitet.
+- Sprünge über mehr als eine Folie sind immer harte Schnitte, auch mit Morph.
 
 ## Text
 
@@ -186,5 +251,5 @@ Bei jedem Folienwechsel feuert `document` das Ereignis `alexplain:slide` mit
 
 ## Noch nicht vorhanden (nicht benutzen)
 
-Morph zwischen Folien, Parallax-Ebenen, Scatterplots, Diagramme, Tabellen, PDF-/PPTX-Export.
+Pfad-Morph (eine Form wird zu einer anderen), Scatterplots, Diagramme, Tabellen, PDF-/PPTX-Export.
 Sie kommen in späteren Engine-Versionen und werden dann hier beschrieben.

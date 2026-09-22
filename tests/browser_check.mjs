@@ -132,7 +132,7 @@ try {
   await key('Home'); await settle();
   for (let i = 0; i < 4; i++) await key('ArrowRight');
   await settle();
-  const pose = await js(`getComputedStyle(document.querySelector('.ax-layer')).transform`);
+  const pose = await js(`getComputedStyle(document.querySelector('.ax-main')).transform`);
   check('schnelles Blättern landet auf Folie 5', (await js('window.alexplain.index')) === 4 && pose.includes('-7680'), pose);
 
   // Theme toggle.
@@ -199,6 +199,60 @@ try {
   await shot('ultrabreit-text');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
   await sleep(300);
+
+  // Parallax: at rest the layered element stands where at= says, its layer
+  // moves at half the camera speed, the neighbour's copy is out of sight.
+  const idx = id => js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === '${id}')`);
+  const tx = sel => js(`new DOMMatrix(getComputedStyle(document.querySelector('${sel}')).transform).e`);
+  await js(`window.alexplain.go(${await idx('parallax')})`); await settle(); await sleep(100);
+  const par = await js(`(() => {
+    const bgs = [...document.querySelectorAll('.ax-ghost svg[layer=bg]')].map(e => e.getBoundingClientRect());
+    return { here: bgs[0].left, top: bgs[0].top, next: bgs[1].left, slideNext: document.querySelector('slide#parallax-2').getBoundingClientRect().left };
+  })()`);
+  check('Parallax: Hintergrund steht bei at=', Math.abs(par.here) < 1 && Math.abs(par.top - 560) < 1, JSON.stringify(par));
+  check('Parallax: Nachbar-Hintergrund außer Sicht', par.next >= 1920, JSON.stringify(par));
+  const layerBg = '.ax-layer:has(svg[layer=bg])', layerFg = '.ax-layer:has(svg[layer=fg])';
+  const [m, b, f] = [await tx('.ax-main'), await tx(layerBg), await tx(layerFg)];
+  check('Parallax: Ebenen mit 0.5 und 1.5', Math.abs(b - 0.5 * m) < 1 && Math.abs(f - 1.5 * m) < 1, `${m} ${b} ${f}`);
+  check('Parallax: Reihenfolge bg, Folien, fg', await js(`[...document.querySelector('.ax-world').children].map(l => l.classList.contains('ax-main') ? 'm' : l.querySelector('[layer]').getAttribute('layer')).join(' ')`) === 'bg m fg');
+  await key('ArrowRight'); await sleep(300);
+  const [m2, b2] = [await tx('.ax-main'), await tx(layerBg)];
+  check('Parallax: unterwegs fährt bg halb so weit', m2 < m && Math.abs((b2 - b) - 0.5 * (m2 - m)) < 2, `${m} ${m2} ${b} ${b2}`);
+  await shot('parallax-unterwegs');
+  await settle();
+
+  // Morph, stay (default): camera cuts, stand-ins glide, originals hidden.
+  const clean = `[document.querySelector('.ax-morph').children.length,
+    [...document.querySelectorAll('slide, .ax-ghost')].filter(s => s.style.opacity !== '').length,
+    [...document.querySelectorAll('[morph]')].filter(e => e.style.visibility !== '').length].join(' ')`;
+  const boxLeft = `document.querySelector('.ax-morph div') ? document.querySelector('.ax-morph div').getBoundingClientRect().left : null`;
+  await js(`window.alexplain.go(${await idx('morph-a')})`); await settle(); await sleep(100);
+  const mainA = await tx('.ax-main');
+  await key('ArrowRight'); await sleep(300);
+  const midStay = { cam: await tx('.ax-main'), box: await js(boxLeft), n: await js(`document.querySelector('.ax-morph').children.length`), moving: await js('window.alexplain.moving') };
+  check('Morph stay: Kamera schneidet sofort', midStay.cam !== mainA && midStay.moving, JSON.stringify(midStay));
+  check('Morph stay: Box gleitet', midStay.box > 210 && midStay.box < 1110 && midStay.n >= 3, JSON.stringify(midStay));
+  await shot('morph-stay-mitte');
+  await settle();
+  check('Morph stay: danach aufgeräumt', (await js(clean)) === '0 0 0', await js(clean));
+  const endBox = await js(`document.querySelector('slide#morph-b [morph=box]').getBoundingClientRect().left`);
+  check('Morph stay: Box am Ziel', Math.abs(endBox - 1120) < 1, String(endBox));
+
+  // Morph, travel: camera moves, the stand-in rides along.
+  await key('ArrowRight'); await sleep(300);
+  const midTravel = { moving: await js('window.alexplain.moving'), n: await js(`document.querySelector('.ax-morph').children.length`), box: await js(boxLeft) };
+  check('Morph travel: Fahrt mit Stellvertreter', midTravel.moving && midTravel.n === 1 && midTravel.box > 170 && midTravel.box < 1110, JSON.stringify(midTravel));
+  await shot('morph-travel-mitte');
+  await settle();
+  check('Morph travel: danach aufgeräumt', (await js(clean)) === '0 0 0', await js(clean));
+
+  // Hammering the keys through morphs must leave nothing behind.
+  await js(`window.alexplain.go(${await idx('morph-a')})`); await settle();
+  await key('ArrowRight'); await sleep(60); await key('ArrowRight'); await sleep(60); await key('ArrowLeft'); await sleep(60); await key('ArrowLeft');
+  await settle(); await sleep(100);
+  check('Morph: schnelles Blättern hinterlässt nichts', (await js(clean)) === '0 0 0' && (await js('window.alexplain.index')) === await idx('morph-a'), await js(clean));
+  const placed = await js(`[...document.querySelectorAll('slide')].every((s, i, all) => i === 0 || parseFloat(s.style.left) > parseFloat(all[i - 1].style.left))`);
+  check('Morph: alle Folien wieder an ihrem Platz', placed);
 
   // Deep link.
   await cdp('Page.navigate', { url: `${base}/examples/showcase/index.html#serif` });
