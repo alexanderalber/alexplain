@@ -322,6 +322,20 @@ try {
   await settle();
   check('Scatter-Morph 5000 Punkte: aufgeräumt', (await js(morphClean)) === '0 0', await js(morphClean));
 
+  // Density: beeswarm to violins, points to cloud, cloud to cloud with other
+  // axes. The density is recomputed in every frame of the morph.
+  const densityParts = id => js(`(() => { const s = document.querySelector('slide#${id} scatter');
+    return [s.dataset.axError || '', s.querySelector('canvas').width > 0, s.querySelectorAll('svg text.ax-scatter-label').length].join(':'); })()`);
+  check('Dichte: Violinen gezeichnet, Beschriftung der Hervorhebungen', (await densityParts('violine')) === ':true:2', await densityParts('violine'));
+  check('Dichte: Wolke gezeichnet', (await densityParts('wolke-dichte')) === ':true:0', await densityParts('wolke-dichte'));
+  for (const [from, name] of [['region', 'violinen'], ['wolke-b', 'wolke-punkte-dichte'], ['wolke-dichte', 'wolke-dichte-achsen']]) {
+    await js(`window.alexplain.go(${await scIdx(from)})`); await settle(); await sleep(100);
+    await key('ArrowRight'); await sleep(450);
+    await shot('scatter-morph-' + name + '-mitte');
+    await settle();
+    check(`Dichte-Morph ${name}: aufgeräumt`, (await js(morphClean)) === '0 0', await js(morphClean));
+  }
+
   // Hover: sweep the mouse across the plot until the tooltip shows.
   await js(`window.alexplain.go(${await scIdx('strecke')})`); await settle(); await sleep(100);
   let tip = '';
@@ -562,15 +576,19 @@ try {
   const pdf = Buffer.from((await cdp('Page.printToPDF', { printBackground: true, preferCSSPageSize: true })).data, 'base64').toString('latin1');
   const pages = (pdf.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
   const boxes = [...new Set(pdf.match(/\/MediaBox\s*\[[^\]]*\]/g))];
-  check('Druck aus dem Vortrag: eine Seite pro Folie, 16:9', pages === 10 && boxes.length === 1 && boxes[0].includes('1440 810'), `${pages} ${boxes}`);
+  check('Druck aus dem Vortrag: eine Seite pro Folie, 16:9', pages === 13 && boxes.length === 1 && boxes[0].includes('1440 810'), `${pages} ${boxes}`);
   check('nach dem Druck wieder Vortragsansicht', await js(`!document.documentElement.classList.contains('ax-print') && !document.querySelector('.ax-print-hud')
     && document.querySelectorAll('slide.ax-far').length > 0 && getComputedStyle(document.querySelector('slide#farbe scatter canvas')).display !== 'none'
     && document.querySelectorAll('slide#farbe scatter circle:not(.ax-scatter-ring)').length === 0`));
   await openUrl(`${base}/examples/scatter/index.html?print`);
   check('?print: Folien untereinander, je 1080 hoch', await js(`[...document.querySelectorAll('slide')].every((s, i) => Math.abs(s.getBoundingClientRect().top - i * 1080) < 0.5)`));
+  check('?print: Schatten im Theme grey, shadow="off" schaltet ab', await js(`document.querySelectorAll('slide#farbe scatter filter').length === 1
+    && document.querySelectorAll('slide#strecke scatter filter').length === 0`));
+  check('?print: Violinen und Wolke als SVG', await js(`document.querySelectorAll('slide#violine path.ax-scatter-violin').length === 1
+    && document.querySelectorAll('slide#wolke-dichte image').length === 1 && document.querySelectorAll('slide#wolke-dichte path.ax-scatter-density').length === 1`));
   check('?print: Punkte als SVG-Kreise', await js(`document.querySelectorAll('slide#wolke-a scatter circle').length >= 5000
     && [...document.querySelectorAll('scatter canvas')].every(c => getComputedStyle(c).display === 'none')`));
-  check('?print: Fußzeile pro Folie', await js(`[...document.querySelectorAll('.ax-print-hud .ax-footer')].map(f => f.lastElementChild.textContent).join() === '2 / 10,3 / 10,4 / 10,5 / 10,6 / 10,7 / 10,8 / 10,9 / 10'`),
+  check('?print: Fußzeile pro Folie', await js(`[...document.querySelectorAll('.ax-print-hud .ax-footer')].map(f => f.lastElementChild.textContent).join() === Array.from({ length: 11 }, (_, i) => (i + 2) + ' / 13').join()`),
     await js(`[...document.querySelectorAll('.ax-print-hud .ax-footer')].map(f => f.lastElementChild.textContent).join()`));
   await js('window.alexplain.printOnly(2)'); await sleep(100);
   check('printOnly zeigt eine Folie', await js(`[...document.querySelectorAll('slide')].filter(s => s.getBoundingClientRect().height > 0).length === 1`));

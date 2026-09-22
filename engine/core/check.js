@@ -13,7 +13,7 @@ export const TAGS = {
   demo: ['src', 'still', 'keys'],
   data: ['src', 'key'],
   scatter: ['data', 'x', 'y', 'color', 'cmap', 'size', 'r', 'x-label', 'y-label', 'color-label',
-            'x-range', 'y-range', 'color-range', 'where', 'highlight', 'label'],
+            'x-range', 'y-range', 'color-range', 'where', 'highlight', 'label', 'mark', 'bandwidth', 'shadow'],
   diagram: ['grid', 'show-grid'],
   box: ['name', 'shape', 'fill'],
   arrow: ['from', 'to', 'route', 'via', 'head', 'dashed', 'flip'],
@@ -30,6 +30,8 @@ const VALUES = {
   'arrow route': ['straight', 'hv', 'vh'],
   'arrow head': ['end', 'both', 'none'],
   'demo keys': ['demo'],
+  'scatter mark': ['points', 'density'],
+  'scatter shadow': ['', 'on', 'off'],
 };
 
 // Warnings for one element: attrs is a list of [name, value]. Returns strings.

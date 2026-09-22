@@ -4,6 +4,7 @@
 // core/scatter.js; this file loads data, measures, draws and handles hover.
 import { parseAxis, parseRange, parseList, parseWhere, layoutScatter, resolveFills, blendScatter, makeBlend,
          formatNumber } from './core/scatter.js';
+import { densityGrid, contourSegments, CONTOUR_LEVELS } from './core/density.js';
 import { colormap, colormapFromHex, sampleColormap } from './core/colormaps.js';
 import { parseColor } from './core/morph.js';
 import { warn, slideOf } from './warn.js';
@@ -62,7 +63,13 @@ function theme() {
     return c ? c.slice(0, 3) : [128, 128, 128];
   };
   const v = n => cs.getPropertyValue('--ax-' + n);
-  return { fg: rgb(v('fg')), accent: rgb(v('accent')), muted: rgb(v('faint')), key: v('fg') + v('accent') + v('faint') };
+  const probe = document.createElement('span');
+  probe.style.color = v('shadow');
+  document.body.append(probe);
+  const shadow = v('shadow').trim() === 'none' ? null : parseColor(getComputedStyle(probe).color);
+  probe.remove();
+  return { fg: rgb(v('fg')), accent: rgb(v('accent')), muted: rgb(v('faint')), shadow,
+    key: v('fg') + v('accent') + v('faint') + v('shadow') };
 }
 
 class Plot {
@@ -118,6 +125,8 @@ class Plot {
       xLabel: label('x-label'), yLabel: label('y-label'), colorLabel: label('color-label'),
       where: parseWhere(a('where')), highlight: parseList(a('highlight')), label: parseList(a('label')),
       key: this.keyCol(), r: Number(a('r')) || 8, stops: this.stops,
+      mark: a('mark') === 'density' ? 'density' : 'points', bandwidth: Number(a('bandwidth')) || 1,
+      shadow: this.el.hasAttribute('shadow') ? a('shadow') !== 'off' : null,
     };
   }
 
@@ -165,6 +174,7 @@ class Plot {
     const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
     let best = null, bd = Infinity;
     for (const p of this.frame.points) {
+      if (p.dot < 0.5) continue;
       const d = (p.x - x) ** 2 + (p.y - y) ** 2;
       if (d < bd && d <= (p.r + 10) ** 2) { bd = d; best = p; }
     }
@@ -209,9 +219,10 @@ function pixelRatio(el) {
 // Draw one frame. rect: the area the canvas covers, in frame coordinates.
 // k: device pixels per slide pixel. vector: points as SVG circles instead.
 function paint(canvas, svg, frame, rect, k, vector = false) {
+  const under = densityLayer(frame);
   if (vector) {
     canvas.width = canvas.height = 0;
-    svg.firstElementChild.innerHTML = circles(frame) + scene(frame);
+    svg.firstElementChild.innerHTML = under.markup() + shadowed(frame, circles(frame)) + scene(frame);
     return;
   }
   const pad = 40;
@@ -222,12 +233,14 @@ function paint(canvas, svg, frame, rect, k, vector = false) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
   ctx.setTransform(k, 0, 0, k, (pad - rect.x) * k, (pad - rect.y) * k);
+  under.draw(ctx);
+  drawShadow(ctx, frame, W, H, [k, 0, 0, k, (pad - rect.x) * k, (pad - rect.y) * k]);
   // One path per point: a shared path would merge overlapping points and is
   // slower to fill once it holds thousands of circles.
   let style = '', alpha = -1;
   for (const p of frame.points) {
-    if (p.alpha <= 0.002) continue;
-    const a = p.alpha * 0.85;
+    const a = p.alpha * p.dot * 0.85;
+    if (a <= 0.002) continue;
     if (p.style !== style) ctx.fillStyle = style = p.style;
     if (a !== alpha) ctx.globalAlpha = alpha = a;
     ctx.beginPath();
@@ -238,6 +251,146 @@ function paint(canvas, svg, frame, rect, k, vector = false) {
   svg.firstElementChild.innerHTML = scene(frame);
 }
 
+// Drop shadows under the points, on two scratch canvases the size of the
+// plot's canvas: the points in the shadow colour, blurred and moved down,
+// then the points themselves cut out, so the shadow does not darken the
+// semi-transparent points from below. Browsers without ctx.filter get none.
+let scratch = null;
+function drawShadow(ctx, f, W, H, m) {
+  const s = f.shadow;
+  if (!s || s.alpha <= 0.002 || !('filter' in ctx)) return;
+  scratch ??= [document.createElement('canvas'), document.createElement('canvas')];
+  for (const c of scratch) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const [a, b] = scratch.map(c => c.getContext('2d'));
+  const dots = (g, opacity) => {
+    let alpha = -1;
+    for (const p of f.points) {
+      const o = p.alpha * p.dot * opacity;
+      if (o <= 0.002) continue;
+      if (o !== alpha) g.globalAlpha = alpha = o;
+      g.beginPath();
+      g.arc(p.x, p.y, p.r, 0, 2 * Math.PI);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  };
+  a.setTransform(1, 0, 0, 1, 0, 0);
+  a.clearRect(0, 0, W, H);
+  a.setTransform(...m);
+  a.fillStyle = `rgb(${s.rgba.slice(0, 3)})`;
+  dots(a, 1);
+  b.setTransform(1, 0, 0, 1, 0, 0);
+  b.clearRect(0, 0, W, H);
+  b.filter = `blur(${s.blur * m[0]}px)`;
+  b.globalAlpha = s.alpha * (s.rgba[3] ?? 1);
+  b.drawImage(scratch[0], 0, s.dy * m[0]);
+  b.filter = 'none';
+  b.globalCompositeOperation = 'destination-out';
+  b.setTransform(...m);
+  dots(b, 0.85);
+  b.globalCompositeOperation = 'source-over';
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(scratch[1], 0, 0);
+  ctx.restore();
+}
+
+// The same for SVG (print and export): an SVG filter on the group of circles,
+// in the colour resolved from --ax-shadow like the points themselves.
+let shadowId = 0;
+function shadowed(f, markup) {
+  const s = f.shadow;
+  if (!s || s.alpha <= 0.002 || !markup) return markup;
+  const id = 'ax-shadow-' + (++shadowId);
+  return `<defs><filter id="${id}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">` +
+    `<feGaussianBlur in="SourceAlpha" stdDeviation="${n(s.blur)}"/><feOffset dy="${n(s.dy)}" result="o"/>` +
+    `<feFlood flood-color="rgb(${s.rgba.slice(0, 3)})" flood-opacity="${n(s.alpha * (s.rgba[3] ?? 1) * 100) / 100}"/><feComposite in2="o" operator="in"/>` +
+    `<feComposite in2="SourceAlpha" operator="out" result="s"/>` +
+    `<feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>` +
+    `<g filter="url(#${id})">${markup}</g>`;
+}
+
+// Density under the points: the cloud (a kernel density as an image, in the
+// theme's foreground colour, with contour lines) and the violins. Both are
+// clipped to the plot. draw(ctx) paints on the canvas, markup() gives the
+// same as SVG for print and export.
+let clipId = 0;
+function densityLayer(f) {
+  const { plot, cloud } = f, parts = [];
+  let image = null;
+  if (cloud.alpha > 0.002 && f.points.length) {
+    const grid = densityGrid(f.points, plot, cloud.cell, cloud.h);
+    if (grid.max > 0) {
+      const c = document.createElement('canvas');
+      c.width = grid.cols; c.height = grid.rows;
+      const cx = c.getContext('2d'), img = cx.createImageData(grid.cols, grid.rows), ink = f.ink || [128, 128, 128];
+      for (let i = 0; i < grid.data.length; i++) {
+        const o = i * 4;
+        img.data[o] = ink[0]; img.data[o + 1] = ink[1]; img.data[o + 2] = ink[2];
+        img.data[o + 3] = Math.round(255 * 0.55 * cloud.alpha * Math.min(1, grid.data[i] / grid.max));
+      }
+      cx.putImageData(img, 0, 0);
+      image = { canvas: c, x: grid.x, y: grid.y, w: grid.cols * grid.cell, h: grid.rows * grid.cell };
+      const d = [];
+      for (const level of CONTOUR_LEVELS) {
+        for (const s of contourSegments(grid, level * grid.max)) d.push(`M${n(s[0])} ${n(s[1])}L${n(s[2])} ${n(s[3])}`);
+      }
+      if (d.length) parts.push({ cls: 'ax-scatter-density', d: d.join(''), alpha: cloud.alpha });
+    }
+  }
+  for (const v of f.violins) {
+    const d = [];
+    for (const { centre, half } of v.shapes) {
+      let i0 = 0, i1 = half.length - 1;
+      while (i0 < i1 && half[i0] < 0.5) i0++;
+      while (i1 > i0 && half[i1] < 0.5) i1--;
+      if (i1 <= i0) continue;
+      const pt = (i, side) => {
+        const pos = v.lo + i * v.step, off = centre + side * half[i];
+        return v.axis === 'x' ? `${n(off)} ${n(pos)}` : `${n(pos)} ${n(off)}`;
+      };
+      const path = [];
+      for (let i = i0; i <= i1; i++) path.push(pt(i, 1));
+      for (let i = i1; i >= i0; i--) path.push(pt(i, -1));
+      d.push('M' + path.join('L') + 'Z');
+    }
+    if (d.length) parts.push({ cls: 'ax-scatter-violin', d: d.join(''), alpha: v.alpha });
+  }
+  return {
+    draw(ctx) {
+      if (!image && !parts.length) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plot.x, plot.y, plot.w, plot.h);
+      ctx.clip();
+      if (image) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(image.canvas, image.x, image.y, image.w, image.h);
+      }
+      const ink = `rgb(${f.ink || [128, 128, 128]})`;
+      ctx.strokeStyle = ctx.fillStyle = ink;
+      ctx.lineWidth = 2;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      for (const p of parts) {
+        const path = new Path2D(p.d);
+        if (p.cls === 'ax-scatter-violin') { ctx.globalAlpha = 0.25 * p.alpha; ctx.fill(path); }
+        ctx.globalAlpha = 0.9 * p.alpha;
+        ctx.stroke(path);
+      }
+      ctx.restore();
+    },
+    markup() {
+      if (!image && !parts.length) return '';
+      const id = 'ax-clip-' + (++clipId), out = [];
+      out.push(`<defs><clipPath id="${id}"><rect x="${n(plot.x)}" y="${n(plot.y)}" width="${n(plot.w)}" height="${n(plot.h)}"/></clipPath></defs><g clip-path="url(#${id})">`);
+      if (image) out.push(`<image href="${image.canvas.toDataURL()}" x="${n(image.x)}" y="${n(image.y)}" width="${n(image.w)}" height="${n(image.h)}" preserveAspectRatio="none"/>`);
+      for (const p of parts) out.push(`<path class="${p.cls}" d="${p.d}"${p.alpha < 1 ? ` opacity="${n(p.alpha * 100) / 100}"` : ''}/>`);
+      out.push('</g>');
+      return out.join('');
+    },
+  };
+}
+
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n = v => Math.round(v * 10) / 10;
 
@@ -245,8 +398,9 @@ const n = v => Math.round(v * 10) / 10;
 function circles(f) {
   const out = [];
   for (const p of f.points) {
-    if (p.alpha <= 0.002) continue;
-    out.push(`<circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(p.r)}" fill="${p.style}" fill-opacity="${n(p.alpha * 85) / 100}"/>`);
+    const a = p.alpha * p.dot;
+    if (a <= 0.002) continue;
+    out.push(`<circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(p.r)}" fill="${p.style}" fill-opacity="${n(a * 85) / 100}"/>`);
   }
   return out.join('');
 }

@@ -16,6 +16,7 @@ import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, bu
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
 import { noiseTexture, levelsBetween } from '../engine/core/texture.js';
 import { checkAttrs, closest } from '../engine/core/check.js';
+import { spread, bandwidth, boxesForGauss, densityGrid, densityLine, contourSegments } from '../engine/core/density.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -376,6 +377,97 @@ test('blendScatter: ends match the layouts, shared scale slides ticks', () => {
   assert.equal(axisMode(A.axes.x, C.axes.x), 'lerp');
   const m = blendScatter(A, C, o, { x: 100, y: 0 }, 1);
   assert.ok(Math.abs(at(m, 'C').x - (C.points.find(p => p.key === 'C').x + 100)) < 1e-6);
+});
+
+test('density: spread, bandwidth, box widths', () => {
+  assert.equal(spread([1]), 0);
+  assert.ok(Math.abs(spread([1, 2, 3, 4, 5]) - 2 / 1.34) < 1e-9, 'IQR wins when smaller');
+  const h = bandwidth([{ x: 0, y: 0 }, { x: 100, y: 10 }, { x: 200, y: 20 }], { bandY: 50 });
+  assert.equal(h.y, 6, 'across a band: 12 % of it');
+  assert.ok(h.x > h.y);
+  for (const sigma of [1, 3, 10]) {
+    const b = boxesForGauss(sigma);
+    assert.ok(b.every(w => w % 2 === 1));
+    const variance = b.reduce((s, w) => s + (w * w - 1) / 12, 0);
+    assert.ok(Math.abs(Math.sqrt(variance) - sigma) < 0.6, `sigma ${sigma}: ${Math.sqrt(variance)}`);
+  }
+});
+
+test('densityGrid: mass kept, peak at the points, weight counts', () => {
+  const rect = { x: 0, y: 0, w: 400, h: 400 };
+  const g = densityGrid([{ x: 200, y: 200 }], rect, 4, { x: 20, y: 20 });
+  const sum = g.data.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(sum - 1) < 1e-3, `mass ${sum}`);
+  const peak = g.data.indexOf(g.max);
+  assert.ok(Math.abs((peak % g.cols + 0.5) * 4 - 200) <= 4 && Math.abs((Math.floor(peak / g.cols) + 0.5) * 4 - 200) <= 4);
+  const half = densityGrid([{ x: 200, y: 200, alpha: 0.5 }], rect, 4, { x: 20, y: 20 });
+  assert.ok(Math.abs(half.max - g.max / 2) < 1e-6);
+  const two = densityGrid([{ x: 100, y: 200 }, { x: 300, y: 200 }], rect, 4, { x: 10, y: 10 });
+  const mid = two.data[Math.floor(200 / 4) * two.cols + Math.floor(200 / 4)];
+  assert.ok(mid < two.max * 0.01, 'two bumps, empty between');
+});
+
+test('contourSegments: a ring around a single bump', () => {
+  const g = densityGrid([{ x: 200, y: 200 }], { x: 0, y: 0, w: 400, h: 400 }, 4, { x: 30, y: 30 });
+  const segs = contourSegments(g, g.max / 2);
+  assert.ok(segs.length > 20);
+  // Gaussian: half height at sigma * sqrt(2 ln 2) from the centre.
+  const r = 30 * Math.sqrt(2 * Math.log(2));
+  for (const [x0, y0] of segs) assert.ok(Math.abs(Math.hypot(x0 - 200, y0 - 200) - r) < 6, `${x0} ${y0}`);
+  assert.deepEqual(contourSegments(g, g.max * 2), []);
+});
+
+test('densityLine: mass and peak', () => {
+  const d = densityLine([30, 30, 90], [1, 1, 0], 0, 40, 3, 6);
+  assert.ok(Math.abs(d.reduce((a, b) => a + b, 0) - 2) < 1e-3, 'zero weight counts nothing');
+  assert.equal(d.indexOf(Math.max(...d)), 10);
+});
+
+test('layoutScatter mark=density: cloud, violins, dots only for highlights', () => {
+  const cols = { fg: [255, 255, 255], accent: [0, 200, 180] };
+  const P = resolveFills(layoutScatter(T, spec({ x: parseAxis('typ'), y: parseAxis('jahr') }), box), cols);
+  const V = resolveFills(layoutScatter(T, spec({ x: parseAxis('typ'), y: parseAxis('jahr'), mark: 'density', highlight: ['B'],
+    color: parseAxis('hoehe'), stops: colormap('viridis') }), box), cols);
+  assert.equal(V.violin.axis, 'x');
+  assert.equal(V.legend, null, 'no legend for a density');
+  const band = V.axes.x.ticks.find(t => t.label === 'x').pos;
+  assert.ok(V.points.filter(p => p.row.typ === 'x').every(p => p.x === band), 'no swarm under violins');
+  const o = { x: 0, y: 0 };
+  const f = blendScatter(V, V, o, o, 1);
+  assert.equal(f.cloud.alpha, 0);
+  assert.equal(f.violins.length, 1);
+  assert.deepEqual(f.violins[0].shapes.map(s => Math.round(s.centre)), V.axes.x.ticks.map(t => Math.round(t.pos)));
+  const widest = Math.max(...f.violins[0].shapes.flatMap(s => [...s.half]));
+  assert.ok(Math.abs(widest - V.axes.x.band * 0.45) < 1e-3);
+  assert.deepEqual(f.points.map(p => [p.key, p.dot]), [['A', 0], ['C', 0], ['D', 0], ['B', 1]]);
+  // Beeswarm to violins: the violins fade in, the dots fade out.
+  const m = blendScatter(P, V, o, o, 0.5);
+  assert.equal(m.violins[0].alpha, 0.5);
+  assert.equal(m.points.find(p => p.key === 'A').dot, 0.5);
+  // Two numeric axes: a cloud.
+  const C = resolveFills(layoutScatter(T, spec({ mark: 'density' }), box), cols);
+  assert.equal(C.violin, null);
+  assert.equal(blendScatter(C, C, o, o, 1).cloud.alpha, 1);
+  assert.equal(blendScatter(P, C, o, o, 0.25).cloud.alpha, 0.25);
+});
+
+test('shadow: theme default, attribute wins, fades in the morph', () => {
+  const cols = { fg: [255, 255, 255], accent: [0, 200, 180], shadow: [0, 0, 0, 0.3] };
+  const plain = { fg: [255, 255, 255], accent: [0, 200, 180], shadow: null };
+  assert.equal(resolveFills(layoutScatter(T, spec(), box), cols).shadowOn, 1, 'theme with a shadow');
+  assert.equal(resolveFills(layoutScatter(T, spec(), box), plain).shadowOn, 0, 'theme without');
+  assert.equal(resolveFills(layoutScatter(T, spec({ shadow: false }), box), cols).shadowOn, 0);
+  const forced = resolveFills(layoutScatter(T, spec({ shadow: true }), box), plain);
+  assert.equal(forced.shadowOn, 1);
+  assert.deepEqual(forced.shade, [0, 0, 0, 0.45], 'default colour when the theme has none');
+  const A = resolveFills(layoutScatter(T, spec({ shadow: false }), box), cols);
+  const B = resolveFills(layoutScatter(T, spec(), box), cols);
+  const o = { x: 0, y: 0 };
+  assert.equal(blendScatter(A, A, o, o, 1).shadow.alpha, 0);
+  const m = blendScatter(A, B, o, o, 0.5).shadow;
+  assert.equal(m.alpha, 0.5);
+  assert.deepEqual(m.rgba, [0, 0, 0, 0.3]);
+  assert.ok(m.dy > 0 && m.blur > 0);
 });
 
 // --- Diagrams ---------------------------------------------------------------

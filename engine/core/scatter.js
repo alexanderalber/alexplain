@@ -3,6 +3,7 @@
 // slide pixels relative to the top left corner of the <scatter> box.
 import { lerp } from './tween.js';
 import { sampleColormap } from './colormaps.js';
+import { bandwidth, violinBandwidth, densityLine } from './density.js';
 
 // --- Attributes -------------------------------------------------------------
 
@@ -155,7 +156,9 @@ export function beeswarm(values, d, window = 120) {
 
 // spec: { x, y, color, size: {col, log} | null; xRange, yRange, colorRange;
 //   xLabel, yLabel, colorLabel: string | null (null = column name);
-//   where: [...]; highlight, label: [keys]; key: column | null; r; stops }
+//   where: [...]; highlight, label: [keys]; key: column | null; r; stops;
+//   mark: 'points' | 'density'; bandwidth: factor;
+//   shadow: true | false | null (null = as the theme says) }
 // box: { w, h }. opts: { fs (tick font px), measure(text) -> px, locale }.
 // Throws on unknown columns; the caller reports it.
 export function layoutScatter(table, spec, box, opts = {}) {
@@ -237,6 +240,10 @@ export function layoutScatter(table, spec, box, opts = {}) {
       legend = { kind: 'swatch', title, items: cats.map((label, i) => ({ label, rgb: at(i) })) };
     }
   }
+  // A density shows no colour and no size: only highlighted and labelled
+  // points stay visible as points, so there is nothing for a legend.
+  const density = spec.mark === 'density';
+  if (density) legend = null;
   const r = spec.r ?? 8;
   let sizeOf = () => r, rMax = r;
   if (spec.size && numeric(spec.size)) {
@@ -293,9 +300,26 @@ export function layoutScatter(table, spec, box, opts = {}) {
     if (x === null || y === null) continue;
     points.push({ key, row, x, y, r: sizeOf(row), rgb: colorOf(row), accent: highlight.has(key), label: labels.has(key) });
   }
-  swarm(points, ax, ay, 2 * r + 2);
+  // Density with one categorical axis: violins, and the points stay on the
+  // centre line of their band instead of swarming.
+  const bx = ax.kind === 'band', by = ay.kind === 'band';
+  const factor = spec.bandwidth > 0 ? spec.bandwidth : 1;
+  let violin = null;
+  if (density && bx !== by) {
+    const band = bx ? ax : ay, v = bx ? 'y' : 'x', groups = new Map();
+    for (const p of points) {
+      const g = String(p.row[band.col]);
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(p[v]);
+    }
+    violin = { axis: bx ? 'x' : 'y', col: band.col, band: band.band, h: violinBandwidth([...groups.values()], factor) };
+  } else {
+    swarm(points, ax, ay, 2 * r + 2);
+  }
+  const bw = bandwidth(points, { bandX: bx ? ax.band : 0, bandY: by ? ay.band : 0, factor });
   points.sort((a, b) => a.accent - b.accent);
-  return { box: { ...box }, plot, axes: { x: ax, y: ay }, points, legend, fs, cols: spec };
+  return { box: { ...box }, plot, axes: { x: ax, y: ay }, points, legend, fs, cols: spec,
+    mark: density ? 'density' : 'points', violin, bw, shadow: spec.shadow ?? null };
 }
 
 // Categorical axes: beeswarm across the band (one categorical axis) or a
@@ -332,10 +356,14 @@ function swarm(points, ax, ay, d) {
 
 // Colours of the points as concrete rgb, so they can be blended: the data
 // colour, else fg (muted when the colour value is missing), highlighted
-// points in the accent colour.
-export function resolveFills(layout, { fg, accent, muted = fg }) {
+// points in the accent colour. shadow: [r, g, b, a] of the theme's drop
+// shadow, or null when the theme has none; the attribute can still force it.
+export function resolveFills(layout, { fg, accent, muted = fg, shadow = null }) {
   const none = layout.cols.color ? muted : fg;
   for (const p of layout.points) p.fill = p.accent ? accent : (p.rgb || none);
+  layout.ink = fg;
+  layout.shade = shadow || [0, 0, 0, 0.45];
+  layout.shadowOn = (layout.shadow ?? !!shadow) ? 1 : 0;
   return layout;
 }
 
@@ -376,6 +404,15 @@ export function makeBlend(A, B, oa, ob) {
     it.mix = !!(q && p) && !same && q.fill.some((c, i) => c !== p.fill[i]);
     return it;
   });
+
+  // Density: which points stay visible as dots (it.dot), the cloud over two
+  // numeric axes and the violins. Both are computed per frame from where the
+  // points are at that moment.
+  const dotOf = (L, q) => (L.mark !== 'density' || q.accent || q.label ? 1 : 0);
+  const dots = items.map(({ q, p }) => [q ? dotOf(A, q) : 0, p ? dotOf(B, p) : 0]);
+  const cloudOf = L => (L.mark === 'density' && !L.violin ? 1 : 0);
+  const cell = Math.min(8, Math.max(4, Math.min(A.bw.x, A.bw.y, B.bw.x, B.bw.y) / 3));
+  const violins = violinBlends(A, B, items, oa, ob, same);
 
   return e => {
     const plot = {
@@ -426,6 +463,7 @@ export function makeBlend(A, B, oa, ob) {
           : q && p ? lerp(q[k] + oa[k], p[k] + ob[k], e)
           : q ? m.fromA(q[k]) : m.fromB(p[k]);
       }
+      it.dot = q && p ? lerp(dots[i][0], dots[i][1], e) : dots[i][q ? 0 : 1];
       if (q && p) {
         it.alpha = 1;
         it.r = lerp(q.r, p.r, e);
@@ -443,8 +481,77 @@ export function makeBlend(A, B, oa, ob) {
     const legends = [];
     if (A.legend) legends.push({ legend: A.legend, dx: same ? ob.x : oa.x, dy: same ? ob.y : oa.y, alpha: same ? 1 : 1 - e });
     if (B.legend && !same) legends.push({ legend: B.legend, dx: ob.x, dy: ob.y, alpha: e });
-    return { plot, ticks, titles, points, legends, fs: B.fs };
+    const cloud = { alpha: lerp(cloudOf(A), cloudOf(B), e), cell,
+      h: { x: lerp(A.bw.x, B.bw.x, e), y: lerp(A.bw.y, B.bw.y, e) } };
+    // Drop shadow under the points: offset down and blurred, both in slide
+    // pixels and growing with the point radius.
+    const r = lerp(A.cols.r ?? 8, B.cols.r ?? 8, e);
+    const shadow = { alpha: lerp(A.shadowOn, B.shadowOn, e), rgba: B.shade || A.shade, dy: Math.max(2, r * 0.4), blur: Math.max(2, r * 0.5) };
+    return { plot, ticks, titles, points, legends, fs: B.fs, ink: B.ink || A.ink, cloud, shadow,
+      violins: violins.map(v => v(e, points, plot)).filter(Boolean) };
   };
+}
+
+// Violins between layouts A and B: a list of e => violins-or-null. The same
+// violins on both sides (same axis and column) stay; otherwise those of A
+// fade out and those of B fade in. A violin's centre is its band on a side
+// that has one, else the mean position of its points there, so a violin
+// grows out of its points and shrinks back into them.
+function violinBlends(A, B, items, oa, ob, same) {
+  const va = A.violin, vb = B.violin, cfgs = [];
+  if (va && vb && (same || (va.axis === vb.axis && va.col === vb.col))) cfgs.push({ v: vb, fade: () => 1 });
+  else {
+    if (va) cfgs.push({ v: va, fade: e => 1 - e });
+    if (vb) cfgs.push({ v: vb, fade: e => e });
+  }
+  return cfgs.map(({ v, fade }) => {
+    const k = v.axis, w = k === 'x' ? 'y' : 'x';
+    const cat = items.map(({ q, p }) => { const c = (p || q).row[v.col]; return c === null || c === undefined ? null : String(c); });
+    const groups = [...new Set(cat.filter(c => c !== null))];
+    const isBand = L => L.axes[k].kind === 'band' && L.axes[k].col === v.col;
+    const centres = (L, side, o) => {
+      const out = new Map();
+      if (isBand(L)) { for (const t of L.axes[k].ticks) out.set(t.label, t.pos + o[k]); return out; }
+      const sum = new Map();
+      items.forEach((it, i) => {
+        const s = it[side];
+        if (!s || cat[i] === null) return;
+        const c = sum.get(cat[i]) || [0, 0];
+        c[0] += s[k]; c[1]++;
+        sum.set(cat[i], c);
+      });
+      for (const [g, [s, n]] of sum) out.set(g, s / n + o[k]);
+      return out;
+    };
+    const ca = centres(A, 'q', oa), cb = centres(B, 'p', ob);
+    const bandA = isBand(A) ? A.axes[k].band : v.band, bandB = isBand(B) ? B.axes[k].band : v.band;
+    const hOf = L => (L.violin?.axis === k ? L.violin.h : L.bw[w]);
+    const hA = hOf(A), hB = hOf(B);
+    return (e, points, plot) => {
+      const alpha = fade(e);
+      if (alpha <= 0.002) return null;
+      const lo = w === 'x' ? plot.x : plot.y, len = w === 'x' ? plot.w : plot.h;
+      const step = 3, n = Math.ceil(len / step) + 1, h = lerp(hA, hB, e);
+      const by = new Map(groups.map(g => [g, { values: [], weights: [] }]));
+      points.forEach((it, i) => {
+        if (cat[i] === null) return;
+        const g = by.get(cat[i]);
+        g.values.push(it[w]); g.weights.push(it.alpha);
+      });
+      let max = 0;
+      const shapes = groups.map(g => {
+        const c0 = ca.get(g) ?? cb.get(g), c1 = cb.get(g) ?? ca.get(g);
+        const d = densityLine(by.get(g).values, by.get(g).weights, lo, n, step, h);
+        for (const x of d) if (x > max) max = x;
+        return { centre: lerp(c0, c1, e), half: d };
+      });
+      // One scale for all violins: the widest point of the widest violin
+      // fills 90 % of its band, so bigger groups are wider.
+      const s = max > 0 ? lerp(bandA, bandB, e) * 0.45 / max : 0;
+      for (const sh of shapes) for (let i = 0; i < n; i++) sh.half[i] *= s;
+      return { alpha, axis: k, lo, step, shapes };
+    };
+  });
 }
 
 export const blendScatter = (A, B, oa, ob, e) => makeBlend(A, B, oa, ob)(e);

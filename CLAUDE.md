@@ -33,7 +33,7 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - **Jede Farbe ist eine CSS-Variable** (`--ax-*`). Nichts, was Farbe hat, darf daran vorbei.
   Einzige Ausnahme: Datenfarben aus Colormaps (`engine/core/colormaps.js`).
   Die Theme-Blöcke in `alexplain.css` setzen auch `--ax-cmap`, `--ax-grade` (Palette für
-  `<img grade>`) und `--ax-texture`.
+  `<img grade>`), `--ax-texture` und `--ax-shadow` (Schatten unter Scatter-Punkten oder `none`).
 - DOM-freie Logik gehört nach `engine/core/`, damit `tests/_selftest.mjs` sie prüfen kann.
 - **`engine/REFERENCE.md` ist die einzige Autoren-Doku** (für Menschen, Claude, Copilot).
   Jede sichtbare Änderung an Tags, Attributen oder Tasten dort nachziehen, im selben Commit.

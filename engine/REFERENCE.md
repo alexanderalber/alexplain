@@ -277,6 +277,9 @@ Eine Spalte gilt als Zahl, wenn jeder nicht leere Wert eine Zahl ist, sonst als 
 | `where="jahr < 2020; region = Alpen"` | nur Zeilen, für die alle Bedingungen gelten (`= != < <= > >=`, getrennt durch `;`) |
 | `highlight="W039, W067"` | diese Punkte (Werte der `key`-Spalte) in der Akzentfarbe, obenauf |
 | `label="W039, W067"` | diese Punkte fest beschriften |
+| `shadow`, `shadow="off"` | weicher Schlagschatten unter den Punkten. Ohne Attribut entscheidet das Theme: an in grey (dort heben sich die Punkte damit besser ab), aus in dark und light. `shadow` erzwingt ihn, `shadow="off"` schaltet ihn ab. Farbe und Stärke aus `--ax-shadow`. Im Morph blendet er ein und aus |
+| `mark="density"` | Dichte statt Punkten, siehe unten. Standard `points` |
+| `bandwidth="0.5"` | nur bei `mark="density"`: Glättung als Faktor auf den automatischen Wert (kleiner = feiner). Standard `1` |
 | `morph="touren"` | Morph mit dem Diagramm gleichen Namens auf der Nachbarfolie |
 
 - **Tooltip:** Mit der Maus über einen Punkt zeigt seinen Namen und die Werte der
@@ -297,6 +300,15 @@ Eine Spalte gilt als Zahl, wenn jeder nicht leere Wert eine Zahl ist, sonst als 
 - Datenfarben sind die einzige Ausnahme von „nur Variablen“. Mit `cmap=` bleibt die Colormap
   beim Theme-Wechsel gleich, ohne folgt sie dem Theme. Achsen, Beschriftung und Punkte ohne
   `color` folgen immer dem Theme.
+- **Dichte (`mark="density"`):** Bei zwei Zahlenachsen eine Dichtewolke mit vier
+  Höhenlinien, bei einer Textachse eine **Violine** pro Kategorie (das Gegenstück zum
+  Beeswarm; alle Violinen im selben Maßstab, größere Gruppen sind breiter). Gezeichnet in der
+  Vordergrundfarbe des Themes; `color`, `size` und `cmap` wirken hier nicht, es gibt keine
+  Legende. Punkte aus `highlight` und `label` bleiben als Punkte sichtbar, nur sie haben einen
+  Tooltip. Der Morph funktioniert wie bei Punkten: Die Dichte wird in jedem Bild aus den
+  gleitenden Punkten neu berechnet, sie fließt also mit, wenn Achsen wechseln. Zwischen
+  `points` und `density` blenden Punkte und Dichte ineinander, ein Beeswarm zieht sich so in
+  seine Violine zusammen.
 - Bis etwa 10 000 Punkte pro Diagramm bleibt auch der Morph flüssig, auf einem kräftigen
   Rechner bis etwa 20 000.
 - Beispiel: `examples/scatter/` im Framework-Repo.
