@@ -200,30 +200,12 @@ try {
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
   await sleep(300);
 
-  // Parallax: at rest the layered element stands where at= says, its layer
-  // moves at half the camera speed, the neighbour's copy is out of sight.
   const idx = id => js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === '${id}')`);
   const tx = sel => js(`new DOMMatrix(getComputedStyle(document.querySelector('${sel}')).transform).e`);
-  await js(`window.alexplain.go(${await idx('parallax')})`); await settle(); await sleep(100);
-  const par = await js(`(() => {
-    const bgs = [...document.querySelectorAll('.ax-ghost svg[layer=bg]')].map(e => e.getBoundingClientRect());
-    return { here: bgs[0].left, top: bgs[0].top, next: bgs[1].left, slideNext: document.querySelector('slide#parallax-2').getBoundingClientRect().left };
-  })()`);
-  check('Parallax: Hintergrund steht bei at=', Math.abs(par.here) < 1 && Math.abs(par.top - 560) < 1, JSON.stringify(par));
-  check('Parallax: Nachbar-Hintergrund außer Sicht', par.next >= 1920, JSON.stringify(par));
-  const layerBg = '.ax-layer:has(svg[layer=bg])', layerFg = '.ax-layer:has(svg[layer=fg])';
-  const [m, b, f] = [await tx('.ax-main'), await tx(layerBg), await tx(layerFg)];
-  check('Parallax: Ebenen mit 0.5 und 1.5', Math.abs(b - 0.5 * m) < 1 && Math.abs(f - 1.5 * m) < 1, `${m} ${b} ${f}`);
-  check('Parallax: Reihenfolge bg, Folien, fg', await js(`[...document.querySelector('.ax-world').children].map(l => l.classList.contains('ax-main') ? 'm' : l.querySelector('[layer]').getAttribute('layer')).join(' ')`) === 'bg m fg');
-  await key('ArrowRight'); await sleep(300);
-  const [m2, b2] = [await tx('.ax-main'), await tx(layerBg)];
-  check('Parallax: unterwegs fährt bg halb so weit', m2 < m && Math.abs((b2 - b) - 0.5 * (m2 - m)) < 2, `${m} ${m2} ${b} ${b2}`);
-  await shot('parallax-unterwegs');
-  await settle();
 
   // Morph, stay (default): camera cuts, stand-ins glide, originals hidden.
   const clean = `[document.querySelector('.ax-morph').children.length,
-    [...document.querySelectorAll('slide, .ax-ghost')].filter(s => s.style.opacity !== '').length,
+    [...document.querySelectorAll('slide')].filter(s => s.style.opacity !== '').length,
     [...document.querySelectorAll('[morph]')].filter(e => e.style.visibility !== '').length].join(' ')`;
   const boxLeft = `document.querySelector('.ax-morph div') ? document.querySelector('.ax-morph div').getBoundingClientRect().left : null`;
   await js(`window.alexplain.go(${await idx('morph-a')})`); await settle(); await sleep(100);
@@ -258,6 +240,52 @@ try {
   await cdp('Page.navigate', { url: `${base}/examples/showcase/index.html#serif` });
   for (let i = 0; i < 50; i++) { if (await js('!!window.alexplain').catch(() => false)) break; await sleep(100); }
   check('Deep-Link #serif', (await js('document.querySelectorAll("slide")[window.alexplain.index].id')) === 'serif');
+
+  // Parallax bands (examples/landschaft): one layer per factor, sorted by
+  // depth, each shifted by factor * camera; the bands cover the screen on
+  // the first and the last slide, also on an ultra-wide screen; during a
+  // stay morph the camera cuts but the bands glide.
+  await cdp('Page.navigate', { url: `${base}/examples/landschaft/index.html` });
+  for (let i = 0; i < 50; i++) { if (await js('!!window.alexplain').catch(() => false)) break; await sleep(100); }
+  await js('document.fonts.ready.then(() => true)');
+  const factors = await js(`[...document.querySelector('.ax-world').children].map(l => l.classList.contains('ax-main') ? 1 : Number(l.querySelector('backdrop').getAttribute('layer').replace('bg', 0.15).replace('fg', 1.3))).join(' ')`);
+  check('Bänder: Ebenen nach Tiefe sortiert', factors === '0.02 0.06 0.15 1 1.3', factors);
+  const layerTx = () => js(`[...document.querySelectorAll('.ax-layer:not(.ax-main)')].map(l => new DOMMatrix(getComputedStyle(l).transform).e)`);
+  await js('window.alexplain.go(2)'); await settle();
+  const mainX = await tx('.ax-main'), lx = await layerTx();
+  check('Bänder: Verschiebung = Faktor × Kamera', [0.02, 0.06, 0.15, 1.3].every((ff, n) => Math.abs(lx[n] - ff * mainX) < 1), `${mainX} ${lx}`);
+  const covered = w => js(`[...document.querySelectorAll('backdrop')].every(b => { const r = b.getBoundingClientRect(); return r.left <= 0 && r.right >= ${w}; })`);
+  await js('window.alexplain.go(0)'); await settle();
+  check('Bänder: decken erste Folie', await covered(1920));
+  await js('window.alexplain.go(window.alexplain.total - 1)'); await settle();
+  check('Bänder: decken letzte Folie', await covered(1920));
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 2560, height: 1080, deviceScaleFactor: 1, mobile: false });
+  await sleep(300); await settle();
+  check('Bänder: decken letzte Folie ultrabreit', await covered(2560));
+  await js('window.alexplain.go(0)'); await settle();
+  check('Bänder: decken erste Folie ultrabreit', await covered(2560));
+  await shot('landschaft-ultrabreit');
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+  await sleep(300); await settle();
+  await js('window.alexplain.go(1)'); await settle();
+  await key('ArrowRight'); await sleep(350);
+  await shot('landschaft-unterwegs');
+  await settle();
+  await js(`window.alexplain.go(${await idx('punkt-klein')})`); await settle();
+  const bandBefore = (await layerTx())[2];
+  await key('ArrowRight'); await sleep(350);
+  const mid = (await layerTx())[2], camMid = await tx('.ax-main');
+  await shot('landschaft-morph-mitte');
+  await settle();
+  const after = (await layerTx())[2], camEnd = await tx('.ax-main');
+  check('Bänder: bei stay schneidet die Kamera, das Band gleitet', camMid === camEnd && mid < bandBefore && mid > after && Math.abs(after - 0.15 * camEnd) < 1, `${bandBefore} ${mid} ${after} ${camMid} ${camEnd}`);
+  for (let i = 0; i < 8; i++) { await js('window.alexplain.go(0)'); await js('window.alexplain.go(1)'); }
+  await key('End'); await settle();
+  const slideShots = await js('window.alexplain.total');
+  for (let i = 0; i < slideShots; i++) {
+    await js(`window.alexplain.go(${i})`); await settle(); await sleep(100);
+    await shot('landschaft-' + String(i + 1).padStart(2, '0'));
+  }
 
   check('keine Konsolenfehler', errors.length === 0, '\n  ' + errors.join('\n  '));
 } catch (e) {

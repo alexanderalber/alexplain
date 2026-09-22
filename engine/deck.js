@@ -2,8 +2,8 @@
 // the keyboard. Exposes window.alexplain for tests and for demos.
 
 import { SLIDE_W, SLIDE_H, clamp, parseHash, formatHash, fillTemplate, parseAt,
-         layoutSlides, widenRange, parseParallax, parseLayer, parallaxSteps } from './core/nav.js';
-import { Camera } from './core/tween.js';
+         layoutSlides, widenRange, parseParallax, parseLayer, tileSpan } from './core/nav.js';
+import { Camera, lerpPose } from './core/tween.js';
 import { transitionKind } from './core/morph.js';
 import { setupDemos, releaseFocus } from './demo.js';
 import { findPairs, startTransition } from './morph.js';
@@ -27,10 +27,11 @@ export function boot() {
   if (!deck) return showError('alexplain: kein <deck>-Element gefunden.');
 
   const slides = [...deck.querySelectorAll(':scope > slide')];
+  const backdrops = [...deck.querySelectorAll(':scope > backdrop')];
   if (!slides.length) return showError('alexplain: <deck> enthält keine <slide>.');
   const ids = slides.map(s => s.id || '');
   const total = slides.length;
-  const duration = Number(deck.getAttribute('speed') || 700);
+  const duration = Number(deck.getAttribute('speed') || 1200);
   const userGap = Number(deck.getAttribute('gap') || 0);
 
   // --- DOM skeleton -----------------------------------------------------
@@ -45,51 +46,66 @@ export function boot() {
   slides.forEach((slide, i) => { slide.dataset.axIndex = String(i); layer.append(slide); });
   layer.append(overlay);
 
-  // --- Parallax layers ----------------------------------------------------
-  // Direct children with layer="bg|fg|factor" move into a layer of their own
-  // that the camera shifts by -x * factor. Per slide and layer there is a
-  // "ghost": an empty slide-sized box at slide.x * factor, laid out like a
-  // slide, so at rest the element stands exactly where it was written.
+  // --- Parallax backdrops ---------------------------------------------------
+  // <backdrop layer="bg|fg|factor"> is a band across the whole deck. Its
+  // children form one tile, which is repeated as often as needed. Each factor
+  // gets a layer of its own; the camera shifts it by -x * factor.
   const factors = parseParallax(deck.getAttribute('parallax'));
   const layers = [{ el: layer, f: 1 }];
-  const ghosts = slides.map(() => []);
-  slides.forEach((slide, i) => {
-    for (const node of slide.querySelectorAll(':scope > [layer]')) {
-      const f = parseLayer(node.getAttribute('layer'), factors);
-      if (f === null) { console.warn('alexplain: ungültiges layer=', node.getAttribute('layer'), node); continue; }
-      if (f === 1) continue;
-      let lay = layers.find(l => l.f === f);
-      if (!lay) { lay = { el: el('div', 'ax-layer'), f }; layers.push(lay); }
-      let ghost = ghosts[i].find(g => g.f === f);
-      if (!ghost) {
-        ghost = { el: el('div', 'ax-ghost'), f };
-        ghost.el.dataset.axIndex = String(i);
-        lay.el.append(ghost.el);
-        ghosts[i].push(ghost);
-      }
-      ghost.el.append(node);
-    }
-  });
+  const bands = [];
+  for (const node of backdrops) {
+    const f = parseLayer(node.getAttribute('layer') || 'bg', factors);
+    if (f === null || f === 1) { console.warn('alexplain: ungültiges layer=', node.getAttribute('layer'), node); node.remove(); continue; }
+    let lay = layers.find(l => l.f === f);
+    if (!lay) { lay = { el: el('div', 'ax-layer'), f }; layers.push(lay); }
+    lay.el.append(node);
+    const band = { el: node, f, tile: [...node.children] };
+    bands.push(band);
+    for (const img of node.querySelectorAll('img')) img.addEventListener('load', () => fillBand(band));
+  }
   // Paint order follows depth: slow layers behind the slides, fast ones in front.
   layers.sort((a, b) => a.f - b.f);
   world.append(...layers.map(l => l.el));
-  const lags = ghosts.map(gs => Math.min(1, ...gs.map(g => g.f)));
+
+  // Lay the tile out once, measure it, then repeat it across the span the
+  // camera can show in this layer.
+  function fillBand(band) {
+    const { el: node, f, tile } = band;
+    node.replaceChildren(...tile);
+    const w = node.scrollWidth;
+    if (!w) return;
+    const span = tileSpan(poses, f, w, SLIDE_W + 2 * bleedX);
+    node.style.left = span.left + 'px';
+    for (let k = 1; k < span.count; k++) {
+      for (const t of tile) {
+        const c = t.cloneNode(true);
+        for (const n of [c, ...c.querySelectorAll('[id]')]) n.removeAttribute('id');
+        node.append(c);
+      }
+    }
+  }
 
   let poses = [];
+  let bleedX = 0;
   function layoutAll(bleed) {
-    poses = layoutSlides(total, userGap + 2 * bleed, parallaxSteps(lags, SLIDE_W + 2 * bleed));
+    poses = layoutSlides(total, userGap + 2 * bleed);
     placeSlides();
+    bands.forEach(fillBand);
   }
   function placeSlides() {
     slides.forEach((slide, i) => {
       slide.style.left = poses[i].x + 'px';
       slide.style.top = poses[i].y + 'px';
-      for (const g of ghosts[i]) { g.el.style.left = poses[i].x * g.f + 'px'; g.el.style.top = poses[i].y * g.f + 'px'; }
     });
   }
+  // Transforms of the parallax layers only; the main layer follows the camera.
+  function applyParallax(pose) {
+    for (const l of layers) if (l.f !== 1) l.el.style.transform = `scale(${pose.s}) translate(${-pose.x * l.f}px, ${-pose.y * l.f}px)`;
+  }
+
   layoutAll(0);
 
-  for (const node of world.querySelectorAll('[at]')) {
+  for (const node of layer.querySelectorAll('[at]')) {
     const at = parseAt(node.getAttribute('at'));
     if (!at) { console.warn('alexplain: ungültiges at=', node.getAttribute('at'), node); continue; }
     Object.assign(node.style, { left: at.x + 'px', top: at.y + 'px' });
@@ -118,7 +134,6 @@ export function boot() {
   // aspect ratio the leftover strips are "bleed": full-bleed pictures (and
   // later background layers) extend into them, via --ax-bleed-x/-y. The gap
   // between slides grows with the bleed, so a neighbour never peeks in.
-  let bleedX = 0;
   function fit() {
     const W = deck.clientWidth, H = deck.clientHeight;
     if (!W || !H) return;
@@ -158,7 +173,8 @@ export function boot() {
   let transition = null;
   camera = new Camera({
     apply: pose => {
-      for (const l of layers) l.el.style.transform = `scale(${pose.s}) translate(${-pose.x * l.f}px, ${-pose.y * l.f}px)`;
+      layer.style.transform = `scale(${pose.s}) translate(${-pose.x}px, ${-pose.y}px)`;
+      if (transition?.kind !== 'stay') applyParallax(pose);   // stay: the backdrops glide, see go()
       transition?.update(pose);
     },
     onSettle: () => {
@@ -169,15 +185,11 @@ export function boot() {
   });
 
   function markVisible() {
-    slides.forEach((s, i) => {
-      const far = i < range[0] || i > range[1];
-      s.classList.toggle('ax-far', far);
-      for (const g of ghosts[i]) g.el.classList.toggle('ax-far', far);
-    });
+    slides.forEach((s, i) => s.classList.toggle('ax-far', i < range[0] || i > range[1]));
   }
 
   function endTransition() { transition?.finish(); transition = null; }
-  const unit = i => ({ slide: slides[i], ghosts: ghosts[i], pose: poses[i] });
+  const unit = i => ({ slide: slides[i], pose: poses[i] });
 
   function go(i, { instant = false } = {}) {
     i = clamp(i, total);
@@ -194,8 +206,12 @@ export function boot() {
     const pairs = jump ? [] : findPairs(slides[from], slides[i]);
     const kind = jump ? 'cut' : transitionKind(slides[Math.max(from, i)].getAttribute('transition'), pairs.length > 0);
     if (kind === 'stay' || (kind === 'travel' && pairs.length)) {
+      // With stay the camera cuts, but the backdrops still glide over, so
+      // the landscape does not jump.
+      const start = { ...camera.pose }, end = poses[i];
       const t = startTransition({ kind, pairs, from: unit(from), to: unit(i), overlay, duration, pose: camera.pose,
-        onDone: () => { if (transition === t) transition = null; placeSlides(); } });
+        glide: e => applyParallax(lerpPose(start, end, e)),
+        onDone: () => { if (transition === t) transition = null; placeSlides(); applyParallax(camera.pose); } });
       transition = t;
     }
     camera.moveTo(poses[i], { duration, instant: kind !== 'travel' });

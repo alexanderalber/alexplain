@@ -15,7 +15,8 @@ const SNAP = ['display', 'flexDirection', 'alignItems', 'justifyContent', 'gap',
   'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'textAlign', 'whiteSpace',
   'objectFit', 'objectPosition', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
   'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle',
-  'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderRadius'];
+  'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderRadius',
+  'backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat', 'boxShadow'];
 // Blended between the old and the new element.
 const MIX = ['color', 'backgroundColor', 'borderTopColor', 'borderRightColor', 'borderBottomColor',
   'borderLeftColor', 'fill', 'stroke'];
@@ -25,26 +26,26 @@ export function findPairs(fromSlide, toSlide) {
   return matchPairs(list(fromSlide), list(toSlide));
 }
 
-// from / to: { slide, ghosts: [{el, f}], pose }. overlay: an element in the
-// main layer at world origin. onDone runs once, after the last frame or on
-// finish(), and must put displaced slides back.
-export function startTransition({ kind, pairs, from, to, overlay, duration, pose, onDone }) {
+// from / to: { slide, pose }. overlay: an element in the main layer at world
+// origin. glide(e) is called on every frame of a stay transition (the camera
+// has cut, the backdrops follow it here). onDone runs once, after the last
+// frame or on finish(), and must put displaced slides back.
+export function startTransition({ kind, pairs, from, to, overlay, duration, pose, glide = () => {}, onDone }) {
   const stay = kind === 'stay';
   const items = pairs.map(([a, b]) => prepare(a, b, stay ? to.pose : from.pose, from.slide, to, overlay));
 
   if (stay) {
-    // Put the old slide (and its parallax elements) on top of the new one.
+    // Put the old slide on top of the new one.
     from.slide.style.left = to.pose.x + 'px';
     from.slide.style.top = to.pose.y + 'px';
-    for (const g of from.ghosts) { g.el.style.left = to.pose.x * g.f + 'px'; g.el.style.top = to.pose.y * g.f + 'px'; }
   }
-  const units = [from, to].map(u => [u.slide, ...u.ghosts.map(g => g.el)]);
 
   function render(e) {
     for (const it of items) it.render(e);
     if (stay) {
-      for (const el of units[0]) el.style.opacity = String(1 - e);
-      for (const el of units[1]) el.style.opacity = String(e);
+      from.slide.style.opacity = String(1 - e);
+      to.slide.style.opacity = String(e);
+      glide(e);
     }
   }
 
@@ -54,7 +55,7 @@ export function startTransition({ kind, pairs, from, to, overlay, duration, pose
     done = true;
     anim?.cancel();
     for (const it of items) it.restore();
-    if (stay) for (const el of units.flat()) el.style.opacity = '';
+    if (stay) from.slide.style.opacity = to.slide.style.opacity = '';
     onDone();
   }
 
@@ -124,6 +125,10 @@ function makeClone(el, styles) {
   for (const f of c.querySelectorAll('iframe')) f.remove();   // would reload the demo
   c.removeAttribute('morph');
   c.removeAttribute('at');
+  // The author's inline style goes: shorthands with var() (border: ... var(--ax-line))
+  // do not reliably give way to the blended longhands in every browser, and
+  // then the target colour shows from the first frame. Computed values only.
+  c.removeAttribute('style');
   for (const p of SNAP) c.style[p] = styles[p];
   Object.assign(c.style, {
     position: 'absolute', margin: '0', boxSizing: 'border-box', transform: 'none', visibility: 'visible',

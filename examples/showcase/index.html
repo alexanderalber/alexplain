@@ -80,28 +80,6 @@
     <demo src="demos/counter.html"></demo>
   </slide>
 
-  <slide id="parallax">
-    <!-- layer="bg" läuft langsamer als die Folie, layer="fg" schneller. -->
-    <svg layer="bg" at="0 560 1920 520" viewBox="0 0 1920 520" fill="none" stroke="var(--ax-faint)" stroke-width="6">
-      <path d="M0 420 C 300 250, 500 300, 800 360 S 1400 200, 1920 330"/>
-      <path d="M0 500 C 400 380, 700 440, 1100 470 S 1600 380, 1920 430"/>
-    </svg>
-    <h2>Parallax</h2>
-    <svg layer="fg" at="1480 170 220 220" viewBox="0 0 220 220" fill="none" stroke="var(--ax-accent)" stroke-width="6">
-      <circle cx="110" cy="110" r="90"/>
-    </svg>
-  </slide>
-
-  <slide id="parallax-2">
-    <svg layer="bg" at="0 560 1920 520" viewBox="0 0 1920 520" fill="none" stroke="var(--ax-faint)" stroke-width="6">
-      <path d="M0 380 C 350 300, 650 420, 960 380 S 1500 260, 1920 360"/>
-    </svg>
-    <p>Hinten langsamer, vorne schneller.</p>
-    <svg layer="fg" at="220 700 160 160" viewBox="0 0 160 160" fill="none" stroke="var(--ax-accent)" stroke-width="6">
-      <rect x="10" y="10" width="140" height="140"/>
-    </svg>
-  </slide>
-
   <slide id="morph-a">
     <h1 morph="titel">Morph</h1>
     <div morph="box" at="200 380 300 300" style="border: var(--ax-stroke) solid var(--ax-line)"></div>
@@ -121,6 +99,7 @@
 
   <slide id="ende" bare>
     <p>T wechselt das Theme, H zeigt alle Tasten.</p>
+    <p class="muted">Parallax: siehe examples/landschaft/</p>
   </slide>
 
 </deck>

@@ -53,7 +53,7 @@ den aktuellen Stand und bleibt auf derselben Folie (die Adresse enthält `#numme
 </html>
 ```
 
-`<deck>`, `<slide>` und `<demo>` sind eigene Tags. Sie brauchen immer ein schließendes Tag,
+`<deck>`, `<slide>`, `<demo>` und `<backdrop>` sind eigene Tags. Sie brauchen immer ein schließendes Tag,
 auch `<demo ...></demo>`.
 
 ## `<deck>`: Attribute
@@ -65,9 +65,9 @@ auch `<demo ...></demo>`.
 | `font="serif"` | ganzer Vortrag in Computer Modern statt Inter | Inter |
 | `footer="links \| rechts"` | Fußzeile; `\|` trennt linkes und rechtes Ende. `{n}` = Foliennummer, `{total}` = Anzahl | keine |
 | `progress` | dünner Fortschrittsbalken am unteren Rand | aus |
-| `speed="700"` | Dauer des Folienwechsels in ms | 700 |
+| `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung) | 1200 |
 | `gap="0"` | Abstand zwischen Folien auf der Fläche, in px | 0 |
-| `parallax="0.5 1.5"` | Geschwindigkeit der Ebenen `bg` und `fg` relativ zur Folie (siehe Parallax) | `0.5 1.5` |
+| `parallax="0.15 1.3"` | Geschwindigkeit der Bänder `bg` und `fg` relativ zu den Folien (siehe Parallax) | `0.15 1.3` |
 
 ## `<slide>`: Attribute und Layouts
 
@@ -108,31 +108,43 @@ in Folienpixeln, gemessen von oben links:
 
 Freie Platzierung mit normalem Fluss auf derselben Folie zu mischen geht, ist aber selten nötig.
 
-## Parallax: `layer`
+## Parallax: `<backdrop>`
 
-Ein direktes Kind einer Folie mit `layer="bg"` liegt auf einer Hintergrundebene, die beim
-Folienwechsel langsamer mitfährt als die Folie; `layer="fg"` liegt davor und fährt schneller.
-Im Stand steht das Element genau dort, wo es geschrieben wurde. Das ist der Tiefeneffekt beim
-Blättern.
+Ein `<backdrop>` ist ein Band, das hinter oder vor dem ganzen Vortrag liegt und beim Blättern
+mit eigener Geschwindigkeit mitfährt: hinten langsamer, vorne schneller. Das ergibt den
+Tiefeneffekt. Es steht direkt in `<deck>`, nicht in einer Folie. Sein Inhalt ist **eine
+Kachel**, die die Engine über den ganzen Vortrag endlos wiederholt.
 
 ```html
-<slide>
-  <svg layer="bg" at="0 560 1920 520" viewBox="0 0 1920 520" fill="none" stroke="var(--ax-faint)"> ... </svg>
-  <h2>Parallax</h2>
-  <img layer="fg" src="assets/blatt.svg" at="1480 170 220 220" alt="">
-</slide>
+<deck>
+  <backdrop layer="bg">
+    <svg viewBox="0 0 1920 1080" fill="none" stroke="var(--ax-faint)" stroke-width="5">
+      <path d="M0 830 C 480 730, 1440 930, 1920 830"/>
+    </svg>
+  </backdrop>
+  <backdrop layer="fg">
+    <svg viewBox="0 0 700 1080" fill="none" stroke="var(--ax-line)" stroke-width="8">
+      <path d="M0 985 H700 M350 945 V1080"/>
+    </svg>
+  </backdrop>
+  <slide> ... </slide>
+</deck>
 ```
 
-- Ebenen-Elemente sind aus dem Fluss der Folie herausgenommen. Ohne `at` stehen sie zentriert
-  wie auf einer eigenen leeren Folie, mit `at` an fester Stelle. Meist will man `at`.
-- `layer="0.3"` (eine Zahl) setzt die Geschwindigkeit direkt: unter 1 dahinter, über 1 davor.
-  Die Standardwerte für `bg` und `fg` ändert `<deck parallax="0.5 1.5">`.
-- Hintergrund-Elemente dürfen in die Randstreifen reichen (negative `at`-Werte), aber nicht
-  weiter als eine Folienbreite; die Engine hält nur so die Nachbarfolien sauber auseinander.
-- Folien mit einer Hintergrundebene liegen weiter auseinander (bei 0.5 doppelt so weit),
-  damit der Hintergrund der Nachbarfolie im Stand nicht hereinragt. Die Fahrt dauert gleich
-  lang, ist aber schneller.
-- Nur für Dekoration: keine Demos und keine `morph`-Elemente auf Ebenen.
+- `layer="bg"` liegt hinter den Folien (Faktor 0.15), `layer="fg"` davor (Faktor 1.3). Eine
+  Zahl setzt den Faktor direkt: unter 1 dahinter, über 1 davor, je kleiner, desto weiter weg
+  (`layer="0.02"` für einen Mond, der kaum wandert). Die Standardwerte für `bg` und `fg`
+  ändert `<deck parallax="0.15 1.3">`.
+- Die Kachel ist volle Folienhöhe (1080) und behält ihr Seitenverhältnis. Inline-SVG braucht
+  dafür eine `viewBox`; `viewBox="0 0 B 1080"` ergibt eine Kachel der Breite B. Ein `<img>`
+  geht auch, folgt dann aber nicht dem Theme.
+- **Nahtlos** wird das Band, wenn Anfang und Ende der Kachel zusammenpassen: Linien enden
+  rechts auf derselben Höhe, auf der sie links beginnen, Kurven zusätzlich mit derselben
+  Steigung.
+- Vordergrund-Bänder sparsam und nur am Rand (etwa unten), sonst verdecken sie den Inhalt.
+- Wenn die Kamera bei `transition="stay"` stehen bleibt, gleiten die Bänder trotzdem zur
+  nächsten Position, die Landschaft springt also nicht.
+- Beispiel: `examples/landschaft/` im Framework-Repo.
 
 ## Übergänge und Morph
 

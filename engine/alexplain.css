@@ -62,7 +62,7 @@ body.ax-idle, body.ax-idle * { cursor: none !important; }
 
 deck { display: block; position: fixed; inset: 0; overflow: hidden; background: var(--ax-bg); }
 /* Before the engine has run, show nothing rather than a pile of raw slides. */
-deck:not(.ax-ready) > slide { display: none; }
+deck:not(.ax-ready) > :is(slide, backdrop) { display: none; }
 
 .ax-stage {
   position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
@@ -74,37 +74,42 @@ deck:not(.ax-ready) > slide { display: none; }
 /* Stand-ins for morph pairs live here, in world coordinates, above the slides. */
 .ax-morph { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
 
+/* --- Backdrops: endless parallax bands --------------------------------- */
+/* One row of tiles, full slide height; the engine repeats the tile and sets
+   left. Tiles keep their aspect ratio (inline SVG needs a viewBox). */
+backdrop {
+  position: absolute; top: 0; height: 1080px; display: flex; flex-wrap: nowrap;
+  pointer-events: none;
+}
+/* Tiles overlap by a pixel, otherwise sub-pixel positions show hairline gaps. */
+backdrop > * { flex: none; height: 100%; width: auto; display: block; margin-right: -1px; }
+
 /* --- Slides --------------------------------------------------------- */
-/* .ax-ghost holds the parallax elements of one slide in another layer; it is
-   laid out like an empty slide, but does not clip, so background layers can
-   reach into the bleed strips. .ax-morph holds morph stand-ins. Rules for
-   slide content below apply to all three. */
-slide, .ax-ghost {
+/* Rules for slide content below also apply to .ax-morph, which holds the
+   morph stand-ins outside the slides. */
+slide {
   position: absolute; top: 0; width: 1920px; height: 1080px; box-sizing: border-box;
   padding: var(--ax-pad-y) var(--ax-pad-x);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 48px; text-align: center;
+  gap: 48px; text-align: center; overflow: hidden;
 }
-slide { overflow: hidden; }
-.ax-ghost { pointer-events: none; }
-.ax-ghost > * { pointer-events: auto; }
-slide.ax-far, .ax-ghost.ax-far { content-visibility: hidden; }
+slide.ax-far { content-visibility: hidden; }
 
-:is(slide, .ax-ghost, .ax-morph) :is(h1, h2, h3, p, ul, ol) { margin: 0; font-size: 1em; }
+:is(slide, .ax-morph) :is(h1, h2, h3, p, ul, ol) { margin: 0; font-size: 1em; }
 /* <deck font="serif"> switches the whole deck; .serif / .sans switch one element. */
 deck[font="serif"] { --ax-font: var(--ax-serif); }
-:is(slide, .ax-ghost, .ax-morph) .serif { font-family: var(--ax-serif); }
-:is(slide, .ax-ghost, .ax-morph) .sans { font-family: var(--ax-sans); }
+:is(slide, .ax-morph) .serif { font-family: var(--ax-serif); }
+:is(slide, .ax-morph) .sans { font-family: var(--ax-sans); }
 
 /* Headings are not bold: same font, same size, same weight as the text.
    What makes a title a title is its position. Use <b> where emphasis is wanted. */
-:is(slide, .ax-ghost, .ax-morph) :is(h1, h2, h3) { font-weight: 400; }
-:is(slide, .ax-ghost, .ax-morph) :is(ul, ol) { text-align: left; padding-left: 1.2em; }
-:is(slide, .ax-ghost, .ax-morph) li + li { margin-top: 0.35em; }
-:is(slide, .ax-ghost, .ax-morph) a { color: var(--ax-accent); }
-:is(slide, .ax-ghost, .ax-morph) .muted { color: var(--ax-muted); }
-:is(slide, .ax-ghost, .ax-morph) .accent { color: var(--ax-accent); }
-:is(slide, .ax-ghost, .ax-morph) :is(small, .small) { font-size: 0.55em; color: var(--ax-muted); }
+:is(slide, .ax-morph) :is(h1, h2, h3) { font-weight: 400; }
+:is(slide, .ax-morph) :is(ul, ol) { text-align: left; padding-left: 1.2em; }
+:is(slide, .ax-morph) li + li { margin-top: 0.35em; }
+:is(slide, .ax-morph) a { color: var(--ax-accent); }
+:is(slide, .ax-morph) .muted { color: var(--ax-muted); }
+:is(slide, .ax-morph) .accent { color: var(--ax-accent); }
+:is(slide, .ax-morph) :is(small, .small) { font-size: 0.55em; color: var(--ax-muted); }
 
 /* The title (a direct h1 child) always sits at the same spot, top left, in
    every layout. The rest is centred in the space below it. */
@@ -114,7 +119,7 @@ slide > h1 {
 }
 slide:has(> h1) { padding-top: calc(var(--ax-pad-y) + 1.25em + 48px); }
 
-:is(slide, .ax-ghost) :is(img, video, canvas), :is(slide, .ax-ghost) > svg {
+slide img, slide video, slide canvas, slide > svg {
   flex: 0 1 auto; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain;
 }
 
@@ -135,7 +140,7 @@ slide[layout="split"] {
 }
 
 /* at="x y w h": absolute placement in slide pixels (set by the engine). */
-:is(slide, .ax-ghost) [at] { position: absolute; box-sizing: border-box; margin: 0; }
+slide [at] { position: absolute; box-sizing: border-box; margin: 0; }
 
 /* --- Demos --------------------------------------------------------- */
 demo { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; }

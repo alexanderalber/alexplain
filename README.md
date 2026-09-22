@@ -39,6 +39,8 @@ der er gebaut wurde. Eine neuere Engine holt man bewusst mit `python update_deck
 - [engine/REFERENCE.md](engine/REFERENCE.md): alle Tags, Attribute, Tasten und Stilregeln.
 - [examples/showcase/](examples/showcase/): ein Beispielvortrag mit einer Folie pro Funktion,
   starten mit `python examples/showcase/serve.py`.
+- [examples/landschaft/](examples/landschaft/): Parallax-Bänder und Morph in einem kleinen
+  Vortrag, starten mit `python examples/landschaft/serve.py`.
 - [skill/SKILL.md](skill/SKILL.md): Skill für Claude Code (nach `~/.claude/skills/alexplain/`
   kopieren). Copilot und andere lesen die `AGENTS.md` im Vortragsordner.
 

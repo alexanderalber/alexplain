@@ -13,7 +13,7 @@ Aktueller Stand, offene Punkte und nächste Schritte: **`HANDOFF.md`** (gilt vor
 
 - M1 (Kern) fertig: Fläche und Kamera, Navigation, Themes, Skalierung, `<demo>` mit
   Fokus-Regeln, Footer/Fortschritt, `at`-Platzierung, zwei Schriften.
-- M2 fertig: Parallax-Ebenen (`layer`), Übergänge `travel`/`stay`/`cut`, Morph per `morph="name"`.
+- M2 fertig: Parallax-Bänder (`<backdrop>`, endlos gekachelt), Übergänge `travel`/`stay`/`cut`, Morph per `morph="name"`.
 - Nächste Meilensteine: M3 Scatter-Engine (mit
   Beeswarm-Morph), M4 Diagramme und Tabellen, M5 PDF-/Bild-PPTX-Export und Farbschemata
   (auch für Bilder, Algorithmus aus `alexanderalber.github.io/miscellaneous/tools/color-grading.html`),

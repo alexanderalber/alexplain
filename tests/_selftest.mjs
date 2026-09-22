@@ -1,7 +1,7 @@
 // Selftests for the DOM-free engine parts. Run: node tests/_selftest.mjs
 import assert from 'node:assert/strict';
 import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, widenRange,
-         parseParallax, parseLayer, parallaxSteps } from '../engine/core/nav.js';
+         parseParallax, parseLayer, tileSpan } from '../engine/core/nav.js';
 import { Camera, animate, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
 import { transitionKind, matchPairs, parseColor, mixColor, lerpRect, progressAlong } from '../engine/core/morph.js';
 
@@ -52,16 +52,12 @@ test('layoutSlides puts slides in a row', () => {
   assert.ok(p.every(q => q.y === 0 && q.s === 1));
 });
 
-test('layoutSlides honours wider steps', () => {
-  assert.deepEqual(layoutSlides(3, 0, [4000, 0]).map(q => q.x), [0, 4000, 5920]);
-});
-
 test('parseParallax and parseLayer', () => {
-  assert.deepEqual(parseParallax(null), { bg: 0.5, fg: 1.5 });
-  assert.deepEqual(parseParallax('0.3 2'), { bg: 0.3, fg: 2 });
-  assert.deepEqual(parseParallax('2 0.5'), { bg: 0.5, fg: 1.5 }, 'swapped values fall back');
-  const f = { bg: 0.3, fg: 2 };
-  assert.equal(parseLayer('bg', f), 0.3);
+  assert.deepEqual(parseParallax(null), { bg: 0.15, fg: 1.3 });
+  assert.deepEqual(parseParallax('0.2 2'), { bg: 0.2, fg: 2 });
+  assert.deepEqual(parseParallax('2 0.5'), { bg: 0.15, fg: 1.3 }, 'swapped values fall back');
+  const f = { bg: 0.2, fg: 2 };
+  assert.equal(parseLayer('bg', f), 0.2);
   assert.equal(parseLayer('fg', f), 2);
   assert.equal(parseLayer('0.8', f), 0.8);
   assert.equal(parseLayer('', f), null);
@@ -69,13 +65,15 @@ test('parseParallax and parseLayer', () => {
   assert.equal(parseLayer('mitte', f), null);
 });
 
-test('parallaxSteps keeps lagging neighbours out of sight', () => {
-  // Slide 1 has a bg layer at 0.5: both of its steps must be 2 * visible width.
-  assert.deepEqual(parallaxSteps([1, 0.5, 1, 1], 1920), [3840, 3840, 0]);
-  assert.deepEqual(parallaxSteps([1, 1], 1920), [0]);
-  // At rest on slide i the neighbour copy starts at step * f: exactly the edge.
-  const [step] = parallaxSteps([0.4, 1], 2100);
-  assert.ok(step * 0.4 >= 2100);
+test('tileSpan covers every camera pose, aligned to 0', () => {
+  const poses = layoutSlides(5);                 // camera x from 0 to 7680
+  const f = 0.3, w = 1000, visibleW = 1920 + 2 * 200;
+  const { left, count } = tileSpan(poses, f, w, visibleW);
+  assert.ok(left % w === 0);
+  assert.ok(left <= -200, 'reaches into the left bleed strip');
+  assert.ok(left + count * w >= 7680 * f + 1920 + 200, 'reaches the right edge on the last slide');
+  assert.ok(left + (count - 1) * w < 7680 * f + 1920 + 200, 'not one tile more than needed');
+  assert.equal(tileSpan(poses, 1.6, 1920, 1920).left, 0);
 });
 
 test('widenRange keeps the path visible, a jump resets it', () => {
