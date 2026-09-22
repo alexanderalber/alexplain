@@ -8,6 +8,7 @@
 // lives in core/morph.js.
 import { animate, lerp } from './core/tween.js';
 import { matchPairs, mixColor, lerpRect, progressAlong } from './core/morph.js';
+import { prepareScatterMorph } from './scatter.js';
 
 // Taken over from the element as they are (the stand-in lives outside the
 // slide and would otherwise lose what it inherits there).
@@ -79,6 +80,11 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
   const ra = localRect(a, fromSlide), rb = localRect(b, to.slide);
   const A = { x: originA.x + ra.x, y: originA.y + ra.y, w: ra.w, h: ra.h };
   const B = { x: to.pose.x + rb.x, y: to.pose.y + rb.y, w: rb.w, h: rb.h };
+  // Scatter plots morph point by point. A clone would show an empty canvas,
+  // so without a scatter morph the pair is left to the slide cross-fade.
+  if (a.localName === 'scatter' && b.localName === 'scatter') {
+    return prepareScatterMorph(a, b, A, B, overlay) || { render() {}, restore() {} };
+  }
   const sa = snapshot(a), sb = snapshot(b);
   // Same content: one stand-in that changes box and colour. Different
   // content: the old one fades out above the new one.

@@ -58,7 +58,6 @@
 /* --- Viewport, stage, world ------------------------------------------- */
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ax-bg); }
 body { color: var(--ax-fg); font-family: var(--ax-font); }
-body.ax-idle, body.ax-idle * { cursor: none !important; }
 
 deck { display: block; position: fixed; inset: 0; overflow: hidden; background: var(--ax-bg); }
 /* Before the engine has run, show nothing rather than a pile of raw slides. */
@@ -152,6 +151,31 @@ demo::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-eve
   border: var(--ax-stroke) solid transparent; transition: border-color 0.2s; }
 demo.ax-has-keys::after { border-color: var(--ax-accent); }
 slide:has(> demo:only-child) { padding: 0; }
+
+/* --- Scatter plots ------------------------------------------------------ */
+/* Points on a canvas, axes and labels in an SVG on top (engine/scatter.js).
+   Point colours come from the colormap (data colours, deliberately not
+   theme variables); everything else follows the theme. */
+deck > data { display: none; }
+scatter { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0;
+  --ax-cmap: viridis; }
+slide[layout="split"] > scatter { justify-self: stretch; align-self: stretch; }
+slide scatter > canvas, .ax-scatter-morph > canvas { position: absolute; max-width: none; max-height: none; pointer-events: none; }
+.ax-scatter-axes { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible;
+  font-size: 0.55em; fill: var(--ax-muted); pointer-events: none; }
+.ax-scatter-axis { stroke: var(--ax-line); stroke-width: 2px; fill: none; }
+.ax-scatter-label { fill: var(--ax-fg); }
+.ax-scatter-ring { fill: none; stroke: var(--ax-accent); stroke-width: 3px; }
+.ax-scatter-tip {
+  position: absolute; z-index: 3; display: none; transform: translateY(-50%);
+  padding: 10px 18px; font-size: 0.5em; line-height: 1.3; text-align: left; white-space: nowrap;
+  background: var(--ax-bg); color: var(--ax-fg); border: 2px solid var(--ax-line); pointer-events: none;
+}
+.ax-scatter-tip.ax-on { display: block; }
+.ax-scatter-tip.ax-flip { transform: translate(-100%, -50%); }
+.ax-scatter-tip > div + div { color: var(--ax-muted); }
+.ax-scatter-morph { position: absolute; }
+scatter[data-ax-error]::before { content: "<scatter>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
 
 /* --- HUD: footer, progress, overlays --------------------------------- */
 .ax-hud { position: absolute; inset: 0; pointer-events: none; }

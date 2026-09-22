@@ -287,6 +287,56 @@ try {
     await shot('landschaft-' + String(i + 1).padStart(2, '0'));
   }
 
+  // Scatter plots (examples/scatter): drawn on every slide, morph point by
+  // point, tooltip on hover, redraw on theme change.
+  await cdp('Page.navigate', { url: `${base}/examples/scatter/index.html` });
+  for (let i = 0; i < 50; i++) { if (await js('!!window.alexplain').catch(() => false)) break; await sleep(100); }
+  await js('document.fonts.ready.then(() => true)');
+  const nScatter = await js('window.alexplain.total');
+  for (let i = 0; i < nScatter; i++) {
+    await js(`window.alexplain.go(${i})`); await settle(); await sleep(250);
+    await shot('scatter-' + String(i + 1).padStart(2, '0') + '-' + (await js(`document.querySelectorAll('slide')[${i}].id`)));
+  }
+  const drawn = await js(`[...document.querySelectorAll('scatter')].map(s => [s.closest('slide').id, s.dataset.axError || '',
+    s.querySelector('canvas').width, s.querySelectorAll('svg text').length].join(':')).join(' ')`);
+  check('Scatter: alle gezeichnet, ohne Fehler', drawn.split(' ').every(d => { const [, err, w, n] = d.split(':'); return !err && w > 0 && n > 0; }), drawn);
+  const swarm = await js(`(() => { const s = document.querySelector('slide#region scatter'); return s.querySelectorAll('svg text').length; })()`);
+  check('Scatter: kategoriale Achse beschriftet', swarm >= 5, String(swarm));
+
+  const scIdx = async id => js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === '${id}')`);
+  const morphClean = `[document.querySelectorAll('.ax-scatter-morph').length, [...document.querySelectorAll('scatter')].filter(e => e.style.visibility !== '').length].join(' ')`;
+  await js(`window.alexplain.go(${await scIdx('farbe')})`); await settle(); await sleep(100);
+  await key('ArrowRight'); await sleep(500);
+  const scMid = await js(`[document.querySelectorAll('.ax-scatter-morph').length, document.querySelector('slide#region scatter').style.visibility, window.alexplain.moving].join(' ')`);
+  check('Scatter-Morph: Stellvertreter läuft', scMid === '1 hidden true', scMid);
+  await shot('scatter-morph-beeswarm-mitte');
+  await settle();
+  check('Scatter-Morph: danach aufgeräumt', (await js(morphClean)) === '0 0', await js(morphClean));
+  await js(`window.alexplain.go(${await scIdx('wolke-a')})`); await settle(); await sleep(100);
+  await key('ArrowRight'); await sleep(450);
+  await shot('scatter-morph-wolke-mitte');
+  await settle();
+  check('Scatter-Morph 5000 Punkte: aufgeräumt', (await js(morphClean)) === '0 0', await js(morphClean));
+
+  // Hover: sweep the mouse across the plot until the tooltip shows.
+  await js(`window.alexplain.go(${await scIdx('strecke')})`); await settle(); await sleep(100);
+  let tip = '';
+  for (let y = 300; y < 900 && !tip; y += 23) {
+    for (let x = 300; x < 1800 && !tip; x += 9) {
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+      if (x % 90 === 30) tip = await js(`(() => { const t = document.querySelector('slide#strecke .ax-scatter-tip'); return t.classList.contains('ax-on') ? t.textContent : ''; })()`);
+    }
+  }
+  check('Scatter: Tooltip beim Überfahren', /^W\d{3}Strecke in km: [\d,]+Höhenmeter: \d+$/.test(tip), tip);
+  await shot('scatter-tooltip');
+  await key('ArrowRight'); await settle();
+  check('Scatter: Tooltip weg nach Folienwechsel', !(await js(`document.querySelector('slide#strecke .ax-scatter-tip').classList.contains('ax-on')`)));
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
+
+  await key('t'); await sleep(200);
+  await shot('scatter-light');
+  await key('t'); await sleep(100);
+
   check('keine Konsolenfehler', errors.length === 0, '\n  ' + errors.join('\n  '));
 } catch (e) {
   failed++;

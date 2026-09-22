@@ -1,0 +1,327 @@
+// <scatter>: the DOM part. Points go on a canvas (thousands of them have to
+// animate), axes, labels and legend into an SVG on top, so they stay sharp
+// and follow the theme through var(--ax-*). The arithmetic lives in
+// core/scatter.js; this file loads data, measures, draws and handles hover.
+import { tableFromCSV, tableFromJSON } from './core/data.js';
+import { parseAxis, parseRange, parseList, parseWhere, layoutScatter, resolveFills, blendScatter, makeBlend,
+         formatNumber } from './core/scatter.js';
+import { colormap, colormapFromHex, sampleColormap } from './core/colormaps.js';
+import { parseColor } from './core/morph.js';
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+const plots = new WeakMap();
+
+export function setupScatters(deck) {
+  const tables = new Map();
+  for (const node of deck.querySelectorAll(':scope > data[id]')) tables.set(node.id, loadTable(node));
+  const cmaps = new Map();
+  const list = [...deck.querySelectorAll('slide scatter')].map(el => {
+    const p = new Plot(el, tables, cmaps);
+    plots.set(el, p);
+    return p;
+  });
+  // Plots on the current slide are drawn right away, the rest (neighbours
+  // that just became visible) after `later` ms, so drawing thousands of
+  // points does not stall the start of a transition.
+  let timer = 0;
+  return {
+    refresh(slide, later = 0) {
+      clearTimeout(timer);
+      for (const p of list) if (p.el.closest('slide') === slide) p.draw();
+      timer = setTimeout(() => { for (const p of list) p.draw(); }, later);
+    },
+    hideTips() { for (const p of list) p.hover(null); },
+  };
+}
+
+async function loadTable(node) {
+  const src = node.getAttribute('src');
+  const text = src ? await (await fetch(src)).text() : node.textContent;
+  const json = /\.json(\?|$)/i.test(src || '') || /^\s*\[/.test(text);
+  return json ? tableFromJSON(JSON.parse(text)) : tableFromCSV(text.replace(/^\s*\n/, ''));
+}
+
+function loadColormap(name, cache) {
+  if (!cache.has(name)) {
+    cache.set(name, /\.json(\?|$)/i.test(name)
+      ? fetch(name).then(r => r.json()).then(j => colormapFromHex(j.hex))
+      : Promise.resolve(colormap(name)));
+  }
+  return cache.get(name);
+}
+
+function theme() {
+  const cs = getComputedStyle(document.documentElement);
+  const rgb = v => {
+    const probe = document.createElement('span');
+    probe.style.color = v;
+    document.body.append(probe);
+    const c = parseColor(getComputedStyle(probe).color);
+    probe.remove();
+    return c ? c.slice(0, 3) : [128, 128, 128];
+  };
+  const v = n => cs.getPropertyValue('--ax-' + n);
+  return { fg: rgb(v('fg')), accent: rgb(v('accent')), muted: rgb(v('faint')), key: v('fg') + v('accent') + v('faint') };
+}
+
+class Plot {
+  constructor(el, tables, cmaps) {
+    this.el = el;
+    this.canvas = document.createElement('canvas');
+    this.svg = document.createElementNS(SVGNS, 'svg');
+    this.svg.setAttribute('class', 'ax-scatter-axes');
+    this.svg.innerHTML = '<g></g><circle class="ax-scatter-ring" r="0"></circle>';
+    this.tip = document.createElement('div');
+    this.tip.className = 'ax-scatter-tip';
+    el.append(this.canvas, this.svg, this.tip);
+    this.layout = null;
+    this.drawnKey = '';
+    const dataId = el.getAttribute('data');
+    const table = tables.get(dataId);
+    const cm = el.getAttribute('cmap') || getComputedStyle(el).getPropertyValue('--ax-cmap').trim() || 'viridis';
+    if (!table) { this.fail(`<data id="${dataId}"> nicht gefunden`); return; }
+    this.ready = Promise.all([table, loadColormap(cm, cmaps)]).then(([t, stops]) => {
+      this.table = t;
+      this.stops = stops || colormap('viridis');
+      if (!stops) console.warn('alexplain: unbekannte Colormap', cm, el);
+      this.draw(true);
+    }).catch(err => this.fail(err.message));
+    el.addEventListener('pointermove', e => this.hover(e));
+    el.addEventListener('pointerleave', () => this.hover(null));
+  }
+
+  fail(msg) {
+    this.error = msg;
+    console.error('alexplain: <scatter>:', msg, this.el);
+    this.el.dataset.axError = msg;
+  }
+
+  spec() {
+    const a = n => this.el.getAttribute(n);
+    const label = n => (this.el.hasAttribute(n) ? a(n) : null);
+    return {
+      x: parseAxis(a('x')), y: parseAxis(a('y')), color: parseAxis(a('color')), size: parseAxis(a('size')),
+      xRange: parseRange(a('x-range')), yRange: parseRange(a('y-range')), colorRange: parseRange(a('color-range')),
+      xLabel: label('x-label'), yLabel: label('y-label'), colorLabel: label('color-label'),
+      where: parseWhere(a('where')), highlight: parseList(a('highlight')), label: parseList(a('label')),
+      key: this.keyCol(), r: Number(a('r')) || 8, stops: this.stops,
+    };
+  }
+
+  keyCol() {
+    const node = document.querySelector(`deck > data[id="${CSS.escape(this.el.getAttribute('data') || '')}"]`);
+    const k = node?.getAttribute('key');
+    return k && this.table.columns.includes(k) ? k : null;
+  }
+
+  // Current layout for the element's box, or null (not loaded, not rendered).
+  measure() {
+    if (!this.table || this.error) return null;
+    const w = this.el.offsetWidth, h = this.el.offsetHeight;
+    if (!w || !h) return null;
+    const fs = parseFloat(getComputedStyle(this.svg).fontSize) || 31;
+    const sizeKey = w + 'x' + h + ':' + fs;
+    if (this.layout && this.sizeKey === sizeKey) return this.layout;
+    const ctx = this.canvas.getContext('2d');
+    ctx.font = `${fs}px ${getComputedStyle(this.svg).fontFamily}`;
+    try {
+      this.layout = layoutScatter(this.table, this.spec(), { w, h },
+        { fs, measure: t => ctx.measureText(String(t)).width, locale: document.documentElement.lang || 'de' });
+    } catch (err) { this.fail(err.message); return null; }
+    this.sizeKey = sizeKey;
+    return this.layout;
+  }
+
+  // Cheap when nothing changed since the last draw.
+  draw(force = false) {
+    if (this.el.closest('slide')?.classList.contains('ax-far')) return;
+    const L = this.measure();
+    if (!L) return;
+    const colors = theme();
+    const k = pixelRatio(this.el);
+    const key = this.sizeKey + colors.key + k;
+    if (!force && key === this.drawnKey) return;
+    this.drawnKey = key;
+    resolveFills(L, colors);
+    const o = { x: 0, y: 0 };
+    this.frame = blendScatter(L, L, o, o, 1);
+    paint(this.canvas, this.svg, this.frame, { x: 0, y: 0, w: L.box.w, h: L.box.h }, k);
+  }
+
+  hover(e) {
+    const ring = this.svg.lastElementChild;
+    const hide = () => { this.tip.classList.remove('ax-on'); ring.setAttribute('r', '0'); };
+    if (!e || !this.frame || !this.layout) return hide();
+    const r = this.el.getBoundingClientRect(), k = r.width / this.el.offsetWidth || 1;
+    const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
+    let best = null, bd = Infinity;
+    for (const p of this.frame.points) {
+      const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+      if (d < bd && d <= (p.r + 10) ** 2) { bd = d; best = p; }
+    }
+    if (!best) return hide();
+    ring.setAttribute('cx', best.x);
+    ring.setAttribute('cy', best.y);
+    ring.setAttribute('r', best.r + 5);
+    this.tip.replaceChildren(...tipLines(best, this.layout.cols, this.layout.cols.key).map(t => {
+      const d = document.createElement('div');
+      d.textContent = t;
+      return d;
+    }));
+    this.tip.classList.add('ax-on');
+    const flip = best.x > this.layout.box.w * 0.6;
+    this.tip.style.left = (flip ? best.x - best.r - 14 : best.x + best.r + 14) + 'px';
+    this.tip.style.top = best.y + 'px';
+    this.tip.classList.toggle('ax-flip', flip);
+  }
+}
+
+function tipLines(p, spec, keyCol) {
+  const lines = [keyCol ? String(p.row[keyCol]) : p.key];
+  // One line per column shown, named like its axis where the axis has a title.
+  const cols = new Map();
+  for (const k of ['x', 'y', 'color', 'size']) {
+    const c = spec[k]?.col;
+    if (c && c !== keyCol && !cols.has(c)) cols.set(c, spec[k + 'Label'] || c);
+  }
+  const lang = document.documentElement.lang || 'de';
+  for (const [c, name] of cols) {
+    const v = p.row[c];
+    lines.push(`${name}: ${typeof v === 'number' ? formatNumber(v, { locale: lang, grouping: Math.abs(v) >= 10000 }) : v ?? '–'}`);
+  }
+  return lines;
+}
+
+function pixelRatio(el) {
+  const r = el.getBoundingClientRect();
+  return (r.width / (el.offsetWidth || 1) || 1) * (window.devicePixelRatio || 1);
+}
+
+// Draw one frame. rect: the area the canvas covers, in frame coordinates.
+// k: device pixels per slide pixel.
+function paint(canvas, svg, frame, rect, k) {
+  const pad = 40;
+  const W = Math.ceil((rect.w + 2 * pad) * k), H = Math.ceil((rect.h + 2 * pad) * k);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  Object.assign(canvas.style, { left: rect.x - pad + 'px', top: rect.y - pad + 'px', width: rect.w + 2 * pad + 'px', height: rect.h + 2 * pad + 'px' });
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.setTransform(k, 0, 0, k, (pad - rect.x) * k, (pad - rect.y) * k);
+  // One path per point: a shared path would merge overlapping points and is
+  // slower to fill once it holds thousands of circles.
+  let style = '', alpha = -1;
+  for (const p of frame.points) {
+    if (p.alpha <= 0.002) continue;
+    const a = p.alpha * 0.85;
+    if (p.style !== style) ctx.fillStyle = style = p.style;
+    if (a !== alpha) ctx.globalAlpha = alpha = a;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  svg.firstElementChild.innerHTML = scene(frame);
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const n = v => Math.round(v * 10) / 10;
+
+// The SVG part of a frame as markup: axis lines, ticks, titles, labels, legends.
+function scene(f) {
+  const { plot, fs } = f, tick = 10, gap = 12, out = [];
+  const x0 = plot.x, y1 = plot.y + plot.h;
+  out.push(`<path class="ax-scatter-axis" d="M${n(x0)} ${n(plot.y)} V${n(y1)} H${n(x0 + plot.w)}"/>`);
+  for (const t of f.ticks) {
+    if (t.alpha <= 0.01 || t.pos === null) continue;
+    const op = t.alpha < 1 ? ` opacity="${n(t.alpha * 100) / 100}"` : '';
+    if (t.axis === 'x') {
+      out.push(`<g${op}><path class="ax-scatter-axis" d="M${n(t.pos)} ${n(y1)} v${tick}"/>` +
+        `<text x="${n(t.pos)}" y="${n(y1 + tick + gap + fs * 0.8)}" text-anchor="middle">${esc(t.label)}</text></g>`);
+    } else {
+      out.push(`<g${op}><path class="ax-scatter-axis" d="M${n(x0)} ${n(t.pos)} h${-tick}"/>` +
+        `<text x="${n(x0 - tick - gap)}" y="${n(t.pos + fs * 0.35)}" text-anchor="end">${esc(t.label)}</text></g>`);
+    }
+  }
+  for (const t of f.titles) {
+    if (t.alpha <= 0.01) continue;
+    const op = t.alpha < 1 ? ` opacity="${n(t.alpha * 100) / 100}"` : '';
+    const rot = t.axis === 'y' ? ` transform="rotate(-90 ${n(t.x)} ${n(t.y)})"` : '';
+    out.push(`<text x="${n(t.x)}" y="${n(t.y)}" text-anchor="middle"${rot}${op}>${esc(t.text)}</text>`);
+  }
+  for (const p of f.points) {
+    const a = p.label * p.alpha;
+    if (a <= 0.01) continue;
+    out.push(`<text class="ax-scatter-label" x="${n(p.x + p.r + 8)}" y="${n(p.y - p.r - 4)}"${a < 1 ? ` opacity="${n(a * 100) / 100}"` : ''}>${esc(p.key)}</text>`);
+  }
+  for (const { legend: L, dx, dy, alpha } of f.legends) {
+    if (alpha <= 0.01) continue;
+    out.push(`<g transform="translate(${n(dx)} ${n(dy)})"${alpha < 1 ? ` opacity="${n(alpha * 100) / 100}"` : ''}>${legendMarkup(L, fs)}</g>`);
+  }
+  return out.join('');
+}
+
+let gradientId = 0;
+function legendMarkup(L, fs) {
+  const out = [];
+  if (L.kind === 'bar') {
+    const id = 'ax-cbar-' + (++gradientId);
+    const stops = [];
+    for (let i = 0; i <= 16; i++) {   // top = high values
+      const c = sampleColormap(L.stops, 1 - i / 16);
+      stops.push(`<stop offset="${n(i * 100 / 16)}%" stop-color="rgb(${c})"/>`);
+    }
+    out.push(`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${stops.join('')}</linearGradient></defs>`);
+    out.push(`<rect x="${n(L.x)}" y="${n(L.y)}" width="${L.w}" height="${n(L.h)}" fill="url(#${id})"/>`);
+    for (const t of L.ticks) {
+      if (t.t === null || t.t < -1e-9 || t.t > 1 + 1e-9) continue;
+      const y = L.y + L.h * (1 - t.t);
+      out.push(`<path class="ax-scatter-axis" d="M${n(L.x + L.w)} ${n(y)} h8"/><text x="${n(L.x + L.w + 20)}" y="${n(y + fs * 0.35)}">${esc(t.label)}</text>`);
+    }
+    if (L.title) out.push(`<text x="${n(L.titlePos.x)}" y="${n(L.titlePos.y)}" text-anchor="middle" transform="rotate(-90 ${n(L.titlePos.x)} ${n(L.titlePos.y)})">${esc(L.title)}</text>`);
+  } else {
+    if (L.titlePos) out.push(`<text x="${n(L.titlePos.x)}" y="${n(L.titlePos.y + fs * 0.35)}">${esc(L.title)}</text>`);
+    for (const it of L.items) {
+      out.push(`<circle cx="${n(it.x)}" cy="${n(it.y)}" r="${it.r}" fill="rgb(${it.rgb})"/><text x="${n(it.x + it.r + 12)}" y="${n(it.y + fs * 0.35)}">${esc(it.label)}</text>`);
+    }
+  }
+  return out.join('');
+}
+
+// --- Morph ------------------------------------------------------------------
+
+// Stand-in for a pair of <scatter> elements with the same morph name. A, B:
+// their boxes in world coordinates. Returns null when the two cannot morph
+// (other data, not drawn yet); the slides then simply cross-fade.
+export function prepareScatterMorph(a, b, A, B, overlay) {
+  const pa = plots.get(a), pb = plots.get(b);
+  if (!pa || !pb || a.getAttribute('data') !== b.getAttribute('data')) return null;
+  const La = pa.measure(), Lb = pb.measure();
+  if (!La || !Lb) return null;
+  const colors = theme();
+  resolveFills(La, colors); resolveFills(Lb, colors);
+  const k = pixelRatio(a);
+  const U = { x: Math.min(A.x, B.x), y: Math.min(A.y, B.y) };
+  U.w = Math.max(A.x + A.w, B.x + B.w) - U.x;
+  U.h = Math.max(A.y + A.h, B.y + B.h) - U.y;
+  const box = document.createElement('div');
+  box.className = 'ax-scatter-morph';
+  Object.assign(box.style, { left: U.x + 'px', top: U.y + 'px', width: U.w + 'px', height: U.h + 'px' });
+  const canvas = document.createElement('canvas');
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('class', 'ax-scatter-axes');
+  svg.innerHTML = '<g></g>';
+  box.append(canvas, svg);
+  overlay.append(box);
+  const blend = makeBlend(La, Lb, { x: A.x - U.x, y: A.y - U.y }, { x: B.x - U.x, y: B.y - U.y });
+  const hidden = [a, b].map(el => [el, el.style.visibility]);
+  for (const [el] of hidden) el.style.visibility = 'hidden';
+  pa.hover(null); pb.hover(null);
+  return {
+    render(e) { paint(canvas, svg, blend(e), { x: 0, y: 0, w: U.w, h: U.h }, k); },
+    restore() {
+      box.remove();
+      for (const [el, v] of hidden) el.style.visibility = v;
+    },
+  };
+}

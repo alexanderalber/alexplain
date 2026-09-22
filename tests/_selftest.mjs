@@ -4,6 +4,10 @@ import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, wide
          parseParallax, parseLayer, tileSpan } from '../engine/core/nav.js';
 import { Camera, animate, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
 import { transitionKind, matchPairs, parseColor, mixColor, lerpRect, progressAlong } from '../engine/core/morph.js';
+import { COLORMAPS, colormap, sampleColormap, colormapFromHex } from '../engine/core/colormaps.js';
+import { parseCSV, readNumber, tableFromCSV, tableFromJSON } from '../engine/core/data.js';
+import { parseAxis, parseRange, parseList, parseWhere, matchWhere, linearTicks, logTicks, scaleValue,
+         formatNumber, beeswarm, layoutScatter, resolveFills, blendScatter, axisMode } from '../engine/core/scatter.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -192,6 +196,169 @@ test('animate: eased frames, onDone once, cancel stops', () => {
   const b = animate({ duration: 100, onFrame: () => {}, onDone: () => done++, now, raf });
   b.cancel(); tick(200);
   assert.equal(done, 1);
+});
+
+test('colormaps: 14 maps, 256 entries each, _r reverses', () => {
+  assert.equal(Object.keys(COLORMAPS).length, 14);
+  for (const [name, hex] of Object.entries(COLORMAPS)) {
+    assert.match(hex, /^[0-9a-f]{1536}$/, name);
+  }
+  const v = colormap('viridis');
+  assert.deepEqual(v[0], [68, 1, 84]);
+  assert.deepEqual(v[255], [253, 231, 37]);
+  assert.deepEqual(colormap('viridis_r')[0], [253, 231, 37]);
+  assert.equal(colormap('jet'), null);
+});
+
+test('sampleColormap clamps and interpolates', () => {
+  const s = [[0, 0, 0], [100, 200, 50]];
+  assert.deepEqual(sampleColormap(s, -1), [0, 0, 0]);
+  assert.deepEqual(sampleColormap(s, 2), [100, 200, 50]);
+  assert.deepEqual(sampleColormap(s, 0.5), [50, 100, 25]);
+  assert.deepEqual(sampleColormap([[1, 2, 3]], 0.7), [1, 2, 3]);
+});
+
+test('colormapFromHex reads the designer export', () => {
+  assert.deepEqual(colormapFromHex(['#000000', '#ff8001']), [[0, 0, 0], [255, 128, 1]]);
+  assert.equal(colormapFromHex(['#12']), null);
+  assert.equal(colormapFromHex('x'), null);
+});
+
+test('parseCSV: delimiter, quotes, CRLF, blank lines', () => {
+  const { records, delim } = parseCSV('﻿a;b\r\n"x;1";"he said ""hi"""\r\n\r\n2;3\r\n');
+  assert.equal(delim, ';');
+  assert.deepEqual(records, [['a', 'b'], ['x;1', 'he said "hi"'], ['2', '3']]);
+  assert.deepEqual(parseCSV('a,b\n1,2').records, [['a', 'b'], ['1', '2']]);
+  assert.equal(parseCSV('a\tb\n1\t2').delim, '\t');
+});
+
+test('readNumber: dot always, decimal comma only with ; files', () => {
+  assert.equal(readNumber('1.5'), 1.5);
+  assert.equal(readNumber('-3e2'), -300);
+  assert.ok(Number.isNaN(readNumber('1,5')));
+  assert.equal(readNumber('1,5', true), 1.5);
+  assert.ok(Number.isNaN(readNumber('T4')));
+});
+
+test('tableFromCSV / tableFromJSON: types and nulls', () => {
+  const t = tableFromCSV('name,kw,typ\nA,1.5,x\nB,,y\nC,3,');
+  assert.deepEqual(t.columns, ['name', 'kw', 'typ']);
+  assert.deepEqual(t.types, { name: 'text', kw: 'number', typ: 'text' });
+  assert.equal(t.rows[1].kw, null);
+  assert.equal(t.rows[2].typ, null);
+  const j = tableFromJSON([{ a: 1, b: 'x' }, { a: '2', c: true }]);
+  assert.deepEqual(j.columns, ['a', 'b', 'c']);
+  assert.equal(j.types.a, 'number');
+  assert.equal(j.rows[1].a, 2);
+});
+
+test('scatter attributes', () => {
+  assert.deepEqual(parseAxis('hoehe log'), { col: 'hoehe', log: true });
+  assert.deepEqual(parseAxis(' jahr '), { col: 'jahr', log: false });
+  assert.equal(parseAxis(''), null);
+  assert.deepEqual(parseRange('0 100'), [0, 100]);
+  assert.equal(parseRange('5'), null);
+  assert.deepEqual(parseList(' T4, T7 ,'), ['T4', 'T7']);
+  const w = parseWhere('kw > 2; typ = x; name != "A"');
+  assert.deepEqual(w.map(c => c.op), ['>', '=', '!=']);
+  assert.ok(matchWhere({ kw: 3, typ: 'x', name: 'B' }, w));
+  assert.ok(!matchWhere({ kw: 1, typ: 'x', name: 'B' }, w));
+  assert.ok(!matchWhere({ kw: null, typ: 'x', name: 'B' }, w));
+});
+
+test('ticks: linear widened to nice steps, log decades', () => {
+  const l = linearTicks(3, 97);
+  assert.deepEqual(l.domain, [0, 100]);
+  assert.deepEqual(l.ticks, [0, 20, 40, 60, 80, 100]);
+  const y = linearTicks(1962, 2022);
+  assert.equal(y.domain[0], 1960);
+  assert.ok(y.domain[1] > 2022 && y.domain[1] < 2025, String(y.domain));
+  assert.equal(y.ticks.at(-1), 2020);
+  assert.deepEqual(linearTicks(0.13, 0.52, { fixed: true }).ticks, [0.2, 0.3, 0.4, 0.5]);
+  const g = logTicks(2, 3000);
+  assert.deepEqual(g.ticks, [10, 100, 1000]);
+  assert.ok(g.domain[0] < 2 && g.domain[1] > 3000);
+  assert.deepEqual(logTicks(2, 30, { fixed: true }).ticks, [2, 5, 10, 20]);
+  assert.ok(linearTicks(5, 5).ticks.length > 1);
+});
+
+test('scaleValue and formatNumber', () => {
+  const lin = { kind: 'linear', domain: [0, 10], range: [100, 200] };
+  assert.equal(scaleValue(lin, 5), 150);
+  assert.equal(scaleValue(lin, null), null);
+  const log = { kind: 'log', domain: [1, 100], range: [0, 200] };
+  assert.equal(scaleValue(log, 10), 100);
+  assert.equal(scaleValue(log, 0), null);
+  assert.equal(formatNumber(0.5, { step: 0.1 }), '0,5');
+  assert.equal(formatNumber(1998, { step: 1 }), '1998');
+  assert.equal(formatNumber(1996), '1996');
+  assert.equal(formatNumber(64.8), '64,8');
+  assert.equal(formatNumber(20000, { step: 5000, grouping: true }), '20.000');
+});
+
+test('beeswarm: no overlaps, deterministic, centred', () => {
+  const vals = [5, 5, 5, 5, 6, 30, 5.5, 4.9];
+  const d = 10, off = beeswarm(vals, d);
+  for (let i = 0; i < vals.length; i++) for (let j = i + 1; j < vals.length; j++) {
+    const dx = off[i] - off[j], dy = vals[i] - vals[j];
+    assert.ok(dx * dx + dy * dy >= d * d - 1e-3, `${i} ${j}`);
+  }
+  assert.deepEqual(beeswarm(vals, d), off);
+  assert.equal(off[5], 0);
+});
+
+const T = tableFromCSV(['name,jahr,hoehe,typ', 'A,1990,10,x', 'B,2000,100,y', 'C,2010,1000,x', 'D,2020,,y'].join('\n'));
+const box = { w: 1600, h: 800 };
+const spec = (o = {}) => ({ x: parseAxis('jahr'), y: parseAxis('hoehe log'), color: null, size: null, key: 'name', r: 8, where: [], ...o });
+
+test('layoutScatter: axes, points inside the plot, nulls dropped', () => {
+  const L = layoutScatter(T, spec(), box);
+  assert.equal(L.axes.x.kind, 'linear');
+  assert.equal(L.axes.y.kind, 'log');
+  assert.deepEqual(L.points.map(p => p.key), ['A', 'B', 'C']);
+  for (const p of L.points) {
+    assert.ok(p.x > L.plot.x && p.x < L.plot.x + L.plot.w && p.y > L.plot.y && p.y < L.plot.y + L.plot.h);
+  }
+  assert.ok(L.points[0].y > L.points[2].y, 'y grows upwards');
+  assert.throws(() => layoutScatter(T, spec({ x: parseAxis('nope') }), box), /nope/);
+});
+
+test('layoutScatter: categorical axis, colour, highlight, where', () => {
+  const L = layoutScatter(T, spec({ x: parseAxis('typ'), y: parseAxis('jahr'), color: parseAxis('hoehe'), stops: colormap('viridis'),
+    highlight: ['B'], where: parseWhere('jahr < 2015') }), box);
+  assert.equal(L.axes.x.kind, 'band');
+  assert.deepEqual(L.axes.x.ticks.map(t => t.label), ['x', 'y']);
+  assert.equal(L.points.length, 3);
+  assert.equal(L.points.at(-1).key, 'B', 'highlight on top');
+  assert.ok(L.points.at(-1).accent);
+  assert.equal(L.legend.kind, 'bar');
+  const a = L.points.find(p => p.key === 'A'), c = L.points.find(p => p.key === 'C');
+  assert.deepEqual(a.rgb, [68, 1, 84]);
+  assert.deepEqual(c.rgb, [253, 231, 37]);
+  const S = layoutScatter(T, spec({ color: parseAxis('typ'), stops: colormap('viridis') }), box);
+  assert.equal(S.legend.kind, 'swatch');
+  assert.deepEqual(S.legend.items.map(i => i.label), ['x', 'y']);
+});
+
+test('blendScatter: ends match the layouts, shared scale slides ticks', () => {
+  const cols = { fg: [255, 255, 255], accent: [0, 200, 180] };
+  const A = resolveFills(layoutScatter(T, spec(), box), cols);
+  const B = resolveFills(layoutScatter(T, spec({ where: parseWhere('jahr > 1995') }), box), cols);
+  const o = { x: 0, y: 0 };
+  assert.equal(axisMode(A.axes.x, B.axes.x), 'scale');
+  const f0 = blendScatter(A, B, o, o, 0), f1 = blendScatter(A, B, o, o, 1);
+  const at = (f, k) => f.points.find(p => p.key === k);
+  assert.ok(Math.abs(at(f0, 'B').x - A.points[1].x) < 1e-6);
+  assert.ok(Math.abs(at(f1, 'B').x - B.points[0].x) < 1e-6);
+  assert.equal(at(f0, 'A').alpha, 1);
+  assert.equal(at(f1, 'A').alpha, 0);
+  const S = blendScatter(A, A, o, o, 1);
+  assert.equal(S.points.length, 3);
+  assert.ok(S.ticks.every(t => t.alpha === 1));
+  const C = resolveFills(layoutScatter(T, spec({ x: parseAxis('typ') }), box), cols);
+  assert.equal(axisMode(A.axes.x, C.axes.x), 'lerp');
+  const m = blendScatter(A, C, o, { x: 100, y: 0 }, 1);
+  assert.ok(Math.abs(at(m, 'C').x - (C.points.find(p => p.key === 'C').x + 100)) < 1e-6);
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }

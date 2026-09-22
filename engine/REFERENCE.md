@@ -53,8 +53,8 @@ den aktuellen Stand und bleibt auf derselben Folie (die Adresse enthält `#numme
 </html>
 ```
 
-`<deck>`, `<slide>`, `<demo>` und `<backdrop>` sind eigene Tags. Sie brauchen immer ein schließendes Tag,
-auch `<demo ...></demo>`.
+`<deck>`, `<slide>`, `<demo>`, `<backdrop>`, `<data>` und `<scatter>` sind Tags von alexplain.
+Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 
 ## `<deck>`: Attribute
 
@@ -183,6 +183,76 @@ Größe, Farbe, Hintergrund, Rahmenfarbe und Deckkraft fließend. Alles andere b
   verschieden, blendet der alte Inhalt in den neuen über, während die Box gleitet.
 - Sprünge über mehr als eine Folie sind immer harte Schnitte, auch mit Morph.
 
+## Streudiagramme: `<data>` und `<scatter>`
+
+Daten werden einmal im Vortrag deklariert, direkt in `<deck>`. Jede Folie zeigt sie dann mit
+eigenem Mapping. Zwei aufeinanderfolgende Diagramme mit demselben `morph` und denselben Daten
+morphen **Punkt für Punkt**: Jeder Punkt gleitet an seine neue Stelle, Achsen und Ticks
+gleiten mit.
+
+```html
+<deck>
+  <data id="touren" src="assets/touren.csv" key="name"></data>
+
+  <slide>
+    <h1>Höhenmeter über Strecke</h1>
+    <scatter morph="touren" data="touren" x="strecke" y="hoehenmeter log" y-label="Höhenmeter"></scatter>
+  </slide>
+  <slide>
+    <h1>Nach Region</h1>
+    <scatter morph="touren" data="touren" x="region" y="hoehenmeter log" color="dauer" y-label="Höhenmeter"></scatter>
+  </slide>
+</deck>
+```
+
+**`<data>`** (direkt in `<deck>`, nicht in einer Folie):
+
+| Attribut | Wirkung |
+|---|---|
+| `id="touren"` | Name, auf den sich `<scatter data="…">` bezieht |
+| `src="assets/x.csv"` | CSV (Trenner `,` `;` oder Tab, erste Zeile = Spaltennamen) oder JSON (Liste von Objekten). Bei `;` gilt auch das Dezimalkomma (`1,5`). |
+| `key="name"` | Spalte, die einen Punkt benennt: Über sie gilt ein Punkt auf zwei Folien als derselbe, sie steht oben im Tooltip, und `highlight`/`label` beziehen sich auf sie. Ohne `key` zählt die Zeilennummer. |
+
+Kleine Datensätze können ohne `src` direkt als CSV im Tag stehen, eine Zeile pro Datensatz.
+Eine Spalte gilt als Zahl, wenn jeder nicht leere Wert eine Zahl ist, sonst als Text.
+
+**`<scatter>`**: füllt wie ein Bild den freien Platz der Folie (unter dem Titel, in einer
+`split`-Spalte oder in einer `at`-Box).
+
+| Attribut | Wirkung |
+|---|---|
+| `data="touren"` | welche Daten (Pflicht) |
+| `x="strecke"`, `y="hoehenmeter"` | Spalten für die Achsen (Pflicht). Der Zusatz ` log` macht die Achse logarithmisch (`y="hoehenmeter log"`). Eine Textspalte ergibt eine **kategoriale Achse**: Die Punkte stehen dann als Schwarm (Beeswarm) nebeneinander, die Kategorien alphabetisch sortiert. |
+| `color="dauer"` | Spalte für die Farbe. Bei Zahlen mit Farbskala daneben (` log` geht auch), bei Text mit Legende. Punkte ohne Wert sind blass. |
+| `cmap="viridis"` | Colormap für `color`, siehe unten. Standard `viridis` |
+| `size="strecke"` | Spalte für die Punktgröße (Fläche proportional zum Wert) |
+| `r="8"` | Punktradius in Folienpixeln. Bei tausenden Punkten kleiner wählen (`r="4"`) |
+| `x-label`, `y-label`, `color-label` | Achsentitel; Standard ist der Spaltenname, `x-label=""` blendet ihn aus |
+| `x-range="0 100"`, `y-range`, `color-range` | feste Bereiche statt automatisch aus den Daten |
+| `where="jahr < 2020; region = Alpen"` | nur Zeilen, für die alle Bedingungen gelten (`= != < <= > >=`, getrennt durch `;`) |
+| `highlight="W039, W067"` | diese Punkte (Werte der `key`-Spalte) in der Akzentfarbe, obenauf |
+| `label="W039, W067"` | diese Punkte fest beschriften |
+| `morph="touren"` | Morph mit dem Diagramm gleichen Namens auf der Nachbarfolie |
+
+- **Tooltip:** Mit der Maus über einen Punkt zeigt seinen Namen und die Werte der
+  dargestellten Spalten.
+- **Morph:** Nur zwischen Diagrammen mit denselben `data`. Bleibt eine Achse dieselbe Zahlenspalte,
+  gleiten ihre Ticks mit den Werten; wechselt die Spalte, blenden die Ticks über. Punkte, die
+  durch `where` hinzukommen oder wegfallen, blenden ein oder aus. Die Farbskala hängt nicht
+  vom Filter ab, ein Punkt behält also seine Farbe.
+- Achsenbereiche richten sich nach den gezeigten Punkten. Soll die Achse beim Filtern
+  stillstehen, `x-range`/`y-range` setzen.
+- **Colormaps** (aus matplotlib): `viridis`, `plasma`, `magma`, `bone`, `pink`, `winter`,
+  `coolwarm`, `managua`, `berlin`, `YlGnBu`, `GnBu`, `BuPu`, `PuRd`, `PuBuGn`. Mit `_r`
+  umgekehrt (`magma_r`). Eigene Colormaps: den JSON-Export des Colormap-Designers
+  (alber.me/miscellaneous/tools/colormap-designer.html) nach `assets/` legen und
+  `cmap="assets/meine.json"` schreiben.
+- Datenfarben sind die einzige Ausnahme von „nur Variablen“: Eine Colormap codiert Werte und
+  bleibt beim Theme-Wechsel gleich. Achsen, Beschriftung und Punkte ohne `color` folgen dem Theme.
+- Bis etwa 10 000 Punkte pro Diagramm bleibt auch der Morph flüssig, auf einem kräftigen
+  Rechner bis etwa 20 000.
+- Beispiel: `examples/scatter/` im Framework-Repo.
+
 ## Text
 
 - `<h1>` Titel, `<h2>`/`<h3>` zentrierte Überschriften ohne Titelposition, `<p>`, `<ul>`/`<ol>`.
@@ -253,7 +323,7 @@ Themes: `grey` (Hausstil, weiß auf Mittelgrau), `dark` (weiß auf fast Schwarz)
 
 F5 lädt die Seite im Vollbild **nicht** neu (Clicker senden F5 als „Start“), außerhalb des
 Vollbilds wie gewohnt. Sprünge über mehr als eine Folie sind harte Schnitte, Einzelschritte
-fahren über die Fläche. Der Mauszeiger verschwindet nach 2,5 s ohne Bewegung.
+fahren über die Fläche.
 
 ## Für Skripte und Demos: `window.alexplain`
 
@@ -263,5 +333,5 @@ Bei jedem Folienwechsel feuert `document` das Ereignis `alexplain:slide` mit
 
 ## Noch nicht vorhanden (nicht benutzen)
 
-Pfad-Morph (eine Form wird zu einer anderen), Scatterplots, Diagramme, Tabellen, PDF-/PPTX-Export.
+Pfad-Morph (eine Form wird zu einer anderen), Diagramme (Kästen und Pfeile), Tabellen, PDF-/PPTX-Export.
 Sie kommen in späteren Engine-Versionen und werden dann hier beschrieben.

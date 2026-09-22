@@ -1,0 +1,450 @@
+// Scatter plots, DOM-free: attributes, scales, ticks, beeswarm, the layout of
+// one plot and the blend between two plots for the morph. Coordinates are
+// slide pixels relative to the top left corner of the <scatter> box.
+import { lerp } from './tween.js';
+import { sampleColormap } from './colormaps.js';
+
+// --- Attributes -------------------------------------------------------------
+
+// "hoehe" or "hoehe log" -> { col, log }; empty -> null.
+export function parseAxis(str) {
+  const p = String(str || '').trim().split(/\s+/).filter(Boolean);
+  if (!p.length) return null;
+  const log = p.length > 1 && p.at(-1).toLowerCase() === 'log';
+  return { col: (log ? p.slice(0, -1) : p).join(' '), log };
+}
+
+// "0 100" -> [0, 100]; anything else -> null.
+export function parseRange(str) {
+  const p = String(str || '').trim().split(/[\s;]+/).filter(Boolean).map(Number);
+  return p.length === 2 && p.every(Number.isFinite) && p[0] !== p[1] ? p : null;
+}
+
+// "T4, T7" -> ['T4', 'T7'].
+export function parseList(str) {
+  return String(str || '').split(',').map(s => s.trim()).filter(Boolean);
+}
+
+// "hoehe > 100; region = Alpen" -> conditions that must all hold.
+const OPS = ['<=', '>=', '!=', '=', '<', '>'];
+export function parseWhere(str) {
+  const out = [];
+  for (const part of String(str || '').split(';')) {
+    const m = /^\s*(.+?)\s*(<=|>=|!=|=|<|>)\s*(.*?)\s*$/.exec(part);
+    if (!m || !OPS.includes(m[2])) continue;
+    const raw = m[3].replace(/^["']|["']$/g, '');
+    const n = Number(raw);
+    out.push({ col: m[1], op: m[2], value: raw !== '' && Number.isFinite(n) ? n : raw });
+  }
+  return out;
+}
+
+export function matchWhere(row, conds) {
+  return conds.every(({ col, op, value }) => {
+    const v = row[col];
+    if (v === null || v === undefined) return op === '!=';
+    const a = typeof value === 'number' && typeof v === 'number' ? v : String(v);
+    const b = typeof a === 'number' ? value : String(value);
+    switch (op) {
+      case '=': return a === b;
+      case '!=': return a !== b;
+      case '<': return a < b;
+      case '<=': return a <= b;
+      case '>': return a > b;
+      default: return a >= b;
+    }
+  });
+}
+
+// --- Ticks and scales -------------------------------------------------------
+
+export function niceStep(span, n = 5) {
+  const raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag;
+}
+
+const tidy = v => Number(v.toPrecision(12));
+
+// Domain and the ticks inside it. Unless fixed, each end snaps out to the next
+// tick when that is close (a third of a step), else it gets 3 % air, so a
+// plot of 1962..2022 neither ends at 2030 nor cuts the last point in half.
+export function linearTicks(lo, hi, { fixed = false, n = 5 } = {}) {
+  if (lo === hi) { const d = Math.abs(lo) * 0.1 || 1; lo -= d; hi += d; }
+  const step = niceStep(hi - lo, n), air = (hi - lo) * 0.03;
+  const f0 = Math.floor(lo / step) * step, c1 = Math.ceil(hi / step) * step;
+  const d0 = fixed ? lo : lo - f0 <= step / 3 ? f0 : lo - air;
+  const d1 = fixed ? hi : c1 - hi <= step / 3 ? c1 : hi + air;
+  const ticks = [];
+  for (let v = Math.ceil(d0 / step - 1e-9) * step; v <= d1 + step * 1e-9; v += step) ticks.push(tidy(v));
+  return { domain: [tidy(d0), tidy(d1)], ticks, step };
+}
+
+// Powers of ten inside the domain; with fewer than two of them, 2 and 5
+// between. Unless fixed, the domain gets 5 % air on each side (in log space).
+export function logTicks(lo, hi, { fixed = false } = {}) {
+  if (lo === hi) { lo /= 2; hi *= 2; }
+  let l0 = Math.log10(lo), l1 = Math.log10(hi);
+  if (!fixed) { const pad = (l1 - l0) * 0.05; l0 -= pad; l1 += pad; }
+  const d0 = Math.pow(10, l0), d1 = Math.pow(10, l1);
+  const inside = v => v >= d0 * (1 - 1e-9) && v <= d1 * (1 + 1e-9);
+  let ticks = [];
+  for (let e = Math.floor(l0); e <= Math.ceil(l1); e++) ticks.push(tidy(Math.pow(10, e)));
+  ticks = ticks.filter(inside);
+  if (ticks.length < 2) {
+    ticks = [];
+    for (let e = Math.floor(l0); e <= Math.ceil(l1); e++) for (const m of [1, 2, 5]) ticks.push(tidy(m * Math.pow(10, e)));
+    ticks = ticks.filter(inside);
+  }
+  const every = Math.ceil(ticks.length / 8);
+  return { domain: [d0, d1], ticks: ticks.filter((_, i) => i % every === 0), step: null };
+}
+
+// Value -> position for linear and log scales; null if not representable.
+export function scaleValue(axis, v) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+  const [d0, d1] = axis.domain, [p0, p1] = axis.range;
+  if (axis.kind === 'log') {
+    if (v <= 0) return null;
+    return p0 + (Math.log10(v) - Math.log10(d0)) / (Math.log10(d1) - Math.log10(d0)) * (p1 - p0);
+  }
+  return p0 + (v - d0) / (d1 - d0) * (p1 - p0);
+}
+
+export function formatNumber(v, { step = null, locale = 'de', grouping = false } = {}) {
+  const opts = { useGrouping: grouping };
+  if (step) {
+    const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+    opts.minimumFractionDigits = opts.maximumFractionDigits = Math.min(dec, 10);
+  } else {
+    opts.maximumSignificantDigits = 6;
+  }
+  return new Intl.NumberFormat(locale, opts).format(v);
+}
+
+// --- Beeswarm ---------------------------------------------------------------
+
+// Offsets across the value axis so that circles of diameter d at the given
+// values do not overlap. Greedy from the smallest value up, each circle takes
+// the free offset closest to the centre line. Deterministic: ties go by
+// input order. Only the last `window` circles are checked, which bounds the
+// cost in very dense swarms (they get squeezed anyway).
+export function beeswarm(values, d, window = 120) {
+  const order = values.map((_, i) => i).sort((a, b) => values[a] - values[b] || a - b);
+  const off = new Array(values.length).fill(0);
+  const placed = [];
+  let start = 0;
+  const d2 = d * d - 1e-6;
+  for (const i of order) {
+    const v = values[i];
+    while (start < placed.length && values[placed[start]] < v - d) start++;
+    const near = placed.slice(Math.max(start, placed.length - window));
+    const cands = [0];
+    for (const j of near) {
+      const dy = v - values[j], dx = Math.sqrt(Math.max(0, d * d - dy * dy));
+      cands.push(off[j] + dx, off[j] - dx);
+    }
+    cands.sort((a, b) => Math.abs(a) - Math.abs(b) || b - a);
+    const free = c => near.every(j => { const dy = v - values[j], dx = c - off[j]; return dx * dx + dy * dy >= d2; });
+    off[i] = cands.find(free) ?? 0;
+    placed.push(i);
+  }
+  return off;
+}
+
+// --- Layout -------------------------------------------------------------------
+
+// spec: { x, y, color, size: {col, log} | null; xRange, yRange, colorRange;
+//   xLabel, yLabel, colorLabel: string | null (null = column name);
+//   where: [...]; highlight, label: [keys]; key: column | null; r; stops }
+// box: { w, h }. opts: { fs (tick font px), measure(text) -> px, locale }.
+// Throws on unknown columns; the caller reports it.
+export function layoutScatter(table, spec, box, opts = {}) {
+  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
+  const tickLen = 10, gap = 12, titleH = fs * 1.5;
+  for (const k of ['x', 'y', 'color', 'size']) {
+    const a = spec[k];
+    if (a && !table.columns.includes(a.col)) throw new Error(`Spalte "${a.col}" (${k}) fehlt in den Daten`);
+  }
+  if (!spec.x || !spec.y) throw new Error('x und y sind Pflicht');
+
+  // Keys: the key column, else the row number. Duplicates get a suffix.
+  const seen = new Map();
+  const all = table.rows.map((row, i) => {
+    let key = spec.key && row[spec.key] !== null ? String(row[spec.key]) : '#' + (i + 1);
+    const n = seen.get(key) || 0;
+    seen.set(key, n + 1);
+    if (n) key += '#' + (n + 1);
+    return { key, row };
+  });
+  const rows = all.filter(p => matchWhere(p.row, spec.where || []));
+
+  // Categories of a text column over all rows (stable under filters), sorted
+  // naturally: "T2" before "T10".
+  const collator = new Intl.Collator(locale, { numeric: true });
+  const categories = col => {
+    const out = new Set();
+    for (const { row } of all) if (row[col] !== null) out.add(String(row[col]));
+    return [...out].sort(collator.compare);
+  };
+  const numeric = a => table.types[a.col] === 'number';
+  // Axes span the rows shown; colour and size span all rows, so a point keeps
+  // its colour when a filter changes between slides.
+  const extent = (a, fixed, from = rows) => {
+    if (fixed) return fixed;
+    let lo = Infinity, hi = -Infinity;
+    for (const { row } of from) {
+      const v = row[a.col];
+      if (typeof v === 'number' && (!a.log || v > 0)) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    }
+    return lo <= hi ? [lo, hi] : (a.log ? [1, 10] : [0, 1]);
+  };
+
+  // Axes without geometry first: kind, domain, tick values and labels.
+  function axisBase(a, fixed, title) {
+    const base = { col: a.col, title: title ?? a.col };
+    if (!numeric(a)) {
+      const cats = categories(a.col);
+      return { ...base, kind: 'band', cats, ticks: cats.map((c, i) => ({ v: i, label: c })) };
+    }
+    const [lo, hi] = extent(a, fixed);
+    const t = a.log && lo > 0 ? logTicks(lo, hi, { fixed: !!fixed }) : linearTicks(lo, hi, { fixed: !!fixed });
+    const grouping = Math.max(...t.ticks.map(Math.abs)) >= 10000;
+    return { ...base, kind: a.log && lo > 0 ? 'log' : 'linear', domain: t.domain, step: t.step,
+      ticks: t.ticks.map(v => ({ v, label: formatNumber(v, { step: t.step, locale, grouping }) })) };
+  }
+  const ax = axisBase(spec.x, spec.xRange, spec.xLabel);
+  const ay = axisBase(spec.y, spec.yRange, spec.yLabel);
+
+  // Colour and size.
+  const stops = spec.stops || [[128, 128, 128]];
+  let colorOf = () => null, legend = null;
+  if (spec.color) {
+    const c = spec.color, title = spec.colorLabel ?? c.col;
+    if (numeric(c)) {
+      const [lo, hi] = extent(c, spec.colorRange, all);
+      const log = c.log && lo > 0;
+      const t = log ? logTicks(lo, hi, { fixed: true }) : linearTicks(lo, hi, { fixed: true, n: 4 });
+      const f = log ? v => (v > 0 ? (Math.log10(v) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)) : null)
+                    : v => (hi === lo ? 0.5 : (v - lo) / (hi - lo));
+      colorOf = row => (typeof row[c.col] === 'number' ? (x => (x === null ? null : sampleColormap(stops, x)))(f(row[c.col])) : null);
+      const grouping = Math.max(Math.abs(lo), Math.abs(hi)) >= 10000;
+      legend = { kind: 'bar', title, stops, ticks: t.ticks.map(v => ({ t: f(v), label: formatNumber(v, { step: t.step, locale, grouping }) })) };
+    } else {
+      const cats = categories(c.col);
+      const at = i => sampleColormap(stops, cats.length > 1 ? i / (cats.length - 1) : 0.5);
+      colorOf = row => (row[c.col] === null ? null : at(cats.indexOf(String(row[c.col]))));
+      legend = { kind: 'swatch', title, items: cats.map((label, i) => ({ label, rgb: at(i) })) };
+    }
+  }
+  const r = spec.r ?? 8;
+  let sizeOf = () => r, rMax = r;
+  if (spec.size && numeric(spec.size)) {
+    const [lo, hi] = extent(spec.size, null, all);
+    sizeOf = row => (typeof row[spec.size.col] === 'number' && hi > lo ? r * Math.sqrt(lerp(0.25, 4, (row[spec.size.col] - lo) / (hi - lo))) : r);
+    rMax = 2 * r;
+  }
+
+  // Margins from the label sizes.
+  const maxW = list => Math.max(0, ...list.map(t => measure(t.label)));
+  const left = maxW(ay.ticks) + tickLen + gap + (ay.title ? titleH : 0);
+  const bottom = tickLen + gap + fs * 1.1 + (ax.title ? titleH : 0);
+  let right = fs;
+  if (legend?.kind === 'bar') {
+    legend.w = 28;
+    right = gap * 3 + legend.w + gap + maxW(legend.ticks) + (legend.title ? titleH : 0);
+  } else if (legend) {
+    right = gap * 3 + 2 * r + gap + Math.max(maxW(legend.items), legend.title ? measure(legend.title) : 0);
+  }
+  const top = fs * 0.6;
+  const plot = { x: left, y: top, w: Math.max(10, box.w - left - right), h: Math.max(10, box.h - top - bottom) };
+  const pad = rMax + 4;
+  const place = (a, p0, p1, padded) => {
+    a.range = padded ? [p0 + pad * Math.sign(p1 - p0), p1 - pad * Math.sign(p1 - p0)] : [p0, p1];
+    if (a.kind === 'band') {
+      a.band = Math.abs(p1 - p0) / a.cats.length;
+      for (const t of a.ticks) t.pos = p0 + (t.v + 0.5) * (p1 - p0) / a.cats.length;
+    } else {
+      for (const t of a.ticks) t.pos = scaleValue(a, t.v);
+    }
+  };
+  place(ax, plot.x, plot.x + plot.w, ax.kind !== 'band');
+  place(ay, plot.y + plot.h, plot.y, ay.kind !== 'band');
+  ax.titlePos = { x: plot.x + plot.w / 2, y: box.h - fs * 0.3 };
+  ay.titlePos = { x: fs * 1.05, y: plot.y + plot.h / 2 };
+  if (legend?.kind === 'bar') {
+    Object.assign(legend, { x: plot.x + plot.w + gap * 3, y: plot.y, h: plot.h });
+    legend.titlePos = { x: box.w - fs * 0.3, y: plot.y + plot.h / 2 };
+  } else if (legend) {
+    const lh = fs * 1.3;
+    const y0 = plot.y + plot.h / 2 - (legend.items.length + (legend.title ? 1 : 0)) * lh / 2 + lh / 2;
+    legend.x = plot.x + plot.w + gap * 3;
+    legend.titlePos = legend.title ? { x: legend.x, y: y0 } : null;
+    legend.items.forEach((it, i) => { it.x = legend.x + r; it.y = y0 + (i + (legend.title ? 1 : 0)) * lh; it.r = r; });
+  }
+
+  // Points.
+  const pos = (a, row) => (a.kind === 'band' ? a.ticks[a.cats.indexOf(String(row[a.col]))]?.pos ?? null
+                                             : scaleValue(a, row[a.col]));
+  const highlight = new Set(spec.highlight || []), labels = new Set(spec.label || []);
+  const points = [];
+  for (const { key, row } of rows) {
+    const x = pos(ax, row), y = pos(ay, row);
+    if (x === null || y === null) continue;
+    points.push({ key, row, x, y, r: sizeOf(row), rgb: colorOf(row), accent: highlight.has(key), label: labels.has(key) });
+  }
+  swarm(points, ax, ay, 2 * r + 2);
+  points.sort((a, b) => a.accent - b.accent);
+  return { box: { ...box }, plot, axes: { x: ax, y: ay }, points, legend, fs, cols: spec };
+}
+
+// Categorical axes: beeswarm across the band (one categorical axis) or a
+// small grid per cell (both categorical).
+function swarm(points, ax, ay, d) {
+  const bx = ax.kind === 'band', by = ay.kind === 'band';
+  if (!bx && !by) return;
+  const groups = new Map();
+  for (const p of points) {
+    const g = (bx ? p.x : '') + '|' + (by ? p.y : '');
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(p);
+  }
+  for (const list of groups.values()) {
+    if (bx && by) {
+      const cols = Math.max(1, Math.round(Math.sqrt(list.length * ax.band / ay.band)));
+      const rowsN = Math.ceil(list.length / cols);
+      const s = Math.min(d, (ax.band * 0.9) / cols, (ay.band * 0.9) / rowsN);
+      list.forEach((p, i) => {
+        p.x += ((i % cols) - (cols - 1) / 2) * s;
+        p.y += (Math.floor(i / cols) - (rowsN - 1) / 2) * s;
+      });
+      continue;
+    }
+    const band = bx ? ax.band : ay.band;
+    const off = beeswarm(list.map(p => (bx ? p.y : p.x)), d);
+    const most = Math.max(0, ...off.map(Math.abs)), lim = band * 0.45;
+    const k = most > lim ? lim / most : 1;
+    list.forEach((p, i) => { if (bx) p.x += off[i] * k; else p.y += off[i] * k; });
+  }
+}
+
+// --- Blend (morph) ----------------------------------------------------------
+
+// Colours of the points as concrete rgb, so they can be blended: the data
+// colour, else fg (muted when the colour value is missing), highlighted
+// points in the accent colour.
+export function resolveFills(layout, { fg, accent, muted = fg }) {
+  const none = layout.cols.color ? muted : fg;
+  for (const p of layout.points) p.fill = p.accent ? accent : (p.rgb || none);
+  return layout;
+}
+
+// How an axis moves from layout A to layout B. 'scale': same numeric column
+// and scale kind, so the scale itself is interpolated and ticks slide along
+// with the values. 'lerp': everything is interpolated by position.
+export function axisMode(a, b) {
+  return a.col === b.col && a.kind === b.kind && a.kind !== 'band' ? 'scale' : 'lerp';
+}
+
+// Frames between layouts A and B: makeBlend(...) returns e => frame, e in
+// 0..1. oa / ob: where each box's top left corner sits in the frame's
+// coordinates. The point matching and everything that does not depend on e
+// is done once, and the point objects are reused from frame to frame, so a
+// morph of thousands of points stays cheap. With A === B and e = 1 the frame
+// is simply the static picture.
+export function makeBlend(A, B, oa, ob) {
+  const same = A === B;
+  const axes = {};
+  for (const k of ['x', 'y']) {
+    const a = A.axes[k], b = B.axes[k];
+    const mode = same ? 'same' : axisMode(a, b);
+    const log = a.kind === 'log';
+    const u = v => (typeof v === 'number' && (!log || v > 0) ? (log ? Math.log10(v) : v) : NaN);
+    axes[k] = { a, b, mode, u, ra: a.range.map(v => v + oa[k]), rb: b.range.map(v => v + ob[k]),
+      ua: a.domain?.map(u), ub: b.domain?.map(u) };
+  }
+
+  // Points, matched by key. Points on one side only fade, and follow their axis.
+  const inA = new Map(A.points.map(p => [p.key, p])), inB = new Map(B.points.map(p => [p.key, p]));
+  const items = [];
+  for (const q of A.points) if (!inB.has(q.key)) items.push({ q, p: null });
+  for (const p of B.points) items.push({ q: inA.get(p.key) || null, p });
+  const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+  const points = items.map(({ q, p }) => {
+    const src = p || q, it = { key: src.key, row: src.row, accent: src.accent, fill: src.fill, style: css(src.fill), r: src.r };
+    it.u = { x: axes.x.u(src.row[axes.x.a.col]), y: axes.y.u(src.row[axes.y.a.col]) };
+    it.mix = !!(q && p) && !same && q.fill.some((c, i) => c !== p.fill[i]);
+    return it;
+  });
+
+  return e => {
+    const plot = {
+      x: lerp(oa.x + A.plot.x, ob.x + B.plot.x, e), y: lerp(oa.y + A.plot.y, ob.y + B.plot.y, e),
+      w: lerp(A.plot.w, B.plot.w, e), h: lerp(A.plot.h, B.plot.h, e),
+    };
+    const ticks = [], titles = [], at = {};
+    for (const k of ['x', 'y']) {
+      const { a, b, mode, ra, rb, ua, ub } = axes[k];
+      const r0 = lerp(ra[0], rb[0], e), r1 = lerp(ra[1], rb[1], e);
+      // Position of a value on the shared scale (mode 'scale'), or of a local
+      // position of side A / B by its fraction along the axis.
+      let byU = null;
+      if (mode === 'scale') {
+        const u0 = lerp(ua[0], ub[0], e), u1 = lerp(ua[1], ub[1], e), f = (r1 - r0) / (u1 - u0);
+        byU = u => r0 + (u - u0) * f;
+      }
+      const fa = (r1 - r0) / (ra[1] - ra[0]), fb = (r1 - r0) / (rb[1] - rb[0]);
+      const fromA = pos => r0 + (pos + oa[k] - ra[0]) * fa, fromB = pos => r0 + (pos + ob[k] - rb[0]) * fb;
+      at[k] = { mode, byU, fromA, fromB };
+      const tickU = t => axes[k].u(t.v);
+      const labelsB = new Set(b.ticks.map(t => t.label));
+      for (const t of a.ticks) {
+        const both = mode !== 'lerp' && labelsB.has(t.label);
+        ticks.push({ axis: k, label: t.label, alpha: both ? 1 : 1 - e,
+          pos: mode === 'scale' ? byU(tickU(t)) : mode === 'same' ? t.pos + oa[k] : fromA(t.pos) });
+      }
+      if (!same) {
+        const labelsA = new Set(a.ticks.map(t => t.label));
+        for (const t of b.ticks) {
+          if (mode !== 'lerp' && labelsA.has(t.label)) continue;
+          ticks.push({ axis: k, label: t.label, alpha: e, pos: mode === 'scale' ? byU(tickU(t)) : fromB(t.pos) });
+        }
+      }
+      const mid = { x: lerp(a.titlePos.x + oa.x, b.titlePos.x + ob.x, e), y: lerp(a.titlePos.y + oa.y, b.titlePos.y + ob.y, e) };
+      if (a.title === b.title) { if (a.title) titles.push({ axis: k, text: a.title, ...mid, alpha: 1 }); }
+      else {
+        if (a.title) titles.push({ axis: k, text: a.title, ...mid, alpha: 1 - e });
+        if (b.title) titles.push({ axis: k, text: b.title, ...mid, alpha: e });
+      }
+    }
+
+    items.forEach(({ q, p }, i) => {
+      const it = points[i];
+      for (const k of ['x', 'y']) {
+        const m = at[k];
+        it[k] = m.mode === 'scale' ? m.byU(it.u[k])
+          : q && p ? lerp(q[k] + oa[k], p[k] + ob[k], e)
+          : q ? m.fromA(q[k]) : m.fromB(p[k]);
+      }
+      if (q && p) {
+        it.alpha = 1;
+        it.r = lerp(q.r, p.r, e);
+        it.label = lerp(q.label ? 1 : 0, p.label ? 1 : 0, e);
+        if (it.mix) {
+          it.fill = q.fill.map((c, j) => Math.round(lerp(c, p.fill[j], e)));
+          it.style = css(it.fill);
+        }
+      } else {
+        it.alpha = q ? 1 - e : e;
+        it.label = (q || p).label ? it.alpha : 0;
+      }
+    });
+
+    const legends = [];
+    if (A.legend) legends.push({ legend: A.legend, dx: same ? ob.x : oa.x, dy: same ? ob.y : oa.y, alpha: same ? 1 : 1 - e });
+    if (B.legend && !same) legends.push({ legend: B.legend, dx: ob.x, dy: ob.y, alpha: e });
+    return { plot, ticks, titles, points, legends, fs: B.fs };
+  };
+}
+
+export const blendScatter = (A, B, oa, ob, e) => makeBlend(A, B, oa, ob)(e);

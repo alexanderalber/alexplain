@@ -7,8 +7,9 @@ import { Camera, lerpPose } from './core/tween.js';
 import { transitionKind } from './core/morph.js';
 import { setupDemos, releaseFocus } from './demo.js';
 import { findPairs, startTransition } from './morph.js';
+import { setupScatters } from './scatter.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -45,6 +46,7 @@ export function boot() {
   deck.append(stage);
   slides.forEach((slide, i) => { slide.dataset.axIndex = String(i); layer.append(slide); });
   layer.append(overlay);
+  const scatters = setupScatters(deck);
 
   // --- Parallax backdrops ---------------------------------------------------
   // <backdrop layer="bg|fg|factor"> is a band across the whole deck. Its
@@ -143,6 +145,7 @@ export function boot() {
     const by = Math.ceil(Math.max(0, (H / s - SLIDE_H) / 2));
     stage.style.setProperty('--ax-bleed-x', bx + 'px');
     stage.style.setProperty('--ax-bleed-y', by + 'px');
+    if (camera) scatters.refresh(slides[current], duration);
     if (bx !== bleedX) {
       bleedX = bx;
       endTransition();
@@ -164,6 +167,7 @@ export function boot() {
     document.documentElement.dataset.axTheme = t;
     sessionStorage.setItem(themeKey, t);
     demos?.broadcast({ type: 'theme', theme: t });
+    scatters.refresh(slides[current], 0);
   }
 
   // --- Camera and navigation ---------------------------------------------
@@ -186,6 +190,7 @@ export function boot() {
 
   function markVisible() {
     slides.forEach((s, i) => s.classList.toggle('ax-far', i < range[0] || i > range[1]));
+    scatters.refresh(slides[current], duration);
   }
 
   function endTransition() { transition?.finish(); transition = null; }
@@ -199,6 +204,7 @@ export function boot() {
     const jump = instant || Math.abs(i - from) > 1;
     current = i;
     releaseFocus();
+    scatters.hideTips();
     range = widenRange(range, i, total, jump);
     markVisible();
     // A single step uses the transition set on the later slide of the pair,
@@ -280,14 +286,6 @@ export function boot() {
   window.addEventListener('hashchange', () => {
     const i = parseHash(location.hash, ids);
     if (i !== null && i !== current) go(i, { instant: true });
-  });
-
-  // Hide the pointer after a moment of stillness.
-  let idleTimer = 0;
-  window.addEventListener('mousemove', () => {
-    document.body.classList.remove('ax-idle');
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => document.body.classList.add('ax-idle'), 2500);
   });
 
   // --- Start --------------------------------------------------------------

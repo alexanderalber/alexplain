@@ -9,13 +9,14 @@ keine privaten Daten, keine Fotos Dritter hier einchecken.
 
 ## Stand und Plan
 
-Aktueller Stand, offene Punkte und nächste Schritte: **`HANDOFF.md`** (gilt vor diesem Abschnitt).
+Aktueller Stand, offene Punkte und nächste Schritte: **`HANDOFF.md`** (gilt vor diesem Abschnitt;
+liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 
 - M1 (Kern) fertig: Fläche und Kamera, Navigation, Themes, Skalierung, `<demo>` mit
   Fokus-Regeln, Footer/Fortschritt, `at`-Platzierung, zwei Schriften.
 - M2 fertig: Parallax-Bänder (`<backdrop>`, endlos gekachelt), Übergänge `travel`/`stay`/`cut`, Morph per `morph="name"`.
-- Nächste Meilensteine: M3 Scatter-Engine (mit
-  Beeswarm-Morph), M4 Diagramme und Tabellen, M5 PDF-/Bild-PPTX-Export und Farbschemata
+- M3 fertig: Streudiagramme (`<data>`, `<scatter>`), Morph Punkt für Punkt, Beeswarm, Colormaps.
+- Nächste Meilensteine: M4 Diagramme und Tabellen, M5 PDF-/Bild-PPTX-Export und Farbschemata
   (auch für Bilder, Algorithmus aus `alexanderalber.github.io/miscellaneous/tools/color-grading.html`),
   M6 Pfad-Morph (manim-Ansatz). Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
@@ -25,6 +26,7 @@ Aktueller Stand, offene Punkte und nächste Schritte: **`HANDOFF.md`** (gilt vor
 
 - Kein Build-Schritt, kein Bundler, keine npm-Abhängigkeiten. Vanilla-JS als ES-Module.
 - **Jede Farbe ist eine CSS-Variable** (`--ax-*`). Nichts, was Farbe hat, darf daran vorbei.
+  Einzige Ausnahme: Datenfarben aus Colormaps (`engine/core/colormaps.js`).
 - DOM-freie Logik gehört nach `engine/core/`, damit `tests/_selftest.mjs` sie prüfen kann.
 - **`engine/REFERENCE.md` ist die einzige Autoren-Doku** (für Menschen, Claude, Copilot).
   Jede sichtbare Änderung an Tags, Attributen oder Tasten dort nachziehen, im selben Commit.
@@ -36,5 +38,5 @@ Aktueller Stand, offene Punkte und nächste Schritte: **`HANDOFF.md`** (gilt vor
 
 - `node tests/_selftest.mjs`: reine Logik.
 - `node tests/browser_check.mjs`: startet eigenen Static-Server und Headless-Chrome/Edge per
-  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Konsolenfehler; Screenshots nach
+  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Streudiagramme, Konsolenfehler; Screenshots nach
   `tests/_shots/` (gitignored). Screenshots nach Layout-Änderungen ansehen.
