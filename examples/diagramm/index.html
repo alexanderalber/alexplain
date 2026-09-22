@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>alexplain · Diagramme</title>
+  <!-- Lädt die Engine direkt aus dem Repo. -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../engine/alexplain.css">
+  <script type="module" src="../../engine/alexplain.js"></script>
+</head>
+<body>
+<deck footer="alexplain · Diagramme | {n} / {total}" progress>
+
+  <slide id="titel" bare>
+    <h2>Kästen und Pfeile</h2>
+    <p class="muted">auf einem Raster, ohne Auto-Layout</p>
+  </slide>
+
+  <slide id="kette">
+    <h1>Vom Korn zum Brot</h1>
+    <diagram grid="11 3">
+      <box name="korn" at="0 1 2 1">Korn</box>
+      <box name="mehl" at="3 1 2 1">Mehl</box>
+      <box name="teig" at="6 1 2 1">Teig</box>
+      <box name="brot" at="9 1 2 1">Brot</box>
+      <arrow from="korn" to="mehl">mahlen</arrow>
+      <arrow from="mehl" to="teig">kneten</arrow>
+      <arrow from="teig" to="brot">backen</arrow>
+    </diagram>
+  </slide>
+
+  <slide id="aufbau-1">
+    <h1 morph="titel">Ein Teig entsteht</h1>
+    <diagram morph="teig" grid="10 5">
+      <box name="mehl" at="0 0 2 1">Mehl</box>
+      <box name="wasser" at="0 2 2 1">Wasser</box>
+      <box name="teig" at="4 1 2 1">Teig</box>
+      <arrow from="mehl" to="teig" route="hv"></arrow>
+      <arrow from="wasser" to="teig" route="hv"></arrow>
+    </diagram>
+  </slide>
+
+  <slide id="aufbau-2">
+    <h1 morph="titel">Ein Teig entsteht</h1>
+    <diagram morph="teig" grid="10 5">
+      <box name="mehl" at="0 0 2 1">Mehl</box>
+      <box name="wasser" at="0 2 2 1">Wasser</box>
+      <box name="hefe" at="0 4 2 1">Hefe</box>
+      <box name="teig" at="4 2 2 1">Teig</box>
+      <arrow from="mehl" to="teig" route="hv"></arrow>
+      <arrow from="wasser" to="teig"></arrow>
+      <arrow from="hefe" to="teig" route="hv"></arrow>
+    </diagram>
+  </slide>
+
+  <slide id="aufbau-3">
+    <h1 morph="titel">Ein Teig entsteht</h1>
+    <diagram morph="teig" grid="10 5">
+      <box name="mehl" at="0 0 2 1" class="muted">Mehl</box>
+      <box name="wasser" at="0 2 2 1" class="muted">Wasser</box>
+      <box name="hefe" at="0 4 2 1" class="muted">Hefe</box>
+      <box name="teig" at="3.5 2 2 1">Teig</box>
+      <box name="brot" at="7.5 1.5 2.5 2" class="accent" shape="round">Brot</box>
+      <arrow from="mehl" to="teig" route="hv" class="muted"></arrow>
+      <arrow from="wasser" to="teig" class="muted"></arrow>
+      <arrow from="hefe" to="teig" route="hv" class="muted"></arrow>
+      <arrow from="teig" to="brot" class="accent">backen</arrow>
+    </diagram>
+  </slide>
+
+  <slide id="kreislauf">
+    <h1>Kreislauf</h1>
+    <diagram grid="12 6">
+      <box name="meer" at="0 2 3 2" shape="circle">Meer</box>
+      <box name="wolke" at="4.5 0 3 2" shape="circle">Wolke</box>
+      <box name="regen" at="9 2 3 2" shape="circle">Regen</box>
+      <box name="fluss" at="4.5 4 3 2" shape="circle">Fluss</box>
+      <arrow from="meer" to="wolke">verdunsten</arrow>
+      <arrow from="wolke" to="regen">abregnen</arrow>
+      <arrow from="regen" to="fluss" flip>sammeln</arrow>
+      <arrow from="fluss" to="meer" flip>münden</arrow>
+    </diagram>
+  </slide>
+
+  <slide id="linien">
+    <h1>Linienarten</h1>
+    <diagram grid="12 5">
+      <box name="a" at="0 0 2 1">A</box>
+      <box name="b" at="5 2 2 1">B</box>
+      <box name="c" at="10 4 2 1" fill>C</box>
+      <box name="d" at="10 0 2 1" fill class="accent">D</box>
+      <arrow from="a" to="b" route="hv">route="hv"</arrow>
+      <arrow from="b" to="c" route="vh" flip>route="vh"</arrow>
+      <arrow from="b" to="d" head="both" dashed>dashed, head="both"</arrow>
+      <arrow from="0 2.5" to="b" class="muted">von einem Punkt</arrow>
+    </diagram>
+  </slide>
+
+  <slide id="raster">
+    <h1>Raster beim Schreiben</h1>
+    <diagram grid="8 4" show-grid>
+      <box name="x" at="1 1 2 1">at="1 1 2 1"</box>
+      <box name="y" at="5 2 2 1">at="5 2 2 1"</box>
+      <arrow from="x" to="y" route="hv"></arrow>
+    </diagram>
+  </slide>
+
+  <slide id="daneben" layout="split">
+    <h1>Neben Text</h1>
+    <diagram grid="4 5">
+      <box name="frage" at="1 0 2 1" shape="round">Frage</box>
+      <box name="idee" at="1 2 2 1">Idee</box>
+      <box name="test" at="1 4 2 1">Test</box>
+      <arrow from="frage" to="idee"></arrow>
+      <arrow from="idee" to="test"></arrow>
+      <arrow from="test" to="frage" via="3.6 4.5; 3.6 0.5" class="muted"></arrow>
+    </diagram>
+    <ul>
+      <li>Koordinaten in Rasterfeldern</li>
+      <li>Pfeile docken selbst an</li>
+      <li>Morph Kasten für Kasten</li>
+    </ul>
+  </slide>
+
+</deck>
+</body>
+</html>

@@ -337,6 +337,120 @@ try {
   await shot('scatter-light');
   await key('t'); await sleep(100);
 
+  // Diagrams (examples/diagramm): boxes on the grid, arrows attached to
+  // them, morph box by box.
+  const open = async path => {
+    await cdp('Page.navigate', { url: `${base}/examples/${path}/index.html` });
+    for (let i = 0; i < 50; i++) { if (await js('!!window.alexplain').catch(() => false)) break; await sleep(100); }
+    await js('document.fonts.ready.then(() => true)');
+  };
+  await open('diagramm');
+  const nDia = await js('window.alexplain.total');
+  for (let i = 0; i < nDia; i++) {
+    await js(`window.alexplain.go(${i})`); await settle(); await sleep(150);
+    await shot('diagramm-' + String(i + 1).padStart(2, '0') + '-' + (await js(`document.querySelectorAll('slide')[${i}].id`)));
+  }
+  const dia = await js(`[...document.querySelectorAll('diagram')].map(d => [d.closest('slide').id,
+    [...d.querySelectorAll(':scope > box')].every(b => b.style.display === 'none' || parseFloat(b.style.width) > 0),
+    d.querySelectorAll('.ax-arrow').length, d.querySelectorAll(':scope > arrow').length].join(':')).join(' ')`);
+  check('Diagramm: Kästen platziert, jeder Pfeil gezeichnet', dia.split(' ').every(x => { const [, ok, n, m] = x.split(':'); return ok === 'true' && n === m; }), dia);
+  // The arrow korn -> mehl runs level between the two boxes and stops short of them.
+  const gapKette = await js(`(() => { const d = document.querySelector('slide#kette diagram');
+    const k = d.querySelector('[name=korn]').getBoundingClientRect(), m = d.querySelector('[name=mehl]').getBoundingClientRect();
+    const p = d.querySelector('.ax-arrow-line').getBoundingClientRect();
+    return [p.left - k.right, m.left - p.right, Math.abs((p.top + p.bottom) / 2 - (k.top + k.bottom) / 2)].map(v => Math.round(v)).join(' '); })()`);
+  const [g1, g2, dy] = gapKette.split(' ').map(Number);
+  check('Diagramm: Pfeil dockt waagrecht an beide Kästen an', g1 >= 0 && g1 < 30 && g2 >= 0 && g2 < 40 && dy <= 2, gapKette);
+  const label = await js(`(() => { const d = document.querySelector('slide#kette diagram');
+    const a = d.querySelector('arrow').getBoundingClientRect(), p = d.querySelector('.ax-arrow-line').getBoundingClientRect();
+    return a.bottom <= p.top && a.left > d.querySelector('[name=korn]').getBoundingClientRect().right - 40; })()`);
+  check('Diagramm: Beschriftung über dem Pfeil', label);
+
+  const diaClean = `[document.querySelectorAll('.ax-diagram-morph').length, [...document.querySelectorAll('diagram')].filter(e => e.style.visibility !== '').length].join(' ')`;
+  const diaIdx = async id => js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === '${id}')`);
+  await js(`window.alexplain.go(${await diaIdx('aufbau-1')})`); await settle(); await sleep(100);
+  await key('ArrowRight'); await sleep(500);
+  const diaMid = await js(`(() => { const m = document.querySelector('.ax-diagram-morph');
+    if (!m) return 'kein Stellvertreter';
+    const hefe = [...m.children].find(c => c.textContent === 'Hefe');
+    return [m.querySelectorAll('.ax-arrow').length, hefe ? Number(hefe.style.opacity).toFixed(1) : '-', window.alexplain.moving].join(' '); })()`);
+  check('Diagramm-Morph: Stellvertreter, neuer Kasten blendet ein', /^[34] 0\.[1-9] true$/.test(diaMid), diaMid);
+  await shot('diagramm-morph-mitte');
+  await settle();
+  check('Diagramm-Morph: danach aufgeräumt', (await js(diaClean)) === '0 0', await js(diaClean));
+  await key('ArrowRight'); await sleep(500);
+  await shot('diagramm-morph-mitte-2');
+  await settle();
+  await key('ArrowLeft'); await sleep(80); await key('ArrowLeft'); await sleep(80); await key('ArrowRight');
+  await settle(); await sleep(100);
+  check('Diagramm-Morph: schnelles Blättern hinterlässt nichts', (await js(diaClean)) === '0 0' && (await js(clean)) === '0 0 0', (await js(diaClean)) + ' / ' + (await js(clean)));
+  await key('t'); await sleep(200);
+  await js(`window.alexplain.go(${await diaIdx('linien')})`); await settle(); await sleep(100);
+  await shot('diagramm-light');
+  await key('t'); await sleep(100);
+
+  // Tables (examples/tabellen): rows from <data>, live filter, sorting,
+  // keys inside the filter field.
+  await open('tabellen');
+  const nTab = await js('window.alexplain.total');
+  for (let i = 0; i < nTab; i++) {
+    await js(`window.alexplain.go(${i})`); await settle(); await sleep(250);
+    await shot('tabellen-' + String(i + 1).padStart(2, '0') + '-' + (await js(`document.querySelectorAll('slide')[${i}].id`)));
+  }
+  const rows = sel => js(`document.querySelectorAll('${sel} tbody tr').length`);
+  check('Tabelle: alle Zeilen', (await rows('slide#alle')) === 300, String(await rows('slide#alle')));
+  check('Tabelle: rows= begrenzt', (await rows('slide#top')) === 10 && (await js(`document.querySelector('slide#top .ax-table-count').textContent`)) === '10 von 300');
+  check('Tabelle: absteigend sortiert, Hervorhebung', await js(`(() => { const v = [...document.querySelectorAll('slide#top tbody tr td:nth-child(3)')].map(td => parseFloat(td.textContent.replace(',', '.')));
+    return v.every((x, i) => !i || x <= v[i - 1]) && document.querySelector('slide#top th.ax-sorted-desc') !== null; })()`));
+  check('Tabelle: Zahlen rechtsbündig, auch von Hand', await js(`getComputedStyle(document.querySelector('slide#alle td.ax-num')).textAlign === 'right' && document.querySelectorAll('slide#hand td.ax-num').length === 8`));
+  check('Tabelle: where und Start-Filter', await js(`(() => { const t = [...document.querySelectorAll('slide#alpen tbody tr')].map(r => r.textContent);
+    return t.length > 0 && t.length <= 8 && t.every(x => x.includes('Sommer')); })()`));
+
+  await js(`window.alexplain.go(${await js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === 'alle')`)})`); await settle();
+  const alle = await js('window.alexplain.index');
+  const field = await js(`(() => { const r = document.querySelector('slide#alle .ax-filter').getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; })()`);
+  await click(field[0], field[1]); await sleep(100);
+  check('Filter: Klick gibt Fokus', await js(`document.activeElement.classList.contains('ax-filter')`));
+  for (const ch of 'Alpen') await key(ch);
+  await key('ArrowRight'); await sleep(200);
+  const nAlpen = await rows('slide#alle');
+  check('Filter: Tippen filtert, Pfeil blättert nicht', nAlpen > 0 && nAlpen < 300 && (await js('window.alexplain.index')) === alle, String(nAlpen));
+  await shot('tabellen-filter-text');
+  await js(`(() => { const f = document.querySelector('slide#alle .ax-filter'); f.value = ''; f.dispatchEvent(new Event('input')); })()`);
+  for (const ch of 'strecke in km > 25') await key(ch, ch === ' ' ? 'Space' : undefined);
+  await sleep(100);
+  check('Filter: Bedingung mit Spaltentitel', await js(`(() => { const v = [...document.querySelectorAll('slide#alle tbody tr td:nth-child(4)')].map(td => parseFloat(td.textContent.replace(',', '.')));
+    return v.length > 0 && v.length < 300 && v.every(x => x > 25); })()`), String(await rows('slide#alle')));
+  await shot('tabellen-filter-bedingung');
+  await key('Escape'); await sleep(100);
+  check('Filter: Esc gibt Tasten zurück, Filter bleibt', !(await js(`document.activeElement.classList.contains('ax-filter')`)) && (await rows('slide#alle')) < 300);
+  await click(field[0], field[1]); await sleep(100);
+  await key('PageDown'); await settle();
+  check('Filter: Bild↓ blättert trotzdem', (await js('window.alexplain.index')) === alle + 1 && !(await js(`document.activeElement.classList.contains('ax-filter')`)));
+  await key('ArrowLeft'); await settle();
+  const th = await js(`(() => { const r = document.querySelector('slide#alle th[data-col=hoehenmeter]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  const widthOf = sel => js(`document.querySelector('${sel} table').getBoundingClientRect().width`);
+  const wBefore = await widthOf('slide#alle');
+  await click(th[0], th[1]); await sleep(100);
+  check('Tabelle: Sortieren ändert die Breite nicht', Math.abs((await widthOf('slide#alle')) - wBefore) < 0.5, `${wBefore} ${await widthOf('slide#alle')}`);
+  check('Tabelle: Klick auf Spaltentitel sortiert', await js(`(() => { const v = [...document.querySelectorAll('slide#alle tbody tr td:nth-child(5)')].map(td => Number(td.textContent.replace(/\\D/g, '')));
+    return v.length > 1 && v.every((x, i) => !i || x >= v[i - 1]) && !!document.querySelector('slide#alle th.ax-sorted-asc'); })()`));
+  // Top list: the rows shown change with the sort order, the width must not.
+  const top = await js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === 'top')`);
+  await js(`window.alexplain.go(${top})`); await settle();
+  const wTop = await widthOf('slide#top');
+  await js(`document.querySelector('slide#top th[data-col=region]').click()`); await sleep(100);
+  check('Tabelle mit rows=: Sortieren ändert die Breite nicht', Math.abs((await widthOf('slide#top')) - wTop) < 0.5, `${wTop} ${await widthOf('slide#top')}`);
+  await js(`window.alexplain.go(${alle})`); await settle();
+  await js(`(() => { const f = document.querySelector('slide#alle .ax-filter'); f.value = ''; f.dispatchEvent(new Event('input')); document.querySelector('slide#alle .ax-table-scroll').scrollTop = 237; })()`);
+  await sleep(100);
+  const stick = await js(`(() => { const s = document.querySelector('slide#alle .ax-table-scroll').getBoundingClientRect(), h = document.querySelector('slide#alle th').getBoundingClientRect(); return h.top - s.top; })()`);
+  check('Tabelle: Kopfzeile klebt oben am Scrollbereich', Math.abs(stick) < 0.5, String(stick));
+  await shot('tabellen-gescrollt');
+  await key('t'); await sleep(200);
+  await shot('tabellen-light');
+  await key('t'); await sleep(100);
+
   check('keine Konsolenfehler', errors.length === 0, '\n  ' + errors.join('\n  '));
 } catch (e) {
   failed++;

@@ -177,6 +177,69 @@ slide scatter > canvas, .ax-scatter-morph > canvas { position: absolute; max-wid
 .ax-scatter-morph { position: absolute; }
 scatter[data-ax-error]::before { content: "<scatter>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
 
+/* --- Diagrams ------------------------------------------------------------ */
+/* Boxes and arrow labels are placed by engine/diagram.js (at= counts grid
+   cells there); arrow lines go into the SVG underneath. Their colour is the
+   currentColor of each arrow group, so .accent works on arrows as on text. */
+diagram { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0;
+  font-size: 0.75em; line-height: 1.2; }
+slide[layout="split"] > diagram { justify-self: stretch; align-self: stretch; }
+diagram > box {
+  position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  padding: 0.3em 0.5em; text-align: center; overflow: hidden;
+  border: var(--ax-stroke) solid var(--ax-line); color: var(--ax-fg);
+}
+diagram > box[shape="round"] { border-radius: 0.6em; }
+diagram > box[shape="circle"] { border-radius: 50%; }
+diagram > box[shape="none"] { border-color: transparent; }
+diagram > box.accent { border-color: var(--ax-accent); color: var(--ax-accent); }
+diagram > box.muted { border-color: var(--ax-faint); color: var(--ax-muted); }
+diagram > box[fill] { background: var(--ax-line); color: var(--ax-bg); }
+diagram > box[fill].accent { background: var(--ax-accent); border-color: var(--ax-accent); color: var(--ax-bg); }
+diagram > arrow { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: 0.8em; color: var(--ax-fg); }
+diagram > arrow.ax-empty { display: none; }
+.ax-diagram-lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ax-diagram-lines .ax-arrow { color: var(--ax-line); }
+.ax-diagram-lines .ax-arrow.accent { color: var(--ax-accent); }
+.ax-diagram-lines .ax-arrow.muted { color: var(--ax-faint); }
+.ax-arrow-line { fill: none; stroke: currentColor; stroke-width: var(--ax-stroke); stroke-linejoin: round; }
+.ax-arrow-head { fill: currentColor; stroke: none; }
+.ax-diagram-grid { stroke: var(--ax-faint); stroke-width: 1px; fill: var(--ax-muted); font-size: 24px; }
+.ax-diagram-grid text { stroke: none; }
+.ax-diagram-morph { position: absolute; }
+
+/* --- Tables --------------------------------------------------------------- */
+/* Hand-written <table>s and <datatable> share these rules. Tables are the
+   one place with a smaller text size: rows of numbers need the room. */
+:is(slide, .ax-morph) table { border-collapse: collapse; font-size: 0.6em; font-variant-numeric: tabular-nums; line-height: 1.3; }
+:is(slide, .ax-morph) :is(th, td) { padding: 0.3em 0.9em; text-align: left; white-space: nowrap; border-bottom: 2px solid var(--ax-faint); }
+:is(slide, .ax-morph) th { font-weight: 400; color: var(--ax-muted); border-bottom-color: var(--ax-line); vertical-align: bottom; }
+:is(slide, .ax-morph) :is(th, td).ax-num { text-align: right; }
+:is(slide, .ax-morph) tr.ax-accent td { color: var(--ax-accent); }
+:is(slide, .ax-morph) tbody tr:last-child td { border-bottom: 0; }
+
+datatable { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4em; min-height: 0; max-height: 100%;
+  max-width: 100%; flex: 0 1 auto; font-size: 0.6em; }
+/* Column widths come from the engine (measured over all rows), so sorting
+   and filtering never change them. Separate borders: with collapsed ones a
+   sticky header leaves a sliver of the scrolled rows visible above it. */
+:is(slide, .ax-morph) datatable table { font-size: 1em; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+datatable :is(th, td) { overflow: hidden; text-overflow: ellipsis; }
+datatable th { cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--ax-bg); z-index: 1;
+  box-shadow: 0 -4px 0 var(--ax-bg); }
+datatable th.ax-sorted-asc::after { content: " \2191"; }
+datatable th.ax-sorted-desc::after { content: " \2193"; }
+.ax-table-scroll { min-height: 0; overflow: auto; max-width: 100%; scrollbar-width: auto; scrollbar-color: var(--ax-muted) transparent; }
+.ax-table-count { font-size: 0.8em; color: var(--ax-muted); }
+.ax-table-count:empty { display: none; }
+.ax-filter {
+  font: inherit; color: var(--ax-fg); background: transparent; width: 14em; padding: 0.15em 0.1em;
+  border: 0; border-bottom: 2px solid var(--ax-faint); border-radius: 0; outline: none;
+}
+.ax-filter::placeholder { color: var(--ax-muted); }
+.ax-filter:focus { border-bottom-color: var(--ax-accent); }
+datatable[data-ax-error]::before { content: "<datatable>: " attr(data-ax-error); color: var(--ax-muted); }
+
 /* --- HUD: footer, progress, overlays --------------------------------- */
 .ax-hud { position: absolute; inset: 0; pointer-events: none; }
 .ax-footer {

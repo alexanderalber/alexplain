@@ -53,7 +53,8 @@ den aktuellen Stand und bleibt auf derselben Folie (die Adresse enthält `#numme
 </html>
 ```
 
-`<deck>`, `<slide>`, `<demo>`, `<backdrop>`, `<data>` und `<scatter>` sind Tags von alexplain.
+`<deck>`, `<slide>`, `<demo>`, `<backdrop>`, `<data>`, `<scatter>`, `<diagram>`, `<box>`,
+`<arrow>` und `<datatable>` sind Tags von alexplain.
 Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 
 ## `<deck>`: Attribute
@@ -107,6 +108,8 @@ in Folienpixeln, gemessen von oben links:
 ```
 
 Freie Platzierung mit normalem Fluss auf derselben Folie zu mischen geht, ist aber selten nötig.
+Ausnahme: Für Kästen in einem `<diagram>` zählt `at` in Rasterfeldern, nicht in Pixeln
+(siehe Diagramme).
 
 ## Parallax: `<backdrop>`
 
@@ -209,7 +212,7 @@ gleiten mit.
 
 | Attribut | Wirkung |
 |---|---|
-| `id="touren"` | Name, auf den sich `<scatter data="…">` bezieht |
+| `id="touren"` | Name, auf den sich `<scatter data="…">` und `<datatable data="…">` beziehen |
 | `src="assets/x.csv"` | CSV (Trenner `,` `;` oder Tab, erste Zeile = Spaltennamen) oder JSON (Liste von Objekten). Bei `;` gilt auch das Dezimalkomma (`1,5`). |
 | `key="name"` | Spalte, die einen Punkt benennt: Über sie gilt ein Punkt auf zwei Folien als derselbe, sie steht oben im Tooltip, und `highlight`/`label` beziehen sich auf sie. Ohne `key` zählt die Zeilennummer. |
 
@@ -252,6 +255,111 @@ Eine Spalte gilt als Zahl, wenn jeder nicht leere Wert eine Zahl ist, sonst als 
 - Bis etwa 10 000 Punkte pro Diagramm bleibt auch der Morph flüssig, auf einem kräftigen
   Rechner bis etwa 20 000.
 - Beispiel: `examples/scatter/` im Framework-Repo.
+
+## Diagramme: `<diagram>`, `<box>`, `<arrow>`
+
+Kästen stehen auf einem Raster, Pfeile verbinden sie. Die Lage bestimmst du, es gibt kein
+Auto-Layout. Pfeile docken selbst an den Rand ihrer Kästen an.
+
+```html
+<slide>
+  <h1>Vom Korn zum Brot</h1>
+  <diagram grid="11 3">
+    <box name="korn" at="0 1 2 1">Korn</box>
+    <box name="mehl" at="3 1 2 1">Mehl</box>
+    <box name="brot" at="6 1 2 1" class="accent">Brot</box>
+    <arrow from="korn" to="mehl">mahlen</arrow>
+    <arrow from="mehl" to="brot">backen</arrow>
+  </diagram>
+</slide>
+```
+
+**`<diagram>`**: füllt wie ein Bild den freien Platz der Folie (unter dem Titel, in einer
+`split`-Spalte oder in einer `at`-Box). Das Raster wird gleichmäßig skaliert, Felder bleiben
+quadratisch, und mittig gesetzt.
+
+| Attribut | Wirkung |
+|---|---|
+| `grid="11 3"` | Raster: Spalten und Zeilen. Ohne Angabe gerade groß genug für alle Kästen. Bei einem Aufbau über mehrere Folien auf allen dasselbe `grid` setzen, sonst ändert sich der Maßstab. |
+| `morph="name"` | Morph mit dem Diagramm gleichen Namens auf der Nachbarfolie, Kasten für Kasten (siehe unten) |
+| `show-grid` | zeigt Rasterlinien mit Nummern, als Hilfe beim Platzieren. Vor dem Vortrag entfernen. |
+
+**`<box>`**: ein Kasten, direktes Kind von `<diagram>`. Inhalt ist beliebiges HTML, meist ein
+Wort. Der Text ist etwas kleiner als der Folientext und bricht im Kasten um.
+
+| Attribut | Wirkung |
+|---|---|
+| `at="x y b h"` | Lage in **Rasterfeldern**: Spalte, Zeile, Breite, Höhe, von oben links ab 0. Brüche gehen (`at="3.5 1 2 1"`). `at="x y"` ist ein Feld groß. Pflicht. |
+| `name="teig"` | Name, auf den sich Pfeile beziehen und über den der Kasten auf der Nachbarfolie wiedererkannt wird. Kein `id` verwenden. |
+| `shape="round"` | Form: `rect` (Standard), `round` (abgerundet), `circle` (Ellipse im Kasten), `none` (nur Text) |
+| `fill` | gefüllt statt Umriss |
+| `class="accent"` / `class="muted"` | Akzentfarbe / zurückgenommen (blasser Rahmen und Text) |
+
+Kästen halten einen kleinen Abstand zu den Rasterlinien, zwei Kästen in benachbarten
+Feldern berühren sich also nicht. Für einen Pfeil mit Beschriftung dazwischen ein freies
+Feld lassen.
+
+**`<arrow>`**: ein Pfeil, direktes Kind von `<diagram>`. Der Inhalt ist die Beschriftung
+(leer lassen für keine). Sie steht über waagrechten und rechts von senkrechten Pfeilen.
+
+| Attribut | Wirkung |
+|---|---|
+| `from="mehl" to="teig"` | Anfang und Ende: `name` eines Kastens oder ein Rasterpunkt `"x y"` (etwa `from="0 2.5"` für einen Pfeil, der von links hereinkommt). Pflicht. |
+| `route="hv"` | Linienführung: `straight` (Standard), `hv` (erst waagrecht, dann senkrecht, ein Knick), `vh` (erst senkrecht, dann waagrecht) |
+| `via="3.5 4.5; 3.5 0.5"` | Stützpunkte (Rasterpunkte, durch `;` getrennt), etwa für einen Rückpfeil um andere Kästen herum. Geht vor `route`. |
+| `head="both"` | Spitzen: `end` (Standard), `both`, `none` (einfache Linie) |
+| `dashed` | gestrichelt |
+| `flip` | Beschriftung auf die andere Seite (unter bzw. links vom Pfeil) |
+| `class="accent"` / `class="muted"` | Akzentfarbe / zurückgenommen |
+
+- `straight` ist gerade: Liegen zwei Kästen nebeneinander (ihre Zeilen überlappen), läuft der
+  Pfeil waagrecht, übereinander senkrecht, sonst schräg von Mitte zu Mitte. Für saubere
+  rechte Winkel Kästen auf dieselbe Zeile oder Spalte setzen oder `hv`/`vh` nehmen.
+- Linien laufen gerade durch; sie weichen anderen Kästen nicht aus. Wo das nötig ist, `via`.
+- **Morph:** Zwei Diagramme mit demselben `morph` auf aufeinanderfolgenden Folien morphen
+  Kasten für Kasten. Kästen mit gleichem `name` (ohne `name`: mit gleichem Text) gleiten an
+  ihre neue Stelle und wechseln Farbe und Größe; neue Kästen blenden ein, wegfallende aus.
+  Pfeile gelten als derselbe Pfeil, wenn `from` und `to` gleich sind, und bleiben
+  unterwegs an ihren Kästen. So baut man ein Diagramm über mehrere Folien auf: jede Folie
+  wiederholt das ganze Diagramm und ergänzt oder hebt etwas hervor.
+- Für Formeln in Kästen gilt dasselbe wie im Text (`<i>x</i>²`, `.serif`).
+- Beispiel: `examples/diagramm/` im Framework-Repo.
+
+## Tabellen: `<table>` und `<datatable>`
+
+Kleine Tabellen schreibst du als normales HTML-`<table>` mit `<tr>`, `<th>`, `<td>`. Tabellen
+sind die eine Stelle mit kleinerer Schrift, weil Zahlenreihen Platz brauchen. Spalten, die nur
+Zahlen enthalten, stehen automatisch rechtsbündig. Keine Rahmen, Farben oder Breiten selbst
+setzen.
+
+Größere Tabellen kommen aus `<data>` (siehe Streudiagramme) als `<datatable>`:
+
+```html
+<datatable data="touren" filter sort="strecke_km desc" rows="12"
+  columns="name = Tour, region = Region, strecke_km = Strecke in km"></datatable>
+```
+
+| Attribut | Wirkung |
+|---|---|
+| `data="touren"` | welche Daten (Pflicht) |
+| `columns="name = Tour, strecke_km = Strecke in km"` | Spalten in dieser Reihenfolge, durch Komma getrennt; `= Titel` benennt die Spalte in der Kopfzeile um. Ohne Angabe alle Spalten. |
+| `sort="strecke_km desc"` | Startsortierung, `asc` (Standard) oder `desc`. Ein Klick auf einen Spaltentitel sortiert während des Vortrags um, ein zweiter kehrt um. |
+| `rows="12"` | höchstens so viele Zeilen zeigen. Ohne Angabe alle; passen sie nicht auf die Folie, lässt sich die Tabelle mit dem Mausrad scrollen. |
+| `where="region = Alpen"` | nur Zeilen, für die alle Bedingungen gelten (wie bei `<scatter>`) |
+| `highlight="W039, W067"` | diese Zeilen (Werte der `key`-Spalte) in der Akzentfarbe |
+| `filter` | zeigt ein **Filterfeld** über der Tabelle. `filter="Sommer"` füllt es vor. |
+
+- **Filterfeld:** Tippen filtert sofort. Mehrere Wörter müssen alle in den gezeigten Zellen
+  vorkommen (Groß-/Kleinschreibung egal). Eine Bedingung wie `Strecke in km > 20` oder
+  `strecke_km > 20` filtert nach Wert; Spaltenname oder Spaltentitel gehen beide, Dezimalkomma
+  auch. Unter der Tabelle steht, wie viele Zeilen passen (`40 von 300`).
+- Solange das Filterfeld den Fokus hat, gehören ihm die Tasten. **Esc** gibt sie dem Vortrag
+  zurück (der Filter bleibt stehen), **Bild↑/Bild↓** (Clicker) blättern immer, und beim
+  Folienwechsel verliert das Feld den Fokus.
+- Die Spaltenbreiten richten sich nach allen Zeilen, nicht nur nach den gezeigten. Sortieren
+  und Filtern ändern die Breite der Tabelle also nicht.
+- Zahlen erscheinen im deutschen Format, pro Spalte mit gleich vielen Nachkommastellen (höchstens drei).
+- Beispiel: `examples/tabellen/` im Framework-Repo.
 
 ## Text
 
@@ -319,6 +427,7 @@ Themes: `grey` (Hausstil, weiß auf Mittelgrau), `dark` (weiß auf fast Schwarz)
 | T | Theme wechseln |
 | F | Vollbild an/aus (F11 geht auch) |
 | B oder . | Bild aus (leere Fläche), nochmal: wieder an |
+| Esc | Tastatur aus einer Demo oder einem Filterfeld zurückholen |
 | H oder ? | Tastenhilfe |
 
 F5 lädt die Seite im Vollbild **nicht** neu (Clicker senden F5 als „Start“), außerhalb des
@@ -333,5 +442,5 @@ Bei jedem Folienwechsel feuert `document` das Ereignis `alexplain:slide` mit
 
 ## Noch nicht vorhanden (nicht benutzen)
 
-Pfad-Morph (eine Form wird zu einer anderen), Diagramme (Kästen und Pfeile), Tabellen, PDF-/PPTX-Export.
+Pfad-Morph (eine Form wird zu einer anderen), gebogene Pfeile, PDF-/PPTX-Export.
 Sie kommen in späteren Engine-Versionen und werden dann hier beschrieben.

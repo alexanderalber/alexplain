@@ -2,7 +2,6 @@
 // animate), axes, labels and legend into an SVG on top, so they stay sharp
 // and follow the theme through var(--ax-*). The arithmetic lives in
 // core/scatter.js; this file loads data, measures, draws and handles hover.
-import { tableFromCSV, tableFromJSON } from './core/data.js';
 import { parseAxis, parseRange, parseList, parseWhere, layoutScatter, resolveFills, blendScatter, makeBlend,
          formatNumber } from './core/scatter.js';
 import { colormap, colormapFromHex, sampleColormap } from './core/colormaps.js';
@@ -11,9 +10,7 @@ import { parseColor } from './core/morph.js';
 const SVGNS = 'http://www.w3.org/2000/svg';
 const plots = new WeakMap();
 
-export function setupScatters(deck) {
-  const tables = new Map();
-  for (const node of deck.querySelectorAll(':scope > data[id]')) tables.set(node.id, loadTable(node));
+export function setupScatters(deck, tables) {
   const cmaps = new Map();
   const list = [...deck.querySelectorAll('slide scatter')].map(el => {
     const p = new Plot(el, tables, cmaps);
@@ -32,13 +29,6 @@ export function setupScatters(deck) {
     },
     hideTips() { for (const p of list) p.hover(null); },
   };
-}
-
-async function loadTable(node) {
-  const src = node.getAttribute('src');
-  const text = src ? await (await fetch(src)).text() : node.textContent;
-  const json = /\.json(\?|$)/i.test(src || '') || /^\s*\[/.test(text);
-  return json ? tableFromJSON(JSON.parse(text)) : tableFromCSV(text.replace(/^\s*\n/, ''));
 }
 
 function loadColormap(name, cache) {
@@ -108,11 +98,7 @@ class Plot {
     };
   }
 
-  keyCol() {
-    const node = document.querySelector(`deck > data[id="${CSS.escape(this.el.getAttribute('data') || '')}"]`);
-    const k = node?.getAttribute('key');
-    return k && this.table.columns.includes(k) ? k : null;
-  }
+  keyCol() { return this.table.key; }
 
   // Current layout for the element's box, or null (not loaded, not rendered).
   measure() {

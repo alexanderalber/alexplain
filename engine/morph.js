@@ -9,18 +9,8 @@
 import { animate, lerp } from './core/tween.js';
 import { matchPairs, mixColor, lerpRect, progressAlong } from './core/morph.js';
 import { prepareScatterMorph } from './scatter.js';
-
-// Taken over from the element as they are (the stand-in lives outside the
-// slide and would otherwise lose what it inherits there).
-const SNAP = ['display', 'flexDirection', 'alignItems', 'justifyContent', 'gap',
-  'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'textAlign', 'whiteSpace',
-  'objectFit', 'objectPosition', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
-  'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle',
-  'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderRadius',
-  'backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat', 'boxShadow'];
-// Blended between the old and the new element.
-const MIX = ['color', 'backgroundColor', 'borderTopColor', 'borderRightColor', 'borderBottomColor',
-  'borderLeftColor', 'fill', 'stroke'];
+import { prepareDiagramMorph } from './diagram.js';
+import { MIX, snapshot, makeClone } from './ghost.js';
 
 export function findPairs(fromSlide, toSlide) {
   const list = slide => [...slide.querySelectorAll('[morph]')].map(el => ({ name: el.getAttribute('morph'), item: el }));
@@ -85,6 +75,10 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
   if (a.localName === 'scatter' && b.localName === 'scatter') {
     return prepareScatterMorph(a, b, A, B, overlay) || { render() {}, restore() {} };
   }
+  // Diagrams morph box by box and arrow by arrow.
+  if (a.localName === 'diagram' && b.localName === 'diagram') {
+    return prepareDiagramMorph(a, b, A, B, overlay) || { render() {}, restore() {} };
+  }
   const sa = snapshot(a), sb = snapshot(b);
   // Same content: one stand-in that changes box and colour. Different
   // content: the old one fades out above the new one.
@@ -117,28 +111,4 @@ function localRect(el, slide) {
   const r = el.getBoundingClientRect(), s = slide.getBoundingClientRect();
   const k = s.width / slide.offsetWidth || 1;
   return { x: (r.left - s.left) / k, y: (r.top - s.top) / k, w: r.width / k, h: r.height / k };
-}
-
-function snapshot(el) {
-  const cs = getComputedStyle(el), out = { opacity: Number(cs.opacity) };
-  for (const p of [...SNAP, ...MIX]) out[p] = cs[p];
-  return out;
-}
-
-function makeClone(el, styles) {
-  const c = el.cloneNode(true);
-  for (const n of [c, ...c.querySelectorAll('[id]')]) n.removeAttribute('id');
-  for (const f of c.querySelectorAll('iframe')) f.remove();   // would reload the demo
-  c.removeAttribute('morph');
-  c.removeAttribute('at');
-  // The author's inline style goes: shorthands with var() (border: ... var(--ax-line))
-  // do not reliably give way to the blended longhands in every browser, and
-  // then the target colour shows from the first frame. Computed values only.
-  c.removeAttribute('style');
-  for (const p of SNAP) c.style[p] = styles[p];
-  Object.assign(c.style, {
-    position: 'absolute', margin: '0', boxSizing: 'border-box', transform: 'none', visibility: 'visible',
-    maxWidth: 'none', maxHeight: 'none', minWidth: '0', minHeight: '0', flex: 'none', pointerEvents: 'none',
-  });
-  return c;
 }

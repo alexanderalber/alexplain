@@ -7,9 +7,12 @@ import { Camera, lerpPose } from './core/tween.js';
 import { transitionKind } from './core/morph.js';
 import { setupDemos, releaseFocus } from './demo.js';
 import { findPairs, startTransition } from './morph.js';
+import { loadTables } from './data.js';
 import { setupScatters } from './scatter.js';
+import { setupDiagrams } from './diagram.js';
+import { setupTables } from './table.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -19,7 +22,7 @@ const HELP = [
   ['T', 'Theme wechseln'],
   ['F', 'Vollbild'],
   ['B oder .', 'Bild aus (leere Fläche)'],
-  ['Esc', 'Tastatur aus der Demo zurückholen'],
+  ['Esc', 'Tastatur aus Demo oder Filterfeld zurückholen'],
   ['H oder ?', 'diese Hilfe'],
 ];
 
@@ -46,7 +49,10 @@ export function boot() {
   deck.append(stage);
   slides.forEach((slide, i) => { slide.dataset.axIndex = String(i); layer.append(slide); });
   layer.append(overlay);
-  const scatters = setupScatters(deck);
+  const tables = loadTables(deck);
+  const scatters = setupScatters(deck, tables);
+  const diagrams = setupDiagrams(deck);
+  setupTables(deck, tables);
 
   // --- Parallax backdrops ---------------------------------------------------
   // <backdrop layer="bg|fg|factor"> is a band across the whole deck. Its
@@ -107,7 +113,8 @@ export function boot() {
 
   layoutAll(0);
 
-  for (const node of layer.querySelectorAll('[at]')) {
+  // Boxes in a <diagram> count at= in grid cells, see diagram.js.
+  for (const node of layer.querySelectorAll('[at]:not(diagram > *)')) {
     const at = parseAt(node.getAttribute('at'));
     if (!at) { console.warn('alexplain: ungültiges at=', node.getAttribute('at'), node); continue; }
     Object.assign(node.style, { left: at.x + 'px', top: at.y + 'px' });
@@ -145,7 +152,7 @@ export function boot() {
     const by = Math.ceil(Math.max(0, (H / s - SLIDE_H) / 2));
     stage.style.setProperty('--ax-bleed-x', bx + 'px');
     stage.style.setProperty('--ax-bleed-y', by + 'px');
-    if (camera) scatters.refresh(slides[current], duration);
+    if (camera) { scatters.refresh(slides[current], duration); diagrams.refresh(); }
     if (bx !== bleedX) {
       bleedX = bx;
       endTransition();
@@ -191,6 +198,7 @@ export function boot() {
   function markVisible() {
     slides.forEach((s, i) => s.classList.toggle('ax-far', i < range[0] || i > range[1]));
     scatters.refresh(slides[current], duration);
+    diagrams.refresh();
   }
 
   function endTransition() { transition?.finish(); transition = null; }
@@ -204,6 +212,7 @@ export function boot() {
     const jump = instant || Math.abs(i - from) > 1;
     current = i;
     releaseFocus();
+    if (layer.contains(document.activeElement)) document.activeElement.blur();   // a table filter
     scatters.hideTips();
     range = widenRange(range, i, total, jump);
     markVisible();
@@ -250,8 +259,18 @@ export function boot() {
   window.addEventListener('keydown', e => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const t = e.target;
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     const k = e.key;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) {
+      // A field on a slide (the filter of a table) keeps its keys, except the
+      // ones a talk depends on: Esc hands the keyboard back to the deck,
+      // Bild↑/↓ (the clicker) always turn the page.
+      if (!layer.contains(t)) return;
+      if (k === 'Escape') t.blur();
+      else if (k === 'PageDown' || k === 'PageUp') go(current + (k === 'PageDown' ? 1 : -1));
+      else return;
+      e.preventDefault();
+      return;
+    }
 
     if (/^[0-9]$/.test(k)) { setDigits(digits + k); e.preventDefault(); return; }
     if (digits && k === 'Enter') { go(Number(digits) - 1); setDigits(''); e.preventDefault(); return; }

@@ -8,6 +8,9 @@ import { COLORMAPS, colormap, sampleColormap, colormapFromHex } from '../engine/
 import { parseCSV, readNumber, tableFromCSV, tableFromJSON } from '../engine/core/data.js';
 import { parseAxis, parseRange, parseList, parseWhere, matchWhere, linearTicks, logTicks, scaleValue,
          formatNumber, beeswarm, layoutScatter, resolveFills, blendScatter, axisMode } from '../engine/core/scatter.js';
+import { parseGrid, parseCells, parseEnd, parseVia, extent, layoutDiagram, route, exitDistance, arrowPaths, labelAt,
+         makeDiagramBlend, boxKeys } from '../engine/core/diagram.js';
+import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -359,6 +362,169 @@ test('blendScatter: ends match the layouts, shared scale slides ticks', () => {
   assert.equal(axisMode(A.axes.x, C.axes.x), 'lerp');
   const m = blendScatter(A, C, o, { x: 100, y: 0 }, 1);
   assert.ok(Math.abs(at(m, 'C').x - (C.points.find(p => p.key === 'C').x + 100)) < 1e-6);
+});
+
+// --- Diagrams ---------------------------------------------------------------
+
+test('diagram attributes', () => {
+  assert.deepEqual(parseGrid('8 4'), { cols: 8, rows: 4 });
+  assert.equal(parseGrid('8'), null);
+  assert.equal(parseGrid('0 4'), null);
+  assert.deepEqual(parseCells('1 2 3 1'), { x: 1, y: 2, w: 3, h: 1 });
+  assert.deepEqual(parseCells('1.5 2'), { x: 1.5, y: 2, w: 1, h: 1 });
+  assert.equal(parseCells('1 2 3'), null);
+  assert.equal(parseCells('1 2 0 1'), null);
+  assert.deepEqual(parseEnd('teig'), { name: 'teig' });
+  assert.deepEqual(parseEnd('3 4.5'), { point: { x: 3, y: 4.5 } });
+  assert.equal(parseEnd(''), null);
+  assert.deepEqual(parseVia('3.5 4.5; 3.5 0.5'), [{ x: 3.5, y: 4.5 }, { x: 3.5, y: 0.5 }]);
+  assert.deepEqual(parseVia('1 2, x'), [{ x: 1, y: 2 }]);
+  assert.deepEqual(boxKeys([{ name: 'a' }, { text: 'Brot' }, { text: 'Brot' }]), ['n:a', 't:Brot', 't:Brot#1']);
+});
+
+const dspec = (arrows = [], boxes = null) => ({
+  grid: null,
+  boxes: boxes || [{ name: 'a', cells: { x: 0, y: 0, w: 2, h: 1 } }, { name: 'b', cells: { x: 4, y: 0, w: 2, h: 1 } },
+    { name: 'c', cells: { x: 4, y: 3, w: 2, h: 1 } }],
+  arrows,
+});
+
+test('layoutDiagram: grid from content, uniform scale, centred, gutter', () => {
+  assert.deepEqual(extent(dspec()), { cols: 6, rows: 4 });
+  const L = layoutDiagram(dspec(), { w: 1200, h: 1000 });
+  assert.equal(L.unit, 200);
+  assert.equal(L.origin.x, 0);
+  assert.equal(L.origin.y, 100);
+  const a = L.boxes.get('n:a');
+  assert.deepEqual([a.x, a.y, a.w, a.h], [20, 120, 360, 160]);
+});
+
+test('route: level line between neighbours, plumb line between stacked boxes', () => {
+  const L = layoutDiagram(dspec([{ from: { name: 'a' }, to: { name: 'b' } }, { from: { name: 'b' }, to: { name: 'c' } }]), { w: 1200, h: 800 });
+  const [ab, bc] = L.arrows;
+  const a = L.boxes.get('n:a'), b = L.boxes.get('n:b'), c = L.boxes.get('n:c');
+  assert.equal(ab.points.length, 2);
+  assert.equal(ab.points[0].y, a.y + a.h / 2);
+  assert.equal(ab.points[0].y, ab.points[1].y);
+  assert.equal(ab.points[0].x, a.x + a.w + 10, 'starts one gap right of a');
+  assert.equal(ab.points[1].x, b.x - 10, 'ends one gap left of b');
+  assert.equal(bc.points[0].x, bc.points[1].x);
+  assert.equal(bc.points[1].y, c.y - 10);
+});
+
+test('route: one bend (hv, vh), via points, fallback when aligned', () => {
+  const a = { x: 0, y: 0, w: 100, h: 50 }, b = { x: 300, y: 200, w: 100, h: 50 };
+  assert.deepEqual(route(a, b, 'hv', 0), [{ x: 100, y: 25 }, { x: 350, y: 25 }, { x: 350, y: 200 }]);
+  assert.deepEqual(route(a, b, 'vh', 0), [{ x: 50, y: 50 }, { x: 50, y: 225 }, { x: 300, y: 225 }]);
+  assert.equal(route(a, { x: 300, y: 0, w: 100, h: 50 }, 'hv', 0).length, 2, 'no bend possible: straight');
+  const via = route(a, b, 'straight', 0, [{ x: 500, y: 25 }, { x: 500, y: 225 }]);
+  assert.deepEqual(via, [{ x: 100, y: 25 }, { x: 500, y: 25 }, { x: 500, y: 225 }, { x: 400, y: 225 }]);
+});
+
+test('exitDistance: rectangle and ellipse', () => {
+  const r = { x: 0, y: 0, w: 200, h: 100 };
+  assert.equal(exitDistance(r, { x: 100, y: 50 }, { x: 1, y: 0 }), 100);
+  assert.equal(exitDistance({ ...r, shape: 'circle' }, { x: 100, y: 50 }, { x: 0, y: 1 }), 50);
+  const d = Math.SQRT1_2, t = exitDistance({ ...r, shape: 'circle' }, { x: 100, y: 50 }, { x: d, y: d });
+  const px = t * d / 100, py = t * d / 50;
+  assert.ok(Math.abs(px * px + py * py - 1) < 1e-9, 'lands on the ellipse');
+  assert.equal(exitDistance({ x: 5, y: 5, w: 0, h: 0 }, { x: 5, y: 5 }, { x: 1, y: 0 }), 0);
+});
+
+test('arrowPaths and labelAt', () => {
+  const { line, heads } = arrowPaths([{ x: 0, y: 0 }, { x: 100, y: 0 }], 'end', 20);
+  assert.equal(heads.length, 1);
+  assert.ok(heads[0].startsWith('M100 0'), 'tip at the end point');
+  assert.equal(line, 'M0 0L86 0', 'line stops inside the head');
+  assert.equal(arrowPaths([{ x: 0, y: 0 }, { x: 100, y: 0 }], 'both').heads.length, 2);
+  assert.equal(arrowPaths([{ x: 0, y: 0 }, { x: 100, y: 0 }], 'none').heads.length, 0);
+  const size = { w: 80, h: 30 };
+  assert.deepEqual(labelAt([{ x: 0, y: 100 }, { x: 200, y: 100 }], size), { x: 100, y: 100 - 12 - 15 });
+  assert.deepEqual(labelAt([{ x: 0, y: 100 }, { x: 200, y: 100 }], size, { flip: true }), { x: 100, y: 100 + 12 + 15 });
+  assert.deepEqual(labelAt([{ x: 50, y: 200 }, { x: 50, y: 0 }], size), { x: 50 + 12 + 40, y: 100 });
+  assert.equal(labelAt([{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 50 }], size).x, 150, 'longest segment');
+});
+
+test('makeDiagramBlend: glide, fade, interpolated points', () => {
+  const grid = { cols: 6, rows: 4 };
+  const A = layoutDiagram({ grid, arrows: [{ from: { name: 'a' }, to: { name: 'b' } }],
+    boxes: [{ name: 'a', cells: { x: 0, y: 0, w: 2, h: 1 } }, { name: 'b', cells: { x: 4, y: 0, w: 2, h: 1 } }] }, { w: 1200, h: 800 });
+  const B = layoutDiagram({ grid, arrows: [{ from: { name: 'a' }, to: { name: 'b' } }, { from: { name: 'b' }, to: { name: 'c' } }],
+    boxes: [{ name: 'a', cells: { x: 0, y: 2, w: 2, h: 1 } }, { name: 'b', cells: { x: 4, y: 0, w: 2, h: 1 } },
+      { name: 'c', cells: { x: 4, y: 3, w: 2, h: 1 } }] }, { w: 1200, h: 800 });
+  const o = { x: 0, y: 0 }, blend = makeDiagramBlend(A, B, o, o);
+  const f0 = blend(0), f1 = blend(1), fm = blend(0.5);
+  const box = (f, k) => f.boxes.find(b => b.key === k);
+  assert.equal(box(f0, 'n:a').rect.y, A.boxes.get('n:a').y);
+  assert.equal(box(f1, 'n:a').rect.y, B.boxes.get('n:a').y);
+  assert.equal(box(fm, 'n:c').alpha, 0.5, 'new box fades in');
+  assert.equal(box(f0, 'n:c').alpha, 0);
+  const bc = fm.arrows.find(x => x.key === 'b>c');
+  assert.ok(bc && bc.alpha === 0.5, 'new arrow fades in');
+  assert.equal(bc.points[0].x, bc.points[1].x, 'and is routed between the boxes of this frame');
+  const ab0 = f0.arrows.find(x => x.key === 'a>b'), ab1 = f1.arrows.find(x => x.key === 'a>b');
+  assert.deepEqual(ab0.points, A.arrows[0].points);
+  assert.deepEqual(ab1.points, B.arrows[0].points);
+});
+
+// --- Tables -----------------------------------------------------------------
+
+const TT = tableFromCSV('name,region,km,hm\nA,Alpen,12.5,800\nB,Flachland,3,20\nC,Alpen,20.25,1500\nD,Voralpen,,300\n');
+TT.key = 'name';
+
+test('table attributes', () => {
+  assert.deepEqual(parseColumns('', ['a', 'b']), [{ col: 'a', title: 'a' }, { col: 'b', title: 'b' }]);
+  assert.deepEqual(parseColumns('km = Strecke in km, hm', []), [{ col: 'km', title: 'Strecke in km' }, { col: 'hm', title: 'hm' }]);
+  assert.deepEqual(parseSort('km desc'), { col: 'km', desc: true });
+  assert.deepEqual(parseSort('km'), { col: 'km', desc: false });
+  assert.deepEqual(parseSort('dauer h asc'), { col: 'dauer h', desc: false });
+  assert.equal(parseSort(''), null);
+});
+
+test('decimals and formatCell', () => {
+  assert.equal(decimals([1, 2.5, 3.25]), 2);
+  assert.equal(decimals([1, 2, null]), 0);
+  assert.equal(decimals([0.1 + 0.2]), 1);
+  assert.equal(decimals([Math.PI]), 3);
+  assert.equal(formatCell(2.5, { numeric: true, digits: 2 }), '2,50');
+  assert.equal(formatCell(12345, { numeric: true, digits: 0 }), '12.345');
+  assert.equal(formatCell(null, { numeric: true }), '');
+  assert.equal(formatCell('Alpen', { numeric: false }), 'Alpen');
+});
+
+test('sortRows: numbers, text, empty cells last', () => {
+  assert.deepEqual(sortRows(TT.rows, { col: 'km', desc: false }).map(r => r.name), ['B', 'A', 'C', 'D']);
+  assert.deepEqual(sortRows(TT.rows, { col: 'km', desc: true }).map(r => r.name), ['C', 'A', 'B', 'D']);
+  assert.deepEqual(sortRows(TT.rows, { col: 'region', desc: false }).map(r => r.name), ['A', 'C', 'B', 'D']);
+  assert.deepEqual(sortRows(TT.rows, null).map(r => r.name), ['A', 'B', 'C', 'D']);
+});
+
+test('makeFilter: words, conditions by column or title, unfinished conditions', () => {
+  const heads = [{ col: 'name', title: 'Tour' }, { col: 'km', title: 'Strecke in km' }];
+  assert.equal(makeFilter('', heads)({}, ''), true);
+  assert.equal(makeFilter('alp', heads)({}, 'a\u0001alpen'), true);
+  assert.equal(makeFilter('alp flach', heads)({}, 'a\u0001alpen'), false);
+  assert.equal(makeFilter('km > 10', heads)(TT.rows[0]), true);
+  assert.equal(makeFilter('Strecke in km > 10', heads)(TT.rows[1]), false);
+  assert.equal(makeFilter('strecke in km >= 12,5', heads)(TT.rows[0]), true, 'decimal comma');
+  assert.equal(makeFilter('km >', heads)(TT.rows[1]), true, 'unfinished: no filter yet');
+});
+
+test('buildTable: where, query, sort, limit, highlight, counts', () => {
+  const spec = { columns: parseColumns('name = Tour, km = Strecke', TT.columns), where: parseWhere('region != Flachland'),
+    highlight: ['C'], key: 'name', sort: { col: 'km', desc: true }, limit: 2, query: '' };
+  const T = buildTable(TT, spec);
+  assert.deepEqual(T.heads.map(h => [h.title, h.numeric, h.digits, h.sort]), [['Tour', false, 0, null], ['Strecke', true, 2, 'desc']]);
+  assert.deepEqual(T.rows.map(r => r.cells), [['C', '20,25'], ['A', '12,50']]);
+  assert.equal(T.rows[0].accent, true);
+  assert.deepEqual([T.shown, T.matched, T.total], [2, 3, 3]);
+  const Q = buildTable(TT, { ...spec, query: 'alpen', limit: 0 });
+  assert.deepEqual([Q.shown, Q.matched, Q.total], [0, 0, 3], 'region is not a shown column');
+  const R = buildTable(TT, { ...spec, query: '12', limit: 0 });
+  assert.deepEqual(R.rows.map(r => r.key), ['A']);
+  const N = buildTable({ ...TT, key: null }, { ...spec, key: null, sort: null, limit: 0 });
+  assert.deepEqual(N.rows.map(r => r.key), ['1', '3', '4'], 'row numbers of the data');
+  assert.throws(() => buildTable(TT, { ...spec, columns: [{ col: 'nope', title: 'x' }] }), /nope/);
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }
