@@ -1,0 +1,221 @@
+// Drives the showcase deck in headless Chrome/Edge over the DevTools protocol
+// and checks navigation, theme, demo focus handling and console errors.
+// Screenshots of every slide land in tests/_shots/.
+//
+// Run: node tests/browser_check.mjs          (no npm packages needed)
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFile, mkdir, writeFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { join, extname, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SHOTS = join(REPO, 'tests', '_shots');
+const BROWSERS = [
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  '/usr/bin/google-chrome', '/usr/bin/chromium',
+];
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.json': 'application/json', '.csv': 'text/csv' };
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let failed = 0;
+function check(name, ok, extra = '') {
+  console.log(ok ? 'ok  ' : 'FAIL', name, ok ? '' : extra);
+  if (!ok) failed++;
+}
+
+// --- static server ---------------------------------------------------------
+const server = createServer(async (req, res) => {
+  const path = join(REPO, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  try {
+    const body = await readFile(path);
+    res.writeHead(200, { 'content-type': MIME[extname(path)] || 'application/octet-stream' });
+    res.end(body);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}`;
+
+// --- browser ----------------------------------------------------------------
+const exe = BROWSERS.find(p => existsSync(p));
+if (!exe) { console.log('Kein Chrome/Edge gefunden.'); process.exit(2); }
+const profile = join(tmpdir(), 'alexplain-cdp-' + process.pid);
+const port = 9300 + (process.pid % 500);
+const browser = spawn(exe, [`--headless=new`, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
+  '--window-size=1920,1080', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', 'about:blank'],
+  { stdio: 'ignore' });
+
+let targets;
+for (let i = 0; i < 50 && !targets; i++) {
+  try { targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); } catch { await sleep(200); }
+}
+const page = targets.find(t => t.type === 'page');
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise(r => ws.addEventListener('open', r, { once: true }));
+
+let seq = 0;
+const pending = new Map();
+const errors = [];
+ws.addEventListener('message', ev => {
+  const msg = JSON.parse(ev.data);
+  if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); return; }
+  if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+  if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
+  if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') errors.push(msg.params.entry.text + ' ' + (msg.params.entry.url || ''));
+});
+function cdp(method, params = {}) {
+  const id = ++seq;
+  ws.send(JSON.stringify({ id, method, params }));
+  return new Promise((res, rej) => pending.set(id, m => (m.error ? rej(new Error(method + ': ' + m.error.message)) : res(m.result))));
+}
+async function js(expr) {
+  const r = await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+  return r.result.value;
+}
+async function key(k, code = k) {
+  const vk = { ArrowRight: 39, ArrowLeft: 37, PageDown: 34, PageUp: 33, Escape: 27, Enter: 13, t: 84, End: 35, Home: 36 }[k] || k.charCodeAt(0);
+  const text = k.length === 1 ? k : undefined;
+  await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk, text });
+  await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk });
+}
+async function settle() {
+  for (let i = 0; i < 60; i++) { if (!(await js('window.alexplain.moving'))) return; await sleep(50); }
+}
+async function shot(name) {
+  const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
+  await writeFile(join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
+}
+async function click(x, y) {
+  for (const type of ['mousePressed', 'mouseReleased'])
+    await cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+}
+
+try {
+  await rm(SHOTS, { recursive: true, force: true });
+  await mkdir(SHOTS, { recursive: true });
+  await cdp('Runtime.enable'); await cdp('Log.enable'); await cdp('Page.enable');
+  // Headless pages are not "focused"; without this :focus-within never matches.
+  await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+  await cdp('Page.navigate', { url: `${base}/examples/showcase/index.html` });
+  for (let i = 0; i < 50; i++) { if (await js('!!window.alexplain').catch(() => false)) break; await sleep(100); }
+  await js('document.fonts.ready.then(() => true)');
+
+  const total = await js('window.alexplain.total');
+  check('Deck geladen', total > 5, `total=${total}`);
+  check('Theme grey als Start', (await js('document.documentElement.dataset.axTheme')) === 'grey');
+
+  // Every slide, screenshot.
+  for (let i = 0; i < total; i++) {
+    await js(`window.alexplain.go(${i})`); await settle(); await sleep(150);
+    const id = await js(`document.querySelectorAll('slide')[${i}].id || ''`);
+    await shot(String(i + 1).padStart(2, '0') + (id ? '-' + id : ''));
+  }
+
+  await key('Home'); await settle();
+  check('Pos1 -> erste Folie', (await js('window.alexplain.index')) === 0);
+  await key('ArrowRight'); await settle();
+  check('Pfeil rechts -> Folie 2', (await js('window.alexplain.index')) === 1);
+  check('Hash folgt', (await js('location.hash')) === '#ueberschrift');
+  await key('ArrowLeft'); await settle();
+  check('Pfeil links -> Folie 1', (await js('window.alexplain.index')) === 0);
+  await key('1'); await key('0'); await key('Enter'); await settle();
+  check('10 + Enter -> Folie 10', (await js('window.alexplain.index')) === 9);
+
+  // Rapid presses: retargeting must end exactly on the last target.
+  await key('Home'); await settle();
+  for (let i = 0; i < 4; i++) await key('ArrowRight');
+  await settle();
+  const pose = await js(`getComputedStyle(document.querySelector('.ax-layer')).transform`);
+  check('schnelles Blättern landet auf Folie 5', (await js('window.alexplain.index')) === 4 && pose.includes('-7680'), pose);
+
+  // Theme toggle.
+  await key('t');
+  check('T -> light', (await js('document.documentElement.dataset.axTheme')) === 'light');
+  await shot('theme-light');
+  await key('t');
+  check('T -> zurück zu grey', (await js('document.documentElement.dataset.axTheme')) === 'grey');
+
+  // Demo focus.
+  await js(`window.alexplain.go(${await js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === 'demo')`)})`);
+  await settle(); await sleep(800);
+  const demoIdx = await js('window.alexplain.index');
+  // Centre of the +1 button in page coordinates.
+  const btn = await js(`(() => { const f = document.querySelector('slide#demo iframe');
+    const r = f.getBoundingClientRect(), b = f.contentDocument.getElementById('plus').getBoundingClientRect();
+    const s = r.width / f.offsetWidth; return [r.left + (b.left + b.width / 2) * s, r.top + (b.top + b.height / 2) * s]; })()`);
+  const counter = `document.querySelector('slide#demo iframe').contentDocument.getElementById('n').textContent`;
+  await click(btn[0], btn[1]);
+  await sleep(300);
+  const before = Number(await js(counter));
+  check('Klick in Demo gibt ihr den Fokus', (await js(`document.activeElement.tagName`)) === 'IFRAME');
+  const frame = await js(`[document.querySelector('slide#demo demo').classList.contains('ax-has-keys'), getComputedStyle(document.querySelector('slide#demo demo'), '::after').borderTopColor, document.hasFocus()].join(' ')`);
+  check('Akzentrahmen sichtbar', frame.startsWith('true') && !frame.includes('rgba(0, 0, 0, 0)'), frame);
+  await key('ArrowRight'); await sleep(100);
+  check('Pfeil in Demo blättert nicht', (await js('window.alexplain.index')) === demoIdx);
+  check('Pfeil in Demo zählt', (await js(counter)) === String(before + 1));
+  await key('Escape'); await sleep(100);
+  check('Esc holt Fokus zurück', (await js(`document.activeElement.tagName`)) !== 'IFRAME');
+  check('Akzentrahmen wieder weg', !(await js(`document.querySelector('slide#demo demo').classList.contains('ax-has-keys')`)));
+  await key('ArrowRight'); await settle();
+  check('danach blättert Pfeil wieder', (await js('window.alexplain.index')) === demoIdx + 1);
+  await key('ArrowLeft'); await settle(); await sleep(100);
+  await click(btn[0], btn[1]); await sleep(100);
+  await key('PageDown'); await settle();
+  check('Bild↓ in Demo blättert trotzdem', (await js('window.alexplain.index')) === demoIdx + 1);
+  await key('ArrowLeft'); await settle(); await sleep(100);
+  await click(btn[0], btn[1]); await sleep(100);
+  await click(300, 900); await sleep(100);   // empty demo background
+  check('Klick auf Demo-Hintergrund: Rahmen weg', !(await js(`document.querySelector('slide#demo demo').classList.contains('ax-has-keys')`)));
+  await key('ArrowRight'); await settle();
+  check('Klick neben Bedienelemente: Pfeil blättert wieder', (await js('window.alexplain.index')) === demoIdx + 1);
+
+  // Demo learned the theme.
+  await key('t'); await sleep(200);
+  check('Demo bekommt Theme per postMessage', (await js(`document.querySelector('slide#demo iframe').contentDocument.documentElement.dataset.theme`)) === 'light');
+  await key('t');
+
+  // Ultra-wide window: the full-bleed picture fills the strips, the
+  // neighbours stay out of sight.
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 2560, height: 1080, deviceScaleFactor: 1, mobile: false });
+  await sleep(300);
+  await js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === 'bild'))`); await settle(); await sleep(200);
+  const wide = await js(`(() => {
+    const img = document.querySelector('slide#bild img').getBoundingClientRect();
+    const next = document.querySelector('slide#bild-mit-titel').getBoundingClientRect();
+    const prev = document.querySelector('slide#liste').getBoundingClientRect();
+    return { l: img.left, r: img.right, t: img.top, b: img.bottom, next: next.left, prev: prev.right };
+  })()`);
+  check('Ultrabreit: Bild füllt Streifen', wide.l <= 0 && wide.r >= 2560 && wide.t <= 0 && wide.b >= 1080, JSON.stringify(wide));
+  check('Ultrabreit: Nachbarn unsichtbar', wide.next >= 2560 && wide.prev <= 0, JSON.stringify(wide));
+  await shot('ultrabreit-vollbild');
+  await js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === 'ueberschrift'))`); await settle(); await sleep(200);
+  await shot('ultrabreit-text');
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+  await sleep(300);
+
+  // Deep link.
+  await cdp('Page.navigate', { url: `${base}/examples/showcase/index.html#serif` });
+  for (let i = 0; i < 50; i++) { if (await js('!!window.alexplain').catch(() => false)) break; await sleep(100); }
+  check('Deep-Link #serif', (await js('document.querySelectorAll("slide")[window.alexplain.index].id')) === 'serif');
+
+  check('keine Konsolenfehler', errors.length === 0, '\n  ' + errors.join('\n  '));
+} catch (e) {
+  failed++;
+  console.log('FAIL Abbruch:', e.message);
+} finally {
+  ws.close();
+  browser.kill();
+  server.close();
+  await sleep(300);
+  await rm(profile, { recursive: true, force: true }).catch(() => {});
+}
+
+console.log(failed ? `\n${failed} Prüfung(en) fehlgeschlagen` : `\nalles ok, Screenshots in ${SHOTS}`);
+process.exit(failed ? 1 : 0);

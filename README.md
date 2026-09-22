@@ -1,0 +1,55 @@
+# alexplain
+
+Ein kleines, bewusst eigenwilliges Präsentationsframework für den Browser: Folien als HTML,
+eine Schrift, eine Größe, weiß auf Grau, Live-Demos direkt in der Folie. Kein Build-Schritt,
+keine Abhängigkeiten, kein Internet nötig.
+
+Entstanden, weil PowerPoint beim Start einer Präsentation die Bildschirmausgabe eigenmächtig
+von „Duplizieren“ auf „Erweitern“ umstellt und Live-Demos nur per Alt-Tab erreichbar sind.
+Ein Browser im Vollbild tut weder das eine noch braucht er das andere.
+
+## Neuer Vortrag
+
+```
+python new_deck.py C:\pfad\zum\vortrag
+```
+
+Ohne Argument (Run-Button im Editor) fragt ein Dialog nach dem Ordner. Angelegt wird:
+
+```
+vortrag/
+  index.html     die Folien
+  assets/        Bilder, Daten
+  demos/         Live-Demos
+  engine/        Kopie der Engine aus diesem Repo (samt REFERENCE.md)
+  serve.py       startet Server und Browser
+  AGENTS.md, CLAUDE.md   Hinweise für KI-Assistenten
+```
+
+Der Vortrag ist danach vollständig unabhängig von diesem Repo. Er kann in einem eigenen oder
+einem beliebigen anderen Repo liegen und läuft auch in Jahren noch mit genau der Engine, mit
+der er gebaut wurde. Eine neuere Engine holt man bewusst mit `python update_deck.py <ordner>`.
+
+## Vortragen
+
+`python serve.py` im Vortragsordner, dann F für Vollbild. H zeigt alle Tasten.
+
+## Doku
+
+- [engine/REFERENCE.md](engine/REFERENCE.md): alle Tags, Attribute, Tasten und Stilregeln.
+- [examples/showcase/](examples/showcase/): ein Beispielvortrag mit einer Folie pro Funktion,
+  starten mit `python examples/showcase/serve.py`.
+- [skill/SKILL.md](skill/SKILL.md): Skill für Claude Code (nach `~/.claude/skills/alexplain/`
+  kopieren). Copilot und andere lesen die `AGENTS.md` im Vortragsordner.
+
+## Tests
+
+```
+node tests/_selftest.mjs       reine Logik
+node tests/browser_check.mjs   Showcase in Headless-Chrome/Edge, Screenshots in tests/_shots/
+```
+
+## Lizenzen
+
+Die mitgelieferten Schriften (Inter, Computer Modern Unicode) stehen unter der SIL Open Font
+License, siehe [engine/fonts/FONTS.txt](engine/fonts/FONTS.txt).

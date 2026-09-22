@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Zähler-Demo</title>
+<style>
+  :root { --bg: #55595f; --fg: #fff; --accent: #6fe3d2; }
+  :root[data-theme="light"] { --bg: #fff; --fg: #1b1e23; --accent: #0f8f80; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 40px system-ui, sans-serif; }
+  body { display: grid; place-items: center; }
+  .box { text-align: center; }
+  output { display: block; font-size: 4em; font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: var(--fg); background: none; border: 4px solid var(--fg); padding: 10px 40px; cursor: pointer; }
+  p { font-size: 0.6em; opacity: 0.75; }
+</style>
+</head>
+<body>
+<div class="box">
+  <output id="n">0</output>
+  <button id="plus">+1</button>
+  <p>Knopf anklicken, dann zählen ← und → statt zu blättern.<br>Daneben klicken, Esc oder Maus raus: Tasten gehen zurück an die Präsentation.</p>
+</div>
+<script>
+  let n = 0;
+  const out = document.getElementById('n');
+  const set = v => { n = v; out.textContent = n; };
+  document.getElementById('plus').onclick = () => set(n + 1);
+  addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') set(n + 1);
+    if (e.key === 'ArrowLeft') set(n - 1);
+  });
+  // alexplain sagt Bescheid, wenn das Theme wechselt.
+  addEventListener('message', e => {
+    if (e.data && e.data.alexplain && e.data.type === 'theme') {
+      document.documentElement.dataset.theme = e.data.theme === 'light' ? 'light' : 'dark';
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+# CLAUDE.md: alexplain (Framework-Repo)
+
+Präsentationsframework im Browser. Dieses Repo ist das **Framework**; Vorträge liegen woanders
+und bekommen per `new_deck.py` eine Kopie von `engine/`. Wer an einem Vortrag arbeitet, ist
+im falschen Repo und sollte `engine/REFERENCE.md` im Vortragsordner lesen.
+
+Öffentliches Repo (geplant: github.com/alexanderalber/alexplain). Keine Vortragsinhalte,
+keine privaten Daten, keine Fotos Dritter hier einchecken.
+
+## Stand und Plan
+
+Aktueller Stand, offene Punkte und nächste Schritte: **`HANDOFF.md`** (gilt vor diesem Abschnitt).
+
+- M1 (Kern) fertig: Fläche und Kamera, Navigation, Themes, Skalierung, `<demo>` mit
+  Fokus-Regeln, Footer/Fortschritt, `at`-Platzierung, zwei Schriften.
+- Nächste Meilensteine: M2 Parallax-Ebenen und Morph per ID, M3 Scatter-Engine (mit
+  Beeswarm-Morph), M4 Diagramme und Tabellen, M5 PDF-/Bild-PPTX-Export und Farbschemata
+  (auch für Bilder, Algorithmus aus `alexanderalber.github.io/miscellaneous/tools/color-grading.html`),
+  M6 Pfad-Morph (manim-Ansatz). Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
+- Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
+  Auto-Layout für Graphen.
+
+## Regeln
+
+- Kein Build-Schritt, kein Bundler, keine npm-Abhängigkeiten. Vanilla-JS als ES-Module.
+- **Jede Farbe ist eine CSS-Variable** (`--ax-*`). Nichts, was Farbe hat, darf daran vorbei.
+- DOM-freie Logik gehört nach `engine/core/`, damit `tests/_selftest.mjs` sie prüfen kann.
+- **`engine/REFERENCE.md` ist die einzige Autoren-Doku** (für Menschen, Claude, Copilot).
+  Jede sichtbare Änderung an Tags, Attributen oder Tasten dort nachziehen, im selben Commit.
+  `skill/SKILL.md` und `template/AGENTS.md` verweisen nur darauf und bleiben dünn.
+- Bei Änderungen an der Engine `engine/VERSION` und `VERSION` in `engine/deck.js` gemeinsam hochzählen.
+- Python-Skripte nur Standardbibliothek (kein venv nötig), ohne Argumente lauffähig.
+
+## Tests
+
+- `node tests/_selftest.mjs`: reine Logik.
+- `node tests/browser_check.mjs`: startet eigenen Static-Server und Headless-Chrome/Edge per
+  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Konsolenfehler; Screenshots nach
+  `tests/_shots/` (gitignored). Screenshots nach Layout-Änderungen ansehen.

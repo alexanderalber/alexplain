@@ -1,0 +1,173 @@
+/* alexplain: base styles. Every colour is a variable, so the theme can be
+   switched live and colour schemes can be swapped afterwards. Never hard-code
+   a colour in a deck; use var(--ax-fg), var(--ax-accent) and friends. */
+
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: block;
+  src: url('fonts/inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: block;
+  src: url('fonts/inter-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+/* Computer Modern (CMU Serif, subset and renamed, see fonts/FONTS.txt). */
+@font-face { font-family: 'AX Modern Serif'; font-style: normal; font-weight: 400; font-display: block; src: url('fonts/modern-serif-regular.woff') format('woff'); }
+@font-face { font-family: 'AX Modern Serif'; font-style: normal; font-weight: 700; font-display: block; src: url('fonts/modern-serif-bold.woff') format('woff'); }
+@font-face { font-family: 'AX Modern Serif'; font-style: italic; font-weight: 400; font-display: block; src: url('fonts/modern-serif-italic.woff') format('woff'); }
+@font-face { font-family: 'AX Modern Serif'; font-style: italic; font-weight: 700; font-display: block; src: url('fonts/modern-serif-bolditalic.woff') format('woff'); }
+
+/* --- Themes ------------------------------------------------------------ */
+/* grey is the house style (same values as the grey skin on alber.me). */
+:root, :root[data-ax-theme="grey"] {
+  --ax-bg: #55595f;
+  --ax-fg: #ffffff;
+  --ax-muted: #c9cfd2;
+  --ax-line: #ffffff;
+  --ax-faint: #7b8187;
+  --ax-accent: #6fe3d2;
+  color-scheme: dark;
+}
+:root[data-ax-theme="dark"] {
+  --ax-bg: #22262b;
+  --ax-fg: #f2f4f5;
+  --ax-muted: #aab1b6;
+  --ax-line: #f2f4f5;
+  --ax-faint: #4a5057;
+  --ax-accent: #6fe3d2;
+  color-scheme: dark;
+}
+:root[data-ax-theme="light"] {
+  --ax-bg: #ffffff;
+  --ax-fg: #1b1e23;
+  --ax-muted: #5d646b;
+  --ax-line: #1b1e23;
+  --ax-faint: #c9cfd2;
+  --ax-accent: #0f8f80;
+  color-scheme: light;
+}
+
+:root {
+  --ax-sans: 'Inter', system-ui, 'Segoe UI', sans-serif;
+  --ax-serif: 'AX Modern Serif', 'Latin Modern Roman', Georgia, serif;
+  --ax-font: var(--ax-sans);
+  --ax-fs: 56px;          /* the one text size */
+  --ax-pad-x: 120px;
+  --ax-pad-y: 90px;
+  --ax-stroke: 4px;       /* line width for diagrams and outlines */
+}
+
+/* --- Viewport, stage, world ------------------------------------------- */
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ax-bg); }
+body { color: var(--ax-fg); font-family: var(--ax-font); }
+body.ax-idle, body.ax-idle * { cursor: none !important; }
+
+deck { display: block; position: fixed; inset: 0; overflow: hidden; background: var(--ax-bg); }
+/* Before the engine has run, show nothing rather than a pile of raw slides. */
+deck:not(.ax-ready) > slide { display: none; }
+
+.ax-stage {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  transform-origin: 0 0; overflow: visible;   /* <deck> clips at the screen edge */
+  --ax-bleed-x: 0px; --ax-bleed-y: 0px;        /* set by the engine, see fit() */
+  font-family: var(--ax-font); font-size: var(--ax-fs); line-height: 1.25;
+}
+.ax-world, .ax-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+
+/* --- Slides --------------------------------------------------------- */
+slide {
+  position: absolute; top: 0; width: 1920px; height: 1080px; box-sizing: border-box;
+  padding: var(--ax-pad-y) var(--ax-pad-x);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 48px; text-align: center; overflow: hidden;
+}
+slide.ax-far { content-visibility: hidden; }
+
+slide h1, slide h2, slide h3, slide p, slide ul, slide ol { margin: 0; font-size: 1em; }
+/* <deck font="serif"> switches the whole deck; .serif / .sans switch one element. */
+deck[font="serif"] { --ax-font: var(--ax-serif); }
+slide .serif { font-family: var(--ax-serif); }
+slide .sans { font-family: var(--ax-sans); }
+
+/* Headings are not bold: same font, same size, same weight as the text.
+   What makes a title a title is its position. Use <b> where emphasis is wanted. */
+slide h1, slide h2, slide h3 { font-weight: 400; }
+slide ul, slide ol { text-align: left; padding-left: 1.2em; }
+slide li + li { margin-top: 0.35em; }
+slide a { color: var(--ax-accent); }
+slide .muted { color: var(--ax-muted); }
+slide .accent { color: var(--ax-accent); }
+slide small, slide .small { font-size: 0.55em; color: var(--ax-muted); }
+
+/* The title (a direct h1 child) always sits at the same spot, top left, in
+   every layout. The rest is centred in the space below it. */
+slide > h1 {
+  position: absolute; left: var(--ax-pad-x); right: var(--ax-pad-x); top: var(--ax-pad-y);
+  text-align: left; z-index: 1;
+}
+slide:has(> h1) { padding-top: calc(var(--ax-pad-y) + 1.25em + 48px); }
+
+slide img, slide video, slide canvas, slide > svg {
+  flex: 0 1 auto; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain;
+}
+
+/* layout="full": one picture, edge to edge. A title floats on top of it. */
+/* On screens that are not 16:9 the picture also fills the strips beside or
+   above the slide (bleed); title and footer stay inside the 16:9 area. */
+slide[layout="full"], slide[layout="full"]:has(> h1) { padding: 0; overflow: visible; }
+slide[layout="full"] > img, slide[layout="full"] > video {
+  position: absolute; left: calc(-1 * var(--ax-bleed-x)); top: calc(-1 * var(--ax-bleed-y));
+  width: calc(100% + 2 * var(--ax-bleed-x)); height: calc(100% + 2 * var(--ax-bleed-y));
+  max-width: none; max-height: none; object-fit: cover;
+}
+
+/* layout="split": two columns side by side, the title above both. */
+slide[layout="split"] {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  align-items: center; justify-items: center; column-gap: 80px;
+}
+
+/* at="x y w h": absolute placement in slide pixels (set by the engine). */
+slide [at] { position: absolute; box-sizing: border-box; margin: 0; }
+
+/* --- Demos --------------------------------------------------------- */
+demo { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; }
+demo > iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--ax-bg); }
+demo > .ax-still { display: none; }
+/* While the demo has the keyboard, a thin accent frame says so. It is an
+   overlay above the iframe; an outline on <demo> would be hidden by it. */
+demo::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  border: var(--ax-stroke) solid transparent; transition: border-color 0.2s; }
+demo.ax-has-keys::after { border-color: var(--ax-accent); }
+slide:has(> demo:only-child) { padding: 0; }
+
+/* --- HUD: footer, progress, overlays --------------------------------- */
+.ax-hud { position: absolute; inset: 0; pointer-events: none; }
+.ax-footer {
+  /* Horizontally aligned with the titles, vertically at the screen edge. */
+  position: absolute; left: var(--ax-pad-x); right: var(--ax-pad-x); bottom: calc(28px - var(--ax-bleed-y));
+  font-size: 0.4em; color: var(--ax-muted); display: flex; justify-content: space-between; gap: 40px;
+}
+.ax-progress { position: absolute; left: calc(-1 * var(--ax-bleed-x)); right: calc(-1 * var(--ax-bleed-x)); bottom: calc(-1 * var(--ax-bleed-y)); height: 6px; background: var(--ax-faint); }
+.ax-progress > div { height: 100%; width: 0; background: var(--ax-fg); transition: width 0.5s ease; }
+.ax-hud.ax-bare .ax-footer, .ax-hud.ax-bare .ax-progress { visibility: hidden; }
+
+.ax-goto {
+  position: absolute; right: 40px; top: 30px; padding: 10px 24px; font-size: 0.7em;
+  border: var(--ax-stroke) solid var(--ax-line); background: var(--ax-bg); display: none;
+}
+.ax-goto.ax-on { display: block; }
+
+.ax-blank { position: absolute; inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x)); background: var(--ax-bg); display: none; pointer-events: auto; }
+.ax-blank.ax-on { display: block; }
+
+.ax-help {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  background: var(--ax-bg); border: var(--ax-stroke) solid var(--ax-line);
+  padding: 40px 60px; font-size: 0.5em; display: none; pointer-events: auto;
+}
+.ax-help.ax-on { display: block; }
+.ax-help table { border-collapse: collapse; }
+.ax-help td { padding: 6px 20px; text-align: left; }
+.ax-help td:first-child { color: var(--ax-muted); white-space: nowrap; }
+
+.ax-error { position: fixed; left: 20px; bottom: 20px; max-width: 60vw; padding: 12px 18px;
+  font: 14px/1.4 monospace; background: #7a1f1f; color: #fff; z-index: 9; white-space: pre-wrap; }

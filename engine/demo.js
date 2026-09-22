@@ -1,0 +1,116 @@
+// <demo src="..." still="..."> : a live page embedded in a slide.
+//
+// Keyboard, for same-origin demos:
+//   - Navigation keys (arrows, space, PageUp/PageDown) go to the demo only
+//     while one of its controls has focus (button, slider, input, anything
+//     focusable). Clicking on empty demo background leaves focus on the
+//     demo's <body>, and then those keys navigate the deck again.
+//   - keys="demo" hands every key to the demo while it has focus (for demos
+//     that listen on the whole page, e.g. a canvas steered with arrows).
+//   - PageUp/PageDown (what a clicker sends) always navigate the deck.
+//   - Escape always hands the keyboard back to the deck.
+// Cross-origin demos cannot be listened to; there only "pointer leaves the
+// demo" gives the keyboard back.
+
+const loaded = new WeakSet();
+
+export function setupDemos(slides, { onNav }) {
+  const perSlide = slides.map(slide => [...slide.querySelectorAll('demo')]);
+  // Last message of each type, replayed to a demo when it (re)loads, so a
+  // demo that loads late still learns the current theme.
+  const sticky = new Map();
+  const post = (iframe, message) => iframe.contentWindow?.postMessage({ alexplain: true, ...message }, '*');
+
+  for (const demos of perSlide) {
+    for (const demo of demos) {
+      const iframe = document.createElement('iframe');
+      iframe.setAttribute('allow', 'fullscreen; clipboard-read; clipboard-write');
+      iframe.setAttribute('title', demo.getAttribute('title') || demo.getAttribute('src') || 'demo');
+      demo.append(iframe);
+      const still = demo.getAttribute('still');
+      if (still) {
+        const img = document.createElement('img');
+        img.className = 'ax-still';
+        img.src = still;
+        img.alt = '';
+        demo.append(img);
+      }
+      demo.addEventListener('mouseleave', () => releaseFocus());
+      iframe.addEventListener('load', () => {
+        hookKeys(iframe, onNav, demo.getAttribute('keys') === 'demo');
+        for (const message of sticky.values()) post(iframe, message);
+      });
+    }
+  }
+
+  // Mark the demo that holds the keyboard. :focus-within does not see focus
+  // inside an iframe, so this is done by hand when focus moves.
+  const allDemos = perSlide.flat();
+  const sync = () => setTimeout(() => {
+    for (const demo of allDemos) demo.classList.toggle('ax-has-keys', document.activeElement === demo.querySelector('iframe'));
+  }, 0);
+  for (const ev of ['blur', 'focus', 'focusin', 'focusout']) window.addEventListener(ev, sync, true);
+
+  return {
+    // Load demos on the current slide and its neighbours. Once loaded, a demo
+    // stays loaded, so its state survives going back and forth.
+    prepare(index) {
+      for (let i = index - 1; i <= index + 1; i++) {
+        for (const demo of perSlide[i] || []) {
+          const iframe = demo.querySelector('iframe');
+          if (loaded.has(iframe)) continue;
+          loaded.add(iframe);
+          iframe.src = demo.getAttribute('src');
+        }
+      }
+    },
+    broadcast(message) {
+      sticky.set(message.type, message);
+      for (const demos of perSlide) for (const demo of demos) post(demo.querySelector('iframe'), message);
+    },
+  };
+}
+
+export function releaseFocus() {
+  const a = document.activeElement;
+  if (a && a.tagName === 'IFRAME') {
+    a.blur();
+    window.focus();
+  }
+}
+
+const NAV = { ArrowRight: 'next', ArrowDown: 'next', ' ': 'next', ArrowLeft: 'prev', ArrowUp: 'prev' };
+
+function hookKeys(iframe, onNav, demoOwnsKeys) {
+  let win, doc;
+  try { win = iframe.contentWindow; doc = iframe.contentDocument; } catch { return; }
+  if (!win || !doc) return;
+  const go = (e, action) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    releaseFocus();
+    onNav(action);
+  };
+  // Capture on the demo's window runs before the demo's own key handlers
+  // (unless the demo registered window capture listeners itself).
+  win.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === 'PageDown') return go(e, 'next');
+    if (e.key === 'PageUp') return go(e, 'prev');
+    if (e.key === 'Escape') { releaseFocus(); return; }
+    const action = NAV[e.key];
+    if (!action || demoOwnsKeys) return;
+    const a = doc.activeElement;
+    const idle = !a || a === doc.body || a === doc.documentElement;
+    if (idle) go(e, e.key === ' ' && e.shiftKey ? 'prev' : action);
+  }, true);
+  // A click that leaves no control focused hands the keyboard straight back,
+  // so the accent frame never claims keys the demo does not get. Mouse
+  // interaction inside the demo is unaffected.
+  if (!demoOwnsKeys) {
+    win.addEventListener('pointerup', () => setTimeout(() => {
+      const a = doc.activeElement;
+      if (!a || a === doc.body || a === doc.documentElement) releaseFocus();
+    }, 0), true);
+  }
+}
