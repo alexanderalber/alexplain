@@ -66,7 +66,6 @@ Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 | `themes="grey light"` | Reihenfolge, durch die die Taste T schaltet | `grey light` |
 | `font="serif"` | ganzer Vortrag in Computer Modern statt Inter | Inter |
 | `sans="Name"` | eine auf dem Rechner installierte Schrift statt Inter; fehlt sie, gilt Inter | Inter |
-| `texture="folds"` | Hintergrund für Themes mit Textur (`dark`, `light`): `folds` (Falten), `noise` (Rauschen), `none` (aus) oder ein Bild wie `assets/grund.jpg`; siehe Farben und Themes | `folds` |
 | `footer="links \| rechts"` | Fußzeile; `\|` trennt linkes und rechtes Ende. `{n}` = Foliennummer, `{total}` = Anzahl | keine |
 | `progress` | dünner Fortschrittsbalken am unteren Rand | aus |
 | `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung) | 1200 |
@@ -88,6 +87,7 @@ Bildschirmrand.
 | `layout="full"` | das erste `<img>`/`<video>` füllt die ganze Folie (Anschnitt); ein `<h1>` liegt darüber |
 | `layout="split"` | zwei Spalten nebeneinander, je ein Kindelement; ein `<h1>` steht darüber |
 | `transition="stay"` | Übergang von der vorigen Folie zu dieser: `travel`, `stay` oder `cut` (siehe Übergänge) |
+| `texture`, `texture="red"` | Zwischenfolie mit Textur: ohne Wert die Farbe des Themes, sonst `red`, `black` oder ein Bild wie `assets/grund.jpg` (siehe Textur) |
 
 **Standard-Layout:** Alle Kinder stehen zentriert untereinander (horizontal und vertikal).
 
@@ -449,19 +449,28 @@ Theme wischt dabei weich von oben rechts herein, angeglichene Bilder sind schon 
 | Theme | Aussehen | Colormap |
 |---|---|---|
 | `grey` | weiß auf Mittelgrau, Akzent Türkis | `ax-teal` |
-| `light` | schwarz auf weiß mit Textur, Akzente Rot, dazu neutrale Grautöne | `ax-red` |
-| `dark` | weiß auf fast Schwarz mit Textur, Akzent Rot | `plasma` |
+| `light` | schwarz auf weiß, Akzente Rot, dazu neutrale Grautöne | `ax-red` |
+| `dark` | weiß auf fast Schwarz, Akzent Rot | `plasma` |
 
-**Textur (`dark` und `light`, nicht `grey`):** Ohne Angabe liegt hinter den Folien ein Relief
-auf einem rechtwinkligen Raster: gewölbte Felder, Viertelkreise und große Kreise mit
-Schlagschatten, in dark fast schwarz, in light fast weiß. Es rückt beim Blättern als Ganzes ein
-Stück nach links (Parallax) und geht beliebig weit. Die Formen selbst stehen still; bewegt
-wird nur das Licht, dessen Richtung sich langsam dreht, so dass Verläufe und Schatten wandern.
-`<deck texture="noise">` nimmt statt dessen ein Rauschen in drei Stufen, `texture="none"`
-schaltet die Textur ganz ab. Ein eigenes Bild:
-`<deck texture="assets/grund.jpg">`; es driftet langsam, unabhängig vom Blättern. Es sollte
-mindestens so groß sein wie der Bildschirm plus 12 % (für 1920 × 1080 also etwa 2200 × 1250).
-Text steht direkt darauf. Im Export liegt die Textur auf jeder Seite, still.
+**Textur: nur für Zwischenfolien.** Kapiteltitel, Pausen, Übergänge; nie zusammen mit Bildern,
+Diagrammen oder viel Text. Alle anderen Folien bleiben einfarbig (light weiß, dark schwarz).
+
+```html
+<slide texture><h2>Kapitel 2</h2></slide>          Farbe aus dem Theme: light und grey rot, dark schwarz
+<slide texture="red">…</slide>                      rot in jedem Theme
+<slide texture="black">…</slide>                    schwarz in jedem Theme
+<slide texture="assets/grund.jpg">…</slide>         eigenes Bild, randlos, steht still
+```
+
+- Die Textur ist ein Relief aus gewölbten Feldern, Viertelkreisen und großen Kreisen mit
+  Schlagschatten. Sie steht still; beim Blättern läuft sie langsamer mit als die Folien
+  (Parallax). Mehrere Texturfolien gleicher Farbe hintereinander zeigen eine durchgehende
+  Fläche, die beim Blättern weiterwandert.
+- Zwischen einer Folie mit und einer ohne Textur schiebt sich die Textur mit gewölbter Kante
+  und weichem Schatten über die Folie (nur bei `travel`, bei `stay` und `cut` gibt es keine Fahrt).
+- Auf roten und schwarzen Texturfolien ist die Schrift hell, auch in light, ebenso Fußzeile und
+  Fortschrittsbalken. Auf Rot wird `.accent` weiß, auf Schwarz bleibt er rot.
+- Im Export liegt die Textur auf den Texturfolien, still.
 
 **Fotos an das Theme angleichen: `<img grade>`.** Pro Bild entscheiden: ohne `grade` bleibt
 ein Bild wie geliefert, mit `grade` wird es an die Farben des Themes angeglichen (Grautöne plus

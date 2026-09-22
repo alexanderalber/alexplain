@@ -20,7 +20,7 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   und Tabellen (`<table>`-Stil, `<datatable>` mit Sortierung und Live-Filter).
 - M5 Export fertig: Druckansicht (`?print`, Strg+P), `engine/export.py` für PDF und Bild-PPTX.
 - M5 Farbschemata fertig: Themes grey/light/dark mit zweitem Akzent, Colormap pro Theme,
-  Textur für dark und light (generative Falten mit Parallax; alternativ Rauschen oder Bild), `<img grade>` gleicht
+  Textur nur auf Zwischenfolien (`<slide texture>`, rot oder schwarz, statische Falten mit Parallax; alternativ Bild), `<img grade>` gleicht
   Fotos an die Theme-Palette an (portiert aus `alexanderalber.github.io/miscellaneous/tools/color-grading.html`).
 - M6 fertig: Pfad-Morph (`morph` auf SVG-Formen, manim-Ansatz), `engine/core/path.js` und `engine/shape.js`.
 - Kein Meilenstein offen. Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
@@ -33,7 +33,11 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - **Jede Farbe ist eine CSS-Variable** (`--ax-*`). Nichts, was Farbe hat, darf daran vorbei.
   Einzige Ausnahme: Datenfarben aus Colormaps (`engine/core/colormaps.js`).
   Die Theme-Blöcke in `alexplain.css` setzen auch `--ax-cmap`, `--ax-grade` (Palette für
-  `<img grade>`), `--ax-texture` und `--ax-shadow` (Schatten unter Scatter-Punkten oder `none`).
+  `<img grade>`), `--ax-texture` (Standardfarbe von `<slide texture>`: `red`/`black`) und `--ax-shadow`
+  (Schatten unter Scatter-Punkten oder `none`). Die Farbrampen der Textur stehen themenunabhängig
+  in `--ax-texture-red`/`--ax-texture-black`.
+- Gestaltungsregel Textur: nur Zwischenfolien, nie hinter Bildern oder komplexem Inhalt, statisch
+  (keine Animation außer der Parallax beim Blättern), nur rot und schwarz.
 - DOM-freie Logik gehört nach `engine/core/`, damit `tests/_selftest.mjs` sie prüfen kann.
 - **`engine/REFERENCE.md` ist die einzige Autoren-Doku** (für Menschen, Claude, Copilot).
   Jede sichtbare Änderung an Tags, Attributen oder Tasten dort nachziehen, im selben Commit.

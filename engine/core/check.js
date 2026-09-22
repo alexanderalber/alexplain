@@ -7,8 +7,8 @@ const GLOBAL = new Set(['id', 'class', 'style', 'title', 'lang', 'hidden', 'morp
 
 // Tag -> attributes the engine reads. Keep in step with engine/REFERENCE.md.
 export const TAGS = {
-  deck: ['theme', 'themes', 'font', 'sans', 'texture', 'footer', 'progress', 'speed', 'gap', 'parallax'],
-  slide: ['bare', 'layout', 'transition'],
+  deck: ['theme', 'themes', 'font', 'sans', 'footer', 'progress', 'speed', 'gap', 'parallax'],
+  slide: ['bare', 'layout', 'transition', 'texture'],
   backdrop: ['layer'],
   demo: ['src', 'still', 'keys'],
   data: ['src', 'key'],
@@ -34,6 +34,11 @@ const VALUES = {
   'scatter shadow': ['', 'on', 'off'],
 };
 
+// Attributes that moved elsewhere: "tag attr" -> hint.
+const MOVED = {
+  'deck texture': 'gibt es nicht mehr, die Textur steht jetzt pro Folie: <slide texture>',
+};
+
 // Warnings for one element: attrs is a list of [name, value]. Returns strings.
 export function checkAttrs(tag, attrs) {
   const known = TAGS[tag];
@@ -42,6 +47,7 @@ export function checkAttrs(tag, attrs) {
   for (const [name, value] of attrs) {
     if (GLOBAL.has(name) || name.startsWith('data-') || name.startsWith('aria-')) continue;
     if (!known.includes(name)) {
+      if (MOVED[`${tag} ${name}`]) { out.push(`<${tag}>: ${name} ${MOVED[`${tag} ${name}`]}`); continue; }
       const near = closest(name, known);
       out.push(`<${tag}>: unbekanntes Attribut ${name}` + (near ? ` (gemeint: ${near}?)` : ''));
       continue;

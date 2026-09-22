@@ -534,34 +534,82 @@ try {
   await settle();
   await toggleTheme(); await sleep(100);
 
-  // Themes (examples/farben): graded pictures, colormap and texture follow T.
+  // Themes (examples/farben): graded pictures and colormap follow T.
   await open('farben');
   await js('window.alexplain.ready');
   const nFarben = await js('window.alexplain.total');
   const gradedSrcs = () => js(`[...document.querySelectorAll('slide img[grade]')].map(i => i.hasAttribute('data-ax-graded') && i.src.startsWith('blob:') ? i.src : 'x').join(' ')`);
   const cmapTop = () => js(`(document.querySelector('slide#colormap scatter stop')?.getAttribute('stop-color') || '').replace(/\s/g, '')`);
-  const textureOn = () => js(`!!document.querySelector('.ax-texture.ax-on canvas')`);
   const light = await gradedSrcs();
   await js(`window.alexplain.go(${await js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === 'colormap')`)})`); await settle(); await sleep(200);
   const cmLight = await cmapTop();
-  check('Theme light: Bilder angeglichen, Colormap ax-red, Textur an', !light.includes('x') && cmLight === 'rgb(125,0,8)' && (await textureOn()), `${light} ${cmLight}`);
+  check('Theme light: Bilder angeglichen, Colormap ax-red, keine Textur', !light.includes('x') && cmLight === 'rgb(125,0,8)' && !(await js(`!!document.querySelector('.ax-texture.ax-on')`)), `${light} ${cmLight}`);
   await toggleTheme(); await js('window.alexplain.ready'); await sleep(300);
   const grey = await gradedSrcs(), cmGrey = await cmapTop();
-  check('T auf grey: neu angeglichen, Colormap ax-teal, keine Textur', !grey.includes('x') && grey !== light && cmGrey === 'rgb(200,245,238)' && !(await textureOn()), `${grey} ${cmGrey}`);
+  check('T auf grey: neu angeglichen, Colormap ax-teal', !grey.includes('x') && grey !== light && cmGrey === 'rgb(200,245,238)', `${grey} ${cmGrey}`);
   await toggleTheme(); await sleep(300);
   for (let i = 0; i < 100 && (await gradedSrcs()) === grey; i++) await sleep(50);
-  check('T auf dark: Textur an, Bilder neu', (await textureOn()) && (await js('document.documentElement.dataset.axTheme')) === 'dark' && !(await gradedSrcs()).includes('x'));
-  check('Textur liegt hinter den Folien, WebGL', await js(`(() => { const t = document.querySelector('.ax-texture'); return t.parentElement.tagName === 'DECK' && !!(t.compareDocumentPosition(document.querySelector('.ax-stage')) & Node.DOCUMENT_POSITION_FOLLOWING)
-    && t.classList.contains('ax-live') && t.dataset.kind === 'folds'; })()`));
-  const texShot = `document.querySelector('.ax-texture canvas').toDataURL()`;
-  const tex1 = await js(texShot); await sleep(1500);
-  check('Textur ändert sich mit der Zeit', tex1 !== (await js(texShot)));
+  check('T auf dark: Bilder neu', (await js('document.documentElement.dataset.axTheme')) === 'dark' && !(await gradedSrcs()).includes('x'));
   for (let i = 0; i < nFarben; i++) {
     await js(`window.alexplain.go(${i})`); await settle(); await sleep(200);
     await shot('farben-dark-' + String(i + 1).padStart(2, '0') + '-' + (await js(`document.querySelectorAll('slide')[${i}].id`)));
   }
   await toggleTheme(); await sleep(300);
-  check('T zurück auf light: Textur an, erste Angleichung aus dem Cache', (await textureOn()) && (await gradedSrcs()) === light);
+  check('T zurück auf light: erste Angleichung aus dem Cache', (await gradedSrcs()) === light);
+
+  // Texture (examples/textur): only on textured slides, red or black, still, parallax.
+  await open('textur');
+  await js('window.alexplain.ready');
+  const texIdx = id => js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === '${id}')`);
+  // Pixel (x, y) of the screen, from a screenshot, as [r, g, b].
+  const pixel = async (x, y) => {
+    const { data } = await cdp('Page.captureScreenshot', { format: 'png', clip: { x, y, width: 1, height: 1, scale: 1 } });
+    return js(`new Promise(r => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 1;
+      const g = c.getContext('2d'); g.drawImage(i, 0, 0); r([...g.getImageData(0, 0, 1, 1).data].slice(0, 3)); }; i.src = 'data:image/png;base64,${data}'; })`);
+  };
+  const goSettle = async i => { await js(`window.alexplain.go(${i})`); await settle(); await sleep(150); };
+  const isRed = p => p[0] > 60 && p[0] > 2 * p[1] + 20 && p[0] > 2 * p[2] + 20;
+  const isGrey = p => Math.max(...p) - Math.min(...p) < 8;
+  let px;
+  await goSettle(0);
+  px = await pixel(300, 300);
+  check('Textur: normale Folie weiß in light', String(px) === '255,255,255', String(px));
+  await goSettle(await texIdx('kapitel'));
+  const red1 = await pixel(300, 300);
+  check('Textur: <slide texture> in light rot, Canvas hinter der Bühne', isRed(red1) && await js(`(() => { const t = document.querySelector('.ax-texture.ax-on'); return !!t && t.parentElement.tagName === 'DECK'
+    && !!(t.compareDocumentPosition(document.querySelector('.ax-stage')) & Node.DOCUMENT_POSITION_FOLLOWING); })()`), String(red1));
+  check('Textur: Schrift und Fußzeile hell', await js(`getComputedStyle(document.querySelector('slide#kapitel h2')).color === 'rgb(255, 255, 255)'
+    && document.querySelector('.ax-hud').dataset.axTexture === 'red'`));
+  const texShot = `document.querySelector('.ax-texture canvas').toDataURL()`;
+  const still1 = await js(texShot); await sleep(1000);
+  check('Textur: steht still', still1 === (await js(texShot)));
+  await shot('textur-light-02');
+  await goSettle(await texIdx('kapitel-2'));
+  const red2 = await pixel(300, 300);
+  check('Textur: Parallax, zwei rote Folien zeigen verschiedene Stellen', isRed(red2) && String(red1) !== String(red2), `${red1} ${red2}`);
+  await js(`window.alexplain.go(${await texIdx('kapitel')})`); await sleep(500);
+  px = await pixel(960, 540);
+  check('Textur: zwischen zwei roten Folien auch mitten in der Fahrt rot', isRed(px), String(px));
+  await settle();
+  await js(`window.alexplain.go(${await texIdx('start')})`); await sleep(550);
+  await shot('textur-light-fahrt');
+  await settle();
+  await goSettle(await texIdx('schwarz'));
+  px = await pixel(300, 300);
+  check('Textur: texture="black" grau in light', isGrey(px) && px[0] < 160, String(px));
+  await goSettle(await texIdx('bild'));
+  check('Textur: Bild hinter der Folie', await js(`!!document.querySelector('slide#bild > img.ax-texture-picture') && document.querySelector('slide#bild').dataset.axTexture === 'picture'`));
+  await toggleTheme(); await sleep(200);
+  await goSettle(await texIdx('kapitel'));
+  px = await pixel(300, 300);
+  check('Textur: <slide texture> in dark schwarz', isGrey(px), String(px));
+  await goSettle(await texIdx('rot'));
+  px = await pixel(300, 300);
+  check('Textur: texture="red" auch in dark rot', isRed(px), String(px));
+  await goSettle(0);
+  px = await pixel(300, 300);
+  check('Textur: normale Folie in dark #0c0c0c', String(px) === '12,12,12', String(px));
+  await toggleTheme();
 
   // --- Print and export -------------------------------------------------------
   const openUrl = async url => {
@@ -569,8 +617,6 @@ try {
     for (let i = 0; i < 50; i++) { if (await js('document.readyState === "complete" && !!window.alexplain').catch(() => false)) break; await sleep(100); }
     await js('window.alexplain.ready');
   };
-  await openUrl(`${base}/tests/texture-noise.html?theme=dark`);
-  check('texture="noise": Rauschen per WebGL statt Falten', await js(`!!document.querySelector('.ax-texture.ax-on.ax-live[data-kind="noise"] canvas')`));
   // Ctrl+P on the live deck: beforeprint lays out every slide, afterprint restores the talk.
   await openUrl(`${base}/examples/scatter/index.html#3`);
   const pdf = Buffer.from((await cdp('Page.printToPDF', { printBackground: true, preferCSSPageSize: true })).data, 'base64').toString('latin1');
@@ -600,11 +646,16 @@ try {
   await shot('print-landschaft-03-light');
 
   await openUrl(`${base}/examples/farben/index.html?print&theme=dark`);
-  check('?print dark: Textur auf jeder Seite, Bilder angeglichen', await js(`document.querySelectorAll('slide > .ax-print-texture').length === document.querySelectorAll('slide').length
-    && document.querySelector('.ax-print-texture').style.backgroundImage.startsWith('url("data:image/png')
+  check('?print dark: Bilder angeglichen, keine Textur', await js(`document.querySelectorAll('slide > .ax-print-texture').length === 0
     && [...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
   await js('window.alexplain.printOnly(2)'); await sleep(100);
   await shot('print-farben-03-dark');
+  await openUrl(`${base}/examples/textur/index.html?print&theme=light`);
+  const printed = () => js(`[...document.querySelectorAll('slide')].map(s => s.querySelector(':scope > .ax-print-texture') ? 1 : 0).join('')`);
+  check('?print: Textur nur auf den Texturfolien', (await printed()) === '01101100'
+    && await js(`document.querySelector('.ax-print-texture').style.backgroundImage.startsWith('url("data:image/png')`), await printed());
+  await js('window.alexplain.printOnly(1)'); await sleep(100);
+  await shot('print-textur-02-light');
 
   check('keine Konsolenfehler', errors.length === 0, '\n  ' + errors.join('\n  '));
   check('keine Warnungen der Engine', warnings.length === 0, '\n  ' + [...new Set(warnings)].join('\n  '));

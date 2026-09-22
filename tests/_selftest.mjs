@@ -14,7 +14,6 @@ import { parseGrid, parseCells, parseEnd, parseVia, extent, layoutDiagram, route
          makeDiagramBlend, boxKeys } from '../engine/core/diagram.js';
 import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
-import { noiseTexture, levelsBetween } from '../engine/core/texture.js';
 import { checkAttrs, closest } from '../engine/core/check.js';
 import { spread, bandwidth, boxesForGauss, densityGrid, densityLine, contourSegments } from '../engine/core/density.js';
 
@@ -696,19 +695,6 @@ test('grade: deterministic, lattice matches the function', () => {
   assert.ok(out[i] > 150 && out[i] - out[i + 1] > 100, `${out.slice(i, i + 3)}`);
 });
 
-test('noise texture: only the given levels (plus soft edges), shares as planned', () => {
-  const lv = levelsBetween([12, 12, 12], [38, 38, 38], 3);
-  assert.deepEqual(lv, [[12, 12, 12], [25, 25, 25], [38, 38, 38]]);
-  const px = noiseTexture(200, 120, { levels: lv });
-  const count = {};
-  for (let i = 0; i < px.length; i += 4) count[px[i]] = (count[px[i]] || 0) + 1;
-  const n = 200 * 120;
-  assert.ok(count[12] / n > 0.35 && count[12] / n < 0.5, JSON.stringify(count));
-  assert.ok(count[38] / n > 0.12 && count[38] / n < 0.25, JSON.stringify(count));
-  assert.ok((count[12] + count[25] + count[38]) / n > 0.9);
-  assert.deepEqual(noiseTexture(50, 30, { levels: lv }), noiseTexture(50, 30, { levels: lv }));
-});
-
 // --- path morph ------------------------------------------------------------
 
 // Point on cubic curve k of a subpath at parameter t.
@@ -887,6 +873,8 @@ test('checkAttrs: typos and bad values warn, known and global attributes do not'
   assert.deepEqual(checkAttrs('arrow', [['colour', 'x']]), ['<arrow>: unbekanntes Attribut colour']);
   assert.deepEqual(checkAttrs('scatter', [['x-lable', 'a']]), ['<scatter>: unbekanntes Attribut x-lable (gemeint: x-label?)']);
   assert.deepEqual(checkAttrs('p', [['whatever', '1']]), [], 'plain HTML is not checked');
+  assert.deepEqual(checkAttrs('slide', [['texture', 'red']]), []);
+  assert.deepEqual(checkAttrs('deck', [['texture', 'folds']]), ['<deck>: texture gibt es nicht mehr, die Textur steht jetzt pro Folie: <slide texture>']);
   assert.equal(closest('slied', ['slide', 'deck']), 'slide');
   assert.equal(closest('banana', ['slide', 'deck']), null);
 });

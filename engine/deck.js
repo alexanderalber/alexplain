@@ -15,7 +15,7 @@ import { setupTexture } from './texture.js';
 import { setupGrading } from './grade.js';
 import { warn, checkDeck } from './warn.js';
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -57,7 +57,7 @@ export function boot() {
   slides.forEach((slide, i) => { slide.dataset.axIndex = String(i); layer.append(slide); });
   checkDeck(deck);
   layer.append(overlay);
-  const texture = setupTexture(deck);
+  const texture = setupTexture(deck, slides);
   const grading = setupGrading(deck);
   // <deck sans="Name">: a locally installed font instead of Inter; Inter
   // stays the fallback on machines without it.
@@ -113,6 +113,7 @@ export function boot() {
     poses = layoutSlides(total, userGap + 2 * bleed);
     placeSlides();
     bands.forEach(fillBand);
+    texture.layout(poses, bleed);
   }
   function placeSlides() {
     slides.forEach((slide, i) => {
@@ -204,6 +205,7 @@ export function boot() {
       document.documentElement.dataset.axTheme = t;
       demos?.broadcast({ type: 'theme', theme: t });
       texture.update();
+      markTexture();
       scatters.retheme();
       scatters.refresh(slides[current], 0);
       graded = grading.apply();
@@ -221,6 +223,8 @@ export function boot() {
   let transition = null;
   camera = new Camera({
     apply: pose => {
+      texture.setCamera(pose);
+      markTexture(pose);
       layer.style.transform = `scale(${pose.s}) translate(${-pose.x}px, ${-pose.y}px)`;
       if (transition?.kind !== 'stay') applyParallax(pose);   // stay: the backdrops glide, see go()
       transition?.update(pose);
@@ -271,6 +275,15 @@ export function boot() {
     update();
   }
 
+  // Footer and progress bar take the text colours of a textured slide: of
+  // the slide nearest to the camera, so they switch halfway through a travel.
+  function markTexture(pose = camera?.pose) {
+    let i = current;
+    if (pose && poses.length > 1) i = clamp(Math.round((pose.x - poses[0].x) / (poses[1].x - poses[0].x)), total);
+    const k = slides[i]?.dataset.axTexture;
+    hud.dataset.axTexture = k === 'red' || k === 'black' ? k : '';
+  }
+
   function update() {
     if (footerTpl !== null) fillFooter(footer, current);
     progress.firstChild.style.width = progressWidth(current);
@@ -304,7 +317,7 @@ export function boot() {
     texture.pause();
     slides.forEach((slide, i) => {
       const add = node => { slide.append(node); printed.push(node); };
-      const tex = texture.printUrl(poses[i].x);
+      const tex = texture.printUrl(i);
       if (tex) {
         const t = el('div', 'ax-print-texture');
         t.style.backgroundImage = `url("${tex}")`;
@@ -457,6 +470,8 @@ export function boot() {
     next: () => go(current + 1),
     prev: () => go(current - 1),
     setTheme,
+    // Scene parameters of the folds, for tuning: tuneTexture({ cell: 540 }).
+    tuneTexture: p => texture.tune(p),
     ready,
     printOnly,
   };

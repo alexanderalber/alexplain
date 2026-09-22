@@ -19,8 +19,8 @@
 /* Beyond the text colours a theme sets the defaults for data and pictures:
    --ax-cmap     colormap of <scatter> without cmap=
    --ax-grade    palette that <img grade> is graded toward: "#hex share, ..."
-   --ax-texture  when set, a textured background (engine/texture.js) from
-                 --ax-bg to this colour: folds, noise or <deck texture="picture">.
+   --ax-texture  colour of <slide texture> without a value: red or black
+                 (engine/texture.js). The ramps themselves are below the themes.
    --ax-shadow   drop shadow under scatter points, or none (then only with
                  <scatter shadow>, in a default colour).
    Elements that need an opaque backing (tooltips, table headers) use --ax-bg. */
@@ -36,11 +36,11 @@
   --ax-accent-2: #b4f2e9;
   --ax-cmap: ax-teal;
   --ax-grade: #ffffff 2, #c9cfd2 2, #9aa1a6 2, #7b8187 2, #55595f 3, #3a3d41 2, #22262b 2, #6fe3d2 1;
-  --ax-texture: none;
+  --ax-texture: red;
   --ax-shadow: rgb(0 0 0 / .45);
   color-scheme: dark;
 }
-/* dark: white on a dark textured background. */
+/* dark: white on black, red accents. */
 :root[data-ax-theme="dark"] {
   --ax-bg: #0c0c0c;
   --ax-fg: #ffffff;
@@ -51,11 +51,11 @@
   --ax-accent-2: #cc0000;
   --ax-cmap: plasma;
   --ax-grade: #ffffff 1, #b3b3b3 2, #737373 2, #4d4d4d 2, #262626 3, #0c0c0c 3, #fa000f 1;
-  --ax-texture: #333;
+  --ax-texture: black;
   --ax-shadow: none;
   color-scheme: dark;
 }
-/* light: black on a white textured background, red accents, neutral greys. */
+/* light: black on white, red accents, neutral greys. */
 :root[data-ax-theme="light"] {
   --ax-bg: #ffffff;
   --ax-fg: #0c0c0c;
@@ -66,12 +66,15 @@
   --ax-accent-2: #cc0000;
   --ax-cmap: ax-red;
   --ax-grade: #ffffff 4, #f4f4f4 2, #d9d9d9 2, #b3b3b3 2, #737373 2, #4d4d4d 2, #222222 1, #0c0c0c 2, #fa000f 1, #cc0000 1;
-  --ax-texture: #c8c8c8;
+  --ax-texture: red;
   --ax-shadow: none;
   color-scheme: light;
 }
 
 :root {
+  /* Textured slides (engine/texture.js): four colours from shadow to highlight. */
+  --ax-texture-red: #3a0000, #a80000, #e3200f, #ff7a68;
+  --ax-texture-black: #000000, #1f1f1f, #474747, #8a8a8a;
   --ax-sans: 'Inter', system-ui, 'Segoe UI', sans-serif;
   --ax-serif: 'AX Modern Serif', 'Latin Modern Roman', Georgia, serif;
   --ax-font: var(--ax-sans);
@@ -116,20 +119,27 @@ deck:not(.ax-ready) > :is(slide, backdrop) { display: none; }
 }
 @keyframes ax-theme-sweep { from { mask-position: 0% 100%; } to { mask-position: 100% 0%; } }
 
-/* --- Texture: a background picture that drifts slowly -------------------- */
-/* Only in themes with --ax-texture (engine/texture.js). For a picture two nested boxes
-   drift on x and y with different periods, so the path never repeats
-   exactly. The box is 12 % larger than the screen, the drift stays inside. */
-.ax-texture { position: absolute; inset: 0; overflow: hidden; pointer-events: none; display: none; }
+/* --- Texture: interlude slides (<slide texture>) ------------------------ */
+/* The folds are one canvas behind the stage; a textured slide is a window onto
+   it (engine/texture.js). On them the text is light in every theme. */
+.ax-texture { position: absolute; inset: 0; pointer-events: none; display: none; }
 .ax-texture.ax-on { display: block; }
-.ax-texture > div { position: absolute; inset: -6%; animation: ax-drift-x 140s ease-in-out infinite alternate; }
-.ax-texture > div > div { position: absolute; inset: 0; animation: ax-drift-y 87s ease-in-out infinite alternate; will-change: transform; }
-.ax-texture :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* Live noise (WebGL) moves by itself: parallax and third dimension, no drift. */
-.ax-texture.ax-live div { inset: 0; animation: none; }
-@keyframes ax-drift-x { from { transform: translateX(-4.5%); } to { transform: translateX(4.5%); } }
-@keyframes ax-drift-y { from { transform: translateY(-4.5%); } to { transform: translateY(4.5%); } }
-@media (prefers-reduced-motion: reduce) { .ax-texture div { animation: none; } }
+.ax-texture > canvas { display: block; width: 100%; height: 100%; }
+:is(slide, .ax-hud)[data-ax-texture="red"] {
+  --ax-fg: #ffffff; --ax-muted: #ffc9c2; --ax-line: #ffffff; --ax-faint: #ff8a7a;
+  --ax-accent: #ffffff; --ax-accent-2: #0c0c0c; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="black"] {
+  --ax-fg: #ffffff; --ax-muted: #b3b3b3; --ax-line: #ffffff; --ax-faint: #4d4d4d;
+  --ax-accent: #fa000f; --ax-accent-2: #cc0000; color: var(--ax-fg);
+}
+/* texture="assets/x.jpg": the picture behind the content, into the bleed. */
+slide[data-ax-texture="picture"] { overflow: visible; }
+slide > img.ax-texture-picture {
+  position: absolute; left: calc(-1 * var(--ax-bleed-x)); top: calc(-1 * var(--ax-bleed-y));
+  width: calc(100% + 2 * var(--ax-bleed-x)); height: calc(100% + 2 * var(--ax-bleed-y));
+  max-width: none; max-height: none; object-fit: cover; z-index: -1;
+}
 
 /* --- Backdrops: endless parallax bands --------------------------------- */
 /* One row of tiles, full slide height; the engine repeats the tile and sets
