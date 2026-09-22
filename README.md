@@ -49,8 +49,9 @@ oder Edge. Im Framework-Repo exportiert `python engine/export.py examples/scatte
 - [examples/landschaft/](examples/landschaft/): Parallax-Bänder und Morph in einem kleinen
   Vortrag, starten mit `python examples/landschaft/serve.py`.
 - [examples/scatter/](examples/scatter/), [examples/diagramm/](examples/diagramm/),
-  [examples/tabellen/](examples/tabellen/): Streudiagramme, Kästen und Pfeile, Tabellen mit
-  Live-Filter, jeweils mit eigenem `serve.py`.
+  [examples/tabellen/](examples/tabellen/), [examples/formen/](examples/formen/): Streudiagramme,
+  Kästen und Pfeile, Tabellen mit Live-Filter, Pfad-Morph (eine Form wird zur anderen),
+  jeweils mit eigenem `serve.py`.
 - [skill/SKILL.md](skill/SKILL.md): Skill für Claude Code (nach `~/.claude/skills/alexplain/`
   kopieren). Copilot und andere lesen die `AGENTS.md` im Vortragsordner.
 

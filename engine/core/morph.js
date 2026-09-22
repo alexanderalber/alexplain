@@ -57,3 +57,11 @@ export function progressAlong(pose, a, b) {
   if (!len) return 1;
   return Math.max(0, Math.min(1, ((pose.x - a.x) * dx + (pose.y - a.y) * dy) / len));
 }
+
+// Blend two computed SVG paints. "none" counts as the other colour, fully
+// transparent, so a fill can fade in from an outline.
+export function mixPaint(a, b, t) {
+  if (a === 'none' && b === 'none') return 'none';
+  const clear = 'rgba(0, 0, 0, 0)';
+  return mixColor(a === 'none' ? clear : a, b === 'none' ? clear : b, t);
+}

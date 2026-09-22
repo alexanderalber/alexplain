@@ -14,7 +14,7 @@ import { setupTables } from './table.js';
 import { setupTexture } from './texture.js';
 import { setupGrading } from './grade.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],

@@ -10,6 +10,7 @@ import { animate, lerp } from './core/tween.js';
 import { matchPairs, mixColor, lerpRect, progressAlong } from './core/morph.js';
 import { prepareScatterMorph } from './scatter.js';
 import { prepareDiagramMorph } from './diagram.js';
+import { isShape, inSvg, prepareShapeMorph } from './shape.js';
 import { MIX, snapshot, makeClone } from './ghost.js';
 
 export function findPairs(fromSlide, toSlide) {
@@ -67,6 +68,12 @@ export function startTransition({ kind, pairs, from, to, overlay, duration, pose
 // One morph pair. originA is the world position the old slide has during the
 // transition (its own pose for travel, the new slide's pose for stay).
 function prepare(a, b, originA, fromSlide, to, overlay) {
+  // SVG shapes morph curve by curve. Other parts of an SVG (<g>, <text>), or
+  // a shape paired with anything else, get no stand-in (a clone outside its
+  // <svg> would not draw); the slides fade.
+  if (inSvg(a) || inSvg(b)) {
+    return isShape(a) && isShape(b) ? prepareShapeMorph(a, b, originA, fromSlide, to, overlay) : { render() {}, restore() {} };
+  }
   const ra = localRect(a, fromSlide), rb = localRect(b, to.slide);
   const A = { x: originA.x + ra.x, y: originA.y + ra.y, w: ra.w, h: ra.h };
   const B = { x: to.pose.x + rb.x, y: to.pose.y + rb.y, w: rb.w, h: rb.h };

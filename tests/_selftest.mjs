@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, widenRange,
          parseParallax, parseLayer, tileSpan } from '../engine/core/nav.js';
 import { Camera, animate, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
-import { transitionKind, matchPairs, parseColor, mixColor, lerpRect, progressAlong } from '../engine/core/morph.js';
+import { transitionKind, matchPairs, parseColor, mixColor, mixPaint, lerpRect, progressAlong } from '../engine/core/morph.js';
+import { parsePath, arcCurves, ellipseShape, rectShape, polyShape, transformShape, pathData, refine, alignShapes,
+         makeShapeBlend, curveCount, curvesFor } from '../engine/core/path.js';
 import { COLORMAPS, colormap, sampleColormap, colormapFromHex } from '../engine/core/colormaps.js';
 import { parseCSV, readNumber, tableFromCSV, tableFromJSON } from '../engine/core/data.js';
 import { parseAxis, parseRange, parseList, parseWhere, matchWhere, linearTicks, logTicks, scaleValue,
@@ -612,6 +614,177 @@ test('noise texture: only the given levels (plus soft edges), shares as planned'
   assert.ok(count[38] / n > 0.12 && count[38] / n < 0.25, JSON.stringify(count));
   assert.ok((count[12] + count[25] + count[38]) / n > 0.9);
   assert.deepEqual(noiseTexture(50, 30, { levels: lv }), noiseTexture(50, 30, { levels: lv }));
+});
+
+// --- path morph ------------------------------------------------------------
+
+// Point on cubic curve k of a subpath at parameter t.
+function onCurve(pts, k, t) {
+  const p = pts.slice(6 * k, 6 * k + 8), u = 1 - t;
+  const w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+  return [0, 1].map(o => w.reduce((s, wi, i) => s + wi * p[2 * i + o], 0));
+}
+const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
+const anchors = sub => sub.pts.filter((_, k) => k % 6 < 2);
+const r3 = list => list.map(v => Math.round(v * 1000) / 1000);
+
+test('parsePath: absolute, relative, H/V, implicit lines, Z', () => {
+  const s = parsePath('M10 10 h 20 v20 H10 z m5 5 l1 0 1 1');
+  assert.equal(s.length, 2);
+  assert.equal(s[0].closed, true);
+  assert.equal(curveCount(s[0]), 4);
+  assert.deepEqual(anchors(s[0]), [10, 10, 30, 10, 30, 30, 10, 30, 10, 10]);
+  assert.equal(s[1].closed, false);
+  assert.deepEqual(anchors(s[1]), [15, 15, 16, 15, 17, 16]);
+  // Lines are cubics with handles at thirds.
+  assert.deepEqual(r3(s[0].pts.slice(0, 8)), [10, 10, 16.667, 10, 23.333, 10, 30, 10]);
+});
+
+test('parsePath: compact numbers, S/T reflection, Q elevated, stops at an error', () => {
+  const s = parsePath('M0,0L1.5.5-1-1');
+  assert.deepEqual(anchors(s[0]), [0, 0, 1.5, 0.5, -1, -1]);
+  const c = parsePath('M0 0 C0 10 10 10 10 0 S20 -10 20 0');
+  assert.deepEqual(c[0].pts.slice(8, 10), [10, -10]);   // reflected handle
+  const q = parsePath('M0 0 Q5 10 10 0 T20 0');
+  assert.deepEqual(r3(q[0].pts.slice(2, 4)), [3.333, 6.667]);
+  assert.deepEqual(r3(q[0].pts.slice(8, 10)), [13.333, -6.667]);
+  assert.equal(curveCount(parsePath('M0 0 L10 0 L10 x 20 20')[0]), 1);
+  assert.deepEqual(parsePath(''), []);
+  assert.deepEqual(parsePath('M5 5'), []);
+});
+
+test('parsePath: arcs, also with flags written together', () => {
+  const [a] = parsePath('M0 0 A10 10 0 0 1 20 0');
+  assert.equal(curveCount(a), 2);   // a half turn in two quarters
+  for (let k = 0; k < 2; k++) for (const t of [0, 0.3, 0.5, 1]) {
+    const [x, y] = onCurve(a.pts, k, t);
+    assert.ok(near(Math.hypot(x - 10, y), 10, 0.01), 'on the circle');
+  }
+  assert.ok(onCurve(a.pts, 0, 1)[1] < -9.99, 'sweep 1 goes up (negative y) from left to right');
+  const [b] = parsePath('M0 0a10 10 0 1020 0');
+  assert.ok(onCurve(b.pts, 0, 1)[1] > 9.99, 'large 1, sweep 0: below');
+  assert.equal(arcCurves(0, 0, 0, 5, 0, false, true, 10, 0), null);
+  // A radius too small is scaled up until the arc reaches.
+  const [c] = parsePath('M0 0 A1 1 0 0 1 20 0');
+  assert.ok(near(onCurve(c.pts, 0, 1)[0], 10, 0.01));
+});
+
+test('ellipseShape / rectShape / polyShape', () => {
+  const [c] = ellipseShape(50, 50, 40, 40);
+  assert.equal(curveCount(c), 4);
+  assert.equal(c.closed, true);
+  let worst = 0;
+  for (let k = 0; k < 4; k++) for (let t = 0; t <= 1; t += 0.05) {
+    const [x, y] = onCurve(c.pts, k, t);
+    worst = Math.max(worst, Math.abs(Math.hypot(x - 50, y - 50) - 40));
+  }
+  assert.ok(worst < 0.02, 'cubic circle is within 0.05 % of the radius, ' + worst);
+  assert.ok(onCurve(c.pts, 0, 1)[1] > 89, 'clockwise on screen: first quarter goes down');
+  const [r] = rectShape(0, 0, 100, 50, 10);
+  assert.equal(curveCount(r), 8);
+  assert.deepEqual(r.pts.slice(0, 2), [10, 0]);
+  assert.deepEqual(r.pts.slice(-2), [10, 0]);
+  assert.equal(curveCount(rectShape(0, 0, 100, 50)[0]), 4);
+  assert.deepEqual(rectShape(0, 0, 0, 50), []);
+  assert.equal(curveCount(rectShape(0, 0, 10, 10, 99, 99)[0]), 8, 'radius clamped, still a closed round shape');
+  assert.equal(polyShape([0, 0, 10, 0, 0, 10], true)[0].closed, true);
+  assert.equal(curveCount(polyShape([0, 0, 10, 0, 0, 10], true)[0]), 3);
+  assert.equal(curveCount(polyShape([0, 0, 10, 0, 0, 10], false)[0]), 2);
+});
+
+test('transformShape and pathData', () => {
+  const s = transformShape(polyShape([0, 0, 10, 0], false), [2, 0, 0, 3, 5, 7]);
+  assert.deepEqual(anchors(s[0]), [5, 7, 25, 7]);
+  assert.equal(pathData(polyShape([0, 0, 3, 0, 0, 3], true)), 'M0 0C1 0 2 0 3 0C2 1 1 2 0 3C0 2 0 1 0 0Z');
+});
+
+test('refine: splits the longest curves, keeps the geometry', () => {
+  const [s] = polyShape([0, 0, 90, 0, 90, 10], false);   // sides 90 and 10
+  const r = refine(s, 5);
+  assert.equal(curveCount(r), 5);
+  assert.deepEqual(r3(anchors(r)), [0, 0, 22.5, 0, 45, 0, 67.5, 0, 90, 0, 90, 10]);
+  const [c] = ellipseShape(0, 0, 10, 10);
+  const rc = refine(c, 7);
+  for (let k = 0; k < 7; k++) assert.ok(near(Math.hypot(...onCurve(rc.pts, k, 0.5)), 10, 0.01));
+  assert.equal(refine(c, 2), c);
+});
+
+test('curvesFor: common multiple, at least 12, capped', () => {
+  assert.equal(curvesFor(3, 4), 12);
+  assert.equal(curvesFor(4, 8), 16);
+  assert.equal(curvesFor(10, 4), 20);
+  assert.equal(curvesFor(1, 0), 12);
+  assert.equal(curvesFor(7, 11), 11 * 2);   // 77 is too many
+  assert.equal(curvesFor(70, 3), 70);
+});
+
+// Signed area of the anchor polygon: the sign is the running direction.
+const area = pts => { let s = 0; for (let k = 0; k + 6 < pts.length; k += 6) s += pts[k] * pts[k + 7] - pts[k + 6] * pts[k + 1]; return s / 2; };
+
+test('alignShapes: same counts, start and direction matched', () => {
+  const tri = polyShape([50, 0, 100, 90, 0, 90], true);
+  const circ = ellipseShape(50, 55, 45, 45);
+  const [a, b] = alignShapes(tri, circ);
+  assert.equal(a.length, 1);
+  assert.equal(curveCount(a[0]), 12);
+  assert.equal(curveCount(b[0]), 12);
+  // The circle is turned so that it starts at the top, at the apex, and
+  // every triangle corner meets a circle anchor 120 degrees further.
+  assert.ok(Math.hypot(b[0].pts[0] - 50, b[0].pts[1] - 10) < 0.01, JSON.stringify(b[0].pts.slice(0, 2)));
+  assert.deepEqual(r3(anchors(a[0]).slice(8, 10)), [100, 90]);
+  assert.ok(Math.abs(Math.atan2(b[0].pts[25] - 55, b[0].pts[24] - 50) * 180 / Math.PI - 30) < 1);   // cubic arcs are not split evenly by angle
+  // A square started elsewhere and run backwards lines up with itself.
+  const sq = polyShape([0, 0, 10, 0, 10, 10, 0, 10], true);
+  const other = polyShape([10, 10, 10, 0, 0, 0, 0, 10], true);
+  const [s, o] = alignShapes(sq, other);
+  assert.deepEqual(r3(o[0].pts), r3(s[0].pts));
+  // Open paths only get turned around.
+  const [, l] = alignShapes(polyShape([0, 0, 10, 0], false), polyShape([10, 5, 0, 5], false));
+  assert.deepEqual(r3([...l[0].pts.slice(0, 2), ...l[0].pts.slice(-2)]), [0, 5, 10, 5]);
+});
+
+test('alignShapes: B turns around as a whole, holes stay holes', () => {
+  // A ring for the nonzero rule: outer clockwise, inner counter-clockwise.
+  const outer = ellipseShape(50, 50, 40, 40)[0];
+  const inner = { closed: true, pts: [] };
+  for (let k = outer.pts.length - 2; k >= 0; k -= 2) inner.pts.push(50 + (outer.pts[k] - 50) / 2, 50 + (outer.pts[k + 1] - 50) / 2);
+  const ringB = [outer, inner];
+  // A has its outline running the other way: B is reversed, both subpaths.
+  const [, b] = alignShapes(polyShape([10, 10, 10, 90, 90, 90, 90, 10], true), ringB);
+  assert.ok(area(b[0].pts) * area(b[1].pts) < 0, 'outer and inner still run opposite ways');
+  assert.ok(area(b[0].pts) > 0 === area(polyShape([10, 10, 10, 90, 90, 90, 90, 10], true)[0].pts) > 0);
+});
+
+test('alignShapes: a subpath without partner grows from a point', () => {
+  const ring = [...ellipseShape(50, 50, 40, 40), ...ellipseShape(50, 50, 20, 20)];
+  const disc = ellipseShape(250, 50, 40, 40);
+  const [a, b] = alignShapes(disc, ring);
+  assert.equal(a.length, 2);
+  assert.ok(a[1].pts.every((v, k) => near(v, k % 2 ? 50 : 250)), 'inner circle starts as the disc centre');
+  assert.equal(curveCount(a[1]), curveCount(b[1]));
+  const [e, f] = alignShapes([], disc);
+  assert.equal(e.length, 1);
+  assert.equal(f.length, 1);
+  assert.deepEqual(alignShapes([], []), [[], []]);
+});
+
+test('makeShapeBlend: ends match the shapes, middle lies between', () => {
+  const sq = rectShape(0, 0, 100, 100);
+  const circ = ellipseShape(250, 50, 50, 50);
+  const blend = makeShapeBlend(sq, circ);
+  const [a, b] = alignShapes(sq, circ);
+  assert.deepEqual(blend(0)[0].pts, a[0].pts);
+  assert.deepEqual(r3(blend(1)[0].pts), r3(b[0].pts));
+  assert.equal(blend(0.5)[0].closed, true);
+  const xs = blend(0.5)[0].pts.filter((_, k) => k % 2 === 0);
+  assert.ok(Math.min(...xs) > 90 && Math.max(...xs) < 210, 'halfway between the two');
+  assert.equal(makeShapeBlend(sq, polyShape([0, 0, 1, 1], false))(0.5)[0].closed, false);
+});
+
+test('mixPaint: none fades, colours blend', () => {
+  assert.equal(mixPaint('none', 'none', 0.5), 'none');
+  assert.equal(mixPaint('none', 'rgb(200, 100, 0)', 0.5), 'rgba(200, 100, 0, 0.5)');
+  assert.equal(mixPaint('rgb(0, 0, 0)', 'rgb(200, 100, 0)', 0.5), 'rgba(100, 50, 0, 1)');
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }

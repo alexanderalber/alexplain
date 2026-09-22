@@ -453,6 +453,71 @@ try {
   await shot('tabellen-light');
   await toggleTheme(); await sleep(100);
 
+  // Path morph (examples/formen): SVG shapes turn into each other, curve by curve.
+  await open('formen');
+  const nForm = await js('window.alexplain.total');
+  for (let i = 0; i < nForm; i++) {
+    await js(`window.alexplain.go(${i})`); await settle(); await sleep(100);
+    await shot('formen-' + String(i + 1).padStart(2, '0') + '-' + (await js(`document.querySelectorAll('slide')[${i}].id`)));
+  }
+  const formIdx = id => js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === '${id}')`);
+  const formClean = `[document.querySelectorAll('.ax-shape-morph').length, document.querySelector('.ax-morph').children.length,
+    [...document.querySelectorAll('[morph]')].filter(e => e.style.visibility !== '').length].join(' ')`;
+  // The stand-in starts exactly on the shape it leaves: checks the mapping
+  // from user units (viewBox, transform) to world pixels, in both directions.
+  const startsOn = step => js(`(() => {
+    const own = document.querySelectorAll('slide')[window.alexplain.index].querySelector('[morph=form]').getBoundingClientRect();
+    window.alexplain.${step}();
+    const p = document.querySelector('.ax-shape-morph path');
+    if (!p) return 'kein Stellvertreter';
+    const r = p.getBoundingClientRect();
+    const mid = Math.max(Math.abs(r.left + r.width / 2 - own.left - own.width / 2), Math.abs(r.top + r.height / 2 - own.top - own.height / 2));
+    return (mid > 0.5 ? 999 : Math.max(own.width - r.width, own.height - r.height)).toFixed(2);
+  })()`);
+  // The browser's box of the turned square is that of the square without its
+  // round corners, wider by 2 * rx * (sqrt 2 - 1), rx = 6 units of 4.8 px.
+  const loose = 2 * 6 * 4.8 * (Math.SQRT2 - 1);
+  for (const [id, step, extra] of [['dreieck', 'next', 0], ['kreis', 'next', 0], ['quadrat', 'prev', loose], ['ring', 'prev', 0]]) {
+    await js(`window.alexplain.go(${await formIdx(id)})`); await settle(); await sleep(100);
+    const off = await startsOn(step);
+    check(`Pfad-Morph: Start genau auf der Form (${id}, ${step})`, Math.abs(Number(off) - extra) < 0.6, off);
+    await settle();
+  }
+  await js(`window.alexplain.go(${await formIdx('dreieck')})`); await settle(); await sleep(100);
+  await key('ArrowRight'); await sleep(500);
+  const formMid = await js(`[document.querySelectorAll('.ax-shape-morph').length,
+    [...document.querySelectorAll('[morph=form], [morph=punkt]')].filter(e => e.style.visibility === 'hidden').length,
+    (document.querySelector('.ax-shape-morph path').getAttribute('d').match(/C/g) || []).length,
+    window.alexplain.moving].join(' ')`);
+  check('Pfad-Morph: zwei Stellvertreter, Originale verborgen, zwölf Kurven', formMid === '2 4 12 true', formMid);
+  await shot('formen-morph-dreieck-kreis');
+  await settle();
+  check('Pfad-Morph: danach aufgeräumt', (await js(formClean)) === '0 0 0', await js(formClean));
+  await js(`window.alexplain.go(${await formIdx('stern')})`); await settle(); await sleep(100);
+  await key('ArrowRight'); await sleep(500);
+  const ringMid = await js(`document.querySelector('.ax-shape-morph path').getAttribute('d').split('M').length - 1`);
+  check('Pfad-Morph: Ring hat mitten im Morph zwei Teilpfade', ringMid === 2, String(ringMid));
+  await shot('formen-morph-stern-ring');
+  await settle();
+  await key('ArrowRight'); await sleep(500);
+  await shot('formen-morph-ring-welle');
+  await settle();
+  await key('ArrowRight'); await sleep(400);
+  const lineMid = await js(`[window.alexplain.moving, document.querySelectorAll('.ax-shape-morph').length, document.querySelector('.ax-shape-morph path').style.strokeDasharray].join(' ')`);
+  check('Pfad-Morph travel: Fahrt mit Stellvertreter', /^true 1 /.test(lineMid), lineMid);
+  await shot('formen-morph-welle-linie');
+  await settle();
+  await js(`window.alexplain.go(${await formIdx('dreieck')})`); await settle();
+  for (const k of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowRight']) { await key(k); await sleep(70); }
+  await settle(); await sleep(100);
+  check('Pfad-Morph: schnelles Blättern hinterlässt nichts', (await js(formClean)) === '0 0 0', await js(formClean));
+  await toggleTheme(); await sleep(200);
+  await js(`window.alexplain.go(${await formIdx('dreieck')})`); await settle(); await sleep(100);
+  await key('ArrowRight'); await sleep(500);
+  await shot('formen-morph-light');
+  await settle();
+  await toggleTheme(); await sleep(100);
+
   // Themes (examples/farben): graded pictures, colormap and texture follow T.
   await open('farben');
   await js('window.alexplain.ready');

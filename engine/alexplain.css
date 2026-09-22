@@ -93,6 +93,8 @@ deck:not(.ax-ready) > :is(slide, backdrop) { display: none; }
 .ax-world, .ax-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 /* Stand-ins for morph pairs live here, in world coordinates, above the slides. */
 .ax-morph { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+/* Path morph: one SVG per shape pair, placed and sized by engine/shape.js in world pixels. */
+.ax-shape-morph { position: absolute; overflow: visible; }
 
 /* --- Theme switch (T) ---------------------------------------------------- */
 /* As on alber.me: the old look holds still, the new one sweeps in from the

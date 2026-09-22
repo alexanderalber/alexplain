@@ -184,11 +184,49 @@ Größe, Farbe, Hintergrund, Rahmenfarbe und Deckkraft fließend. Alles andere b
   mit.
 - Namen sind pro Folie eindeutig. Ein Name, den es nur auf einer der beiden Folien gibt, hat
   keine Wirkung.
-- Morphbar ist jedes HTML-Element und jedes ganze `<svg>`, nicht aber einzelne Formen
-  innerhalb eines SVG.
+- Morphbar ist jedes HTML-Element, jedes ganze `<svg>` und jede einzelne SVG-Form (siehe
+  Pfad-Morph unten).
 - Ist der Inhalt gleich (etwa derselbe Titel), bleibt er ruhig stehen oder gleitet. Ist er
   verschieden, blendet der alte Inhalt in den neuen über, während die Box gleitet.
 - Sprünge über mehr als eine Folie sind immer harte Schnitte, auch mit Morph.
+
+### Pfad-Morph: eine Form wird zur anderen
+
+Steht `morph` auf einer **SVG-Form** statt auf dem ganzen `<svg>`, verwandelt sich die Form
+selbst: Aus einem Dreieck wird ein Kreis, aus einem Stern ein Ring. Formen sind `<path>`,
+`<circle>`, `<ellipse>`, `<rect>`, `<polygon>`, `<polyline>` und `<line>`, in beliebiger
+Kombination.
+
+```html
+<slide>
+  <svg at="660 240 600 600" viewBox="0 0 100 100">
+    <polygon morph="form" points="50,10 93,85 7,85" style="fill: none; stroke: var(--ax-fg); stroke-width: 1.5"/>
+  </svg>
+</slide>
+<slide>
+  <svg at="660 240 600 600" viewBox="0 0 100 100">
+    <circle morph="form" cx="50" cy="50" r="40" style="fill: var(--ax-accent)"/>
+  </svg>
+</slide>
+```
+
+- Die beiden Formen dürfen in verschiedenen `<svg>` mit verschiedener Größe, Stelle,
+  `viewBox` und `transform` stehen; die Form wandert dann auch dorthin.
+- Füllung, Linienfarbe, Linienstärke und Deckkraft gehen fließend über. `none` blendet ein
+  oder aus, so wird aus einer Umrisslinie eine Fläche. Strichmuster (`stroke-dasharray`) gehen
+  nur bei gleich vielen Werten fließend über, sonst springen sie zur Hälfte, ebenso Linienenden,
+  Ecken und `fill-rule`.
+- Pfade mit mehreren Teilen (`M … Z M … Z`, etwa ein Ring mit Loch): Die Teile paaren sich
+  in Reihenfolge. Fehlt einer Form ein Teil, wächst er aus einem Punkt oder schrumpft in
+  einen.
+- Offene Pfade (Linie, Welle) und geschlossene Formen lassen sich mischen.
+- `morph` entweder auf das ganze `<svg>` oder auf Formen darin, nicht auf beides. Eine Form,
+  deren Partner keine Form ist, morpht nicht; die Folien blenden dann nur über.
+- Die Geometrie muss in den Attributen stehen (`d`, `r`, `points` …), nicht in CSS.
+- Texte (`<text>`) und Gruppen (`<g>`) in einem SVG morphen nicht, auch mit `morph`; sie
+  blenden mit der Folie über.
+- Während des Übergangs liegt die Form über dem übrigen Folieninhalt.
+- Beispiel: `examples/formen/` im Framework-Repo.
 
 ## Streudiagramme: `<data>` und `<scatter>`
 
@@ -514,5 +552,5 @@ Folien untereinander, wie im Export), `?print=5` nur Folie 5.
 
 ## Noch nicht vorhanden (nicht benutzen)
 
-Pfad-Morph (eine Form wird zu einer anderen), gebogene Pfeile, editierbarer PPTX-Export.
+Gebogene Pfeile, editierbarer PPTX-Export.
 Sie kommen in späteren Engine-Versionen und werden dann hier beschrieben.

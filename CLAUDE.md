@@ -22,7 +22,8 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - M5 Farbschemata fertig: Themes grey/light/dark mit zweitem Akzent, Colormap pro Theme,
   Textur (driftendes Hintergrundbild, Platzhalter Rauschen) für dark, `<img grade>` gleicht
   Fotos an die Theme-Palette an (portiert aus `alexanderalber.github.io/miscellaneous/tools/color-grading.html`).
-- Nächster Meilenstein: M6 Pfad-Morph (manim-Ansatz). Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
+- M6 fertig: Pfad-Morph (`morph` auf SVG-Formen, manim-Ansatz), `engine/core/path.js` und `engine/shape.js`.
+- Kein Meilenstein offen. Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 
@@ -45,5 +46,5 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 
 - `node tests/_selftest.mjs`: reine Logik.
 - `node tests/browser_check.mjs`: startet eigenen Static-Server und Headless-Chrome/Edge per
-  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Streudiagramme, Diagramme, Tabellen, Druckansicht, Konsolenfehler; Screenshots nach
+  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Pfad-Morph, Streudiagramme, Diagramme, Tabellen, Druckansicht, Konsolenfehler; Screenshots nach
   `tests/_shots/` (gitignored). Screenshots nach Layout-Änderungen ansehen.
