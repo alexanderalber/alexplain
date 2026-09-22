@@ -26,11 +26,25 @@ export const COLORMAPS = {
   PuBuGn: 'fff7fbfef6fbfef6fafdf5fafdf4fafcf4f9fbf3f9fbf2f9faf2f8faf1f8f9f0f8f8f0f7f8eff7f7eef7f7eef6f6edf6f5ecf5f5ecf5f4ebf5f4eaf4f3eaf4f2e9f4f2e9f3f1e8f3f1e7f3f0e7f2f0e6f2efe5f2eee5f1eee4f1ede3f1ede3f0ece2f0ebe1f0eae1efe9e0efe8e0efe7dfeee7dfeee6deeee5deede4ddede3ddede2dcede1dcece0dbece0daecdfdaebded9ebddd9ebdcd8eadbd8eadad7ead9d7e9d9d6e9d8d6e9d7d5e8d6d5e8d5d4e8d4d4e7d3d3e7d2d2e7d2d2e7d1d1e6d0d1e6ced0e6cdd0e5cccfe5cacee5c9cee4c8cde4c6cce3c5cce3c4cbe3c2cbe2c1cae2c0c9e2bfc9e1bdc8e1bcc7e1bbc7e0b9c6e0b8c6e0b7c5dfb5c4dfb4c4dfb3c3deb1c2deb0c2deafc1ddadc1ddacc0ddabbfdca9bfdca8bedca7bddba5bddba3bcdaa1bcda9fbbda9dbad99bbad999b9d997b8d895b8d893b7d791b6d790b6d78eb5d68cb5d68ab4d688b3d586b3d584b2d482b1d480b1d47eb0d37cb0d37aafd378aed276aed274add172acd170acd16eabd06cabd06aaad068a9cf66a9cf65a8ce63a7ce62a6cd60a5cd5fa5cc5da4cc5ba3cb5aa2cb58a2cb57a1ca55a0ca549fc9529ec9519ec84f9dc84e9cc74c9bc74b9ac6499ac64799c54698c54497c44397c44196c34095c33e94c33d93c23b93c23a92c13891c13790c03590bf338fbd328fbc308eba2e8eb82d8db62b8db52a8cb3288cb1268bb0258bae238bac218aab208aa91e89a71d89a61b88a41988a21887a016879f14869d13869b11859a0f85980e84960c84950b839309839107839006828e04828c02818a028189028087027f86027f84027e83027d81027d80027c7e027b7d027b7b027a7902797802797602787502777302777201767001756f01756d01746c01736a017369017267017165017164017062016f61016f5f016e5e016d5c016d5b016c59016b58016a5701695601675501665401655301645101635001614f01604e015f4d015e4c015d4b015b4a015a4901594801584601574501554401544301534201524101514001503f014e3e014d3d014c3b014b3a014a39014838014737014636',
 };
 
-// "viridis" -> [[r, g, b], ...] (256 entries). A trailing "_r" reverses the
-// map, as in matplotlib. Unknown names give null.
+// alexplain's own maps, the theme defaults (--ax-cmap): a few stops each,
+// sampleColormap interpolates between them. Not generated, edit here.
+//   ax-red   the red tints of the light theme, light to dark
+//   ax-teal  dark teal to pale turquoise, around the accent of the grey theme
+export const CUSTOM = {
+  'ax-red': ['#ffcbce', '#ff979d', '#ff636d', '#fa000f', '#bb000b', '#7d0008'],
+  'ax-teal': ['#1f3f3b', '#23766b', '#3fb3a2', '#6fe3d2', '#c8f5ee'],
+};
+
+// "viridis" -> [[r, g, b], ...] (256 entries, CUSTOM maps fewer). A
+// trailing "_r" reverses the map, as in matplotlib. Unknown names give null.
 export function colormap(name) {
   const rev = name.endsWith('_r');
-  const hex = COLORMAPS[rev ? name.slice(0, -2) : name];
+  const base = rev ? name.slice(0, -2) : name;
+  if (CUSTOM[base]) {
+    const out = colormapFromHex(CUSTOM[base]);
+    return rev ? out.reverse() : out;
+  }
+  const hex = COLORMAPS[base];
   if (!hex) return null;
   const out = [];
   for (let i = 0; i < hex.length; i += 6) {

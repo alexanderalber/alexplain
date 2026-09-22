@@ -10,7 +10,7 @@ Was hier nicht steht, gibt es nicht. Erfinde keine Tags oder Attribute.
 - **Kein Fließtext.** Höchstens ein Satz, oder eine kurze Liste mit bis zu drei Punkten.
 - **Eine Schrift, eine Größe.** Keine eigenen `font-size`-Angaben. Ausnahme: `<small>` für
   Quellenangaben.
-- **Weiß auf Grau, so wenig Farbe wie möglich.** Farben nur über die Variablen unten, niemals
+- **So wenig Farbe wie möglich.** Farben nur über die Variablen unten, niemals
   als Hex-Wert in der Folie. Die Akzentfarbe (`.accent`) sparsam einsetzen, höchstens für eine
   Sache pro Folie.
 - **Überschriften sind optional.** Oft reicht ein Bild oder ein Diagramm allein.
@@ -65,6 +65,8 @@ Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 | `theme="grey"` | Start-Theme: `grey`, `dark` oder `light` | `grey` |
 | `themes="grey light"` | Reihenfolge, durch die die Taste T schaltet | `grey light` |
 | `font="serif"` | ganzer Vortrag in Computer Modern statt Inter | Inter |
+| `sans="Name"` | eine auf dem Rechner installierte Schrift statt Inter; fehlt sie, gilt Inter | Inter |
+| `texture="assets/grund.jpg"` | Hintergrundbild für Themes mit Textur (`dark`), siehe Farben und Themes | Rauschen |
 | `footer="links \| rechts"` | Fußzeile; `\|` trennt linkes und rechtes Ende. `{n}` = Foliennummer, `{total}` = Anzahl | keine |
 | `progress` | dünner Fortschrittsbalken am unteren Rand | aus |
 | `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung) | 1200 |
@@ -94,7 +96,8 @@ oben links, auf jeder Folie und in jedem Layout. Der restliche Inhalt wird im Ra
 zentriert. Für eine zentrierte Titelfolie `<h2>` benutzen, nicht `<h1>`.
 
 **Bilder** (`<img>`, `<video>`, `<canvas>`, Inline-`<svg>`) schrumpfen automatisch, bis sie
-passen, und behalten dabei ihr Seitenverhältnis.
+passen, und behalten dabei ihr Seitenverhältnis. Ein Foto an die Farben des Themes angleichen:
+`<img grade>`, siehe Farben und Themes.
 
 ## Freie Platzierung: `at`
 
@@ -246,13 +249,16 @@ Eine Spalte gilt als Zahl, wenn jeder nicht leere Wert eine Zahl ist, sonst als 
   vom Filter ab, ein Punkt behält also seine Farbe.
 - Achsenbereiche richten sich nach den gezeigten Punkten. Soll die Achse beim Filtern
   stillstehen, `x-range`/`y-range` setzen.
-- **Colormaps** (aus matplotlib): `viridis`, `plasma`, `magma`, `bone`, `pink`, `winter`,
+- **Colormaps:** Ohne `cmap` gilt die Colormap des Themes (siehe Farben und Themes), sie
+  wechselt mit T. Eigene des Themes: `ax-red` (Rottöne, hell nach dunkel), `ax-teal`
+  (Türkis). Aus matplotlib: `viridis`, `plasma`, `magma`, `bone`, `pink`, `winter`,
   `coolwarm`, `managua`, `berlin`, `YlGnBu`, `GnBu`, `BuPu`, `PuRd`, `PuBuGn`. Mit `_r`
   umgekehrt (`magma_r`). Eigene Colormaps: den JSON-Export des Colormap-Designers
   (alber.me/miscellaneous/tools/colormap-designer.html) nach `assets/` legen und
   `cmap="assets/meine.json"` schreiben.
-- Datenfarben sind die einzige Ausnahme von „nur Variablen“: Eine Colormap codiert Werte und
-  bleibt beim Theme-Wechsel gleich. Achsen, Beschriftung und Punkte ohne `color` folgen dem Theme.
+- Datenfarben sind die einzige Ausnahme von „nur Variablen“. Mit `cmap=` bleibt die Colormap
+  beim Theme-Wechsel gleich, ohne folgt sie dem Theme. Achsen, Beschriftung und Punkte ohne
+  `color` folgen immer dem Theme.
 - Bis etwa 10 000 Punkte pro Diagramm bleibt auch der Morph flüssig, auf einem kräftigen
   Rechner bis etwa 20 000.
 - Beispiel: `examples/scatter/` im Framework-Repo.
@@ -294,7 +300,7 @@ Wort. Der Text ist etwas kleiner als der Folientext und bricht im Kasten um.
 | `name="teig"` | Name, auf den sich Pfeile beziehen und über den der Kasten auf der Nachbarfolie wiedererkannt wird. Kein `id` verwenden. |
 | `shape="round"` | Form: `rect` (Standard), `round` (abgerundet), `circle` (Ellipse im Kasten), `none` (nur Text) |
 | `fill` | gefüllt statt Umriss |
-| `class="accent"` / `class="muted"` | Akzentfarbe / zurückgenommen (blasser Rahmen und Text) |
+| `class="accent"` / `class="muted"` | Akzentfarbe / zurückgenommen (blasser Rahmen und Text); `accent-2` für die zweite Akzentfarbe |
 
 Kästen halten einen kleinen Abstand zu den Rasterlinien, zwei Kästen in benachbarten
 Feldern berühren sich also nicht. Für einen Pfeil mit Beschriftung dazwischen ein freies
@@ -311,7 +317,7 @@ Feld lassen.
 | `head="both"` | Spitzen: `end` (Standard), `both`, `none` (einfache Linie) |
 | `dashed` | gestrichelt |
 | `flip` | Beschriftung auf die andere Seite (unter bzw. links vom Pfeil) |
-| `class="accent"` / `class="muted"` | Akzentfarbe / zurückgenommen |
+| `class="accent"` / `class="muted"` | Akzentfarbe / zurückgenommen; `accent-2` für die zweite Akzentfarbe |
 
 - `straight` ist gerade: Liegen zwei Kästen nebeneinander (ihre Zeilen überlappen), läuft der
   Pfeil waagrecht, übereinander senkrecht, sonst schräg von Mitte zu Mitte. Für saubere
@@ -367,8 +373,8 @@ Größere Tabellen kommen aus `<data>` (siehe Streudiagramme) als `<datatable>`:
 - `<h1>` Titel, `<h2>`/`<h3>` zentrierte Überschriften ohne Titelposition, `<p>`, `<ul>`/`<ol>`.
 - Alles in derselben Größe und Stärke, auch Überschriften sind nicht fett. Hervorhebung
   sparsam mit `<b>`. `<small>` oder `.small` für Quellen und Fußnoten.
-- Klassen: `.muted` (gedämpft), `.accent` (Akzentfarbe), `.serif` (Computer Modern),
-  `.sans` (Inter).
+- Klassen: `.muted` (gedämpft), `.accent` (Akzentfarbe), `.accent-2` (zweite Akzentfarbe),
+  `.serif` (Computer Modern), `.sans` (Inter bzw. die Schrift aus `<deck sans>`).
 - Formeln: Computer Modern mit Unicode (`<i>x</i>² + α → ∞`), ohne TeX-Engine. Enthalten
   sind lateinische und griechische Buchstaben, Pfeile und mathematische Operatoren.
 
@@ -383,11 +389,49 @@ Nur diese Variablen benutzen:
 | `var(--ax-muted)` | gedämpfter Text |
 | `var(--ax-line)` | Linien, Umrisse |
 | `var(--ax-faint)` | sehr zurückhaltende Linien, Hilfsraster |
-| `var(--ax-accent)` | die eine Akzentfarbe |
+| `var(--ax-accent)` | die Akzentfarbe |
+| `var(--ax-accent-2)` | die zweite Akzentfarbe, noch sparsamer |
 | `var(--ax-stroke)` | Standard-Linienstärke (4px) |
 
-Themes: `grey` (Hausstil, weiß auf Mittelgrau), `dark` (weiß auf fast Schwarz), `light`
-(schwarz auf weiß). T schaltet während des Vortrags um.
+Themes (T schaltet während des Vortrags um, Reihenfolge per `<deck themes="…">`; das neue
+Theme wischt dabei weich von oben rechts herein, angeglichene Bilder sind schon fertig):
+
+| Theme | Aussehen | Colormap |
+|---|---|---|
+| `grey` | weiß auf Mittelgrau, Akzent Türkis | `ax-teal` |
+| `light` | schwarz auf weiß, Akzente Rot, dazu neutrale Grautöne | `ax-red` |
+| `dark` | weiß auf fast Schwarz mit Textur, Akzent Rot | `plasma` |
+
+**Textur (`dark`):** Ohne Angabe liegt hinter den Folien ein Rauschen in drei Stufen
+zwischen Schwarz und Dunkelgrau. Es rückt beim Blättern ein Stück nach links (Parallax) und
+verändert sich langsam von selbst, ohne sichtbar zu wandern. Ein eigenes Bild statt dessen:
+`<deck texture="assets/grund.jpg">`; es driftet langsam, unabhängig vom Blättern. Es sollte
+mindestens so groß sein wie der Bildschirm plus 12 % (für 1920 × 1080 also etwa 2200 × 1250).
+Text steht direkt darauf. Im Export liegt die Textur auf jeder Seite, still.
+
+**Fotos an das Theme angleichen: `<img grade>`.** Pro Bild entscheiden: ohne `grade` bleibt
+ein Bild wie geliefert, mit `grade` wird es an die Farben des Themes angeglichen (Grautöne plus
+Akzent), beim Theme-Wechsel neu. Das passiert beim Laden im Browser, die Datei bleibt
+unverändert.
+
+```html
+<img src="assets/foto.jpg" grade>              angeglichen, Standard (cluster, volle Stärke)
+<img src="assets/foto.jpg" grade="0.5">        halb so stark
+<img src="assets/foto.jpg" grade="transport">  andere Art
+```
+
+| Art | Wirkung |
+|---|---|
+| `cluster` | Standard. Farben nahe an einer Theme-Farbe rücken zu ihr, ferne bleiben fast, wie sie sind. Helligkeit bleibt weitgehend. |
+| `global` | Mittelwert und Streuung der Farben rücken zu denen des Themes. Ändert die Stimmung des ganzen Bildes. |
+| `transport` | Die ganze Farbverteilung wird auf die Theme-Farben umgelegt. Am stärksten, kann Farben erfinden. |
+
+- Stärke als Zahl von 0 bis 1, kombinierbar: `grade="global 0.7"`.
+- Gilt auch für Bilder in `<backdrop>` und `layout="full"`. Nur für Fotos und Pixelbilder
+  sinnvoll, nicht für SVG.
+- Große Fotos kosten beim Laden und beim Theme-Wechsel einen Moment (Bilder über 3840 px
+  werden dafür verkleinert).
+- Beispiel: `examples/farben/` im Framework-Repo.
 
 ## Live-Demos: `<demo>`
 

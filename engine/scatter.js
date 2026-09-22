@@ -36,6 +36,8 @@ export function setupScatters(deck, tables) {
       timer = setTimeout(() => { for (const p of list) p.draw(); }, later);
     },
     hideTips() { for (const p of list) p.hover(null); },
+    // After a theme switch: plots without cmap= take the colormap of the theme.
+    retheme() { for (const p of list) p.syncColormap()?.then(() => p.draw(true), () => {}); },
   };
 }
 
@@ -74,18 +76,30 @@ class Plot {
     el.append(this.canvas, this.svg, this.tip);
     this.layout = null;
     this.drawnKey = '';
+    this.cmaps = cmaps;
     const dataId = el.getAttribute('data');
     const table = tables.get(dataId);
-    const cm = el.getAttribute('cmap') || getComputedStyle(el).getPropertyValue('--ax-cmap').trim() || 'viridis';
     if (!table) { this.fail(`<data id="${dataId}"> nicht gefunden`); return; }
-    this.ready = Promise.all([table, loadColormap(cm, cmaps)]).then(([t, stops]) => {
+    this.ready = Promise.all([table, this.syncColormap()]).then(([t]) => {
       this.table = t;
-      this.stops = stops || colormap('viridis');
-      if (!stops) console.warn('alexplain: unbekannte Colormap', cm, el);
       this.draw(true);
     }).catch(err => this.fail(err.message));
     el.addEventListener('pointermove', e => this.hover(e));
     el.addEventListener('pointerleave', () => this.hover(null));
+  }
+
+  // cmap= or the default of the theme (--ax-cmap). Returns a promise when
+  // the colormap changed, null otherwise.
+  syncColormap() {
+    const name = this.el.getAttribute('cmap') || getComputedStyle(this.el).getPropertyValue('--ax-cmap').trim() || 'viridis';
+    if (name === this.cmapName) return null;
+    this.cmapName = name;
+    return loadColormap(name, this.cmaps).then(stops => {
+      if (this.cmapName !== name) return;
+      if (!stops) console.warn('alexplain: unbekannte Colormap', name, this.el);
+      this.stops = stops || colormap('viridis');
+      this.layout = null;
+    });
   }
 
   fail(msg) {

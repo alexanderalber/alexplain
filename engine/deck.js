@@ -11,8 +11,10 @@ import { loadTables } from './data.js';
 import { setupScatters } from './scatter.js';
 import { setupDiagrams } from './diagram.js';
 import { setupTables } from './table.js';
+import { setupTexture } from './texture.js';
+import { setupGrading } from './grade.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -53,6 +55,12 @@ export function boot() {
   deck.append(stage);
   slides.forEach((slide, i) => { slide.dataset.axIndex = String(i); layer.append(slide); });
   layer.append(overlay);
+  const texture = setupTexture(deck);
+  const grading = setupGrading(deck);
+  // <deck sans="Name">: a locally installed font instead of Inter; Inter
+  // stays the fallback on machines without it.
+  const sans = deck.getAttribute('sans');
+  if (sans) document.documentElement.style.setProperty('--ax-sans', `"${sans.replace(/"/g, '')}", 'Inter', system-ui, sans-serif`);
   const tables = loadTables(deck);
   const scatters = setupScatters(deck, tables);
   const diagrams = setupDiagrams(deck);
@@ -112,6 +120,7 @@ export function boot() {
   }
   // Transforms of the parallax layers only; the main layer follows the camera.
   function applyParallax(pose) {
+    texture.setPose(pose);
     for (const l of layers) if (l.f !== 1) l.el.style.transform = `scale(${pose.s}) translate(${-pose.x * l.f}px, ${-pose.y * l.f}px)`;
   }
 
@@ -180,12 +189,27 @@ export function boot() {
   const urlTheme = params.get('theme');
   let theme = urlTheme && /^(grey|dark|light)$/.test(urlTheme) ? urlTheme
     : themes.includes(savedTheme) ? savedTheme : (startTheme || themes[0]);
-  function setTheme(t) {
+  let graded = null;      // grading for the current theme, see grade.js
+  let themeMove = null;   // the running theme sweep
+  // With T the new theme sweeps in from the top right, as on alber.me: the
+  // browser snapshots the old look, the new one is revealed under a soft
+  // moving mask (view transition, CSS in alexplain.css). The snapshot of the
+  // new look waits until graded pictures are ready, at most 1.5 s.
+  function setTheme(t, { sweep = false } = {}) {
     theme = t;
-    document.documentElement.dataset.axTheme = t;
     sessionStorage.setItem(themeKey, t);
-    demos?.broadcast({ type: 'theme', theme: t });
-    scatters.refresh(slides[current], 0);
+    const apply = () => {
+      document.documentElement.dataset.axTheme = t;
+      demos?.broadcast({ type: 'theme', theme: t });
+      texture.update();
+      scatters.retheme();
+      scatters.refresh(slides[current], 0);
+      graded = grading.apply();
+      return graded;
+    };
+    if (!sweep || !document.startViewTransition || printed || matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return; }
+    const vt = document.startViewTransition(() => Promise.race([apply(), new Promise(r => setTimeout(r, 1500))]));
+    const done = themeMove = vt.finished.catch(() => {}).then(() => { if (themeMove === done) themeMove = null; });
   }
 
   // --- Camera and navigation ---------------------------------------------
@@ -275,8 +299,15 @@ export function boot() {
     scatters.setVector(true);
     const behind = bands.filter(b => b.f < 1).sort((a, b) => a.f - b.f);
     const before = bands.filter(b => b.f > 1).sort((a, b) => a.f - b.f);
+    texture.pause();
     slides.forEach((slide, i) => {
       const add = node => { slide.append(node); printed.push(node); };
+      const tex = texture.printUrl(poses[i].x);
+      if (tex) {
+        const t = el('div', 'ax-print-texture');
+        t.style.backgroundImage = `url("${tex}")`;
+        add(t);
+      }
       for (const [list, cls] of [[behind, 'ax-print-back'], [before, 'ax-print-front']]) {
         if (!list.length) continue;
         const box = el('div', cls);
@@ -305,6 +336,7 @@ export function boot() {
     printed = null;
     document.documentElement.classList.remove('ax-print');
     scatters.setVector(false);
+    texture.resume();
     fit();
     markVisible();
   }
@@ -319,7 +351,7 @@ export function boot() {
   // demos. Resolves after the next frame has been painted.
   const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const images = [...deck.querySelectorAll('img')].map(img => img.decode().catch(() => {}));
-  const ready = Promise.all([document.fonts.ready, scatters.ready, ...images])
+  const ready = Promise.all([document.fonts.ready, scatters.ready, ...images, graded, texture.ready()])
     .then(() => (printParam !== null ? demos.loadAll() : null))
     .then(() => {
       if (printParam === null) return;
@@ -328,6 +360,19 @@ export function boot() {
       if (printParam && n >= 1 && n <= total) printOnly(n - 1);
     })
     .then(frame).then(() => true);
+  // Then grade the pictures for the other themes of the T cycle ahead. The
+  // theme attribute is swapped only to read their palettes, nothing is painted.
+  ready.then(() => {
+    if (printParam !== null) return;
+    const root = document.documentElement, was = root.dataset.axTheme, jobs = [];
+    for (const t of themes) {
+      if (t === was) continue;
+      root.dataset.axTheme = t;
+      jobs.push(...grading.plan());
+    }
+    root.dataset.axTheme = was;
+    grading.warm(jobs);
+  });
 
   // --- Keyboard -------------------------------------------------------------
   let digits = '';
@@ -368,7 +413,7 @@ export function boot() {
       case 'Home': go(0); break;
       case 'End': go(total - 1); break;
       case 't': case 'T':
-        setTheme(themes[(themes.indexOf(theme) + 1) % themes.length]); break;
+        setTheme(themes[(themes.indexOf(theme) + 1) % themes.length], { sweep: true }); break;
       case 'f': case 'F': toggleFullscreen(); break;
       case 'b': case 'B': case '.': blank.classList.toggle('ax-on'); break;
       case 'h': case 'H': case '?': help.classList.toggle('ax-on'); break;
@@ -405,7 +450,7 @@ export function boot() {
     get index() { return current; },
     get total() { return total; },
     get theme() { return theme; },
-    get moving() { return camera.moving || transition !== null; },
+    get moving() { return camera.moving || transition !== null || themeMove !== null; },
     go: i => go(i),
     next: () => go(current + 1),
     prev: () => go(current - 1),

@@ -19,9 +19,10 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - M4 fertig: Diagramme (`<diagram>`, `<box>`, `<arrow>` auf Raster, Morph Kasten für Kasten)
   und Tabellen (`<table>`-Stil, `<datatable>` mit Sortierung und Live-Filter).
 - M5 Export fertig: Druckansicht (`?print`, Strg+P), `engine/export.py` für PDF und Bild-PPTX.
-- Nächste Meilensteine: M5 Farbschemata
-  (auch für Bilder, Algorithmus aus `alexanderalber.github.io/miscellaneous/tools/color-grading.html`),
-  M6 Pfad-Morph (manim-Ansatz). Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
+- M5 Farbschemata fertig: Themes grey/light/dark mit zweitem Akzent, Colormap pro Theme,
+  Textur (driftendes Hintergrundbild, Platzhalter Rauschen) für dark, `<img grade>` gleicht
+  Fotos an die Theme-Palette an (portiert aus `alexanderalber.github.io/miscellaneous/tools/color-grading.html`).
+- Nächster Meilenstein: M6 Pfad-Morph (manim-Ansatz). Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 
@@ -30,6 +31,8 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - Kein Build-Schritt, kein Bundler, keine npm-Abhängigkeiten. Vanilla-JS als ES-Module.
 - **Jede Farbe ist eine CSS-Variable** (`--ax-*`). Nichts, was Farbe hat, darf daran vorbei.
   Einzige Ausnahme: Datenfarben aus Colormaps (`engine/core/colormaps.js`).
+  Die Theme-Blöcke in `alexplain.css` setzen auch `--ax-cmap`, `--ax-grade` (Palette für
+  `<img grade>`) und `--ax-texture`.
 - DOM-freie Logik gehört nach `engine/core/`, damit `tests/_selftest.mjs` sie prüfen kann.
 - **`engine/REFERENCE.md` ist die einzige Autoren-Doku** (für Menschen, Claude, Copilot).
   Jede sichtbare Änderung an Tags, Attributen oder Tasten dort nachziehen, im selben Commit.

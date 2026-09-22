@@ -11,6 +11,8 @@ import { parseAxis, parseRange, parseList, parseWhere, matchWhere, linearTicks, 
 import { parseGrid, parseCells, parseEnd, parseVia, extent, layoutDiagram, route, exitDistance, arrowPaths, labelAt,
          makeDiagramBlend, boxKeys } from '../engine/core/diagram.js';
 import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
+import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
+import { noiseTexture, levelsBetween } from '../engine/core/texture.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -219,6 +221,15 @@ test('sampleColormap clamps and interpolates', () => {
   assert.deepEqual(sampleColormap(s, 2), [100, 200, 50]);
   assert.deepEqual(sampleColormap(s, 0.5), [50, 100, 25]);
   assert.deepEqual(sampleColormap([[1, 2, 3]], 0.7), [1, 2, 3]);
+});
+
+test('custom colormaps: stops, _r, sampling between stops', () => {
+  const r = colormap('ax-red');
+  assert.equal(r.length, 6);
+  assert.deepEqual(r[0], [255, 203, 206]);
+  assert.deepEqual(colormap('ax-red_r')[0], [125, 0, 8]);
+  assert.deepEqual(sampleColormap(r, 0.6), [250, 0, 15]);
+  assert.ok(colormap('ax-teal'));
 });
 
 test('colormapFromHex reads the designer export', () => {
@@ -525,6 +536,82 @@ test('buildTable: where, query, sort, limit, highlight, counts', () => {
   const N = buildTable({ ...TT, key: null }, { ...spec, key: null, sort: null, limit: 0 });
   assert.deepEqual(N.rows.map(r => r.key), ['1', '3', '4'], 'row numbers of the data');
   assert.throws(() => buildTable(TT, { ...spec, columns: [{ col: 'nope', title: 'x' }] }), /nope/);
+});
+
+test('OKLab: round trip, white and black', () => {
+  for (const c of [[0, 0, 0], [1, 1, 1], [0.98, 0, 0.06], [0.2, 0.5, 0.8]]) {
+    const back = labToRgb(...rgbToLab(...c));
+    c.forEach((v, k) => assert.ok(Math.abs(back[k] - v) < 1e-6, `${c} -> ${back}`));
+  }
+  const w = rgbToLab(1, 1, 1);
+  assert.ok(Math.abs(w[0] - 1) < 1e-6 && Math.abs(w[1]) < 1e-6 && Math.abs(w[2]) < 1e-6);
+});
+
+test('parsePalette and parseGrade', () => {
+  assert.deepEqual(hexToRgb('#fa000f'), [250, 0, 15]);
+  assert.deepEqual(hexToRgb('fff'), [255, 255, 255]);
+  const p = parsePalette(' #ffffff 3, #0c0c0c, nonsense, #fa000f 0 ');
+  assert.equal(p.length, 2);
+  assert.equal(p[0].share, 0.75);
+  assert.equal(parsePalette('none'), null);
+  assert.deepEqual(parseGrade(''), { mode: 'cluster', strength: 1 });
+  assert.deepEqual(parseGrade('transport 0.6'), { mode: 'transport', strength: 0.6 });
+  assert.deepEqual(parseGrade('2'), { mode: 'cluster', strength: 1 });
+  assert.equal(parseGrade('sepia'), null);
+});
+
+// A small picture: sky blue, grass green, one red patch, grey.
+function picture() {
+  const px = new Uint8ClampedArray(64 * 64 * 4);
+  for (let i = 0; i < 64 * 64; i++) {
+    const y = i >> 6, c = y < 24 ? [70, 120, 200] : y < 48 ? [60, 140, 60] : y < 56 ? [220, 30, 40] : [128, 128, 128];
+    px.set([...c, 255], i * 4);
+  }
+  return px;
+}
+const chroma = (r, g, b) => Math.hypot(...rgbToLab(r / 255, g / 255, b / 255).slice(1));
+
+test('grade: strength 0 is identity, every mode pulls toward a grey palette', () => {
+  const px = picture(), sample = sampleLab(px);
+  const grey = parsePalette('#ffffff, #808080, #0c0c0c');
+  const id = makeGrade(sample, grey, { mode: 'cluster', strength: 0 });
+  assert.deepEqual(id(0.2, 0.4, 0.6), [0.2, 0.4, 0.6]);
+  for (const mode of ['cluster', 'global', 'transport']) {
+    const g = makeGrade(sample, grey, { mode, strength: 1 });
+    const out = g(60 / 255, 140 / 255, 60 / 255).map(v => v * 255);
+    assert.ok(chroma(...out) < chroma(60, 140, 60) * 0.8, `${mode}: ${out}`);
+    out.forEach(v => assert.ok(v >= 0 && v <= 255));
+  }
+});
+
+test('grade: deterministic, lattice matches the function', () => {
+  const px = picture(), sample = sampleLab(px);
+  const pal = parsePalette('#ffffff 3, #737373 2, #0c0c0c 2, #fa000f 1');
+  const a = makeGrade(sample, pal, { mode: 'transport', strength: 1 })(0.3, 0.5, 0.2);
+  const b = makeGrade(sample, pal, { mode: 'transport', strength: 1 })(0.3, 0.5, 0.2);
+  assert.deepEqual(a, b);
+  const g = makeGrade(sample, pal, { mode: 'cluster', strength: 1 });
+  const lat = buildLattice(g, 33);
+  const out = applyLattice(lat, 33, px, new Uint8ClampedArray(px.length));
+  const direct = g(220 / 255, 30 / 255, 40 / 255).map(v => v * 255);
+  const i = 50 * 64 * 4;
+  for (let k = 0; k < 3; k++) assert.ok(Math.abs(out[i + k] - direct[k]) < 3, `${out[i + k]} vs ${direct[k]}`);
+  assert.equal(out[i + 3], 255);
+  // The red patch stays red: it is next to the accent.
+  assert.ok(out[i] > 150 && out[i] - out[i + 1] > 100, `${out.slice(i, i + 3)}`);
+});
+
+test('noise texture: only the given levels (plus soft edges), shares as planned', () => {
+  const lv = levelsBetween([12, 12, 12], [38, 38, 38], 3);
+  assert.deepEqual(lv, [[12, 12, 12], [25, 25, 25], [38, 38, 38]]);
+  const px = noiseTexture(200, 120, { levels: lv });
+  const count = {};
+  for (let i = 0; i < px.length; i += 4) count[px[i]] = (count[px[i]] || 0) + 1;
+  const n = 200 * 120;
+  assert.ok(count[12] / n > 0.35 && count[12] / n < 0.5, JSON.stringify(count));
+  assert.ok(count[38] / n > 0.12 && count[38] / n < 0.25, JSON.stringify(count));
+  assert.ok((count[12] + count[25] + count[38]) / n > 0.9);
+  assert.deepEqual(noiseTexture(50, 30, { levels: lv }), noiseTexture(50, 30, { levels: lv }));
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }

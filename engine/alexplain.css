@@ -16,7 +16,14 @@
 @font-face { font-family: 'AX Modern Serif'; font-style: italic; font-weight: 700; font-display: block; src: url('fonts/modern-serif-bolditalic.woff') format('woff'); }
 
 /* --- Themes ------------------------------------------------------------ */
-/* grey is the house style (same values as the grey skin on alber.me). */
+/* Beyond the text colours a theme sets the defaults for data and pictures:
+   --ax-cmap     colormap of <scatter> without cmap=
+   --ax-grade    palette that <img grade> is graded toward: "#hex share, ..."
+   --ax-texture  when set, a textured background: noise in flat levels from
+                 --ax-bg up to this colour, or <deck texture="picture">.
+   Elements that need an opaque backing (tooltips, table headers) use --ax-bg. */
+
+/* grey: white on mid grey, one turquoise accent. */
 :root, :root[data-ax-theme="grey"] {
   --ax-bg: #55595f;
   --ax-fg: #ffffff;
@@ -24,24 +31,38 @@
   --ax-line: #ffffff;
   --ax-faint: #7b8187;
   --ax-accent: #6fe3d2;
+  --ax-accent-2: #b4f2e9;
+  --ax-cmap: ax-teal;
+  --ax-grade: #ffffff 2, #c9cfd2 2, #9aa1a6 2, #7b8187 2, #55595f 3, #3a3d41 2, #22262b 2, #6fe3d2 1;
+  --ax-texture: none;
   color-scheme: dark;
 }
+/* dark: white on a dark textured background. */
 :root[data-ax-theme="dark"] {
-  --ax-bg: #22262b;
-  --ax-fg: #f2f4f5;
-  --ax-muted: #aab1b6;
-  --ax-line: #f2f4f5;
-  --ax-faint: #4a5057;
-  --ax-accent: #6fe3d2;
+  --ax-bg: #0c0c0c;
+  --ax-fg: #ffffff;
+  --ax-muted: #b3b3b3;
+  --ax-line: #ffffff;
+  --ax-faint: #4d4d4d;
+  --ax-accent: #fa000f;
+  --ax-accent-2: #ff636d;
+  --ax-cmap: plasma;
+  --ax-grade: #ffffff 1, #b3b3b3 2, #737373 2, #4d4d4d 2, #262626 3, #0c0c0c 3, #fa000f 1;
+  --ax-texture: #262626;
   color-scheme: dark;
 }
+/* light: black on white, red accents, neutral greys. */
 :root[data-ax-theme="light"] {
   --ax-bg: #ffffff;
-  --ax-fg: #1b1e23;
-  --ax-muted: #5d646b;
-  --ax-line: #1b1e23;
-  --ax-faint: #c9cfd2;
-  --ax-accent: #0f8f80;
+  --ax-fg: #0c0c0c;
+  --ax-muted: #737373;
+  --ax-line: #0c0c0c;
+  --ax-faint: #d9d9d9;
+  --ax-accent: #fa000f;
+  --ax-accent-2: #cc0000;
+  --ax-cmap: ax-red;
+  --ax-grade: #ffffff 4, #f4f4f4 2, #d9d9d9 2, #b3b3b3 2, #737373 2, #4d4d4d 2, #222222 1, #0c0c0c 2, #fa000f 1, #cc0000 1;
+  --ax-texture: none;
   color-scheme: light;
 }
 
@@ -72,6 +93,36 @@ deck:not(.ax-ready) > :is(slide, backdrop) { display: none; }
 .ax-world, .ax-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 /* Stand-ins for morph pairs live here, in world coordinates, above the slides. */
 .ax-morph { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+
+/* --- Theme switch (T) ---------------------------------------------------- */
+/* As on alber.me: the old look holds still, the new one sweeps in from the
+   top right under an oversized gradient mask whose stops approximate a
+   smoothstep, so the edge is a soft ramp. deck.js starts the view transition. */
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) {
+  mask-image: linear-gradient(to bottom left,
+    rgb(0 0 0) 38%, rgb(0 0 0 / 0.92) 43%, rgb(0 0 0 / 0.5) 50%,
+    rgb(0 0 0 / 0.08) 57%, transparent 62%);
+  mask-size: 300% 300%;
+  mask-repeat: no-repeat;
+  animation: ax-theme-sweep 1.2s ease-in-out both;
+}
+@keyframes ax-theme-sweep { from { mask-position: 0% 100%; } to { mask-position: 100% 0%; } }
+
+/* --- Texture: a background picture that drifts slowly -------------------- */
+/* Only in themes with --ax-texture (engine/texture.js). For a picture two nested boxes
+   drift on x and y with different periods, so the path never repeats
+   exactly. The box is 12 % larger than the screen, the drift stays inside. */
+.ax-texture { position: absolute; inset: 0; overflow: hidden; pointer-events: none; display: none; }
+.ax-texture.ax-on { display: block; }
+.ax-texture > div { position: absolute; inset: -6%; animation: ax-drift-x 140s ease-in-out infinite alternate; }
+.ax-texture > div > div { position: absolute; inset: 0; animation: ax-drift-y 87s ease-in-out infinite alternate; will-change: transform; }
+.ax-texture :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Live noise (WebGL) moves by itself: parallax and third dimension, no drift. */
+.ax-texture.ax-live div { inset: 0; animation: none; }
+@keyframes ax-drift-x { from { transform: translateX(-4.5%); } to { transform: translateX(4.5%); } }
+@keyframes ax-drift-y { from { transform: translateY(-4.5%); } to { transform: translateY(4.5%); } }
+@media (prefers-reduced-motion: reduce) { .ax-texture div { animation: none; } }
 
 /* --- Backdrops: endless parallax bands --------------------------------- */
 /* One row of tiles, full slide height; the engine repeats the tile and sets
@@ -108,6 +159,7 @@ deck[font="serif"] { --ax-font: var(--ax-serif); }
 :is(slide, .ax-morph) a { color: var(--ax-accent); }
 :is(slide, .ax-morph) .muted { color: var(--ax-muted); }
 :is(slide, .ax-morph) .accent { color: var(--ax-accent); }
+:is(slide, .ax-morph) .accent-2 { color: var(--ax-accent-2); }
 :is(slide, .ax-morph) :is(small, .small) { font-size: 0.55em; color: var(--ax-muted); }
 
 /* The title (a direct h1 child) always sits at the same spot, top left, in
@@ -117,6 +169,9 @@ slide > h1 {
   text-align: left; z-index: 1;
 }
 slide:has(> h1) { padding-top: calc(var(--ax-pad-y) + 1.25em + 48px); }
+
+/* <img grade>: hidden until the graded version is in (engine/grade.js). */
+img[grade]:not([data-ax-graded]) { visibility: hidden; }
 
 slide img, slide video, slide canvas, slide > svg {
   flex: 0 1 auto; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain;
@@ -157,8 +212,7 @@ slide:has(> demo:only-child) { padding: 0; }
    Point colours come from the colormap (data colours, deliberately not
    theme variables); everything else follows the theme. */
 deck > data { display: none; }
-scatter { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0;
-  --ax-cmap: viridis; }
+scatter { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0; }
 slide[layout="split"] > scatter { justify-self: stretch; align-self: stretch; }
 slide scatter > canvas, .ax-scatter-morph > canvas { position: absolute; max-width: none; max-height: none; pointer-events: none; }
 .ax-scatter-axes { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible;
@@ -193,14 +247,17 @@ diagram > box[shape="round"] { border-radius: 0.6em; }
 diagram > box[shape="circle"] { border-radius: 50%; }
 diagram > box[shape="none"] { border-color: transparent; }
 diagram > box.accent { border-color: var(--ax-accent); color: var(--ax-accent); }
+diagram > box.accent-2 { border-color: var(--ax-accent-2); color: var(--ax-accent-2); }
 diagram > box.muted { border-color: var(--ax-faint); color: var(--ax-muted); }
 diagram > box[fill] { background: var(--ax-line); color: var(--ax-bg); }
 diagram > box[fill].accent { background: var(--ax-accent); border-color: var(--ax-accent); color: var(--ax-bg); }
+diagram > box[fill].accent-2 { background: var(--ax-accent-2); border-color: var(--ax-accent-2); color: var(--ax-bg); }
 diagram > arrow { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: 0.8em; color: var(--ax-fg); }
 diagram > arrow.ax-empty { display: none; }
 .ax-diagram-lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .ax-diagram-lines .ax-arrow { color: var(--ax-line); }
 .ax-diagram-lines .ax-arrow.accent { color: var(--ax-accent); }
+.ax-diagram-lines .ax-arrow.accent-2 { color: var(--ax-accent-2); }
 .ax-diagram-lines .ax-arrow.muted { color: var(--ax-faint); }
 .ax-arrow-line { fill: none; stroke: currentColor; stroke-width: var(--ax-stroke); stroke-linejoin: round; }
 .ax-arrow-head { fill: currentColor; stroke: none; }
@@ -251,12 +308,13 @@ html.ax-print deck { position: static; overflow: visible; }
 html.ax-print .ax-stage { position: static; transform: none !important; height: auto;
   --ax-bleed-x: 0px !important; --ax-bleed-y: 0px !important; }
 html.ax-print :is(.ax-world, .ax-main) { position: static; transform: none !important; }
-html.ax-print :is(.ax-layer:not(.ax-main), .ax-morph, .ax-stage > .ax-hud, .ax-scatter-tip) { display: none !important; }
+html.ax-print :is(.ax-layer:not(.ax-main), .ax-morph, .ax-stage > .ax-hud, .ax-scatter-tip, .ax-texture) { display: none !important; }
 html.ax-print slide { position: relative; left: 0 !important; top: 0 !important; isolation: isolate;
   overflow: hidden; break-after: page; break-inside: avoid; }
 html.ax-print slide.ax-print-hidden { display: none; }
 .ax-print-back, .ax-print-front { position: absolute; inset: 0; pointer-events: none; }
 .ax-print-back { z-index: -1; }
+.ax-print-texture { position: absolute; inset: 0; z-index: -2; pointer-events: none; background: center / cover no-repeat; }
 .ax-print-front { z-index: 3; }
 .ax-print-hud { z-index: 4; }
 html.ax-print scatter > canvas { display: none; }

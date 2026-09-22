@@ -20,7 +20,7 @@ const BROWSERS = [
   '/usr/bin/google-chrome', '/usr/bin/chromium',
 ];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.json': 'application/json', '.csv': 'text/csv' };
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.csv': 'text/csv' };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -91,6 +91,8 @@ async function shot(name) {
   const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
   await writeFile(join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
 }
+// T, then wait until the theme sweep (view transition) has finished.
+async function toggleTheme() { await key('t'); await sleep(50); await settle(); }
 async function click(x, y) {
   for (const type of ['mousePressed', 'mouseReleased'])
     await cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
@@ -136,10 +138,10 @@ try {
   check('schnelles Blättern landet auf Folie 5', (await js('window.alexplain.index')) === 4 && pose.includes('-7680'), pose);
 
   // Theme toggle.
-  await key('t');
+  await toggleTheme();
   check('T -> light', (await js('document.documentElement.dataset.axTheme')) === 'light');
   await shot('theme-light');
-  await key('t');
+  await toggleTheme();
   check('T -> zurück zu grey', (await js('document.documentElement.dataset.axTheme')) === 'grey');
 
   // Demo focus.
@@ -177,9 +179,9 @@ try {
   check('Klick neben Bedienelemente: Pfeil blättert wieder', (await js('window.alexplain.index')) === demoIdx + 1);
 
   // Demo learned the theme.
-  await key('t'); await sleep(200);
+  await toggleTheme(); await sleep(200);
   check('Demo bekommt Theme per postMessage', (await js(`document.querySelector('slide#demo iframe').contentDocument.documentElement.dataset.theme`)) === 'light');
-  await key('t');
+  await toggleTheme();
 
   // Ultra-wide window: the full-bleed picture fills the strips, the
   // neighbours stay out of sight.
@@ -333,9 +335,9 @@ try {
   check('Scatter: Tooltip weg nach Folienwechsel', !(await js(`document.querySelector('slide#strecke .ax-scatter-tip').classList.contains('ax-on')`)));
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
 
-  await key('t'); await sleep(200);
+  await toggleTheme(); await sleep(200);
   await shot('scatter-light');
-  await key('t'); await sleep(100);
+  await toggleTheme(); await sleep(100);
 
   // Diagrams (examples/diagramm): boxes on the grid, arrows attached to
   // them, morph box by box.
@@ -384,10 +386,10 @@ try {
   await key('ArrowLeft'); await sleep(80); await key('ArrowLeft'); await sleep(80); await key('ArrowRight');
   await settle(); await sleep(100);
   check('Diagramm-Morph: schnelles Blättern hinterlässt nichts', (await js(diaClean)) === '0 0' && (await js(clean)) === '0 0 0', (await js(diaClean)) + ' / ' + (await js(clean)));
-  await key('t'); await sleep(200);
+  await toggleTheme(); await sleep(200);
   await js(`window.alexplain.go(${await diaIdx('linien')})`); await settle(); await sleep(100);
   await shot('diagramm-light');
-  await key('t'); await sleep(100);
+  await toggleTheme(); await sleep(100);
 
   // Tables (examples/tabellen): rows from <data>, live filter, sorting,
   // keys inside the filter field.
@@ -447,9 +449,38 @@ try {
   const stick = await js(`(() => { const s = document.querySelector('slide#alle .ax-table-scroll').getBoundingClientRect(), h = document.querySelector('slide#alle th').getBoundingClientRect(); return h.top - s.top; })()`);
   check('Tabelle: Kopfzeile klebt oben am Scrollbereich', Math.abs(stick) < 0.5, String(stick));
   await shot('tabellen-gescrollt');
-  await key('t'); await sleep(200);
+  await toggleTheme(); await sleep(200);
   await shot('tabellen-light');
-  await key('t'); await sleep(100);
+  await toggleTheme(); await sleep(100);
+
+  // Themes (examples/farben): graded pictures, colormap and texture follow T.
+  await open('farben');
+  await js('window.alexplain.ready');
+  const nFarben = await js('window.alexplain.total');
+  const gradedSrcs = () => js(`[...document.querySelectorAll('slide img[grade]')].map(i => i.hasAttribute('data-ax-graded') && i.src.startsWith('blob:') ? i.src : 'x').join(' ')`);
+  const cmapTop = () => js(`(document.querySelector('slide#colormap scatter stop')?.getAttribute('stop-color') || '').replace(/\s/g, '')`);
+  const textureOn = () => js(`!!document.querySelector('.ax-texture.ax-on canvas')`);
+  const light = await gradedSrcs();
+  await js(`window.alexplain.go(${await js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === 'colormap')`)})`); await settle(); await sleep(200);
+  const cmLight = await cmapTop();
+  check('Theme light: Bilder angeglichen, Colormap ax-red, keine Textur', !light.includes('x') && cmLight === 'rgb(125,0,8)' && !(await textureOn()), `${light} ${cmLight}`);
+  await toggleTheme(); await js('window.alexplain.ready'); await sleep(300);
+  const grey = await gradedSrcs(), cmGrey = await cmapTop();
+  check('T auf grey: neu angeglichen, Colormap ax-teal', !grey.includes('x') && grey !== light && cmGrey === 'rgb(200,245,238)', `${grey} ${cmGrey}`);
+  await toggleTheme(); await sleep(300);
+  for (let i = 0; i < 100 && (await gradedSrcs()) === grey; i++) await sleep(50);
+  check('T auf dark: Textur an, Bilder neu', (await textureOn()) && (await js('document.documentElement.dataset.axTheme')) === 'dark' && !(await gradedSrcs()).includes('x'));
+  check('Textur liegt hinter den Folien, WebGL', await js(`(() => { const t = document.querySelector('.ax-texture'); return t.parentElement.tagName === 'DECK' && !!(t.compareDocumentPosition(document.querySelector('.ax-stage')) & Node.DOCUMENT_POSITION_FOLLOWING)
+    && t.classList.contains('ax-live'); })()`));
+  const texShot = `document.querySelector('.ax-texture canvas').toDataURL()`;
+  const tex1 = await js(texShot); await sleep(1500);
+  check('Textur ändert sich mit der Zeit', tex1 !== (await js(texShot)));
+  for (let i = 0; i < nFarben; i++) {
+    await js(`window.alexplain.go(${i})`); await settle(); await sleep(200);
+    await shot('farben-dark-' + String(i + 1).padStart(2, '0') + '-' + (await js(`document.querySelectorAll('slide')[${i}].id`)));
+  }
+  await toggleTheme(); await sleep(300);
+  check('T zurück auf light: Textur aus, erste Angleichung aus dem Cache', !(await textureOn()) && (await gradedSrcs()) === light);
 
   // --- Print and export -------------------------------------------------------
   const openUrl = async url => {
@@ -480,6 +511,13 @@ try {
     && document.documentElement.dataset.axTheme === 'light'`));
   await js('window.alexplain.printOnly(2)'); await sleep(100);
   await shot('print-landschaft-03-light');
+
+  await openUrl(`${base}/examples/farben/index.html?print&theme=dark`);
+  check('?print dark: Textur auf jeder Seite, Bilder angeglichen', await js(`document.querySelectorAll('slide > .ax-print-texture').length === document.querySelectorAll('slide').length
+    && document.querySelector('.ax-print-texture').style.backgroundImage.startsWith('url("data:image/png')
+    && [...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
+  await js('window.alexplain.printOnly(2)'); await sleep(100);
+  await shot('print-farben-03-dark');
 
   check('keine Konsolenfehler', errors.length === 0, '\n  ' + errors.join('\n  '));
 } catch (e) {
