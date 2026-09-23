@@ -602,6 +602,7 @@ class SlideReader:
             palette_cache[key] = pal
         self.pal = palette_cache[key]
         self.notes, self.defs, self.gid, self.sizes = [], [], 0, []
+        self.ph_in_svg = False
         self.names = {}
         self.media = {}          # Zielname -> Teil im Paket
         self.charts = []
@@ -835,7 +836,9 @@ class SlideReader:
             name = c_nv.get("name", n) if c_nv is not None else n
             ph = kid(nv, "nvPr", "ph") if nv is not None else None
             if ph is not None and depth == 0 and n == "sp":
-                continue      # Platzhalter mit Text: eigene Behandlung in slide_html
+                # Titel werden <h1>; Textplatzhalter nur auf Folien mit Zeichnung Teil davon.
+                if ph.get("type", "body") in ("title", "ctrTitle", "dt", "ftr", "sldNum", "hdr") or not self.ph_in_svg:
+                    continue
             if n == "grpSp":
                 pr = kid(el, "grpSpPr")
                 box = Box(kid(pr, "xfrm"))
@@ -1178,6 +1181,18 @@ class SlideReader:
             bullet = first(lambda c: "none" if kid(c, "buNone") is not None else
                            "ol" if kid(c, "buAutoNum") is not None else "ul" if kid(c, "buChar") is not None else None)
             defaults = [kid(c, "defRPr") for c in chain if kid(c, "defRPr") is not None]
+
+            def spacing(name):
+                # (Anteil einer Zeile, Punkte) aus lnSpc/spcBef/spcAft
+                el = first(lambda c: kid(c, name))
+                if el is None:
+                    return None
+                pct, pts = kid(el, "spcPct"), kid(el, "spcPts")
+                return (num(pct.get("val")) / 100000, None) if pct is not None else \
+                    (None, num(pts.get("val")) / 100) if pts is not None else None
+            geometry = {"marL": num(first(lambda c: c.get("marL"))) * self.deck.s,
+                        "indent": num(first(lambda c: c.get("indent"))) * self.deck.s,
+                        "lnSpc": spacing("lnSpc"), "spcBef": spacing("spcBef"), "spcAft": spacing("spcAft")}
             runs = []
             for r in p:
                 n = ln(r)
@@ -1203,7 +1218,7 @@ class SlideReader:
                 size = num(prop("sz"), 1800) / 100 * scale_
                 runs.append((text, prop("b") in ("1", "true"), prop("i") in ("1", "true"),
                              prop("u") not in (None, "none"), int(num(prop("baseline"))), color, size))
-            paras.append({"runs": runs, "algn": algn, "bullet": bullet if bullet != "none" else None, "lvl": lvl})
+            paras.append({"runs": runs, "algn": algn, "bullet": bullet if bullet != "none" else None, "lvl": lvl, **geometry})
         while paras and not any(r[0].strip() for r in paras[-1]["runs"]):
             paras.pop()
         while paras and not any(r[0].strip() for r in paras[0]["runs"]):
@@ -1230,11 +1245,28 @@ class SlideReader:
                     s = f'<span class="{cls}">{s}</span>'
                 elif style:
                     s = f'<span style="{style}">{s}</span>'
+                elif base_cls and not cls:
+                    s = f'<span style="color:var(--ax-fg)">{s}</span>'     # Vordergrund in bunter Umgebung
             out.append(s)
         return "".join(out)
 
-    def blocks_html(self, paras, base_algn=None, base_cls=""):
-        """Absätze zu <p>, <ul>, <ol> (verschachtelt nach Ebene)."""
+    def blocks_html(self, paras, base_algn=None, base_cls="", px=None):
+        """Absätze zu <p>, <ul>, <ol> (verschachtelt nach Ebene).
+
+        px (Schriftgröße in Folienpixeln) nur für Text in Grafiken: dann kommen Einzug und
+        Absatzabstände aus PowerPoint mit, sonst gilt der Stil der Engine.
+        """
+        def gaps(p):
+            if px is None:
+                return ""
+            out = []
+            for name, css in (("spcBef", "margin-top"), ("spcAft", "margin-bottom")):
+                v = p[name]
+                if v:
+                    d = v[0] * px * 1.2 if v[0] is not None else v[1] * EMU_PT * self.deck.s
+                    if d > 0.5:
+                        out.append(f"{css}:{fmt(d)}px")
+            return ";".join(out)
         out, stack = [], []      # stack: [Listentag, <li> offen]
 
         def close():
@@ -1252,13 +1284,21 @@ class SlideReader:
                     out.append("</li>")
                 while len(stack) < depth:
                     stack.append([p["bullet"], False])
-                    out.append(f"<{p['bullet']}>")
-                out.append(f"<li>{content}")
+                    # Einzug aus PowerPoint: die Aufzählungszeichen stehen im linken Rand (marL).
+                    pad = f' style="padding-left:{fmt(p["marL"])}px"' if px is not None and len(stack) == 1 and p["marL"] else ""
+                    out.append(f"<{p['bullet']}{pad}>")
+                g = gaps(p)
+                out.append(f'<li style="{g}">{content}' if g else f"<li>{content}")
                 stack[-1][1] = True
             else:
                 while stack:
                     close()
-                st = f' style="text-align:{align[p["algn"]]}"' if base_algn and p["algn"] != base_algn else ""
+                st = [f"text-align:{align[p['algn']]}"] if base_algn and p["algn"] != base_algn else []
+                if px is not None and (p["marL"] or p["indent"]):
+                    st.append(f"margin-left:{fmt(p['marL'])}px;text-indent:{fmt(p['indent'])}px")
+                if gaps(p):
+                    st.append(gaps(p))
+                st = f' style="{";".join(st)}"' if st else ""
                 out.append(f"<p{st}>{content}</p>")
         while stack:
             close()
@@ -1269,6 +1309,16 @@ class SlideReader:
         if not paras:
             return []
         body = kid(tx, "bodyPr")
+        if ph is not None:
+            # Platzhalter erben Ränder und Verankerung von Layout und Master.
+            merged = ET.Element("bodyPr")
+            for src in [body] + [kid(b, "txBody", "bodyPr") for b in self.placeholder_chain(ph)]:
+                for k, v in (src.attrib.items() if src is not None else []):
+                    merged.attrib.setdefault(k, v)
+                for c in (src if src is not None else []):
+                    if kid(merged, ln(c)) is None:
+                        merged.append(c)
+            body = merged
         ins = [num(body.get(k), d) if body is not None else d
                for k, d in (("lIns", 91440), ("tIns", 45720), ("rIns", 91440), ("bIns", 45720))]
         l, t, r, b = rect
@@ -1330,7 +1380,13 @@ class SlideReader:
         div_cls = f' class="{text_cls}"' if text_cls else ""
         div_style = f' style="{";".join(styles)}"' if styles else ""
         cls_attr = f' class="{cls}"' if cls else f' style="{size_style}"' if size_style else ""
-        content = self.blocks_html(paras, base_algn, text_cls)
+        line_sp = [p["lnSpc"] for p in paras if p["lnSpc"]]
+        if line_sp:
+            v = max(set(line_sp), key=line_sp.count)
+            lh = 1.2 * v[0] if v[0] is not None else v[1] / (pt or 18)
+            if abs(lh - 1.2) > 0.02:
+                styles.append(f"line-height:{lh:.2f}")
+        content = self.blocks_html(paras, base_algn, text_cls, px=(pt or 18) * EMU_PT * self.deck.s)
         return [f'<foreignObject x="{fmt(x0)}" y="{fmt(y0)}" width="{fmt(ww)}" height="{fmt(hh)}"{cls_attr}{tr}>'
                 f'<div{div_cls}{div_style}>{content}</div></foreignObject>']
 
@@ -1373,6 +1429,12 @@ class SlideReader:
                 title = (typ, paras)
             elif paras:
                 bodies.append((el, ph, paras))
+        # Hat die Folie eine Zeichnung, gehören Textplatzhalter mit hinein (Lage, Größe wie in
+        # PowerPoint); sonst werden sie Text in der Folienschrift.
+        self.ph_in_svg = any(ln(el) in ("pic", "grpSp", "cxnSp", "graphicFrame", "AlternateContent", "contentPart")
+                             or (ln(el) == "sp" and kid(el, "nvSpPr", "nvPr", "ph") is None) for el in tree)
+        if self.ph_in_svg:
+            bodies = []
         drawn = self.shapes(tree, self.m0)
         items = [x for x in drawn if not x.startswith("<!--")]
         single = [x for x in items if x.startswith("<image ")]
@@ -1403,8 +1465,9 @@ class SlideReader:
             if m and "transform" not in m.group(6):
                 x, y, w, h = (float(m.group(i)) for i in range(2, 6))
                 if w * h >= 0.9 * W * H:
-                    full = True
-                    lines.insert(0, f'<img src="{m.group(1)}">')
+                    # Nicht layout="full": das schneidet an, wenn das Fenster nicht 16:9 ist.
+                    self.warn('Bild füllt die Folie; für randlos (mit Anschnitt) layout="full" setzen und at weglassen')
+                    lines.insert(0, f'<img src="{m.group(1)}" at="{fmt(x)} {fmt(y)} {fmt(w)} {fmt(h)}">')
                 else:
                     lines.append(f'<img src="{m.group(1)}"' + (f' at="{fmt(x)} {fmt(y)} {fmt(w)} {fmt(h)}"' if title or bodies else "") + ">")
                 items = []
@@ -1544,10 +1607,10 @@ def convert(source, deck_dir, spec=None):
                 + (f", Übergang {tr}" if tr else "") + " -->"]
         notes = r.notes_text()
         if notes:
-            head.append("<!-- Notizen: " + esc(notes).replace("--", "- -").replace("\n", "\n     ") + " -->")
+            head.append("<!-- Notizen: " + html.escape(notes, quote=False).replace("--", "- -").replace("\n", "\n     ") + " -->")
         for w in r.notes:
-            head.append("<!-- Hinweis: " + esc(w.replace("{ASSETS}", assets_rel)).replace("--", "- -") + " -->")
-            notes_all.append(f"Folie {n}: {w.replace('{ASSETS}', assets_rel)}")
+            head.append("<!-- Hinweis: " + html.escape(w.replace("{ASSETS}", assets_rel), quote=False).replace("--", "- -") + " -->")
+            notes_all.append((n, w.replace("{ASSETS}", assets_rel)))
         body = "\n".join("  " + x for x in text.split("\n"))
         blocks.append("\n".join("  " + x for x in head) + f"\n  <slide {' '.join(attrs)}>\n" + "\n".join("  " + x for x in body.split("\n")) + "\n  </slide>")
         media.update(r.media)
@@ -1610,6 +1673,98 @@ def convert(source, deck_dir, spec=None):
     return out, numbers, notes_all, report, media
 
 
+# --- Text einpassen ------------------------------------------------------------------
+# Die Folienschrift (Inter) läuft breiter als Aptos, Calibri oder Arial. Ohne Anpassung
+# bricht Text öfter um und quillt aus seinen Kästen. Deshalb wird das Ergebnis einmal im
+# Browser (Chrome/Edge, wie export.py) gemessen und Text, der nicht passt, verkleinert:
+# höchstens auf FIT_MIN der Größe aus PowerPoint.
+
+FIT_MIN = 0.7
+FIT_JS = """(async () => {
+  const out = [], fos = [...document.querySelectorAll('slide foreignObject')];
+  // Erst messen, wenn die Schrift wirklich geladen ist: mit der Ersatzschrift passt mehr in eine Zeile.
+  const text = fos.map(fo => fo.textContent).join(' ');
+  for (const family of new Set(fos.map(fo => getComputedStyle(fo).fontFamily)))
+    for (const style of ['', 'bold ', 'italic ']) await document.fonts.load(style + '16px ' + family, text);
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  for (const fo of fos) {
+    const div = fo.firstElementChild;
+    if (!div) { out.push(1); continue; }
+    // Oben ausrichten, damit Überstand nur nach unten geht und scrollHeight ihn sieht. Die Breite
+    // zählt an den Kindern: einzeiliger Text, der mittig über beide Ränder hinausragt.
+    const keep = div.style.justifyContent;
+    div.style.justifyContent = 'flex-start';
+    const fs0 = parseFloat(getComputedStyle(fo).fontSize);
+    const over = () => div.scrollHeight > div.clientHeight + 1
+      || [...div.children].some(c => c.scrollWidth > div.clientWidth + 1);
+    let k = 1;
+    while (over() && k > %s + 0.001) { k -= 0.025; fo.style.fontSize = (fs0 * k) + 'px'; }
+    div.style.justifyContent = keep;
+    out.push([Math.round(k * 1000) / 1000, fo.closest('slide').dataset.axIndex]);
+  }
+  return out;
+})()""" % FIT_MIN
+
+
+def fit_text(page_path, deck_dir):
+    """Misst die Seite im Browser und verkleinert überquellenden Text. Gibt die Zahl der
+    verkleinerten Textfelder zurück oder None, wenn kein Browser da ist."""
+    import shutil
+    import tempfile
+    import time
+    sys.path.insert(0, str(ENGINE))
+    import export
+    try:
+        exe = export.find_browser()
+    except SystemExit:
+        return None
+    server, url = export.start_server(pathlib.Path(deck_dir), page_path.name)
+    profile = tempfile.mkdtemp(prefix="alexplain-fit-")
+    proc, cdp = export.open_browser(exe, profile)
+    try:
+        cdp.call("Runtime.enable")
+        cdp.call("Page.navigate", url=url + "?print")
+        for _ in range(300):
+            if cdp.js("document.readyState === 'complete' && !!window.alexplain"):
+                break
+            time.sleep(0.1)
+        cdp.js("window.alexplain.ready")
+        factors = cdp.js(FIT_JS)
+    finally:
+        proc.kill()
+        proc.wait()
+        server.shutdown()
+        shutil.rmtree(profile, ignore_errors=True)
+    text = page_path.read_text(encoding="utf-8")
+    tags = list(re.finditer(r"<foreignObject [^>]*>", text))
+    if len(tags) != len(factors):
+        return 0
+    # Gleich große Texte einer Folie bleiben gleich groß: alle bekommen den kleinsten Faktor.
+    def size_key(tag):
+        fs = re.search(r'style="font-size:([\d.]+)em"', tag)
+        return fs.group(1) if fs else "label" if 'class="label"' in tag else "1"
+    least = {}
+    for m, (k, slide_i) in zip(tags, factors):
+        key = (slide_i, size_key(m.group(0)))
+        least[key] = min(k, least.get(key, 1))
+    changed, parts, last = 0, [], 0
+    for m, (_, slide_i) in zip(tags, factors):
+        tag = m.group(0)
+        k = least[(slide_i, size_key(tag))]
+        if k < 0.999:
+            size = 0.75 if 'class="label"' in tag else 1.0
+            fs = re.search(r'style="font-size:([\d.]+)em"', tag)
+            if fs:
+                size = float(fs.group(1))
+            tag = re.sub(r' class="label"| style="font-size:[\d.]+em"', "", tag)
+            tag = tag.replace("<foreignObject ", f'<foreignObject style="font-size:{math.floor(size * k * 0.98 * 1000) / 1000:g}em" ', 1)   # abgerundet, mit Luft: sonst kippt ein Umbruch
+            changed += 1
+        parts.append(text[last:m.start()] + tag)
+        last = m.end()
+    page_path.write_text("".join(parts) + text[last:], encoding="utf-8")
+    return changed
+
+
 def ask_file():
     import tkinter
     from tkinter import filedialog
@@ -1636,6 +1791,7 @@ def main(argv=None):
     ap.add_argument("--slides", help="nur diese Folien, etwa 3,5-7 (Standard: alle)")
     ap.add_argument("--deck", type=pathlib.Path, help="Vortragsordner für das Ergebnis (Standard: der eigene)")
     ap.add_argument("--list", action="store_true", help="nur auflisten, was in der Datei steckt")
+    ap.add_argument("--no-fit", action="store_true", help="Text nicht im Browser einpassen (sonst mit Chrome/Edge)")
     a = ap.parse_args(argv)
     source = a.pptx or ask_file()
     if source is None:
@@ -1653,8 +1809,16 @@ def main(argv=None):
         print(f"  {len(media)} Bilder nach {out.parent / ('assets/pptx-' + slug(source.stem))}")
     for line in report:
         print(" ", line)
-    for n in notes:
-        print("  Hinweis", n)
+    if not a.no_fit:
+        n = fit_text(out, target)
+        print("  Text nicht eingepasst: kein Chrome/Edge gefunden" if n is None else
+              f"  Text in {n} Feldern verkleinert, damit er in seine Kästen passt (die Folienschrift läuft breiter)"
+              if n else "  Text passt überall in seine Kästen")
+    grouped = {}          # derselbe Hinweis auf vielen Folien: eine Zeile
+    for n, msg in notes:
+        grouped.setdefault(msg, []).append(n)
+    for msg, ns in grouped.items():
+        print(f"  Hinweis {'Folie' if len(ns) == 1 else 'Folien'} {', '.join(map(str, ns))}: {msg}")
     print(f"Ansehen: python serve.py, dann /{out.name}; als Bilder: python export.py --pptx --page {out.name}")
 
 

@@ -48,7 +48,7 @@
       <path morph="meer" d="M180 870C280 820 380 920 480 870C580 820 680 920 780 870" style="fill:none;stroke:var(--ax-accent);stroke-width:4px"/>
       <!-- Verdunstung -->
       <path morph="verdunstung" d="M520 390L580 580L520 770L520 656L460 656L460 504L520 504Z" style="fill:none;stroke:var(--ax-accent);stroke-width:3px"/>
-      <foreignObject x="446.4" y="539.2" width="123.2" height="81.6" style="font-size:0.64em" transform="rotate(90 508 580)"><div class="accent"><p>Verdunstung</p></div></foreignObject>
+      <foreignObject style="font-size:0.439em" x="446.4" y="539.2" width="123.2" height="81.6" transform="rotate(90 508 580)"><div class="accent"><p>Verdunstung</p></div></foreignObject>
       <!-- Regen -->
       <path morph="regen" d="M1180 420L1340 600" style="fill:none;stroke:var(--ax-line);stroke-width:3px;stroke-dasharray:12px 9px"/>
       <path morph="regen-ende" d="M1340 600L1327.5 595L1336.5 587Z" style="fill:var(--ax-line)"/>
@@ -66,7 +66,7 @@
       <path morph="himmel" d="M0 0L1920 0L1920 140L0 140Z" style="fill:url(#pptx2-v1)"/>
       <!-- Kasten mit Stil -->
       <path morph="kasten-mit-stil" d="M1560 220C1560 209 1569 200 1580 200L1760 200C1771 200 1780 209 1780 220L1780 300C1780 311 1771 320 1760 320L1580 320C1569 320 1560 311 1560 300Z" style="fill:var(--ax-accent);stroke:var(--ax-accent);stroke-width:2px"/>
-      <foreignObject x="1580.3" y="213.1" width="179.5" height="93.9" style="font-size:0.64em"><div><p>Stil</p></div></foreignObject>
+      <foreignObject style="font-size:0.439em" x="1580.3" y="213.1" width="179.5" height="93.9"><div><p>Stil</p></div></foreignObject>
       <!-- Würfel -->
       <path morph="würfel" d="M1800 560L1680 560L1680 680L1800 680Z" style="fill:var(--ax-bg)"/>
       <path morph="würfel-2" d="M1680 560L1640 520L1640 640L1680 680Z" style="fill:var(--ax-bg);filter:brightness(0.8)"/>
@@ -92,7 +92,7 @@
       <path morph="meer" d="M180 870C280 820 380 920 480 870C580 820 680 920 780 870" style="fill:none;stroke:var(--ax-accent);stroke-width:4px"/>
       <!-- Verdunstung -->
       <path morph="verdunstung" d="M520 390L580 580L520 770L520 656L460 656L460 504L520 504Z" style="fill:none;stroke:var(--ax-accent);stroke-width:3px"/>
-      <foreignObject x="446.4" y="539.2" width="123.2" height="81.6" style="font-size:0.64em" transform="rotate(90 508 580)"><div class="accent"><p>Verdunstung</p></div></foreignObject>
+      <foreignObject style="font-size:0.439em" x="446.4" y="539.2" width="123.2" height="81.6" transform="rotate(90 508 580)"><div class="accent"><p>Verdunstung</p></div></foreignObject>
       <!-- Regen -->
       <path morph="regen" d="M1180 420L1340 600" style="fill:none;stroke:var(--ax-line);stroke-width:3px;stroke-dasharray:12px 9px"/>
       <path morph="regen-ende" d="M1340 600L1327.5 595L1336.5 587Z" style="fill:var(--ax-line)"/>
@@ -110,7 +110,7 @@
       <path morph="himmel" d="M0 0L1920 0L1920 140L0 140Z" style="fill:url(#pptx3-v1)"/>
       <!-- Kasten mit Stil -->
       <path morph="kasten-mit-stil" d="M1560 220C1560 209 1569 200 1580 200L1760 200C1771 200 1780 209 1780 220L1780 300C1780 311 1771 320 1760 320L1580 320C1569 320 1560 311 1560 300Z" style="fill:var(--ax-accent);stroke:var(--ax-accent);stroke-width:2px"/>
-      <foreignObject x="1580.3" y="213.1" width="179.5" height="93.9" style="font-size:0.64em"><div><p>Stil</p></div></foreignObject>
+      <foreignObject style="font-size:0.439em" x="1580.3" y="213.1" width="179.5" height="93.9"><div><p>Stil</p></div></foreignObject>
       <!-- Würfel -->
       <path morph="würfel" d="M1800 560L1680 560L1680 680L1800 680Z" style="fill:var(--ax-bg)"/>
       <path morph="würfel-2" d="M1680 560L1640 520L1640 640L1680 680Z" style="fill:var(--ax-bg);filter:brightness(0.8)"/>
@@ -124,8 +124,9 @@
     <ul><li>Ozeane<ul><li>Salzwasser</li></ul></li><li>Eis und Schnee</li><li>Grundwasser</li></ul>
   </slide>
   <!-- PowerPoint-Folie 5 -->
-  <slide id="pptx-5" layout="full">
-    <img src="assets/pptx-quelle/image1.png">
+  <!-- Hinweis: Bild füllt die Folie; für randlos (mit Anschnitt) layout="full" setzen und at weglassen -->
+  <slide id="pptx-5">
+    <img src="assets/pptx-quelle/image1.png" at="0 0 1920 1080">
   </slide>
   <!-- PowerPoint-Folie 6 -->
   <!-- Hinweis: Diagramm „Diagramm 1“ (barChart): Daten in assets/pptx-quelle/diagramm-6-1.csv; alexplain hat nur Streudiagramme, als &lt;scatter&gt; (kategoriale Achse), &lt;datatable&gt; oder Bild neu bauen -->

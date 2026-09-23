@@ -268,10 +268,16 @@ def build(path):
                    [("rId2", "image", "../media/image1.png"), ("rId3", "chart", "../charts/chart1.xml")], ""))
     n = len(slides)
     z = zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED)
+
+    def put(name, data):
+        # Feste Zeitstempel: dieselbe Datei bei jedem Lauf, kein Rauschen im Repo.
+        info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        z.writestr(info, data)
     ct = [f'<Override PartName="/ppt/slides/slide{i}.xml" ContentType="{CT}.presentationml.slide+xml"/>' for i in range(1, n + 1)]
     ct += [f'<Override PartName="/ppt/notesSlides/notesSlide{i}.xml" ContentType="{CT}.presentationml.notesSlide+xml"/>'
            for i, sl in enumerate(slides, 1) if sl[2]]
-    z.writestr("[Content_Types].xml", XML +
+    put("[Content_Types].xml", XML +
                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
                '<Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'
@@ -281,38 +287,38 @@ def build(path):
                f'<Override PartName="/ppt/theme/theme1.xml" ContentType="{CT}.theme+xml"/>'
                f'<Override PartName="/ppt/charts/chart1.xml" ContentType="{CT}.drawingml.chart+xml"/>'
                + "".join(ct) + "</Types>")
-    z.writestr("_rels/.rels", rels([("rId1", f"{REL}/officeDocument", "ppt/presentation.xml")]))
+    put("_rels/.rels", rels([("rId1", f"{REL}/officeDocument", "ppt/presentation.xml")]))
     ids = "".join(f'<p:sldId id="{255 + i}" r:id="rId{i + 2}"/>' for i in range(1, n + 1))
-    z.writestr("ppt/presentation.xml", XML + f'<p:presentation {NS}>'
+    put("ppt/presentation.xml", XML + f'<p:presentation {NS}>'
                '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>'
                f'<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/>'
                '<p:defaultTextStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:defaultTextStyle></p:presentation>')
-    z.writestr("ppt/_rels/presentation.xml.rels", rels(
+    put("ppt/_rels/presentation.xml.rels", rels(
         [("rId1", f"{REL}/slideMaster", "slideMasters/slideMaster1.xml"), ("rId2", f"{REL}/theme", "theme/theme1.xml")]
         + [(f"rId{i + 2}", f"{REL}/slide", f"slides/slide{i}.xml") for i in range(1, n + 1)]))
-    z.writestr("ppt/theme/theme1.xml", theme_xml())
-    z.writestr("ppt/slideMasters/slideMaster1.xml", master_xml())
-    z.writestr("ppt/slideMasters/_rels/slideMaster1.xml.rels", rels(
+    put("ppt/theme/theme1.xml", theme_xml())
+    put("ppt/slideMasters/slideMaster1.xml", master_xml())
+    put("ppt/slideMasters/_rels/slideMaster1.xml.rels", rels(
         [("rId1", f"{REL}/slideLayout", "../slideLayouts/slideLayout1.xml"), ("rId2", f"{REL}/theme", "../theme/theme1.xml")]))
-    z.writestr("ppt/slideLayouts/slideLayout1.xml", XML + f'<p:sldLayout {NS} type="obj" preserve="1"><p:cSld name="Titel und Inhalt">'
+    put("ppt/slideLayouts/slideLayout1.xml", XML + f'<p:sldLayout {NS} type="obj" preserve="1"><p:cSld name="Titel und Inhalt">'
                '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree>'
                '</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>')
-    z.writestr("ppt/slideLayouts/_rels/slideLayout1.xml.rels", rels([("rId1", f"{REL}/slideMaster", "../slideMasters/slideMaster1.xml")]))
-    z.writestr("ppt/charts/chart1.xml", chart_xml())
-    z.writestr("ppt/media/image1.png", png(160, 90))
+    put("ppt/slideLayouts/_rels/slideLayout1.xml.rels", rels([("rId1", f"{REL}/slideMaster", "../slideMasters/slideMaster1.xml")]))
+    put("ppt/charts/chart1.xml", chart_xml())
+    put("ppt/media/image1.png", png(160, 90))
     for i, (xml, extra, notes) in enumerate(slides, 1):
-        z.writestr(f"ppt/slides/slide{i}.xml", xml)
+        put(f"ppt/slides/slide{i}.xml", xml)
         items = [("rId1", f"{REL}/slideLayout", "../slideLayouts/slideLayout1.xml")]
         items += [(rid, f"{REL}/{kind}", target) for rid, kind, target in extra]
         if notes:
             items.append(("rId9", f"{REL}/notesSlide", f"../notesSlides/notesSlide{i}.xml"))
             paras = "".join(f"<a:p><a:r><a:t>{t}</a:t></a:r></a:p>" for t in notes.split("\n"))
-            z.writestr(f"ppt/notesSlides/notesSlide{i}.xml", XML + f'<p:notes {NS}><p:cSld><p:spTree>'
+            put(f"ppt/notesSlides/notesSlide{i}.xml", XML + f'<p:notes {NS}><p:cSld><p:spTree>'
                        '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>'
                        '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notizen"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>'
                        f'<p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>{paras}</p:txBody></p:sp></p:spTree></p:cSld></p:notes>')
-            z.writestr(f"ppt/notesSlides/_rels/notesSlide{i}.xml.rels", rels([("rId1", f"{REL}/slide", f"../slides/slide{i}.xml")]))
-        z.writestr(f"ppt/slides/_rels/slide{i}.xml.rels", rels(items))
+            put(f"ppt/notesSlides/_rels/notesSlide{i}.xml.rels", rels([("rId1", f"{REL}/slide", f"../slides/slide{i}.xml")]))
+        put(f"ppt/slides/_rels/slide{i}.xml.rels", rels(items))
     z.close()
 
 
@@ -369,7 +375,8 @@ def main():
     check("Morph nur mit PowerPoint-Übergang Morphen", 'morph=' not in s4 and 'morph=' not in s1)
     check("Animation gemeldet", "Animationseffekte" in page)
     check("Textplatzhalter als verschachtelte Liste", re.search(r"<ul><li>Ozeane<ul><li>Salzwasser</li></ul></li><li>Eis", s4) is not None)
-    check("Bild über die ganze Folie: layout=full und <img>", 'layout="full"' in s5 and '<img src="assets/pptx-quelle/image1.png">' in s5)
+    check("Bild über die ganze Folie: <img at>, nicht randlos", 'layout="full"' not in s5
+          and '<img src="assets/pptx-quelle/image1.png" at="0 0 1920 1080">' in s5 and 'randlos (mit Anschnitt) layout="full"' in page)
     check("Bild kopiert", (DECK / "assets" / "pptx-quelle" / "image1.png").exists())
     check("Tabelle als <table> mit Kopfzeile", "<th>Speicher</th>" in s6 and "<td>96,5</td>" in s6)
     csv = DECK / "assets" / "pptx-quelle" / "diagramm-6-1.csv"
@@ -377,6 +384,16 @@ def main():
           == ["kategorie,Niederschlag in mm", "Jan,60"])
     check("Zuschnitt als verschachteltes SVG", 'viewBox="0.2500 0.0000 0.5000 1.0000"' in s6)
     check("Bericht nennt Farbzuordnung", any("--ax-accent" in r for r in report))
+
+    # Einpassen im Browser (nur mit Chrome/Edge): verkleinert höchstens, Seite bleibt gültig
+    n = pptx_import.fit_text(out, DECK)
+    if n is None:
+        print("--   Einpassen übersprungen: kein Chrome/Edge")
+    else:
+        fitted = out.read_text(encoding="utf-8")
+        sizes = [float(x) for x in re.findall(r'<foreignObject style="font-size:([\d.]+)em"', fitted)]
+        check("Einpassen: Größen gültig, Zahl der Textfelder gleich", fitted.count("<foreignObject") == page.count("<foreignObject")
+              and all(0.2 < x < 3 for x in sizes))
 
     # Geometrie: Formeln der Standardformen und Bögen
     defn = pptx_import.PRESETS["rightArrow"]
