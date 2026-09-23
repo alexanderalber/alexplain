@@ -657,6 +657,13 @@ try {
   await js('window.alexplain.printOnly(1)'); await sleep(100);
   await shot('print-textur-02-light');
 
+  // <deck sans-src>: font files from the deck folder replace Inter.
+  await openUrl(`${base}/tests/fixtures/sans-src/index.html`);
+  const sansFaces = await js(`[...document.fonts].filter(f => f.family.replace(/["']/g, '') === 'AX Deck Sans').map(f => f.status + ' ' + f.weight).sort().join(', ')`);
+  const sansFamily = await js(`getComputedStyle(document.querySelector('slide p')).fontFamily`);
+  check('sans-src: Schriftdateien geladen und vor Inter', sansFaces === 'loaded 400, loaded 700' && /^"?AX Deck Sans"?, "Nicht Installiert", Inter/.test(sansFamily), `${sansFaces} | ${sansFamily}`);
+  await shot('sans-src');
+
   check('keine Konsolenfehler', errors.length === 0, '\n  ' + errors.join('\n  '));
   check('keine Warnungen der Engine', warnings.length === 0, '\n  ' + [...new Set(warnings)].join('\n  '));
 } catch (e) {

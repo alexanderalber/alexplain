@@ -7,6 +7,9 @@ description: Vorträge und Folien mit alexplain bauen (HTML-Präsentationsframew
 
 1. **Vortragsordner finden:** der Ordner mit `index.html` und `engine/`. Gibt es noch keinen,
    einen mit `python <alexplain-repo>/new_deck.py <zielordner>` anlegen.
+   **Bei einem neuen Vortrag die Schrift klären**, bevor Folien entstehen: Gilt eine
+   Hausschrift (etwa auf einem Firmenrechner), dann wie in `AGENTS.md` des
+   Vortragsordners unter "Hausschrift" beschrieben einbinden.
 2. **`engine/REFERENCE.md` im Vortragsordner vollständig lesen**, bevor du Folien schreibst.
    Sie ist die einzige Doku, passt zur Engine-Version des Vortrags und legt Tags, Attribute
    und Stil fest. Nichts erfinden, was dort nicht steht.

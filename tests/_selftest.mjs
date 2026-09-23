@@ -15,6 +15,7 @@ import { parseGrid, parseCells, parseEnd, parseVia, extent, layoutDiagram, route
 import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
 import { checkAttrs, closest } from '../engine/core/check.js';
+import { parseFontSources } from '../engine/core/font.js';
 import { spread, bandwidth, boxesForGauss, densityGrid, densityLine, contourSegments } from '../engine/core/density.js';
 
 let failed = 0;
@@ -877,6 +878,18 @@ test('checkAttrs: typos and bad values warn, known and global attributes do not'
   assert.deepEqual(checkAttrs('deck', [['texture', 'folds']]), ['<deck>: texture gibt es nicht mehr, die Textur steht jetzt pro Folie: <slide texture>']);
   assert.equal(closest('slied', ['slide', 'deck']), 'slide');
   assert.equal(closest('banana', ['slide', 'deck']), null);
+});
+
+test('parseFontSources: paths with bold, italic or a weight; typos are reported', () => {
+  assert.deepEqual(parseFontSources('assets/fonts/a.woff2, assets/fonts/b.woff2 bold,  c.otf bold italic , d.ttf 300'), { faces: [
+    { src: 'assets/fonts/a.woff2', weight: '400', style: 'normal' },
+    { src: 'assets/fonts/b.woff2', weight: '700', style: 'normal' },
+    { src: 'c.otf', weight: '700', style: 'italic' },
+    { src: 'd.ttf', weight: '300', style: 'normal' },
+  ], problems: [] });
+  assert.deepEqual(parseFontSources(null), { faces: [], problems: [] });
+  assert.deepEqual(parseFontSources('a.woff2 fett').problems, ['sans-src: unbekannte Angabe "fett" bei a.woff2, erlaubt sind bold, italic oder 100 bis 900']);
+  assert.deepEqual(checkAttrs('deck', [['sans-src', 'a.woff2']]), []);
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }

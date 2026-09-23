@@ -7,7 +7,7 @@ const GLOBAL = new Set(['id', 'class', 'style', 'title', 'lang', 'hidden', 'morp
 
 // Tag -> attributes the engine reads. Keep in step with engine/REFERENCE.md.
 export const TAGS = {
-  deck: ['theme', 'themes', 'font', 'sans', 'footer', 'progress', 'speed', 'gap', 'parallax'],
+  deck: ['theme', 'themes', 'font', 'sans', 'sans-src', 'footer', 'progress', 'speed', 'gap', 'parallax'],
   slide: ['bare', 'layout', 'transition', 'texture'],
   backdrop: ['layer'],
   demo: ['src', 'still', 'keys'],

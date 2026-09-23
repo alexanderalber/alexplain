@@ -66,6 +66,7 @@ Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 | `themes="grey light"` | Reihenfolge, durch die die Taste T schaltet | `grey light` |
 | `font="serif"` | ganzer Vortrag in Computer Modern statt Inter | Inter |
 | `sans="Name"` | eine auf dem Rechner installierte Schrift statt Inter; fehlt sie, gilt Inter | Inter |
+| `sans-src="assets/fonts/x.woff2, …"` | Schriftdateien aus dem Vortragsordner statt Inter, ohne Installation (siehe Eigene Schrift) | keine |
 | `footer="links \| rechts"` | Fußzeile; `\|` trennt linkes und rechtes Ende. `{n}` = Foliennummer, `{total}` = Anzahl | keine |
 | `progress` | dünner Fortschrittsbalken am unteren Rand | aus |
 | `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung) | 1200 |
@@ -424,9 +425,41 @@ Größere Tabellen kommen aus `<data>` (siehe Streudiagramme) als `<datatable>`:
 - Alles in derselben Größe und Stärke, auch Überschriften sind nicht fett. Hervorhebung
   sparsam mit `<b>`. `<small>` oder `.small` für Quellen und Fußnoten.
 - Klassen: `.muted` (gedämpft), `.accent` (Akzentfarbe), `.accent-2` (zweite Akzentfarbe),
-  `.serif` (Computer Modern), `.sans` (Inter bzw. die Schrift aus `<deck sans>`).
+  `.serif` (Computer Modern), `.sans` (Inter bzw. die Schrift aus `<deck sans>`/`<deck sans-src>`).
 - Formeln: Computer Modern mit Unicode (`<i>x</i>² + α → ∞`), ohne TeX-Engine. Enthalten
   sind lateinische und griechische Buchstaben, Pfeile und mathematische Operatoren.
+
+### Eigene Schrift (z. B. eine Hausschrift)
+
+Die Engine bringt nur Inter und Computer Modern mit. Eine andere Schrift, etwa die Hausschrift
+eines Unternehmens, kommt auf einem von zwei Wegen in den Vortrag:
+
+- **`<deck sans-src>`, empfohlen:** Die Schriftdateien liegen im Vortragsordner, der Vortrag
+  sieht auf jedem Rechner gleich aus, auch im Export.
+- **`<deck sans="Name">`:** Die Schrift ist auf dem Rechner installiert. Auf einem Rechner ohne
+  sie läuft der Vortrag still in Inter. Nur für schnelle Versuche.
+
+```html
+<deck sans-src="assets/fonts/Hausschrift-Regular.woff2, assets/fonts/Hausschrift-Bold.woff2 bold">
+```
+
+- Eine Liste mit Kommas, je Eintrag ein Pfad relativ zu `index.html`, dahinter optional
+  `bold`, `italic` oder ein Gewicht `100` bis `900`. Ohne Angabe gilt normal, Gewicht 400.
+- Formate: `woff2`, `woff`, `ttf`, `otf`. Keine Leerzeichen in Dateinamen.
+- Nötig ist nur der normale Schnitt, denn alles steht in derselben Stärke. Den fetten Schnitt
+  nur dazunehmen, wenn die Folien `<b>` benutzen (sonst rechnet der Browser Fett aus dem
+  normalen Schnitt aus); kursiv nur für `<i>`/`<em>`.
+- Beide Attribute zusammen gehen: `sans-src` hat Vorrang, dann die installierte Schrift aus
+  `sans`, dann Inter.
+- Fehlt eine Datei oder ist sie kaputt, meldet `export.py` eine Warnung, und der Text fällt
+  auf die nächste Schrift der Kette zurück.
+- Eine andere Schrift hat andere Laufweiten: knapp gesetzte Zeilen, Kästen und Tabellen danach
+  in `export/png/` ansehen.
+- **Lizenz:** Firmenschriften sind meist nicht frei weitergebbar. Die Dateien bleiben im
+  Vortragsordner und gehören nie in ein öffentliches Repository oder ins alexplain-Repo;
+  liegt der Vortrag in git, `assets/fonts/` in `.gitignore` eintragen, wenn das Repo nach
+  außen geht. Der Export enthält die Schrift als eingebettete Teilmenge (PDF) bzw. nur als
+  Bild (PPTX); ob das weitergegeben werden darf, regelt die Lizenz der Schrift.
 
 ## Farben und Themes
 

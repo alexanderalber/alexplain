@@ -14,8 +14,9 @@ import { setupTables } from './table.js';
 import { setupTexture } from './texture.js';
 import { setupGrading } from './grade.js';
 import { warn, checkDeck } from './warn.js';
+import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.10.1';
+export const VERSION = '0.11.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -59,10 +60,7 @@ export function boot() {
   layer.append(overlay);
   const texture = setupTexture(deck, slides);
   const grading = setupGrading(deck);
-  // <deck sans="Name">: a locally installed font instead of Inter; Inter
-  // stays the fallback on machines without it.
-  const sans = deck.getAttribute('sans');
-  if (sans) document.documentElement.style.setProperty('--ax-sans', `"${sans.replace(/"/g, '')}", 'Inter', system-ui, sans-serif`);
+  const sansLoaded = setupSans(deck);
   const tables = loadTables(deck);
   const scatters = setupScatters(deck, tables);
   const diagrams = setupDiagrams(deck);
@@ -366,7 +364,7 @@ export function boot() {
   // demos. Resolves after the next frame has been painted.
   const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const images = [...deck.querySelectorAll('img')].map(img => img.decode().catch(() => {}));
-  const ready = Promise.all([document.fonts.ready, scatters.ready, ...images, graded, texture.ready()])
+  const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, ...images, graded, texture.ready()])
     .then(() => (printParam !== null ? demos.loadAll() : null))
     .then(() => {
       if (printParam === null) return;
@@ -480,6 +478,27 @@ export function boot() {
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});
+}
+
+// <deck sans="Name">: a locally installed font instead of Inter.
+// <deck sans-src="...">: font files from the deck folder, so the deck looks
+// the same on machines without that font. Inter stays the fallback for both.
+// Resolves when the files are in (or have failed, with a warning).
+function setupSans(deck) {
+  const name = deck.getAttribute('sans')?.replace(/"/g, '').trim();
+  const { faces, problems } = parseFontSources(deck.getAttribute('sans-src'));
+  for (const msg of problems) warn(msg);
+  const families = [faces.length ? "'AX Deck Sans'" : '', name ? `"${name}"` : ''].filter(Boolean);
+  if (!families.length) return Promise.resolve();
+  document.documentElement.style.setProperty('--ax-sans', `${families.join(', ')}, 'Inter', system-ui, sans-serif`);
+  return Promise.all(faces.map(({ src, weight, style }) => {
+    const face = new FontFace('AX Deck Sans', `url("${new URL(src, document.baseURI)}")`, { weight, style, display: 'block' });
+    document.fonts.add(face);
+    return face.load().catch(() => {
+      document.fonts.delete(face);
+      warn(`sans-src: Schriftdatei ${src} lässt sich nicht laden (Pfad oder Format prüfen: woff2, woff, ttf, otf)`);
+    });
+  }));
 }
 
 function el(tag, cls) {
