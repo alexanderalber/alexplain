@@ -213,6 +213,17 @@ slide[layout="split"] {
 /* at="x y w h": absolute placement in slide pixels (set by the engine). */
 slide [at] { position: absolute; box-sizing: border-box; margin: 0; }
 
+/* Text in a drawing: <foreignObject> in an inline SVG holds HTML. The text
+   sits centred in the rectangle, wraps inside it and may spill over its edge.
+   .label is the size of box text in <diagram> (engine/pptx_import.py writes both). */
+slide foreignObject { overflow: visible; }
+slide foreignObject > div {
+  display: flex; flex-direction: column; justify-content: center;
+  width: 100%; height: 100%; box-sizing: border-box; text-align: center; line-height: 1.2;
+}
+slide foreignObject li + li { margin-top: 0; }
+:is(slide, .ax-morph) .label { font-size: 0.75em; }
+
 /* --- Demos --------------------------------------------------------- */
 demo { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; }
 demo > iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--ax-bg); }

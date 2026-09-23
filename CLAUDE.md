@@ -49,6 +49,9 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 ## Tests
 
 - `node tests/_selftest.mjs`: reine Logik.
+- `python tests/pptx_selftest.py`: PowerPoint-Import (`engine/pptx_import.py`). Baut
+  `examples/pptx/quelle.pptx` von Hand und übernimmt sie nach `examples/pptx/pptx-quelle.html`;
+  beides danach mit committen. Bilder zum Ansehen: `python engine/export.py examples/pptx --pptx --page pptx-quelle.html`.
 - `node tests/browser_check.mjs`: startet eigenen Static-Server und Headless-Chrome/Edge per
   DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Pfad-Morph, Streudiagramme, Diagramme, Tabellen, Druckansicht, Konsolenfehler; Screenshots nach
   `tests/_shots/` (gitignored). Screenshots nach Layout-Änderungen ansehen.

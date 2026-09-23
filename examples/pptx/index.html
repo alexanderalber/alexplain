@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>alexplain · PowerPoint übernehmen</title>
+  <!-- Lädt die Engine direkt aus dem Repo. -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../engine/alexplain.css">
+  <script type="module" src="../../engine/alexplain.js"></script>
+</head>
+<body>
+<!--
+  Nacharbeit eines PowerPoint-Imports. quelle.pptx ist frei erfunden und wird von
+  tests/pptx_selftest.py gebaut; der Rohimport steht in pptx-quelle.html.
+  Aus der einen vollen Folie (PowerPoint-Folie 2) werden hier drei, die sich per Morph
+  aufbauen. Übernommen sind die Pfade von Wolke, Berg und Meer, sonst:
+  - ein Akzent pro Folie statt überall Türkis;
+  - Blockpfeile durch schlanke Linien mit Spitze ersetzt, Beschriftung daneben;
+  - Beschriftungen in .label statt eigener Größen;
+  - Deko (Verlauf, Würfel, Legende) weggelassen.
+-->
+<deck footer="alexplain · PowerPoint übernehmen | {n} / {total}" progress>
+
+  <slide bare>
+    <h2>Vom PowerPoint-Import zur Folie</h2>
+    <p class="muted">Rohfassung: pptx-quelle.html</p>
+  </slide>
+
+  <slide id="sonne">
+    <h1 morph="titel">Kreislauf</h1>
+    <svg at="120 160 1680 800" viewBox="120 160 1680 800" overflow="visible">
+      <circle morph="sonne" cx="250" cy="270" r="90" style="fill:var(--ax-accent)"/>
+      <path morph="meer" d="M180 870C280 820 380 920 480 870C580 820 680 920 780 870" style="fill:none;stroke:var(--ax-line);stroke-width:4px"/>
+      <path morph="verdunstung" d="M480 780L640 460" style="fill:none;stroke:var(--ax-line);stroke-width:4px"/>
+      <path morph="verdunstung-spitze" d="M652 436L646 474L626 464Z" style="fill:var(--ax-line)"/>
+      <foreignObject x="590" y="600" width="400" height="60" class="label"><div style="text-align:left">Verdunstung</div></foreignObject>
+    </svg>
+  </slide>
+
+  <slide id="wolke">
+    <h1 morph="titel">Kreislauf</h1>
+    <svg at="120 160 1680 800" viewBox="120 160 1680 800" overflow="visible">
+      <circle morph="sonne" cx="250" cy="270" r="90" style="fill:var(--ax-line)"/>
+      <path morph="meer" d="M180 870C280 820 380 920 480 870C580 820 680 920 780 870" style="fill:none;stroke:var(--ax-line);stroke-width:4px"/>
+      <path morph="verdunstung" d="M480 780L640 460" style="fill:none;stroke:var(--ax-line);stroke-width:4px"/>
+      <path morph="verdunstung-spitze" d="M652 436L646 474L626 464Z" style="fill:var(--ax-line)"/>
+      <foreignObject x="590" y="600" width="400" height="60" class="label"><div style="text-align:left">Verdunstung</div></foreignObject>
+      <path morph="wolke" d="M852.5 286.5C849.6 270.4 859.1 254.4 877 245.4C895 236.4 918.1 235.9 936.7 244.1C943.3 234.7 955.3 228.2 969.2 226.6C983.1 225 997.1 228.4 1007.1 235.9C1012.7 227.4 1023.7 221.7 1036.3 220.8C1048.8 219.9 1061 223.9 1068.6 231.5C1078.7 222.5 1094.9 218.7 1110 221.7C1125.1 224.8 1136.5 234.2 1139.3 245.8C1151.7 248.4 1162.1 254.9 1167.7 263.7C1173.3 272.4 1173.6 282.6 1168.5 291.6C1180.7 303.6 1183.6 319.6 1176 333.7C1168.4 347.7 1151.6 357.7 1131.7 359.8C1131.6 373 1122 385.1 1106.7 391.5C1091.4 397.8 1072.8 397.4 1058 390.4C1051.7 406.2 1033.9 417.8 1012.4 420.3C990.9 422.7 969.4 415.5 957.3 401.8C942.5 408.5 924.7 410.5 908 407.2C891.3 403.9 877 395.6 868.4 384.2C853.2 385.6 838.6 379.6 831.7 369.4C824.8 359.1 827.2 346.7 837.6 338.3C824.1 332.3 817.2 320.3 820.5 308.7C823.8 297.1 836.6 288.4 852.2 287.2Z" style="fill:var(--ax-accent);stroke:var(--ax-accent);stroke-width:4px"/>
+      <path morph="regen" d="M1180 420L1320 580" style="fill:none;stroke:var(--ax-line);stroke-width:4px;stroke-dasharray:14px 10px"/>
+      <path morph="regen-spitze" d="M1338 600L1305 586L1322 571Z" style="fill:var(--ax-line)"/>
+      <foreignObject x="1280" y="440" width="400" height="60" class="label"><div style="text-align:left">Regen</div></foreignObject>
+    </svg>
+  </slide>
+
+  <slide id="berg">
+    <h1 morph="titel">Kreislauf</h1>
+    <svg at="120 160 1680 800" viewBox="120 160 1680 800" overflow="visible">
+      <circle morph="sonne" cx="250" cy="270" r="90" style="fill:var(--ax-line)"/>
+      <path morph="meer" d="M180 870C280 820 380 920 480 870C580 820 680 920 780 870" style="fill:none;stroke:var(--ax-line);stroke-width:4px"/>
+      <path morph="verdunstung" d="M480 780L640 460" style="fill:none;stroke:var(--ax-line);stroke-width:4px"/>
+      <path morph="verdunstung-spitze" d="M652 436L646 474L626 464Z" style="fill:var(--ax-line)"/>
+      <foreignObject x="590" y="600" width="400" height="60" class="label"><div style="text-align:left">Verdunstung</div></foreignObject>
+      <path morph="wolke" d="M852.5 286.5C849.6 270.4 859.1 254.4 877 245.4C895 236.4 918.1 235.9 936.7 244.1C943.3 234.7 955.3 228.2 969.2 226.6C983.1 225 997.1 228.4 1007.1 235.9C1012.7 227.4 1023.7 221.7 1036.3 220.8C1048.8 219.9 1061 223.9 1068.6 231.5C1078.7 222.5 1094.9 218.7 1110 221.7C1125.1 224.8 1136.5 234.2 1139.3 245.8C1151.7 248.4 1162.1 254.9 1167.7 263.7C1173.3 272.4 1173.6 282.6 1168.5 291.6C1180.7 303.6 1183.6 319.6 1176 333.7C1168.4 347.7 1151.6 357.7 1131.7 359.8C1131.6 373 1122 385.1 1106.7 391.5C1091.4 397.8 1072.8 397.4 1058 390.4C1051.7 406.2 1033.9 417.8 1012.4 420.3C990.9 422.7 969.4 415.5 957.3 401.8C942.5 408.5 924.7 410.5 908 407.2C891.3 403.9 877 395.6 868.4 384.2C853.2 385.6 838.6 379.6 831.7 369.4C824.8 359.1 827.2 346.7 837.6 338.3C824.1 332.3 817.2 320.3 820.5 308.7C823.8 297.1 836.6 288.4 852.2 287.2Z" style="fill:none;stroke:var(--ax-line);stroke-width:4px"/>
+      <path morph="regen" d="M1180 420L1320 580" style="fill:none;stroke:var(--ax-line);stroke-width:4px;stroke-dasharray:14px 10px"/>
+      <path morph="regen-spitze" d="M1338 600L1305 586L1322 571Z" style="fill:var(--ax-line)"/>
+      <foreignObject x="1280" y="440" width="400" height="60" class="label"><div style="text-align:left">Regen</div></foreignObject>
+      <path morph="berg" d="M1280 780L1450 540C1450 517.9 1467.9 500 1490 500C1512.1 500 1530 517.9 1530 540L1680 780Z" style="fill:none;stroke:var(--ax-line);stroke-width:4px"/>
+      <path morph="abfluss" d="M1260 860L810 860" style="fill:none;stroke:var(--ax-accent);stroke-width:4px"/>
+      <path morph="abfluss-spitze" d="M786 860L816 846L816 874Z" style="fill:var(--ax-accent)"/>
+      <foreignObject x="835" y="880" width="400" height="60" class="label accent"><div>Abfluss</div></foreignObject>
+    </svg>
+  </slide>
+
+</deck>
+</body>
+</html>

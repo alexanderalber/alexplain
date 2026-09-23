@@ -14,7 +14,7 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 ENGINE = REPO / "engine"
 TEMPLATE = REPO / "template"
-SCRIPTS = ["export.py"]   # Startskripte der Vorlage, die ältere Vorträge noch nicht haben
+SCRIPTS = ["export.py", "pptx_import.py"]   # Startskripte der Vorlage, die ältere Vorträge noch nicht haben
 
 
 def ask_folder():

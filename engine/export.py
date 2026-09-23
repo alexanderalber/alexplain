@@ -1,6 +1,6 @@
 """Exportiert einen alexplain-Vortrag als PDF und als PPTX (ein Bild pro Folie).
 
-    python export.py [VORTRAGSORDNER] [--pdf] [--pptx] [--theme light] [--scale 2]
+    python export.py [VORTRAGSORDNER] [--pdf] [--pptx] [--theme light] [--scale 2] [--page NAME.html]
 
 Ohne Argumente (Run-Button) exportiert es den Vortrag, in dem diese Engine-Kopie
 liegt, in beiden Formaten nach export/ im Vortragsordner. Im Framework-Repo ist
@@ -68,7 +68,7 @@ def find_browser():
 
 # --- Server -------------------------------------------------------------------
 
-def start_server(deck):
+def start_server(deck, page="index.html"):
     """Server wie in serve.py des Vortrags (ROOT, MIME-Typen), auf freiem Port."""
     root, handler = deck, http.server.SimpleHTTPRequestHandler
     serve = deck / "serve.py"
@@ -84,7 +84,7 @@ def start_server(deck):
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(root)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    rel = (deck / "index.html").resolve().relative_to(root.resolve()).as_posix()
+    rel = (deck / page).resolve().relative_to(root.resolve()).as_posix()
     return server, f"http://127.0.0.1:{server.server_address[1]}/{rel}"
 
 
@@ -307,14 +307,15 @@ def write_pptx(path, pngs, title):
 
 # --- Ablauf -------------------------------------------------------------------------
 
-def export(deck, pdf=True, pptx=True, theme=None, scale=1.0):
+def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html"):
     deck = deck.resolve()
-    if not (deck / "index.html").exists():
-        raise SystemExit(f"Abbruch: {deck} enthält keine index.html.")
+    if not (deck / page).exists():
+        raise SystemExit(f"Abbruch: {deck} enthält keine {page}.")
     out = deck / "export"
     out.mkdir(exist_ok=True)
-    name = deck.name
-    server, url = start_server(deck)
+    # Eine andere Seite als index.html (etwa ein PowerPoint-Import) bekommt eigene Namen.
+    name = deck.name if page == "index.html" else pathlib.Path(page).stem
+    server, url = start_server(deck, page)
     url += "?print" + (f"&theme={theme}" if theme else "")
     profile = tempfile.mkdtemp(prefix="alexplain-export-")
     proc, cdp = open_browser(find_browser(), profile)
@@ -340,7 +341,7 @@ def export(deck, pdf=True, pptx=True, theme=None, scale=1.0):
             target.write_bytes(base64.b64decode(r["data"]))
             print(f"  PDF:  {target}")
         if pptx:
-            pngdir = out / "png"
+            pngdir = out / ("png" if page == "index.html" else f"{name}-png")
             if pngdir.exists():
                 shutil.rmtree(pngdir)
             pngdir.mkdir()
@@ -379,9 +380,10 @@ def main():
     ap.add_argument("--pptx", action="store_true", help="nur PPTX")
     ap.add_argument("--theme", choices=["grey", "dark", "light"], help="Theme für den Export (Standard: das des Vortrags)")
     ap.add_argument("--scale", type=float, default=1.0, help="Bildgröße für PPTX: 1 = 1920×1080, 2 = 3840×2160")
+    ap.add_argument("--page", default="index.html", help="andere Seite im Vortragsordner, etwa pptx-quelle.html (Bilder nach export/pptx-quelle-png/)")
     a = ap.parse_args()
     both = not a.pdf and not a.pptx
-    export(a.deck or default_deck(), pdf=a.pdf or both, pptx=a.pptx or both, theme=a.theme, scale=a.scale)
+    export(a.deck or default_deck(), pdf=a.pdf or both, pptx=a.pptx or both, theme=a.theme, scale=a.scale, page=a.page)
 
 
 if __name__ == "__main__":
