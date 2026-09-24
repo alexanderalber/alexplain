@@ -664,6 +664,38 @@ try {
   check('Balken: Farben folgen dem Theme', (await firstFill()) !== fillGrey && (await firstFill()) === 'rgb(250,0,15)', `${fillGrey} -> ${await firstFill()}`);
   await shot('balken-gestapelt-light');
   await toggleTheme();
+  // Sunburst with zoom: a click zooms in place, the disc zooms out, the next
+  // slide morphs from what is on screen, leaving the slide resets.
+  await goId('sunburst'); await settle(); await sleep(100);
+  const sunPaths = () => js(`document.querySelectorAll('slide#sunburst svg.ax-chart path').length`);
+  const sunText = t => js(`(() => { const e = [...document.querySelectorAll('slide#sunburst svg.ax-chart text')].find(e => e.textContent === '${t}');
+    if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  const sunMiddle = () => js(`(() => { const r = document.querySelector('slide#sunburst pie').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  const zoomSpeed = await js(`Number(document.querySelector('deck').getAttribute('speed') || 1200)`);
+  const paths0 = await sunPaths();
+  await click(...await sunText('Essen')); await sleep(zoomSpeed / 2);
+  await shot('balken-zoom-mitte');
+  await sleep(zoomSpeed / 2 + 150);
+  await shot('balken-zoom-essen');
+  const essen = await sunText('Essen'), sunMid = await sunMiddle();
+  check('Sunburst-Klick: zoomt in Essen, Name in der Mitte', paths0 === 17 && (await sunPaths()) === 4 && !!essen
+    && Math.abs(essen[0] - sunMid[0]) < 5, `${paths0} -> ${await sunPaths()} ${essen} ${sunMid}`);
+  await click(...sunMid); await sleep(zoomSpeed + 150);
+  check('Sunburst-Klick auf die Mitte: zurück', (await sunPaths()) === 17);
+  await click(...await sunText('Supermarkt')); await sleep(zoomSpeed + 150);
+  check('Sunburst-Klick auf ein Blatt: zoomt in den Elternknoten', (await sunPaths()) === 4 && !!(await sunText('Essen')));
+  await click(...await sunText('Supermarkt')); await sleep(zoomSpeed + 150);
+  check('Sunburst-Klick auf ein Blatt des Fokus: nichts', (await sunPaths()) === 4);
+  await goId('nach-region'); await settle();
+  await goId('sunburst'); await settle(); await sleep(100);
+  check('Sunburst: Folie verlassen setzt den Zoom zurück', (await sunPaths()) === 17);
+  await click(...await sunText('Wohnen')); await sleep(zoomSpeed + 150);
+  const zoomed = await js(boxesOf('slide#sunburst svg.ax-chart'));
+  const zoomStart = await js(`(() => { window.alexplain.next(); return ${boxesOf('.ax-chart-morph')}; })()`);
+  check('Sunburst: Morph zur nächsten Folie startet vom Klick-Zoom', zoomStart === zoomed, `\n  ${zoomed}\n  ${zoomStart}`);
+  await settle(); await sleep(100);
+  await js('window.alexplain.prev()'); await settle(); await sleep(100);
+  check('Sunburst: nach dem Zurückblättern wieder der Stand aus dem HTML', (await sunPaths()) === 17);
 
   // --- Print and export -------------------------------------------------------
   const openUrl = async url => {

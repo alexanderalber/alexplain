@@ -28,6 +28,7 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - M7 Session 2 fertig (0.13.0): Morph zwischen Arten (Abwickeln `<pie>`↔`<bars>` in
   `core/unroll.js`, Punkte → Keile `<scatter>`↔`<pie>` in `core/dots.js`), Sunburst
   (`<pie levels>`, Zoom per `focus`, Umgruppieren) in `core/sunburst.js`.
+- Klick-Zoom im Sunburst fertig (0.14.0): `<pie levels zoom>`, Treffer in `core/sunburst.js`, flüchtig.
   Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.

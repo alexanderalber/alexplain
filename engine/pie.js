@@ -26,6 +26,7 @@ export const PIE = {
       if (el.hasAttribute('value')) problems.push('value= und of= zusammen: es gilt of=');
     }
     if (!levels && el.hasAttribute('focus')) problems.push('focus= gilt nur mit levels=');
+    if (!levels && el.hasAttribute('zoom')) problems.push('zoom gilt nur mit levels=');
     const num = n => {
       if (!el.hasAttribute(n)) return NaN;
       const v = Number(a(n));
@@ -46,6 +47,8 @@ export const PIE = {
       problems,
     };
   },
+  // <pie levels=… zoom>: a click zooms (chart.js).
+  zoomable: el => el.hasAttribute('levels') && el.hasAttribute('zoom') && el.getAttribute('zoom') !== 'off',
   layout: (table, spec, box, opts) => (spec.levels ? layoutSunburst : layoutPie)(table, spec, box, opts),
   resolve: (L, theme) => (L.sun ? resolveSunburst : resolvePie)(L, theme),
   blend: (A, B, oa, ob) => (A.sun ? makeSunburstBlend : makePieBlend)(A, B, oa, ob),

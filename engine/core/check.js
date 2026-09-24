@@ -16,7 +16,7 @@ export const TAGS = {
             'x-range', 'y-range', 'color-range', 'where', 'highlight', 'label', 'mark', 'bandwidth', 'shadow'],
   bars: ['data', 'label', 'value', 'stack', 'group', 'sort', 'where', 'highlight', 'values', 'err', 'range',
          'x-label', 'orient', 'legend'],
-  pie: ['data', 'label', 'value', 'row', 'of', 'levels', 'focus', 'where', 'hole', 'start', 'sweep', 'highlight', 'turn', 'labels', 'center'],
+  pie: ['data', 'label', 'value', 'row', 'of', 'levels', 'focus', 'where', 'hole', 'start', 'sweep', 'highlight', 'turn', 'labels', 'center', 'zoom'],
   diagram: ['grid', 'show-grid'],
   box: ['name', 'shape', 'fill'],
   arrow: ['from', 'to', 'route', 'via', 'head', 'dashed', 'flip'],
@@ -39,6 +39,7 @@ const VALUES = {
   'bars legend': ['', 'on', 'off'],
   'pie turn': ['', 'on', 'off'],
   'pie labels': ['', 'on', 'off'],
+  'pie zoom': ['', 'on', 'off'],
 };
 
 // Attributes that moved elsewhere: "tag attr" -> hint.

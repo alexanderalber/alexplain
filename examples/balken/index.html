@@ -175,15 +175,15 @@ Süd,Wasser,24
     <pie morph="personen" data="personen" label="weg" hole="0.5" center="{sum} Befragte"></pie>
   </slide>
 
-  <!-- Sunburst: Zoom als Folienfolge, dann Umgruppieren. -->
+  <!-- Sunburst: Zoom als Folienfolge und per Klick (zoom), dann Umgruppieren. -->
   <slide id="sunburst">
     <h1 morph="titel">Wohin geht das Geld?</h1>
-    <pie morph="budget" data="budget" levels="bereich posten" value="betrag" center="{sum} €"></pie>
+    <pie morph="budget" data="budget" levels="bereich posten" value="betrag" center="{sum} €" zoom></pie>
   </slide>
 
   <slide id="sunburst-essen">
     <h1 morph="titel">Wohin geht das Geld?</h1>
-    <pie morph="budget" data="budget" levels="bereich posten" value="betrag" center="{sum} €" focus="Essen"></pie>
+    <pie morph="budget" data="budget" levels="bereich posten" value="betrag" center="{sum} €" focus="Essen" zoom></pie>
   </slide>
 
   <slide id="nach-region">

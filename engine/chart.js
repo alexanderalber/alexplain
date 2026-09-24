@@ -4,7 +4,12 @@
 // get vectors for free. Colours are read from the theme variables of the
 // element (--ax-series and friends) and written as rgb, so the morph can
 // blend them; a theme switch redraws.
+//
+// A sunburst with zoom zooms by click, in place (see zoomAt). The zoom is
+// fleeting: leaving the slide, or printing, goes back to focus= from the HTML.
 import { splitList, css } from './core/chart.js';
+import { hitSunburst, zoomTarget } from './core/sunburst.js';
+import { animate } from './core/tween.js';
 import { makeUnrollBlend } from './core/unroll.js';
 import { makeDotsBlend } from './core/dots.js';
 import { scatterSource, paint, pixelRatio } from './scatter.js';
@@ -18,17 +23,27 @@ const KINDS = { bars: BARS, pie: PIE };
 const charts = new WeakMap();
 
 export function setupCharts(deck, tables) {
+  const speed = Number(deck.getAttribute('speed') || 1200);
+  let current = null;
   const list = [...deck.querySelectorAll('slide bars, slide pie')].map(el => {
-    const c = new Chart(el, tables, KINDS[el.localName]);
+    const c = new Chart(el, tables, KINDS[el.localName], { speed, current: () => current });
     charts.set(el, c);
     return c;
   });
   // Label widths change once the fonts are in.
   document.fonts?.ready.then(() => { for (const c of list) { c.layout = null; c.draw(true); } });
+  // A morph to the next slide has already taken the zoomed layout when this
+  // fires, so it starts from what is on screen.
+  document.addEventListener('alexplain:slide', e => {
+    current = e.detail.slide;
+    for (const c of list) if (c.slide !== current) c.unzoom();
+  });
   return {
     ready: Promise.all(list.map(c => c.ready?.catch(() => {}))),
     // Cheap when nothing changed; slides far from the camera are skipped.
     refresh() { for (const c of list) c.draw(); },
+    // Back to focus= from the HTML everywhere (print).
+    unzoom() { for (const c of list) c.unzoom(); },
   };
 }
 
@@ -54,15 +69,25 @@ function theme(el) {
 }
 
 class Chart {
-  constructor(el, tables, kind) {
+  constructor(el, tables, kind, { speed = 1200, current = () => null } = {}) {
     this.el = el;
     this.kind = kind;
+    this.slide = el.closest('slide');
     this.svg = document.createElementNS(SVGNS, 'svg');
     this.svg.setAttribute('class', 'ax-chart');
     el.append(this.svg);
     this.layout = null;
     this.drawnKey = '';
     this.warned = new Set();
+    this.zoomKey = null;   // key of the clicked focus, null: focus= from the HTML
+    this.anim = null;
+    if (kind.zoomable?.(el)) {
+      this.speed = speed;
+      // Only on the slide under the camera; hidden during a morph anyway.
+      const at = e => (current() === this.slide ? this.zoomAt(e) : null);
+      el.addEventListener('click', e => { const n = at(e); if (n) this.zoomTo(n); });
+      el.addEventListener('pointermove', e => { el.style.cursor = at(e) ? 'pointer' : ''; });
+    }
     const dataId = el.getAttribute('data');
     const table = tables.get(dataId);
     if (!table) { this.fail(`<data id="${dataId}"> nicht gefunden`); return; }
@@ -98,8 +123,42 @@ class Chart {
       this.layout = this.kind.layout(this.table, spec, { w, h },
         { fs, measure: t => ctx.measureText(String(t)).width, locale: document.documentElement.lang || 'de' });
     } catch (err) { this.fail(err.message); return null; }
+    if (this.zoomKey !== null && this.layout.sun) {
+      const f = this.layout.nodes.find(nd => nd.key === this.zoomKey);
+      if (f) this.layout.focus = f; else this.zoomKey = null;
+    }
     this.sizeKey = sizeKey;
     return this.layout;
+  }
+
+  // What a click at the pointer event e would zoom to, or null.
+  zoomAt(e) {
+    const L = this.measure();
+    if (!L?.sun) return null;
+    const r = this.el.getBoundingClientRect(), k = r.width / this.el.offsetWidth || 1;
+    return zoomTarget(L, hitSunburst(L, (e.clientX - r.left) / k - this.el.clientLeft, (e.clientY - r.top) / k - this.el.clientTop));
+  }
+
+  // Zooms to node n in place. Layouts are never changed after the fact, only
+  // replaced: a slide morph may still hold the old one.
+  zoomTo(n) {
+    const A = this.layout, B = { ...A, focus: n };
+    this.zoomKey = n.key;
+    this.layout = B;
+    this.anim?.cancel();
+    const o = { x: 0, y: 0 }, blend = this.kind.blend(A, B, o, o);
+    this.anim = animate({ duration: this.speed, onFrame: e => { this.svg.innerHTML = markup(blend(e)); },
+      onDone: () => { this.anim = null; } });
+  }
+
+  unzoom() {
+    if (this.zoomKey === null) return;
+    this.zoomKey = null;
+    this.anim?.cancel();
+    this.anim = null;
+    this.layout = null;
+    this.drawnKey = '';
+    this.draw(true);
   }
 
   resolve(L, colors) {
@@ -115,6 +174,8 @@ class Chart {
     const key = this.sizeKey + colors.key;
     if (!force && key === this.drawnKey) return;
     this.drawnKey = key;
+    this.anim?.cancel();
+    this.anim = null;
     this.resolve(L, colors);
     const o = { x: 0, y: 0 };
     this.svg.innerHTML = markup(this.kind.blend(L, L, o, o)(1));

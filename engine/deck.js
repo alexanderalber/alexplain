@@ -17,7 +17,7 @@ import { setupGrading } from './grade.js';
 import { warn, checkDeck } from './warn.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -313,6 +313,7 @@ export function boot() {
     blank.classList.remove('ax-on');
     for (const s of slides) s.classList.remove('ax-far');
     diagrams.refresh();
+    charts.unzoom();
     charts.refresh();
     scatters.setVector(true);
     const behind = bands.filter(b => b.f < 1).sort((a, b) => a.f - b.f);

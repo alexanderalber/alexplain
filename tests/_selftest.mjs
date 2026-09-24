@@ -18,12 +18,12 @@ import { checkAttrs, closest } from '../engine/core/check.js';
 import { parseFontSources } from '../engine/core/font.js';
 import { spread, bandwidth, boxesForGauss, densityGrid, densityLine, contourSegments } from '../engine/core/density.js';
 import { splitList, splitColumns, parseErr, parseValues, textOn, contrast, arcPath, sectorBounds, nearAngle, formatPercent,
-         fillCenter, TAU } from '../engine/core/chart.js';
+         fillCenter, polar, TAU } from '../engine/core/chart.js';
 import { layoutBars, resolveBars, makeBarsBlend, barsMorphable } from '../engine/core/bars.js';
 import { layoutPie, resolvePie, makePieBlend, unionKeys, fitPie } from '../engine/core/pie.js';
 import { stripPoint, stripPath, rectPath, unrollPairs, makeUnrollBlend } from '../engine/core/unroll.js';
 import { pieSpots, makeDotsBlend } from '../engine/core/dots.js';
-import { layoutSunburst, resolveSunburst, makeSunburstBlend, sunMorphable, ringAt } from '../engine/core/sunburst.js';
+import { layoutSunburst, resolveSunburst, makeSunburstBlend, sunMorphable, ringAt, hitSunburst, zoomTarget } from '../engine/core/sunburst.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -1162,6 +1162,37 @@ test('makeSunburstBlend: regroup pairs the leaves by their cells', () => {
   assert.deepEqual(shapesOf(r(0)), shapesOf(makeSunburstBlend(A, A, O, O)(1)));
   assert.deepEqual(shapesOf(r(1)), shapesOf(makeSunburstBlend(B, B, O, O)(1)));
   assert.ok(shapesOf(r(0.5)).length >= 4);
+});
+
+test('hitSunburst and zoomTarget: what a click hits and where it zooms', () => {
+  const L = layoutSunburst(BUD, sspec(), BOX);
+  const by = k => L.nodes.find(n => n.key === k);
+  // The middle of a node's sector at the current focus.
+  const at = (L, n) => {
+    const f = L.focus, D = L.maxDepth - f.depth, c = L.R * L.hole;
+    const [ri, ro] = ringAt(n.depth - f.depth, D, c, L.R);
+    const a = L.start + ((n.x0 + n.x1) / 2 - f.x0) / (f.x1 - f.x0) * L.sweep;
+    return polar(L.cx, L.cy, (ri + ro) / 2, a);
+  };
+  for (const k of ['Wohnen', 'Essen', 'Freizeit', 'WohnenMiete', 'EssenKantine', 'FreizeitUrlaub']) {
+    assert.equal(hitSunburst(L, ...at(L, by(k)))?.key, k, k);
+  }
+  assert.equal(hitSunburst(L, L.cx, L.cy), L.focus, 'the disc is the focus');
+  assert.equal(hitSunburst(L, L.cx + L.R + 5, L.cy), null, 'beside the chart');
+  const fz = by('Freizeit'), [, ro] = ringAt(2, 2, L.R * L.hole, L.R);
+  assert.equal(hitSunburst(L, ...polar(L.cx, L.cy, ro - 5, L.start + (fz.x0 + 0.005) * L.sweep)), null, 'the gap of Freizeit on the outer ring');
+  assert.equal(zoomTarget(L, by('Essen'))?.key, 'Essen', 'parts: zoom in');
+  assert.equal(zoomTarget(L, by('EssenMarkt'))?.key, 'Essen', 'a leaf further out: its parent');
+  assert.equal(zoomTarget(L, L.focus), null, 'the root cannot zoom out');
+  assert.equal(zoomTarget(L, null), null);
+  const Z = { ...L, focus: by('Essen') };
+  assert.equal(hitSunburst(Z, Z.cx, Z.cy)?.key, 'Essen');
+  assert.equal(zoomTarget(Z, Z.focus)?.key, '', 'the disc: one level out');
+  assert.equal(hitSunburst(Z, ...at(Z, by('EssenKantine')))?.key, 'EssenKantine');
+  assert.equal(zoomTarget(Z, by('EssenKantine')), null, 'a leaf of the focus: nothing');
+  const H = layoutSunburst(BUD, sspec({ sweep: 180, start: -90 }), BOX);
+  assert.equal(hitSunburst(H, H.cx, H.cy + H.R * 0.8), null, 'outside a half circle');
+  assert.equal(hitSunburst(H, ...at(H, by('Essen')))?.key, 'Essen');
 });
 
 

@@ -223,3 +223,30 @@ export function makeSunburstBlend(A, B, oa, ob) {
     return { fs, prims: [...shapes, ...texts] };
   };
 }
+
+// --- Zoom by click (<pie levels=… zoom>) -------------------------------------
+
+// The node under the point (x, y) in chart pixels, as the sunburst stands
+// (focus L.focus): the disc in the middle is the focus, the rings its parts.
+// null: beside the chart, or on a gap (a focus with a value of its own).
+export function hitSunburst(L, x, y) {
+  const dx = x - L.cx, dy = y - L.cy, r = Math.hypot(dx, dy);
+  const f = L.focus, c = L.R * L.hole;
+  if (r <= c) return f;
+  if (r > L.R) return null;
+  const rel = ((Math.atan2(dx, -dy) - L.start) % TAU + TAU) % TAU;
+  if (rel > L.sweep + 1e-9) return null;
+  const v = f.x0 + (rel / L.sweep) * (f.x1 - f.x0);
+  const D = L.maxDepth - f.depth;
+  const depth = f.depth + Math.min(D, Math.max(1, Math.ceil((r - c) / ((L.R - c) / D))));
+  return L.nodes.find(n => n.depth === depth && n.x0 <= v && v < n.x1) ?? null;
+}
+
+// Where a click on n goes: the disc zooms out one level, a node with parts
+// zooms in, a leaf further out zooms into its parent. null: nothing to do.
+export function zoomTarget(L, n) {
+  if (!n) return null;
+  if (n === L.focus) return n.parent;
+  if (!n.leaf) return n;
+  return n.parent !== L.focus ? n.parent : null;
+}

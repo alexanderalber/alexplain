@@ -374,6 +374,7 @@ wichtig"` findet also die Spalte `sehr wichtig`. Mit Kommas ist es eindeutig.
 | `labels="off"` | Namen und Prozente außen ausblenden (beim Sunburst: die Namen in den Ringen) |
 | `levels="bereich posten"` | **Sunburst**: eine Spalte pro Ebene, von innen nach außen, eine Zeile pro Blatt. `value` summiert, ohne `value` zählen die Zeilen. Eine leere Zelle beendet den Pfad (das Blatt liegt dann weiter innen). `label`, `row`, `of` gelten hier nicht |
 | `focus="Essen"` | nur mit `levels`: zoomt in diesen Knoten; er wird die Scheibe in der Mitte (Name und Summe), seine Teile füllen den Ring. Mehrdeutige Namen als Pfad: `focus="Essen / Supermarkt"` |
+| `zoom` | nur mit `levels`: Zoomen per Mausklick während des Vortrags. Klick auf ein Segment mit Unterteilung zoomt hinein, auf ein Blatt weiter außen in dessen Elternknoten, auf die Scheibe in der Mitte eine Ebene heraus (braucht `hole` > 0). Der Zoom ist flüchtig: Beim Verlassen der Folie und im Druck gilt wieder `focus` aus dem HTML. Pfeiltasten und Clicker blättern wie immer |
 
 - **Farben:** Serie bzw. Kategorie i bekommt Farbe i aus `--ax-series` (Akzent, dunklerer
   Akzent, dann Grautöne). Die Farbe hängt an der Spalte bzw. Kategorie, nicht an der Stelle, ein
@@ -394,7 +395,8 @@ wichtig"` findet also die Spalte `sehr wichtig`. Mit Kommas ist es eindeutig.
     am schönsten).
   - `<scatter>` ↔ `<pie label="weg">` (ohne `value`, zählt Zeilen): jeder Punkt fliegt in sein
     Segment, dann füllt sich die Fläche. Geht nur mit Punkten, nicht mit `mark="density"`.
-  - Sunburst ↔ Sunburst mit denselben `levels`: Zoom über `focus` (als Folienfolge, nicht per Klick).
+  - Sunburst ↔ Sunburst mit denselben `levels`: Zoom über `focus` als Folienfolge. Mit `zoom`
+    zoomt ein Klick in der Folie selbst; der Morph zur Nachbarfolie startet dann vom gerade sichtbaren Zoom.
     Dieselben Spalten in anderer Reihenfolge (`levels="region typ"` → `levels="typ region"`,
     beide ohne `focus`): Umgruppieren, die Blätter wandern entlang des Rings.
 - Sonst (einfach gegen gestapelt oder gruppiert, waagrecht gegen senkrecht, Torte gegen Sunburst)
