@@ -39,20 +39,21 @@ der er gebaut wurde. Eine neuere Engine holt man bewusst mit `python update_deck
 
 `python export.py` im Vortragsordner schreibt `export/<name>.pdf` (Vektoren, Text durchsuchbar)
 und `export/<name>.pptx` (ein Bild pro Folie, für Rechner mit nur PowerPoint). Braucht Chrome
-oder Edge. Im Framework-Repo exportiert `python engine/export.py examples/scatter` ein Beispiel.
+oder Edge. Im Framework-Repo exportiert `python engine/export.py examples/grafiken` ein Beispiel.
 
 ## Doku
 
 - [engine/REFERENCE.md](engine/REFERENCE.md): alle Tags, Attribute, Tasten und Stilregeln.
-- [examples/showcase/](examples/showcase/): ein Beispielvortrag mit einer Folie pro Funktion,
-  starten mit `python examples/showcase/serve.py`.
+- [examples/rundgang/](examples/rundgang/): eine Folie pro Grundfunktion (Layouts, Schriften,
+  Demos, Morph), dazu Pfad-Morph, Farben und Themes, Texturfolien. Starten mit
+  `python examples/rundgang/serve.py`. Daneben `tune.html` mit Reglern für die Textur.
+- [examples/grafiken/](examples/grafiken/): Streudiagramme, Balken und Torten, Kästen und
+  Pfeile, Tabellen mit Live-Filter. Starten mit `python examples/grafiken/serve.py`.
 - [examples/landschaft/](examples/landschaft/): Parallax-Bänder und Morph in einem kleinen
-  Vortrag, starten mit `python examples/landschaft/serve.py`.
-- [examples/scatter/](examples/scatter/), [examples/balken/](examples/balken/),
-  [examples/diagramm/](examples/diagramm/), [examples/tabellen/](examples/tabellen/),
-  [examples/formen/](examples/formen/): Streudiagramme, Balken und Torten, Kästen und Pfeile,
-  Tabellen mit Live-Filter, Pfad-Morph (eine Form wird zur anderen),
-  jeweils mit eigenem `serve.py`.
+  Vortrag, starten mit `python examples/landschaft/serve.py`. Eigenständig, weil die Bänder
+  hinter jeder Folie des Vortrags liegen.
+- [examples/pptx/](examples/pptx/): eine übernommene PowerPoint-Datei, erzeugt von
+  `tests/pptx_selftest.py`.
 - [skill/SKILL.md](skill/SKILL.md): Skill für Claude Code (nach `~/.claude/skills/alexplain/`
   kopieren). Copilot und andere lesen die `AGENTS.md` im Vortragsordner.
 
@@ -60,7 +61,7 @@ oder Edge. Im Framework-Repo exportiert `python engine/export.py examples/scatte
 
 ```
 node tests/_selftest.mjs       reine Logik
-node tests/browser_check.mjs   Showcase in Headless-Chrome/Edge, Screenshots in tests/_shots/
+node tests/browser_check.mjs   Beispiele in Headless-Chrome/Edge, Screenshots in tests/_shots/
 ```
 
 ## Lizenzen

@@ -17,7 +17,7 @@ import { setupGrading } from './grade.js';
 import { warn, checkDeck } from './warn.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.14.0';
+export const VERSION = '0.14.1';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],

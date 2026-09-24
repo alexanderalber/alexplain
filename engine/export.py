@@ -4,7 +4,7 @@
 
 Ohne Argumente (Run-Button) exportiert es den Vortrag, in dem diese Engine-Kopie
 liegt, in beiden Formaten nach export/ im Vortragsordner. Im Framework-Repo ist
-das examples/showcase.
+das examples/rundgang.
 
 Braucht Chrome oder Edge, sonst nur die Standardbibliothek. Der Browser läuft
 unsichtbar (headless) und zeigt die Seite mit ?print: dieselbe Druckansicht,
@@ -53,7 +53,7 @@ def default_deck():
     deck = ENGINE.parent
     if (deck / "index.html").exists():
         return deck
-    return ENGINE.parent / "examples" / "showcase"   # Framework-Repo
+    return ENGINE.parent / "examples" / "rundgang"   # Framework-Repo
 
 
 def find_browser():

@@ -227,7 +227,7 @@ Kombination.
 - Texte (`<text>`) und Gruppen (`<g>`) in einem SVG morphen nicht, auch mit `morph`; sie
   blenden mit der Folie über.
 - Während des Übergangs liegt die Form über dem übrigen Folieninhalt.
-- Beispiel: `examples/formen/` im Framework-Repo.
+- Beispiel: `examples/rundgang/` im Framework-Repo, Teil „Formen“.
 
 ## Streudiagramme: `<data>` und `<scatter>`
 
@@ -312,7 +312,7 @@ Eine Spalte gilt als Zahl, wenn jeder nicht leere Wert eine Zahl ist, sonst als 
   seine Violine zusammen.
 - Bis etwa 10 000 Punkte pro Diagramm bleibt auch der Morph flüssig, auf einem kräftigen
   Rechner bis etwa 20 000.
-- Beispiel: `examples/scatter/` im Framework-Repo.
+- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Streudiagramme“.
 
 ## Balken und Torten: `<bars>` und `<pie>`
 
@@ -401,7 +401,7 @@ wichtig"` findet also die Spalte `sehr wichtig`. Mit Kommas ist es eindeutig.
     beide ohne `focus`): Umgruppieren, die Blätter wandern entlang des Rings.
 - Sonst (einfach gegen gestapelt oder gruppiert, waagrecht gegen senkrecht, Torte gegen Sunburst)
   gibt es keinen Morph, die Folien blenden über.
-- Beispiel: `examples/balken/` im Framework-Repo.
+- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Balken und Torten“.
 
 ## Diagramme: `<diagram>`, `<box>`, `<arrow>`
 
@@ -470,7 +470,7 @@ Feld lassen.
   unterwegs an ihren Kästen. So baut man ein Diagramm über mehrere Folien auf: jede Folie
   wiederholt das ganze Diagramm und ergänzt oder hebt etwas hervor.
 - Für Formeln in Kästen gilt dasselbe wie im Text (`<i>x</i>²`, `.serif`).
-- Beispiel: `examples/diagramm/` im Framework-Repo.
+- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Kästen und Pfeile“.
 
 ## Tabellen: `<table>` und `<datatable>`
 
@@ -506,7 +506,7 @@ Größere Tabellen kommen aus `<data>` (siehe Streudiagramme) als `<datatable>`:
 - Die Spaltenbreiten richten sich nach allen Zeilen, nicht nur nach den gezeigten. Sortieren
   und Filtern ändern die Breite der Tabelle also nicht.
 - Zahlen erscheinen im deutschen Format, pro Spalte mit gleich vielen Nachkommastellen (höchstens drei).
-- Beispiel: `examples/tabellen/` im Framework-Repo.
+- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Tabellen“.
 
 ## Text
 
@@ -617,7 +617,7 @@ unverändert.
   sinnvoll, nicht für SVG.
 - Große Fotos kosten beim Laden und beim Theme-Wechsel einen Moment (Bilder über 3840 px
   werden dafür verkleinert).
-- Beispiel: `examples/farben/` im Framework-Repo.
+- Beispiel: `examples/rundgang/` im Framework-Repo, Teile „Farben und Themes“ und „Textur“.
 
 ## Live-Demos: `<demo>`
 

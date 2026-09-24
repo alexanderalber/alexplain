@@ -50,7 +50,7 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   Jede sichtbare Änderung an Tags, Attributen oder Tasten dort nachziehen, im selben Commit.
   `skill/SKILL.md` und `template/AGENTS.md` verweisen nur darauf und bleiben dünn.
 - Bei Änderungen an der Engine `engine/VERSION` und `VERSION` in `engine/deck.js` gemeinsam hochzählen.
-- Export: `python engine/export.py examples/scatter` (braucht Chrome/Edge).
+- Export: `python engine/export.py examples/grafiken` (braucht Chrome/Edge).
 - Python-Skripte nur Standardbibliothek (kein venv nötig), ohne Argumente lauffähig.
 
 ## Tests

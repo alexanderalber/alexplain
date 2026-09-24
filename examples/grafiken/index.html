@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>alexplain · Grafiken</title>
+  <!-- Lädt die Engine direkt aus dem Repo. Die Daten sind erfunden. -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../engine/alexplain.css">
+  <script type="module" src="../../engine/alexplain.js"></script>
+</head>
+<body>
+<deck footer="alexplain · Grafiken | {n} / {total}" progress>
+
+  <data id="touren" src="assets/wanderungen.csv" key="name"></data>
+  <data id="wolke" src="assets/wolke.csv" key="id"></data>
+  <data id="klein" key="stadt">
+stadt,einwohner_mio,flaeche_km2,land
+Berlin,3.9,891,DE
+Hamburg,1.9,755,DE
+München,1.5,310,DE
+Wien,2.0,415,AT
+Zürich,0.44,88,CH
+Graz,0.3,127,AT
+  </data>
+
+  <!-- Daten immer breit: eine Zeile pro Balken, eine Spalte pro Serie. -->
+  <data id="wege" key="weg">
+weg,2020,2025
+Auto,448,385
+Bahn,366,372
+Rad,165,270
+Fuß,201,116
+Homeoffice,0,141
+  </data>
+  <data id="freizeit" key="thema">
+thema,sehr wichtig,wichtig,weniger wichtig,unwichtig
+Natur,46,35,14,5
+Ruhe,38,37,18,7
+Freunde,52,33,11,4
+Sport,21,34,29,16
+Kultur,17,31,34,18
+  </data>
+  <data id="rad" key="viertel">
+viertel,heute,heute_lo,heute_hi,ziel
+Nordstadt,18,15,21,25
+Hafen,12,10,15,20
+Altstadt,27,24,30,30
+Weststadt,9,7,12,15
+Südhang,6,4,8,12
+  </data>
+  <!-- Eine Zeile pro Person, für Punkte → Keile. -->
+  <data id="personen" src="assets/personen.csv" key="person"></data>
+  <!-- Sunburst: eine Zeile pro Blatt, die Ebenen von innen nach außen. -->
+  <data id="budget">
+bereich,posten,betrag
+Wohnen,Miete,900
+Wohnen,Nebenkosten,180
+Wohnen,Einrichtung,80
+Essen,Supermarkt,340
+Essen,Restaurant,150
+Essen,Kantine,90
+Mobilität,Auto,175
+Mobilität,Bahn,70
+Mobilität,Rad,35
+Freizeit,Urlaub,150
+Freizeit,Sport,55
+Freizeit,Konzerte,40
+Freizeit,Bücher,30
+  </data>
+  <data id="strom">
+region,typ,mw
+Nord,Wind,42
+Nord,Solar,12
+Nord,Wasser,8
+Mitte,Wind,18
+Mitte,Solar,20
+Mitte,Wasser,10
+Süd,Wind,6
+Süd,Solar,30
+Süd,Wasser,24
+  </data>
+
+  <slide id="titel" bare>
+    <h2>Grafiken</h2>
+    <p class="muted">Streudiagramme, Balken und Torten, Kästen und Pfeile, Tabellen</p>
+  </slide>
+
+  <!-- Streudiagramme -->
+
+  <slide id="streu" bare>
+    <h2>Streudiagramme</h2>
+    <p class="muted">300 erfundene Wanderungen</p>
+  </slide>
+
+  <slide id="strecke">
+    <h1>Höhenmeter über Strecke</h1>
+    <scatter morph="touren" data="touren" x="strecke_km log" y="hoehenmeter log" x-label="Strecke in km" y-label="Höhenmeter" shadow="off"></scatter>
+  </slide>
+
+  <slide id="farbe">
+    <h1>Dauer als Farbe</h1>
+    <scatter morph="touren" data="touren" x="strecke_km log" y="hoehenmeter log" color="dauer_h" x-label="Strecke in km" y-label="Höhenmeter" color-label="Dauer in h"></scatter>
+  </slide>
+
+  <slide id="region">
+    <h1>Nach Region</h1>
+    <scatter morph="touren" data="touren" x="region" y="hoehenmeter log" color="dauer_h" x-label="" y-label="Höhenmeter" color-label="Dauer in h"></scatter>
+  </slide>
+
+  <slide id="violine">
+    <h1>Als Violinen</h1>
+    <scatter morph="touren" data="touren" x="region" y="hoehenmeter log" mark="density" x-label="" y-label="Höhenmeter"
+             highlight="W189, W219" label="W189, W219"></scatter>
+  </slide>
+
+  <slide id="lang">
+    <h1>Nur die langen</h1>
+    <scatter morph="touren" data="touren" x="region" y="hoehenmeter log" color="dauer_h" x-label="" y-label="Höhenmeter" color-label="Dauer in h"
+             where="strecke_km > 20" highlight="W039, W067" label="W039, W067"></scatter>
+  </slide>
+
+  <slide id="saison">
+    <h1>Jahreszeit als Farbe</h1>
+    <scatter morph="touren" data="touren" x="strecke_km log" y="dauer_h" color="saison" cmap="managua" x-label="Strecke in km" y-label="Dauer in h" color-label="Jahreszeit"></scatter>
+  </slide>
+
+  <slide id="streu-text" layout="split">
+    <h1>Neben Text</h1>
+    <scatter data="klein" x="flaeche_km2" y="einwohner_mio" label="Berlin, Zürich" r="12" x-label="Fläche in km²" y-label="Einwohner in Mio."></scatter>
+    <p>Kleine Datensätze stehen direkt im <code>&lt;data&gt;</code>-Tag.</p>
+  </slide>
+
+  <slide id="wolke-a">
+    <scatter morph="wolke" data="wolke" x="a" y="b" r="4" x-label="" y-label=""></scatter>
+  </slide>
+
+  <slide id="wolke-b">
+    <scatter morph="wolke" data="wolke" x="c" y="d" r="4" x-label="" y-label=""></scatter>
+  </slide>
+
+  <slide id="wolke-dichte">
+    <scatter morph="wolke" data="wolke" x="c" y="d" mark="density" x-label="" y-label=""></scatter>
+  </slide>
+
+  <slide id="wolke-dichte-ab">
+    <scatter morph="wolke" data="wolke" x="a" y="b" mark="density" x-label="" y-label=""></scatter>
+  </slide>
+
+  <!-- Balken und Torten -->
+
+  <slide id="balken" bare>
+    <h2>Balken und Torten</h2>
+    <p class="muted">erfundene Umfragen zu Wegen und Freizeit</p>
+  </slide>
+
+  <slide id="einfach">
+    <h1 morph="titel">Wie kommen Sie zur Arbeit?</h1>
+    <bars morph="wege" data="wege" label="weg" value="2025" x-label="Befragte 2025"></bars>
+  </slide>
+
+  <slide id="hervorheben">
+    <h1 morph="titel">Wie kommen Sie zur Arbeit?</h1>
+    <bars morph="wege" data="wege" label="weg" value="2025" x-label="Befragte 2025" highlight="Rad"></bars>
+  </slide>
+
+  <slide id="frueher">
+    <h1 morph="titel">Fünf Jahre vorher</h1>
+    <bars morph="wege" data="wege" label="weg" value="2020" where="2020 > 0" x-label="Befragte 2020" highlight="Rad"></bars>
+  </slide>
+
+  <slide id="senkrecht">
+    <h1>Senkrecht</h1>
+    <bars data="wege" label="weg" value="2025" orient="v" x-label="Befragte"></bars>
+  </slide>
+
+  <slide id="gestapelt">
+    <h1 morph="titel">Was ist Ihnen in der Freizeit wichtig?</h1>
+    <bars morph="freizeit" data="freizeit" label="thema" stack="sehr wichtig, wichtig, weniger wichtig, unwichtig" x-label="Anteil in %"></bars>
+  </slide>
+
+  <slide id="gestapelt-sortiert">
+    <h1 morph="titel">Was ist Ihnen in der Freizeit wichtig?</h1>
+    <bars morph="freizeit" data="freizeit" label="thema" stack="sehr wichtig, wichtig, weniger wichtig, unwichtig" x-label="Anteil in %"
+          sort="sehr wichtig" highlight="Sport"></bars>
+  </slide>
+
+  <slide id="gruppiert">
+    <h1>Radanteil heute und Ziel</h1>
+    <bars data="rad" label="viertel" group="heute ziel" err="heute_lo heute_hi" sort="heute" x-label="Anteil der Wege in %"></bars>
+  </slide>
+
+  <slide id="torte-2020">
+    <h1 morph="titel">Wege zur Arbeit 2020</h1>
+    <pie morph="torte" data="wege" label="weg" value="2020"></pie>
+  </slide>
+
+  <slide id="torte-2025">
+    <h1 morph="titel">Wege zur Arbeit 2025</h1>
+    <pie morph="torte" data="wege" label="weg" value="2025"></pie>
+  </slide>
+
+  <slide id="donut">
+    <h1 morph="titel">Wege zur Arbeit 2025</h1>
+    <pie morph="torte" data="wege" label="weg" value="2025" hole="0.6" center="{sum} Befragte"></pie>
+  </slide>
+
+  <slide id="drehen">
+    <h1 morph="titel">Rad legt zu</h1>
+    <pie morph="torte" data="wege" label="weg" value="2025" hole="0.6" highlight="Rad" turn></pie>
+  </slide>
+
+  <slide id="halbkreis">
+    <h1 morph="titel">Wege zur Arbeit 2025</h1>
+    <pie morph="torte" data="wege" label="weg" value="2025" hole="0.6" start="-90" sweep="180" center="{sum} Befragte"></pie>
+  </slide>
+
+  <slide id="zeile-natur">
+    <h1 morph="titel">Natur</h1>
+    <pie morph="zeile" data="freizeit" row="Natur" of="sehr wichtig, wichtig, weniger wichtig, unwichtig" hole="0.5"></pie>
+  </slide>
+
+  <slide id="zeile-kultur">
+    <h1 morph="titel">Kultur</h1>
+    <pie morph="zeile" data="freizeit" row="Kultur" of="sehr wichtig, wichtig, weniger wichtig, unwichtig" hole="0.5"></pie>
+  </slide>
+
+  <!-- Zwischen den Arten: Abwickeln, Aufstellen, Punkte → Keile. -->
+  <slide id="abwickeln-ring">
+    <h1 morph="titel">Natur</h1>
+    <pie morph="abwickeln" data="freizeit" row="Natur" of="sehr wichtig, wichtig, weniger wichtig, unwichtig" hole="0.5"></pie>
+  </slide>
+
+  <slide id="abwickeln-balken">
+    <h1 morph="titel">Natur im Vergleich</h1>
+    <bars morph="abwickeln" data="freizeit" label="thema" stack="sehr wichtig, wichtig, weniger wichtig, unwichtig" x-label="Anteil in %"></bars>
+  </slide>
+
+  <slide id="aufstellen-torte">
+    <h1 morph="titel">Wege zur Arbeit 2025</h1>
+    <pie morph="aufstellen" data="wege" label="weg" value="2025"></pie>
+  </slide>
+
+  <slide id="aufstellen-balken">
+    <h1 morph="titel">Wege zur Arbeit 2025</h1>
+    <bars morph="aufstellen" data="wege" label="weg" value="2025" orient="v" x-label="Befragte"></bars>
+  </slide>
+
+  <slide id="punkte">
+    <h1 morph="titel">Jede Person ein Punkt</h1>
+    <scatter morph="personen" data="personen" x="alter" y="weg" x-label="Alter" y-label=""></scatter>
+  </slide>
+
+  <slide id="keile">
+    <h1 morph="titel">Jede Person ein Punkt</h1>
+    <pie morph="personen" data="personen" label="weg" hole="0.5" center="{sum} Befragte"></pie>
+  </slide>
+
+  <!-- Sunburst: Zoom als Folienfolge und per Klick (zoom), dann Umgruppieren. -->
+  <slide id="sunburst">
+    <h1 morph="titel">Wohin geht das Geld?</h1>
+    <pie morph="budget" data="budget" levels="bereich posten" value="betrag" center="{sum} €" zoom></pie>
+  </slide>
+
+  <slide id="sunburst-essen">
+    <h1 morph="titel">Wohin geht das Geld?</h1>
+    <pie morph="budget" data="budget" levels="bereich posten" value="betrag" center="{sum} €" focus="Essen" zoom></pie>
+  </slide>
+
+  <slide id="nach-region">
+    <h1 morph="titel">Strom nach Region</h1>
+    <pie morph="strom" data="strom" levels="region typ" value="mw" center="{sum} MW"></pie>
+  </slide>
+
+  <slide id="nach-typ">
+    <h1 morph="titel">Strom nach Quelle</h1>
+    <pie morph="strom" data="strom" levels="typ region" value="mw" center="{sum} MW"></pie>
+  </slide>
+
+  <!-- Kästen und Pfeile -->
+
+  <slide id="diagramme" bare>
+    <h2>Kästen und Pfeile</h2>
+    <p class="muted">auf einem Raster, ohne Auto-Layout</p>
+  </slide>
+
+  <slide id="kette">
+    <h1>Vom Korn zum Brot</h1>
+    <diagram grid="11 3">
+      <box name="korn" at="0 1 2 1">Korn</box>
+      <box name="mehl" at="3 1 2 1">Mehl</box>
+      <box name="teig" at="6 1 2 1">Teig</box>
+      <box name="brot" at="9 1 2 1">Brot</box>
+      <arrow from="korn" to="mehl">mahlen</arrow>
+      <arrow from="mehl" to="teig">kneten</arrow>
+      <arrow from="teig" to="brot">backen</arrow>
+    </diagram>
+  </slide>
+
+  <slide id="aufbau-1">
+    <h1 morph="titel">Ein Teig entsteht</h1>
+    <diagram morph="teig" grid="10 5">
+      <box name="mehl" at="0 0 2 1">Mehl</box>
+      <box name="wasser" at="0 2 2 1">Wasser</box>
+      <box name="teig" at="4 1 2 1">Teig</box>
+      <arrow from="mehl" to="teig" route="hv"></arrow>
+      <arrow from="wasser" to="teig" route="hv"></arrow>
+    </diagram>
+  </slide>
+
+  <slide id="aufbau-2">
+    <h1 morph="titel">Ein Teig entsteht</h1>
+    <diagram morph="teig" grid="10 5">
+      <box name="mehl" at="0 0 2 1">Mehl</box>
+      <box name="wasser" at="0 2 2 1">Wasser</box>
+      <box name="hefe" at="0 4 2 1">Hefe</box>
+      <box name="teig" at="4 2 2 1">Teig</box>
+      <arrow from="mehl" to="teig" route="hv"></arrow>
+      <arrow from="wasser" to="teig"></arrow>
+      <arrow from="hefe" to="teig" route="hv"></arrow>
+    </diagram>
+  </slide>
+
+  <slide id="aufbau-3">
+    <h1 morph="titel">Ein Teig entsteht</h1>
+    <diagram morph="teig" grid="10 5">
+      <box name="mehl" at="0 0 2 1" class="muted">Mehl</box>
+      <box name="wasser" at="0 2 2 1" class="muted">Wasser</box>
+      <box name="hefe" at="0 4 2 1" class="muted">Hefe</box>
+      <box name="teig" at="3.5 2 2 1">Teig</box>
+      <box name="brot" at="7.5 1.5 2.5 2" class="accent" shape="round">Brot</box>
+      <arrow from="mehl" to="teig" route="hv" class="muted"></arrow>
+      <arrow from="wasser" to="teig" class="muted"></arrow>
+      <arrow from="hefe" to="teig" route="hv" class="muted"></arrow>
+      <arrow from="teig" to="brot" class="accent">backen</arrow>
+    </diagram>
+  </slide>
+
+  <slide id="kreislauf">
+    <h1>Kreislauf</h1>
+    <diagram grid="12 6">
+      <box name="meer" at="0 2 3 2" shape="circle">Meer</box>
+      <box name="wolke" at="4.5 0 3 2" shape="circle">Wolke</box>
+      <box name="regen" at="9 2 3 2" shape="circle">Regen</box>
+      <box name="fluss" at="4.5 4 3 2" shape="circle">Fluss</box>
+      <arrow from="meer" to="wolke">verdunsten</arrow>
+      <arrow from="wolke" to="regen">abregnen</arrow>
+      <arrow from="regen" to="fluss" flip>sammeln</arrow>
+      <arrow from="fluss" to="meer" flip>münden</arrow>
+    </diagram>
+  </slide>
+
+  <slide id="linien">
+    <h1>Linienarten</h1>
+    <diagram grid="12 5">
+      <box name="a" at="0 0 2 1">A</box>
+      <box name="b" at="5 2 2 1">B</box>
+      <box name="c" at="10 4 2 1" fill>C</box>
+      <box name="d" at="10 0 2 1" fill class="accent">D</box>
+      <arrow from="a" to="b" route="hv">route="hv"</arrow>
+      <arrow from="b" to="c" route="vh" flip>route="vh"</arrow>
+      <arrow from="b" to="d" head="both" dashed>dashed, head="both"</arrow>
+      <arrow from="0 2.5" to="b" class="muted">von einem Punkt</arrow>
+    </diagram>
+  </slide>
+
+  <slide id="raster">
+    <h1>Raster beim Schreiben</h1>
+    <diagram grid="8 4" show-grid>
+      <box name="x" at="1 1 2 1">at="1 1 2 1"</box>
+      <box name="y" at="5 2 2 1">at="5 2 2 1"</box>
+      <arrow from="x" to="y" route="hv"></arrow>
+    </diagram>
+  </slide>
+
+  <slide id="daneben" layout="split">
+    <h1>Neben Text</h1>
+    <diagram grid="4 5">
+      <box name="frage" at="1 0 2 1" shape="round">Frage</box>
+      <box name="idee" at="1 2 2 1">Idee</box>
+      <box name="test" at="1 4 2 1">Test</box>
+      <arrow from="frage" to="idee"></arrow>
+      <arrow from="idee" to="test"></arrow>
+      <arrow from="test" to="frage" via="3.6 4.5; 3.6 0.5" class="muted"></arrow>
+    </diagram>
+    <ul>
+      <li>Koordinaten in Rasterfeldern</li>
+      <li>Pfeile docken selbst an</li>
+      <li>Morph Kasten für Kasten</li>
+    </ul>
+  </slide>
+
+  <!-- Tabellen -->
+
+  <slide id="tabellen" bare>
+    <h2>Tabellen</h2>
+    <p class="muted">dieselben 300 Wanderungen</p>
+  </slide>
+
+  <slide id="hand">
+    <h1>Von Hand</h1>
+    <table>
+      <tr><th>Region</th><th>Touren</th><th>Mittel in km</th></tr>
+      <tr><td>Alpen</td><td>74</td><td>14,2</td></tr>
+      <tr><td>Voralpen</td><td>61</td><td>11,8</td></tr>
+      <tr><td>Mittelgebirge</td><td>98</td><td>12,5</td></tr>
+      <tr><td>Flachland</td><td>67</td><td>9,4</td></tr>
+    </table>
+  </slide>
+
+  <slide id="alle">
+    <h1>Alle Touren, zum Filtern</h1>
+    <datatable data="touren" filter sort="strecke_km desc"
+      columns="name = Tour, region = Region, saison = Jahreszeit, strecke_km = Strecke in km, hoehenmeter = Höhenmeter, dauer_h = Dauer in h"></datatable>
+  </slide>
+
+  <slide id="top">
+    <h1>Die zehn längsten</h1>
+    <datatable data="touren" rows="10" sort="strecke_km desc" highlight="W039, W067"
+      columns="name = Tour, region = Region, strecke_km = Strecke in km, hoehenmeter = Höhenmeter"></datatable>
+  </slide>
+
+  <slide id="alpen">
+    <h1>Nur Alpen, vorgefiltert</h1>
+    <datatable data="touren" where="region = Alpen" filter="Sommer" sort="hoehenmeter desc" rows="8"
+      columns="name = Tour, saison = Jahreszeit, strecke_km = Strecke in km, hoehenmeter = Höhenmeter"></datatable>
+  </slide>
+
+  <slide id="neben-plot" layout="split">
+    <h1>Neben dem Streudiagramm</h1>
+    <datatable data="touren" rows="8" sort="hoehenmeter desc" highlight="W039"
+      columns="name = Tour, hoehenmeter = Höhenmeter"></datatable>
+    <scatter data="touren" x="strecke_km log" y="hoehenmeter log" highlight="W039" label="W039" r="5"
+      x-label="Strecke in km" y-label="Höhenmeter"></scatter>
+  </slide>
+
+  <slide id="ende" bare>
+    <h2>Ende</h2>
+  </slide>
+
+</deck>
+</body>
+</html>
