@@ -322,7 +322,9 @@ diagram > arrow.ax-empty { display: none; }
 :is(slide, .ax-morph) tbody tr:last-child td { border-bottom: 0; }
 
 datatable { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4em; min-height: 0; max-height: 100%;
-  max-width: 100%; flex: 0 1 auto; font-size: 0.6em; }
+  max-width: 100%; flex: 0 1 auto; font-size: 0.6em; contain: paint; }
+/* contain: paint because Chrome leaves stale bits of the row lines beside the
+   scroll box after a camera move (dotted traces to the right of the table). */
 /* Column widths come from the engine (measured over all rows), so sorting
    and filtering never change them. Separate borders: with collapsed ones a
    sticky header leaves a sliver of the scrolled rows visible above it. */
