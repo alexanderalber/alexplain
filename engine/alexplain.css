@@ -18,6 +18,8 @@
 /* --- Themes ------------------------------------------------------------ */
 /* Beyond the text colours a theme sets the defaults for data and pictures:
    --ax-cmap     colormap of <scatter> without cmap=
+   --ax-series   colours of the series in <bars> and the slices of <pie>, in
+                 order: accent, darker accent, then greys (ordinal)
    --ax-grade    palette that <img grade> is graded toward: "#hex share, ..."
    --ax-texture  colour of <slide texture> without a value: red or black
                  (engine/texture.js). The ramps themselves are below the themes.
@@ -35,6 +37,7 @@
   --ax-accent: #6fe3d2;
   --ax-accent-2: #b4f2e9;
   --ax-cmap: ax-teal;
+  --ax-series: #6fe3d2, #629e98, #c9cfd2, #9aa1a6, #7b8086;
   --ax-grade: #ffffff 2, #c9cfd2 2, #9aa1a6 2, #7b8187 2, #55595f 3, #3a3d41 2, #22262b 2, #6fe3d2 1;
   --ax-texture: red;
   --ax-shadow: rgb(0 0 0 / .45);
@@ -50,6 +53,7 @@
   --ax-accent: #fa000f;
   --ax-accent-2: #cc0000;
   --ax-cmap: plasma;
+  --ax-series: #fa000f, #a3000a, #b3b3b3, #737373, #4d4d4d;
   --ax-grade: #ffffff 1, #b3b3b3 2, #737373 2, #4d4d4d 2, #262626 3, #0c0c0c 3, #fa000f 1;
   --ax-texture: black;
   --ax-shadow: none;
@@ -65,6 +69,7 @@
   --ax-accent: #fa000f;
   --ax-accent-2: #cc0000;
   --ax-cmap: ax-red;
+  --ax-series: #fa000f, #cc0000, #b3b3b3, #737373, #4d4d4d;
   --ax-grade: #ffffff 4, #f4f4f4 2, #d9d9d9 2, #b3b3b3 2, #737373 2, #4d4d4d 2, #222222 1, #0c0c0c 2, #fa000f 1, #cc0000 1;
   --ax-texture: red;
   --ax-shadow: none;
@@ -260,6 +265,16 @@ slide scatter > canvas, .ax-scatter-morph > canvas { position: absolute; max-wid
 .ax-scatter-tip > div + div { color: var(--ax-muted); }
 .ax-scatter-morph { position: absolute; }
 scatter[data-ax-error]::before { content: "<scatter>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
+
+/* --- Bar charts and pies ------------------------------------------------ */
+/* One SVG per chart (engine/chart.js). Colours come from the theme variables,
+   series colours from --ax-series; text sizes are written in pixels. */
+:is(bars, pie) { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0; }
+slide[layout="split"] > :is(bars, pie) { justify-self: stretch; align-self: stretch; }
+.ax-chart { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; font-size: 0.55em; pointer-events: none; }
+.ax-chart-morph { position: absolute; overflow: visible; font-size: 0.55em; }
+bars[data-ax-error]::before { content: "<bars>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
+pie[data-ax-error]::before { content: "<pie>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
 
 /* --- Diagrams ------------------------------------------------------------ */
 /* Boxes and arrow labels are placed by engine/diagram.js (at= counts grid

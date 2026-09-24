@@ -1,0 +1,236 @@
+// <bars> and <pie>: the DOM part both share. Each chart is one SVG, drawn from
+// a frame (a list of shapes and texts) that core/bars.js or core/pie.js
+// computes. Only SVG, no canvas: there are few elements, and print and export
+// get vectors for free. Colours are read from the theme variables of the
+// element (--ax-series and friends) and written as rgb, so the morph can
+// blend them; a theme switch redraws.
+import { splitList, css } from './core/chart.js';
+import { makeUnrollBlend } from './core/unroll.js';
+import { makeDotsBlend } from './core/dots.js';
+import { scatterSource, paint, pixelRatio } from './scatter.js';
+import { parseColor } from './core/morph.js';
+import { warn, slideOf } from './warn.js';
+import { BARS } from './bars.js';
+import { PIE } from './pie.js';
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+const KINDS = { bars: BARS, pie: PIE };
+const charts = new WeakMap();
+
+export function setupCharts(deck, tables) {
+  const list = [...deck.querySelectorAll('slide bars, slide pie')].map(el => {
+    const c = new Chart(el, tables, KINDS[el.localName]);
+    charts.set(el, c);
+    return c;
+  });
+  // Label widths change once the fonts are in.
+  document.fonts?.ready.then(() => { for (const c of list) { c.layout = null; c.draw(true); } });
+  return {
+    ready: Promise.all(list.map(c => c.ready?.catch(() => {}))),
+    // Cheap when nothing changed; slides far from the camera are skipped.
+    refresh() { for (const c of list) c.draw(); },
+  };
+}
+
+// The theme colours as [r, g, b], read where the element sits (a textured
+// slide sets its own). series: the list from --ax-series.
+function theme(el) {
+  const cs = getComputedStyle(el);
+  const probe = document.createElement('span');
+  document.body.append(probe);
+  const rgb = v => {
+    probe.style.color = '';
+    probe.style.color = v;
+    const c = parseColor(getComputedStyle(probe).color);
+    return c ? c.slice(0, 3) : [128, 128, 128];
+  };
+  const v = n => cs.getPropertyValue('--ax-' + n).trim();
+  const out = {};
+  for (const n of ['fg', 'bg', 'muted', 'faint', 'line', 'accent']) out[n] = rgb(v(n));
+  out.series = splitList(v('series')).map(rgb);
+  probe.remove();
+  out.key = ['fg', 'bg', 'muted', 'faint', 'line', 'accent', 'series'].map(v).join('|');
+  return out;
+}
+
+class Chart {
+  constructor(el, tables, kind) {
+    this.el = el;
+    this.kind = kind;
+    this.svg = document.createElementNS(SVGNS, 'svg');
+    this.svg.setAttribute('class', 'ax-chart');
+    el.append(this.svg);
+    this.layout = null;
+    this.drawnKey = '';
+    this.warned = new Set();
+    const dataId = el.getAttribute('data');
+    const table = tables.get(dataId);
+    if (!table) { this.fail(`<data id="${dataId}"> nicht gefunden`); return; }
+    this.ready = table.then(t => { this.table = t; this.draw(true); }).catch(err => this.fail(err.message));
+  }
+
+  fail(msg) {
+    this.error = msg;
+    console.error(`alexplain: ${slideOf(this.el)}<${this.el.localName}>: ${msg}`, this.el);
+    this.el.dataset.axError = msg;
+  }
+
+  // A warning once per element and text.
+  note(msg) {
+    if (this.warned.has(msg)) return;
+    this.warned.add(msg);
+    warn(`<${this.el.localName}>: ${msg}`, this.el);
+  }
+
+  // Layout for the current size, or null (not loaded, not rendered, broken).
+  measure() {
+    if (!this.table || this.error) return null;
+    const w = this.el.offsetWidth, h = this.el.offsetHeight;
+    if (!w || !h) return null;
+    const fs = parseFloat(getComputedStyle(this.svg).fontSize) || 31;
+    const sizeKey = w + 'x' + h + ':' + fs;
+    if (this.layout && this.sizeKey === sizeKey) return this.layout;
+    const ctx = (Chart.ctx ??= document.createElement('canvas').getContext('2d'));
+    ctx.font = `${fs}px ${getComputedStyle(this.svg).fontFamily}`;
+    try {
+      const { spec, problems } = this.kind.spec(this.el, this.table);
+      for (const p of problems) this.note(p);
+      this.layout = this.kind.layout(this.table, spec, { w, h },
+        { fs, measure: t => ctx.measureText(String(t)).width, locale: document.documentElement.lang || 'de' });
+    } catch (err) { this.fail(err.message); return null; }
+    this.sizeKey = sizeKey;
+    return this.layout;
+  }
+
+  resolve(L, colors) {
+    this.kind.resolve(L, colors);
+    for (const p of this.kind.problems(L, colors)) this.note(p);
+  }
+
+  draw(force = false) {
+    if (this.el.closest('slide')?.classList.contains('ax-far')) return;
+    const L = this.measure();
+    if (!L) return;
+    const colors = theme(this.el);
+    const key = this.sizeKey + colors.key;
+    if (!force && key === this.drawnKey) return;
+    this.drawnKey = key;
+    this.resolve(L, colors);
+    const o = { x: 0, y: 0 };
+    this.svg.innerHTML = markup(this.kind.blend(L, L, o, o)(1));
+  }
+}
+
+const n = v => Math.round(v * 10) / 10;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const op = a => (a < 0.999 ? ` opacity="${Math.round(a * 1000) / 1000}"` : '');
+
+// A frame as SVG markup. Font sizes are written out in pixels, so a stand-in
+// outside the slide looks the same.
+export function markup({ fs, prims }) {
+  const out = [];
+  for (const p of prims) {
+    if (p.alpha <= 0.002) continue;
+    if (p.t === 'rect') {
+      if (p.w <= 0.05 || p.h <= 0.05) continue;
+      // The outline lies inside the rectangle, so outlined and filled bars
+      // have the same size.
+      const fill = p.fill ?? 1, s = fill < 0.999 ? Math.min(p.stroke || 0, p.w / 2, p.h / 2) : 0;
+      const paint = s > 0 ? ` fill-opacity="${Math.round(fill * 1000) / 1000}" stroke="${css(p.rgb)}" stroke-width="${n(s)}"` : '';
+      out.push(`<rect x="${n(p.x + s / 2)}" y="${n(p.y + s / 2)}" width="${n(p.w - s)}" height="${n(p.h - s)}"` +
+        ` fill="${css(p.rgb)}"${paint}${op(p.alpha)}/>`);
+    } else if (p.t === 'path') {
+      if (!p.d) continue;
+      const sep = p.sep ? ` stroke="${css(p.sep.rgb)}" stroke-width="${n(p.sep.w)}" stroke-linejoin="round"` : '';
+      out.push(`<path d="${p.d}" fill="${css(p.rgb)}"${sep}${op(p.alpha)}/>`);
+    } else if (p.t === 'line') {
+      out.push(`<line x1="${n(p.x1)}" y1="${n(p.y1)}" x2="${n(p.x2)}" y2="${n(p.y2)}" stroke="${css(p.rgb)}" stroke-width="${p.w}"${op(p.alpha)}/>`);
+    } else if (p.t === 'text') {
+      const rot = p.rot ? ` transform="rotate(${p.rot} ${n(p.x)} ${n(p.y)})"` : '';
+      out.push(`<text x="${n(p.x)}" y="${n(p.y)}" font-size="${n(fs * (p.size || 1))}" text-anchor="${p.anchor || 'start'}"` +
+        ` dominant-baseline="central" fill="${css(p.rgb)}"${rot}${op(p.alpha)}>${esc(p.text)}</text>`);
+    }
+  }
+  return out.join('');
+}
+
+// --- Morph ------------------------------------------------------------------
+
+// Stand-in for a pair of charts with the same morph name. A, B: their boxes
+// in world coordinates. Returns null when the two cannot morph (other data,
+// chart types that do not fit, not drawn); the slides then cross-fade.
+// <bars> and <pie> of one kind morph bar by bar and slice by slice; a pie
+// and bars unroll into each other (core/unroll.js).
+export function prepareChartMorph(a, b, A, B, overlay) {
+  const ca = charts.get(a), cb = charts.get(b);
+  if (!ca || !cb || a.getAttribute('data') !== b.getAttribute('data')) return null;
+  const La = ca.measure(), Lb = cb.measure();
+  if (!La || !Lb) return null;
+  if (ca.kind === cb.kind && !ca.kind.morphable(La, Lb)) return null;
+  if (ca.kind !== cb.kind && (La.sun || Lb.sun)) return null;
+  ca.resolve(La, theme(a)); cb.resolve(Lb, theme(b));
+  const U = union(A, B);
+  const oa = { x: A.x - U.x, y: A.y - U.y }, ob = { x: B.x - U.x, y: B.y - U.y };
+  let blend;
+  if (ca.kind === cb.kind) blend = ca.kind.blend(La, Lb, oa, ob);
+  else if (ca.kind === PIE) blend = makeUnrollBlend(La, Lb, oa, ob);
+  else { const f = makeUnrollBlend(Lb, La, ob, oa); blend = f && (e => f(1 - e)); }
+  if (!blend) return null;
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('class', 'ax-chart-morph');
+  place(svg, U);
+  overlay.append(svg);
+  const restore = hide(a, b);
+  const render = e => { svg.innerHTML = markup(blend(e)); };
+  render(0);
+  return { render, restore() { svg.remove(); restore(); } };
+}
+
+// Stand-in for a <scatter> and a <pie> that counts rows (label= without
+// value=), in either order: the points fly into their slices. Points on a
+// canvas as in the scatter, the pie in an SVG below.
+export function prepareDotsMorph(a, b, A, B, overlay) {
+  const flip = a.localName === 'pie';
+  const [se, pe, SB, PB] = flip ? [b, a, B, A] : [a, b, A, B];
+  const pc = charts.get(pe);
+  if (!pc || se.getAttribute('data') !== pe.getAttribute('data')) return null;
+  const S = scatterSource(se), P = pc.measure();
+  if (!S || !P || P.sun || P.mode !== 'count' || S.mark !== 'points') return null;
+  pc.resolve(P, theme(pe));
+  const U = union(A, B);
+  const f = makeDotsBlend(S, P, { x: SB.x - U.x, y: SB.y - U.y }, { x: PB.x - U.x, y: PB.y - U.y });
+  const box = document.createElement('div');
+  box.className = 'ax-scatter-morph';
+  place(box, U);
+  const under = document.createElementNS(SVGNS, 'svg');
+  under.setAttribute('class', 'ax-chart');
+  const canvas = document.createElement('canvas');
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('class', 'ax-scatter-axes');
+  svg.innerHTML = '<g></g>';
+  box.append(under, canvas, svg);
+  overlay.append(box);
+  const restore = hide(a, b), k = pixelRatio(se);
+  const render = e => {
+    const fr = f(flip ? 1 - e : e);
+    under.innerHTML = markup(fr.pie);
+    paint(canvas, svg, fr.scatter, { x: 0, y: 0, w: U.w, h: U.h }, k);
+  };
+  render(0);
+  return { render, restore() { box.remove(); restore(); } };
+}
+
+const union = (A, B) => {
+  const U = { x: Math.min(A.x, B.x), y: Math.min(A.y, B.y) };
+  U.w = Math.max(A.x + A.w, B.x + B.w) - U.x;
+  U.h = Math.max(A.y + A.h, B.y + B.h) - U.y;
+  return U;
+};
+const place = (el, U) => Object.assign(el.style, { left: U.x + 'px', top: U.y + 'px', width: U.w + 'px', height: U.h + 'px' });
+
+// Hides the originals while the stand-in runs; returns the undo.
+function hide(...els) {
+  const hidden = els.map(el => [el, el.style.visibility]);
+  for (const [el] of hidden) el.style.visibility = 'hidden';
+  return () => { for (const [el, v] of hidden) el.style.visibility = v; };
+}

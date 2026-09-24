@@ -1,0 +1,172 @@
+// Pies and donuts, DOM-free: the layout of one <pie> and the blend between
+// two for the morph. The blend interpolates parameters (shares per category,
+// start, sweep, hole, radius, rotation), never path points: arcs stay arcs.
+// Angles in radians, 0 = 12 o'clock, clockwise.
+import { lerp } from './tween.js';
+import { matchWhere } from './scatter.js';
+import { decimals } from './table.js';
+import { clamp01, seriesColor, mixRgb, polar, arcPath, sectorBounds, nearAngle, formatPercent,
+         formatValue } from './chart.js';
+
+export const PULL = 0.08;   // a highlighted slice moves out by this share of the radius
+const BIG = 1.25;    // text size of its label, relative
+
+// spec: { label: column | null, value: column | null, row: name | null,
+//   of: [columns] | null, where: [...], hole: 0..0.95, start, sweep: degrees,
+//   highlight: [names], turn: bool, labels: bool, center: string | null }
+// Three ways to fill it: label + value (one slice per row), label alone (rows
+// counted per category), row + of (one row, one slice per column).
+// box: { w, h }. opts: { fs, measure(text) -> px, locale }. Throws on
+// unknown columns or rows; the caller reports it.
+export function layoutPie(table, spec, box, opts = {}) {
+  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
+  for (const c of [spec.label, spec.value, ...(spec.of || [])]) {
+    if (c && !table.columns.includes(c)) throw new Error(`Spalte "${c}" fehlt in den Daten`);
+  }
+  const num = v => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0);
+  const nameCol = spec.label || table.key;
+  const all = table.rows.map((row, i) => ({ row, name: nameCol && row[nameCol] !== null ? String(row[nameCol]) : '#' + (i + 1) }));
+
+  let items;
+  if (spec.of?.length) {
+    if (spec.row === null || spec.row === undefined) throw new Error('of= braucht row= (welche Zeile)');
+    const hit = all.find(r => r.name === spec.row);
+    if (!hit) throw new Error(`Zeile "${spec.row}" fehlt in den Daten`);
+    items = spec.of.map((col, s) => ({ key: col, name: col, value: num(hit.row[col]), color: s, rows: [hit.row] }));
+  } else {
+    // Colour by category over all rows, so it survives a where= between slides.
+    const cats = [...new Set(all.map(r => r.name))];
+    const rows = all.filter(r => matchWhere(r.row, spec.where || []));
+    if (spec.value) {
+      const seen = new Map();
+      items = rows.map(r => {
+        const n = seen.get(r.name) || 0;
+        seen.set(r.name, n + 1);
+        return { key: n ? `${r.name}#${n + 1}` : r.name, name: r.name, value: num(r.row[spec.value]), color: cats.indexOf(r.name), rows: [r.row] };
+      });
+    } else {
+      if (!spec.label) throw new Error('label oder value fehlt');
+      const count = new Map();
+      for (const r of rows) { if (!count.has(r.name)) count.set(r.name, []); count.get(r.name).push(r.row); }
+      items = cats.filter(c => count.has(c)).map(c => ({ key: c, name: c, value: count.get(c).length, color: cats.indexOf(c), rows: count.get(c) }));
+    }
+  }
+
+  const total = items.reduce((s, it) => s + it.value, 0);
+  const marked = new Set(spec.highlight || []);
+  const anyHi = items.some(it => marked.has(it.key) || marked.has(it.name));
+  let acc = 0;
+  for (const it of items) {
+    it.frac = total > 0 ? it.value / total : 0;
+    it.f0 = acc; acc += it.frac;
+    it.hl = anyHi && (marked.has(it.key) || marked.has(it.name));
+    it.ref = !anyHi ? it.color : it.hl ? 'accent' : 'faint';
+  }
+
+  const rad = d => d * Math.PI / 180;
+  const start = rad(Number.isFinite(spec.start) ? spec.start : 0);
+  const sweep = rad(Math.min(360, Math.max(1, Number.isFinite(spec.sweep) ? spec.sweep : 360)));
+  // turn: the (first) highlighted slice turns to 12 o'clock.
+  let rot = 0;
+  const first = items.find(it => it.hl);
+  if (spec.turn && first) rot = nearAngle(-(start + (first.f0 + first.frac / 2) * sweep), 0);
+
+  // Radius and centre: the sector (turned) fits the box, with room around it
+  // for the labels and for a slice that moves out.
+  const labels = spec.labels !== false;
+  const labelW = labels ? Math.max(measure(formatPercent(1, locale)), ...items.map(it => measure(it.name))) * BIG + fs * 0.8 : fs * 0.3;
+  const labelH = labels ? fs * 2.6 * BIG : fs * 0.3;
+  const { R, cx, cy } = fitPie({ x: 0, y: 0, ...box }, labelW, labelH, start + rot, sweep);
+  const hole = Math.min(0.95, Math.max(0, Number.isFinite(spec.hole) ? spec.hole : 0));
+
+  // mode: how the slices came about, for the morph into bars and dots.
+  const mode = spec.of?.length ? 'of' : spec.value ? 'value' : 'count';
+  return { mode, row: spec.of?.length ? spec.row : null, box: { ...box }, mx: labelW, my: labelH, fs, locale, cx, cy, R, hole, start, sweep, rot, items, labels,
+    center: spec.center ?? null, total, digits: decimals(items.map(it => it.value)) };
+}
+
+// Radius and centre of a sector from angle a0 over sweep, as large as fits in
+// box (x, y, w, h) with margins mx, my around it.
+export function fitPie(box, mx, my, a0, sweep) {
+  const b = sectorBounds(a0, sweep);
+  const bw = (b.x1 - b.x0) * (1 + PULL), bh = (b.y1 - b.y0) * (1 + PULL);
+  const R = Math.max(10, Math.min((box.w - 2 * mx) / bw, (box.h - 2 * my) / bh));
+  return { R, cx: box.x + box.w / 2 - (b.x0 + b.x1) / 2 * R, cy: box.y + box.h / 2 - (b.y0 + b.y1) / 2 * R };
+}
+
+export function resolvePie(L, theme) {
+  for (const it of L.items) it.rgb = typeof it.ref === 'number' ? seriesColor(theme.series, it.ref) : theme[it.ref];
+  L.ink = theme;
+  return L;
+}
+
+// Keys of A in their order; keys only in B go in after their predecessor in B.
+export function unionKeys(A, B) {
+  const keys = A.map(d => d.key);
+  B.forEach((d, i) => {
+    if (keys.includes(d.key)) return;
+    keys.splice(i ? keys.indexOf(B[i - 1].key) + 1 : 0, 0, d.key);
+  });
+  return keys;
+}
+
+// makePieBlend(A, B, oa, ob) returns e => frame, see makeBarsBlend.
+export function makePieBlend(A, B, oa, ob) {
+  const inA = new Map(A.items.map(it => [it.key, it])), inB = new Map(B.items.map(it => [it.key, it]));
+  const keys = unionKeys(A.items, B.items).map(k => [inA.get(k) || null, inB.get(k) || null]);
+  const offA = A.start + A.rot, offB = nearAngle(B.start + B.rot, offA);
+  const fs = B.fs;
+  return e => {
+    const ink = B.ink || A.ink;
+    // The sector is fitted into the box anew in every frame, so it stays
+    // inside while it opens from a half circle to a full one.
+    const hole = lerp(A.hole, B.hole, e), sweep = lerp(A.sweep, B.sweep, e);
+    let a = lerp(offA, offB, e);
+    const box = { x: lerp(oa.x, ob.x, e), y: lerp(oa.y, ob.y, e), w: lerp(A.box.w, B.box.w, e), h: lerp(A.box.h, B.box.h, e) };
+    const { R, cx, cy } = fitPie(box, lerp(A.mx, B.mx, e), lerp(A.my, B.my, e), a, sweep);
+    const sep = { rgb: ink.bg, w: 3 + 4 * hole };
+    const shapes = [], texts = [];
+    const onA = A.labels ? 1 : 0, onB = B.labels ? 1 : 0;
+    for (const [p, q] of keys) {
+      const frac = lerp(p ? p.frac : 0, q ? q.frac : 0, e), w = frac * sweep;
+      const a0 = a, a1 = a + w, mid = a + w / 2;
+      a = a1;
+      if (w < 1e-4) continue;
+      const src = p || q;
+      const hl = lerp(p?.hl ? 1 : 0, q?.hl ? 1 : 0, e);
+      const [x, y] = polar(cx, cy, hl * PULL * R, mid);
+      const rgb = p && q ? mixRgb(p.rgb, q.rgb, e) : src.rgb;
+      shapes.push({ t: 'path', key: src.key, d: arcPath(x, y, hole * R, R, a0, a1), rgb, alpha: 1, sep });
+
+      // Label outside: name above, share below; a slice too thin fades it.
+      const on = lerp(p ? onA : q ? onB : 0, q ? onB : onA, e) * clamp01((frac - 0.015) / 0.02);
+      if (on <= 0.01) continue;
+      const big = 1 + (BIG - 1) * hl, s = Math.sin(mid), c = Math.cos(mid);
+      const side = Math.abs(s) < 0.35;
+      const [lx, ly] = polar(x, y, R + fs * (side ? 1.5 : 0.8), mid);
+      const anchor = s > 0.35 ? 'start' : s < -0.35 ? 'end' : 'middle';
+      const shift = side ? (c > 0 ? -1 : 1) * fs * 0.4 * big : 0;
+      texts.push({ t: 'text', key: src.key, x: lx, y: ly + shift - fs * 0.55 * big, text: src.name, anchor, size: big, rgb: ink.muted, alpha: on });
+      texts.push({ t: 'text', key: src.key, x: lx, y: ly + shift + fs * 0.6 * big, text: formatPercent(frac, A.locale), anchor, size: big,
+        rgb: mixRgb(ink.fg, ink.accent, hl), alpha: on });
+    }
+
+    // Text in the middle: "{sum}" counts along with the total.
+    const total = lerp(A.total, B.total, e), digits = Math.max(A.digits, B.digits);
+    const room = clamp01((hole - 0.3) / 0.15);
+    const center = (tpl, alpha) => {
+      if (tpl === null || alpha <= 0.01) return;
+      const t = tpl.trim() || '{sum}';
+      if (!t.includes('{sum}')) { texts.push({ t: 'text', x: cx, y: cy, text: t, anchor: 'middle', size: 1, rgb: ink.fg, alpha }); return; }
+      const rest = t.replace('{sum}', '').trim();
+      const size = Math.min(1.8, (hole * R * 1.1) / (fs * 2.2));
+      const n = formatValue(e < 1 ? Math.round(total * 10 ** digits) / 10 ** digits : B.total, digits, A.locale);
+      texts.push({ t: 'text', x: cx, y: cy - (rest ? fs * 0.45 : 0), text: n, anchor: 'middle', size, rgb: ink.fg, alpha });
+      if (rest) texts.push({ t: 'text', x: cx, y: cy + fs * size * 0.55 + fs * 0.1, text: rest, anchor: 'middle', size: 1, rgb: ink.muted, alpha });
+    };
+    if (A.center === B.center) center(A.center, room);
+    else { center(A.center, room * (1 - e)); center(B.center, room * e); }
+    return { fs, prims: [...shapes, ...texts] };
+  };
+}

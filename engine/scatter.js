@@ -211,14 +211,14 @@ function tipLines(p, spec, keyCol) {
   return lines;
 }
 
-function pixelRatio(el) {
+export function pixelRatio(el) {
   const r = el.getBoundingClientRect();
   return (r.width / (el.offsetWidth || 1) || 1) * (window.devicePixelRatio || 1);
 }
 
 // Draw one frame. rect: the area the canvas covers, in frame coordinates.
 // k: device pixels per slide pixel. vector: points as SVG circles instead.
-function paint(canvas, svg, frame, rect, k, vector = false) {
+export function paint(canvas, svg, frame, rect, k, vector = false) {
   const under = densityLayer(frame);
   if (vector) {
     canvas.width = canvas.height = 0;
@@ -409,7 +409,8 @@ function circles(f) {
 function scene(f) {
   const { plot, fs } = f, tick = 10, gap = 12, out = [];
   const x0 = plot.x, y1 = plot.y + plot.h;
-  out.push(`<path class="ax-scatter-axis" d="M${n(x0)} ${n(plot.y)} V${n(y1)} H${n(x0 + plot.w)}"/>`);
+  const axis = f.axisAlpha ?? 1;   // the morph into a pie fades the axes
+  if (axis > 0.01) out.push(`<path class="ax-scatter-axis" d="M${n(x0)} ${n(plot.y)} V${n(y1)} H${n(x0 + plot.w)}"${axis < 1 ? ` opacity="${n(axis * 100) / 100}"` : ''}/>`);
   for (const t of f.ticks) {
     if (t.alpha <= 0.01 || t.pos === null) continue;
     const op = t.alpha < 1 ? ` opacity="${n(t.alpha * 100) / 100}"` : '';
@@ -467,6 +468,17 @@ function legendMarkup(L, fs) {
 }
 
 // --- Morph ------------------------------------------------------------------
+
+// For the morph from a scatter into a pie (chart.js): the layout with its
+// colours resolved, or null when the plot is not drawn.
+export function scatterSource(el) {
+  const p = plots.get(el);
+  const L = p?.measure();
+  if (!L) return null;
+  resolveFills(L, theme());
+  p.hover(null);
+  return L;
+}
 
 // Stand-in for a pair of <scatter> elements with the same morph name. A, B:
 // their boxes in world coordinates. Returns null when the two cannot morph

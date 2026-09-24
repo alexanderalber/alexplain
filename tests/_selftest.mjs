@@ -17,6 +17,13 @@ import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, make
 import { checkAttrs, closest } from '../engine/core/check.js';
 import { parseFontSources } from '../engine/core/font.js';
 import { spread, bandwidth, boxesForGauss, densityGrid, densityLine, contourSegments } from '../engine/core/density.js';
+import { splitList, splitColumns, parseErr, parseValues, textOn, contrast, arcPath, sectorBounds, nearAngle, formatPercent,
+         fillCenter, TAU } from '../engine/core/chart.js';
+import { layoutBars, resolveBars, makeBarsBlend, barsMorphable } from '../engine/core/bars.js';
+import { layoutPie, resolvePie, makePieBlend, unionKeys, fitPie } from '../engine/core/pie.js';
+import { stripPoint, stripPath, rectPath, unrollPairs, makeUnrollBlend } from '../engine/core/unroll.js';
+import { pieSpots, makeDotsBlend } from '../engine/core/dots.js';
+import { layoutSunburst, resolveSunburst, makeSunburstBlend, sunMorphable, ringAt } from '../engine/core/sunburst.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -891,6 +898,272 @@ test('parseFontSources: paths with bold, italic or a weight; typos are reported'
   assert.deepEqual(parseFontSources('a.woff2 fett').problems, ['sans-src: unbekannte Angabe "fett" bei a.woff2, erlaubt sind bold, italic oder 100 bis 900']);
   assert.deepEqual(checkAttrs('deck', [['sans-src', 'a.woff2']]), []);
 });
+
+// --- <bars> and <pie> ------------------------------------------------------
+
+test('chart attributes: lists, greedy column names, err pairs, values', () => {
+  assert.deepEqual(splitList('#6fe3d2, rgb(1, 2, 3) ,#629e98'), ['#6fe3d2', 'rgb(1, 2, 3)', '#629e98']);
+  const cols = ['thema', 'sehr wichtig', 'wichtig', 'weniger wichtig', 'unwichtig'];
+  assert.deepEqual(splitColumns('sehr wichtig wichtig weniger wichtig unwichtig', cols).cols, ['sehr wichtig', 'wichtig', 'weniger wichtig', 'unwichtig']);
+  assert.deepEqual(splitColumns('wichtig, unwichtig', cols), { cols: ['wichtig', 'unwichtig'], unknown: [] });
+  assert.deepEqual(splitColumns('wichtig egal', cols), { cols: ['wichtig'], unknown: ['egal'] });
+  assert.deepEqual(parseErr('a_lo a_hi, b_lo b_hi', ['a_lo', 'a_hi', 'b_lo', 'b_hi']).pairs, [['a_lo', 'a_hi'], ['b_lo', 'b_hi']]);
+  assert.equal(parseErr('a_lo', ['a_lo']).problems.length, 1);
+  assert.equal(parseValues('off'), null);
+  assert.equal(parseValues('1'), 1);
+  assert.equal(parseValues(''), 'auto');
+  assert.equal(formatPercent(0.214), '21 %');
+  assert.equal(fillCenter('{sum} Befragte', 1284, 0, 'de'), '1284 Befragte');
+});
+
+test('textOn: light text where it reads, else the stronger one', () => {
+  const white = [255, 255, 255], ink = [12, 12, 12];
+  assert.deepEqual(textOn([250, 0, 15], white, ink), white, 'white on the red accent');
+  assert.deepEqual(textOn([111, 227, 210], white, [85, 89, 95]), [85, 89, 95], 'dark on light teal');
+  assert.ok(contrast(white, ink) > 18);
+});
+
+test('arcs: slice, ring, bounds, nearest angle', () => {
+  assert.equal(arcPath(0, 0, 0, 100, 0, Math.PI / 2), 'M0,-100A100,100 0 0 1 100,0L0,0Z');
+  assert.equal((arcPath(0, 0, 50, 100, 0, TAU).match(/M/g) || []).length, 2, 'a full ring has two circles');
+  assert.equal(arcPath(0, 0, 0, 100, 1, 1), '');
+  const full = sectorBounds(0, TAU);
+  assert.deepEqual([full.x0, full.x1, full.y0, full.y1].map(v => Math.round(v * 1e9) / 1e9), [-1, 1, -1, 1]);
+  const half = sectorBounds(-Math.PI / 2, Math.PI);
+  assert.ok(Math.abs(half.y0 + 1) < 1e-9 && Math.abs(half.y1) < 1e-9 && Math.abs(half.x0 + 1) < 1e-9);
+  assert.ok(Math.abs(nearAngle(3 * Math.PI / 2, 0) + Math.PI / 2) < 1e-9);
+});
+
+const W = tableFromCSV(['weg,2020,2025', 'Auto,448,385', 'Bahn,366,372', 'Rad,165,270', 'Fuß,201,116', 'Homeoffice,0,141'].join('\n'));
+const L5 = tableFromCSV(['thema,sehr,mittel,wenig,lo,hi', 'Natur,46,35,19,40,50', 'Ruhe,38,37,25,30,44', 'Sport,21,34,45,15,25'].join('\n'));
+const THEME = { fg: [255, 255, 255], bg: [85, 89, 95], muted: [201, 207, 210], faint: [123, 129, 135], line: [255, 255, 255],
+  accent: [111, 227, 210], series: [[111, 227, 210], [98, 158, 152], [201, 207, 210], [154, 161, 166], [123, 128, 134]] };
+const bspec = (o = {}) => ({ label: 'weg', mode: 'value', series: ['2025'], sort: null, where: [], highlight: [], values: 'auto',
+  err: [], range: null, xLabel: null, orient: 'h', legend: true, ...o });
+const BOX = { w: 1600, h: 800 };
+const O = { x: 0, y: 0 };
+const still = L => makeBarsBlend(L, L, O, O)(1);
+const visible = f => f.prims.filter(p => p.alpha > 0.002 && p.t === 'rect').map(p => [p.x, p.y, p.w, p.h].map(v => Math.round(v * 10) / 10).join(',')).sort();
+
+test('layoutBars: sorted descending, bars from 0 inside the plot, numbers and title', () => {
+  const L = resolveBars(layoutBars(W, bspec(), BOX), THEME);
+  assert.deepEqual(L.bars.map(b => b.row), ['Auto', 'Bahn', 'Rad', 'Homeoffice', 'Fuß']);
+  assert.equal(L.axis.domain[0], 0);
+  assert.ok(L.axis.domain[1] >= 385);
+  assert.equal(L.axis.title, '2025');
+  assert.equal(L.digits, 0);
+  const f = still(L);
+  for (const p of f.prims.filter(p => p.t === 'rect')) {
+    assert.ok(p.x >= L.plot.x - 0.01 && p.x + p.w <= L.plot.x + L.plot.w + 0.01 && p.y >= L.plot.y && p.y + p.h <= L.plot.y + L.plot.h);
+  }
+  assert.ok(f.prims.some(p => p.t === 'text' && p.text === '385'));
+  assert.deepEqual(L.bars[0].rgb, THEME.series[0]);
+});
+
+test('layoutBars: where, sort by column, highlight colours, values off, vertical', () => {
+  const L = resolveBars(layoutBars(W, bspec({ where: parseWhere('2020 > 0'), sort: 'weg', highlight: ['Rad'], values: null }), BOX), THEME);
+  assert.deepEqual(L.bars.map(b => b.row), ['Auto', 'Bahn', 'Fuß', 'Rad'], 'text column sorts ascending, Homeoffice filtered');
+  assert.deepEqual(L.bars.find(b => b.row === 'Rad').rgb, THEME.accent);
+  assert.deepEqual(L.bars.find(b => b.row === 'Auto').rgb, THEME.faint);
+  assert.ok(L.names.find(n => n.key === 'Rad').size > 1);
+  assert.ok(!still(L).prims.some(p => p.t === 'text' && p.text === '270'), 'values off');
+  const V = resolveBars(layoutBars(W, bspec({ orient: 'v' }), BOX), THEME);
+  const r = still(V).prims.filter(p => p.t === 'rect');
+  assert.ok(r[0].h > r[1].h && r[0].x < r[1].x, 'tallest bar left');
+  assert.ok(Math.abs(r[0].y + r[0].h - (V.plot.y + V.plot.h)) < 0.01, 'bars stand on the base');
+  assert.throws(() => layoutBars(W, bspec({ sort: 'nix' }), BOX), /nix/);
+  assert.throws(() => layoutBars(W, bspec({ series: ['2030'] }), BOX), /2030/);
+});
+
+test('layoutBars: stacked segments sum up, grouped bars outline the second series, error bars', () => {
+  const S = resolveBars(layoutBars(L5, bspec({ label: 'thema', mode: 'stack', series: ['sehr', 'mittel', 'wenig'] }), BOX), THEME);
+  assert.deepEqual(S.bars.filter(b => b.row === 'Ruhe').map(b => [b.v0, b.v1]), [[0, 38], [38, 75], [75, 100]]);
+  assert.equal(S.axis.domain[1], 100);
+  assert.deepEqual(S.legend.map(l => l.col), ['sehr', 'mittel', 'wenig']);
+  assert.deepEqual(S.bars[1].rgb, THEME.series[1], 'colour by column');
+  const G = resolveBars(layoutBars(L5, bspec({ label: 'thema', mode: 'group', series: ['sehr', 'mittel'], err: [['lo', 'hi']] }), BOX), THEME);
+  assert.deepEqual(G.bars.map(b => b.outline), [false, true, false, true, false, true]);
+  assert.equal(G.errs.length, 3);
+  assert.equal(G.errs[0].lo, 40);
+  const f = still(G);
+  assert.ok(f.prims.some(p => p.t === 'rect' && p.fill === 0), 'an outlined bar');
+  assert.equal(f.prims.filter(p => p.t === 'line' && p.w === 2.5).length, 9, 'three error bars with two caps each');
+});
+
+test('makeBarsBlend: ends match the still charts, values count, the scale moves', () => {
+  const A = resolveBars(layoutBars(W, bspec(), BOX), THEME);
+  const B = resolveBars(layoutBars(W, bspec({ series: ['2020'], where: parseWhere('2020 > 0'), highlight: ['Rad'] }), BOX), THEME);
+  assert.ok(barsMorphable(A, B));
+  assert.ok(!barsMorphable(A, resolveBars(layoutBars(W, bspec({ orient: 'v' }), BOX), THEME)));
+  const blend = makeBarsBlend(A, B, O, O);
+  assert.deepEqual(visible(blend(0)), visible(still(A)));
+  assert.deepEqual(visible(blend(1)), visible(still(B)));
+  const mid = blend(0.5).prims.filter(p => p.t === 'text').map(p => p.text);
+  assert.ok(mid.includes('417'), 'Auto counts from 385 to 448');
+  assert.ok(blend(0.5).prims.some(p => p.t === 'rect' && p.alpha > 0 && p.alpha < 1), 'Homeoffice fades out');
+});
+
+const pspec = (o = {}) => ({ label: 'weg', value: '2025', where: [], highlight: [], labels: true, center: null, ...o });
+
+test('layoutPie: shares, colour by category, count mode, row and of', () => {
+  const P = resolvePie(layoutPie(W, pspec(), BOX), THEME);
+  assert.ok(Math.abs(P.items.reduce((s, it) => s + it.frac, 0) - 1) < 1e-9);
+  assert.equal(P.total, 1284);
+  assert.deepEqual(P.items.find(it => it.key === 'Homeoffice').rgb, THEME.series[4]);
+  const P20 = layoutPie(W, pspec({ value: '2020' }), BOX);
+  assert.equal(P20.items.find(it => it.key === 'Homeoffice').frac, 0);
+  assert.ok(P.cx - P.R > 0 && P.cx + P.R < BOX.w && P.cy - P.R > 0 && P.cy + P.R < BOX.h, 'inside the box');
+  const C = layoutPie(tableFromCSV('modus\nRad\nAuto\nRad\nRad'), { label: 'modus', value: null, where: [] }, BOX);
+  assert.deepEqual(C.items.map(it => [it.key, it.value]), [['Rad', 3], ['Auto', 1]]);
+  const R = layoutPie(L5, { label: 'thema', row: 'Ruhe', of: ['sehr', 'mittel', 'wenig'], where: [] }, BOX);
+  assert.deepEqual(R.items.map(it => it.value), [38, 37, 25]);
+  assert.throws(() => layoutPie(L5, { label: 'thema', row: 'Oper', of: ['sehr'], where: [] }, BOX), /Oper/);
+});
+
+test('layoutPie: turn brings the highlight to 12 o\'clock, a half circle fits', () => {
+  const P = resolvePie(layoutPie(W, pspec({ highlight: ['Rad'], turn: true }), BOX), THEME);
+  const rad = P.items.find(it => it.key === 'Rad');
+  const top = (P.start + P.rot + (rad.f0 + rad.frac / 2) * P.sweep) / TAU;
+  assert.ok(Math.abs(top - Math.round(top)) < 1e-9);
+  assert.deepEqual(rad.rgb, THEME.accent);
+  assert.deepEqual(P.items.find(it => it.key === 'Auto').rgb, THEME.faint);
+  const H = layoutPie(W, pspec({ start: -90, sweep: 180 }), BOX);
+  assert.ok(H.R > layoutPie(W, pspec(), BOX).R, 'a half circle can be larger');
+  assert.ok(H.cy <= BOX.h && H.cx - H.R >= 0);
+});
+
+test('makePieBlend: ends match, new slices grow from nothing, every frame fits', () => {
+  assert.deepEqual(unionKeys([{ key: 'a' }, { key: 'b' }], [{ key: 'a' }, { key: 'x' }, { key: 'b' }]), ['a', 'x', 'b']);
+  const A = resolvePie(layoutPie(W, pspec({ value: '2020' }), BOX), THEME);
+  const B = resolvePie(layoutPie(W, pspec({ hole: 0.6, start: -90, sweep: 180, center: '{sum} Befragte' }), BOX), THEME);
+  const blend = makePieBlend(A, B, O, O);
+  const paths = f => f.prims.filter(p => p.t === 'path').map(p => p.d);
+  assert.deepEqual(paths(blend(0)), paths(makePieBlend(A, A, O, O)(1)));
+  assert.deepEqual(paths(blend(1)), paths(makePieBlend(B, B, O, O)(1)));
+  assert.equal(paths(blend(0)).length, 4, 'Homeoffice has no slice in 2020');
+  assert.equal(paths(blend(0.3)).length, 5);
+  for (const e of [0.25, 0.5, 0.75]) {
+    const a = -Math.PI / 2 * e, sweep = TAU + (Math.PI - TAU) * e;
+    const { R, cx, cy } = fitPie({ x: 0, y: 0, ...BOX }, A.mx, A.my, a, sweep);
+    const b = sectorBounds(a, sweep);
+    assert.ok(cy + b.y1 * R <= BOX.h + 1e-6 && cy + b.y0 * R >= -1e-6 && cx + b.x0 * R >= -1e-6, 'frame ' + e);
+  }
+  assert.ok(blend(1).prims.some(p => p.t === 'text' && p.text === '1284'));
+});
+
+test('checkAttrs: bars and pie', () => {
+  assert.deepEqual(checkAttrs('bars', [['data', 'd'], ['stack', 'a b'], ['orient', 'v'], ['x-label', '']]), []);
+  assert.deepEqual(checkAttrs('bars', [['orient', 'x']]), ['<bars orient="x">: erlaubt sind h, v']);
+  assert.deepEqual(checkAttrs('pie', [['hole', '0.6'], ['turn', ''], ['center', '{sum}']]), []);
+  assert.deepEqual(checkAttrs('pie', [['hloe', '0.6']]), ['<pie>: unbekanntes Attribut hloe (gemeint: hole?)']);
+  assert.deepEqual(checkAttrs('pie', [['levels', 'a b'], ['focus', 'x']]), []);
+});
+
+// --- Between kinds: unroll, dots, sunburst -----------------------------------
+
+const shown = f => f.prims.filter(p => p.alpha > 0.002);
+const shapesOf = f => shown(f).filter(p => p.t === 'path').map(p => p.d).sort();
+
+test('stripPoint: curvature 1/R runs along the ring, 0 along a line', () => {
+  const R = 100, [x, y, t] = stripPoint(0, R, Math.PI, 1 / R, Math.PI * R / 2);
+  assert.ok(Math.abs(x + R) < 1e-9 && Math.abs(y) < 1e-9 && Math.abs(t - 1.5 * Math.PI) < 1e-12, 'a quarter turn from 6 to 9 o\'clock');
+  assert.deepEqual(stripPoint(10, 20, 0, 0, 5), [15, 20, 0]);
+  assert.equal(stripPath({ mx: 0, my: 0, th: 0, k: 0, len: 10, w: 4 }, 0, 10), 'M-5,-2L5,-2L5,2L-5,2Z');
+  assert.equal(rectPath(0, 0, 10, 4, 0), 'M-5,-2L5,-2L5,2L-5,2Z');
+});
+
+test('unroll: pie row/of into its stacked row, pie over rows into simple bars', () => {
+  const P = resolvePie(layoutPie(L5, { label: 'thema', row: 'Natur', of: ['sehr', 'mittel', 'wenig'], where: [], highlight: [], labels: true, hole: 0.5 }, BOX), THEME);
+  const B = resolveBars(layoutBars(L5, bspec({ label: 'thema', mode: 'stack', series: ['sehr', 'mittel', 'wenig'] }), BOX), THEME);
+  assert.equal(unrollPairs(P, B).steps, 1);
+  assert.equal(unrollPairs(P, B).pairs.length, 3);
+  const u = makeUnrollBlend(P, B, O, O);
+  assert.deepEqual(u(0), makePieBlend(P, P, O, O)(1));
+  assert.deepEqual(u(1), still(B));
+  // Just before the end the three strips cover the bar of Natur.
+  const strips = u(0.999).prims.filter(p => p.t === 'path' && !p.key);
+  assert.equal(strips.length, 3);
+  const xs = strips.flatMap(p => p.d.match(/-?[\d.]+,-?[\d.]+/g).map(s => +s.split(',')[0]));
+  const rects = still(B).prims.filter(p => p.t === 'rect' && p.id?.startsWith('Natur\u0001'));
+  assert.ok(Math.abs(Math.min(...xs) - Math.min(...rects.map(r => r.x))) < 3 && Math.abs(Math.max(...xs) - Math.max(...rects.map(r => r.x + r.w))) < 3);
+  assert.equal(shown(u(0.3)).filter(p => p.t === 'rect').length, 0, 'the other rows come at the end');
+
+  const T = resolvePie(layoutPie(W, pspec(), BOX), THEME), V = resolveBars(layoutBars(W, bspec({ orient: 'v' }), BOX), THEME);
+  assert.equal(unrollPairs(T, V).steps, 2);
+  const w = makeUnrollBlend(T, V, O, O);
+  for (const e of [0.2, 0.5, 0.7, 0.95]) assert.equal(w(e).prims.filter(p => p.t === 'path' && !p.key).length, 5, 'frame ' + e);
+  assert.equal(unrollPairs(T, B), null, 'pie over rows and stacked bars do not fit');
+});
+
+test('pieSpots: n places, sorted by angle, inside the ring', () => {
+  const s = pieSpots(200, 0.5);
+  assert.equal(s.length, 200);
+  assert.ok(s.every((p, i) => !i || p.a >= s[i - 1].a));
+  assert.ok(s.every(p => p.r >= 0.5 && p.r <= 1));
+});
+
+test('makeDotsBlend: every point ends up in its slice', () => {
+  const D = tableFromCSV(['name,alter,modus', ...Array.from({ length: 40 }, (_, i) => `P${i},${20 + i},${['Rad', 'Auto', 'Bahn'][i % 3]}`)].join('\n'));
+  const S = resolveFills(layoutScatter(D, { x: parseAxis('alter'), y: parseAxis('modus'), key: 'name', r: 8 }, BOX), { fg: [255, 255, 255], accent: [1, 2, 3] });
+  const P = resolvePie(layoutPie(D, { label: 'modus', value: null, where: [], highlight: [], labels: true }, BOX), THEME);
+  const f = makeDotsBlend(S, P, O, O);
+  assert.ok(f(0).pie.prims.every(p => p.alpha === 0));
+  assert.ok(f(1).scatter.points.every(p => p.alpha < 1e-9));
+  for (const p of f(0.8).scatter.points) {
+    const it = P.items.find(i => i.key === p.row.modus);
+    const a = ((Math.atan2(p.x - P.cx, P.cy - p.y) - P.start - P.rot) % TAU + TAU) % TAU;
+    assert.ok(Math.hypot(p.x - P.cx, p.y - P.cy) < P.R, 'inside the pie');
+    assert.ok(a >= it.f0 * P.sweep - 0.15 && a <= (it.f0 + it.frac) * P.sweep + 0.15, `${p.key} in ${it.key}`);
+  }
+});
+
+const BUD = tableFromCSV(['bereich,posten,betrag', 'Wohnen,Miete,900', 'Wohnen,Strom,60', 'Essen,Markt,340', 'Essen,Kantine,90',
+  'Freizeit,Urlaub,150', 'Freizeit,,40'].join('\n'));
+const sspec = (o = {}) => ({ levels: ['bereich', 'posten'], value: 'betrag', where: [], focus: null, labels: true, center: null, ...o });
+
+test('layoutSunburst: tree, shares, focus, errors', () => {
+  const S = resolveSunburst(layoutSunburst(BUD, sspec(), BOX), THEME);
+  const by = k => S.nodes.find(n => n.key === k);
+  assert.equal(S.nodes[0].value, 1580);
+  assert.equal(by('Essen').value, 430);
+  assert.ok(Math.abs(by('Essen\u0001Markt').x0 - by('Essen').x0) < 1e-12);
+  const fz = by('Freizeit');
+  assert.ok(Math.abs(fz.x1 - 1) < 1e-12 && fz.own === 40, 'a row without posten stays on the inner ring');
+  assert.deepEqual(by('Wohnen').rgb, THEME.series[0]);
+  assert.equal(S.maxDepth, 2);
+  assert.equal(layoutSunburst(BUD, sspec({ focus: 'Essen' }), BOX).focus.key, 'Essen');
+  assert.equal(layoutSunburst(BUD, sspec({ levels: ['bereich', 'posten', 'betrag'], focus: 'Essen / Markt' }), BOX).focus.key, 'Essen\u0001Markt');
+  assert.throws(() => layoutSunburst(BUD, sspec({ focus: 'Nichts' }), BOX), /fehlt/);
+  assert.throws(() => layoutSunburst(BUD, sspec({ focus: 'Miete' }), BOX), /keine Unterteilung/);
+  assert.equal(layoutSunburst(BUD, sspec({ value: null }), BOX).nodes[0].value, 6, 'without value= rows count');
+  assert.deepEqual(ringAt(-1, 2, 30, 100), [0, 0]);
+  assert.deepEqual(ringAt(0, 2, 30, 100), [0, 30]);
+  assert.deepEqual(ringAt(2, 2, 30, 100), [65, 100]);
+});
+
+test('makeSunburstBlend: zoom ends match, the focus becomes the disc', () => {
+  const A = resolveSunburst(layoutSunburst(BUD, sspec(), BOX), THEME);
+  const B = resolveSunburst(layoutSunburst(BUD, sspec({ focus: 'Essen' }), BOX), THEME);
+  assert.ok(sunMorphable(A, B));
+  const z = makeSunburstBlend(A, B, O, O);
+  assert.deepEqual(shapesOf(z(0)), shapesOf(makeSunburstBlend(A, A, O, O)(1)));
+  assert.deepEqual(shapesOf(z(1)), shapesOf(makeSunburstBlend(B, B, O, O)(1)));
+  assert.equal(shapesOf(z(1)).length, 3, 'Essen as the disc, Markt and Kantine around it');
+  assert.ok(z(1).prims.some(p => p.t === 'text' && p.text === 'Essen'));
+});
+
+test('makeSunburstBlend: regroup pairs the leaves by their cells', () => {
+  const G = tableFromCSV(['region,typ,mw', 'Nord,Wind,42', 'Nord,Solar,12', 'Süd,Wind,6', 'Süd,Solar,30'].join('\n'));
+  const lay = o => resolveSunburst(layoutSunburst(G, sspec({ value: 'mw', ...o }), BOX), THEME);
+  const A = lay({ levels: ['region', 'typ'] }), B = lay({ levels: ['typ', 'region'] });
+  assert.ok(sunMorphable(A, B));
+  assert.ok(!sunMorphable(A, lay({ levels: ['typ', 'region'], focus: 'Wind' })));
+  const r = makeSunburstBlend(A, B, O, O);
+  assert.deepEqual(shapesOf(r(0)), shapesOf(makeSunburstBlend(A, A, O, O)(1)));
+  assert.deepEqual(shapesOf(r(1)), shapesOf(makeSunburstBlend(B, B, O, O)(1)));
+  assert.ok(shapesOf(r(0.5)).length >= 4);
+});
+
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }
 console.log('\nalle Tests ok');

@@ -23,7 +23,12 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   Textur nur auf Zwischenfolien (`<slide texture>`, rot oder schwarz, statische Falten mit Parallax; alternativ Bild), `<img grade>` gleicht
   Fotos an die Theme-Palette an (portiert aus `alexanderalber.github.io/miscellaneous/tools/color-grading.html`).
 - M6 fertig: Pfad-Morph (`morph` auf SVG-Formen, manim-Ansatz), `engine/core/path.js` und `engine/shape.js`.
-- Kein Meilenstein offen. Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
+- M7 Session 1 fertig (0.12.0): `<bars>` (einfach, gestapelt, gruppiert, Fehlerbalken) und `<pie>`
+  (Torte, Donut, Halbkreis), Morph innerhalb der Art, Farben aus `--ax-series`.
+- M7 Session 2 fertig (0.13.0): Morph zwischen Arten (Abwickeln `<pie>`↔`<bars>` in
+  `core/unroll.js`, Punkte → Keile `<scatter>`↔`<pie>` in `core/dots.js`), Sunburst
+  (`<pie levels>`, Zoom per `focus`, Umgruppieren) in `core/sunburst.js`.
+  Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 
@@ -32,7 +37,8 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - Kein Build-Schritt, kein Bundler, keine npm-Abhängigkeiten. Vanilla-JS als ES-Module.
 - **Jede Farbe ist eine CSS-Variable** (`--ax-*`). Nichts, was Farbe hat, darf daran vorbei.
   Einzige Ausnahme: Datenfarben aus Colormaps (`engine/core/colormaps.js`).
-  Die Theme-Blöcke in `alexplain.css` setzen auch `--ax-cmap`, `--ax-grade` (Palette für
+  Die Theme-Blöcke in `alexplain.css` setzen auch `--ax-cmap`, `--ax-series` (Serienfarben für
+  `<bars>`/`<pie>`), `--ax-grade` (Palette für
   `<img grade>`), `--ax-texture` (Standardfarbe von `<slide texture>`: `red`/`black`) und `--ax-shadow`
   (Schatten unter Scatter-Punkten oder `none`). Die Farbrampen der Textur stehen themenunabhängig
   in `--ax-texture-red`/`--ax-texture-black`.
@@ -53,5 +59,5 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   `examples/pptx/quelle.pptx` von Hand und übernimmt sie nach `examples/pptx/pptx-quelle.html`;
   beides danach mit committen. Bilder zum Ansehen: `python engine/export.py examples/pptx --pptx --page pptx-quelle.html`.
 - `node tests/browser_check.mjs`: startet eigenen Static-Server und Headless-Chrome/Edge per
-  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Pfad-Morph, Streudiagramme, Diagramme, Tabellen, Druckansicht, Konsolenfehler; Screenshots nach
+  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Pfad-Morph, Streudiagramme, Balken und Torten, Diagramme, Tabellen, Druckansicht, Konsolenfehler; Screenshots nach
   `tests/_shots/` (gitignored). Screenshots nach Layout-Änderungen ansehen.

@@ -54,8 +54,8 @@ den aktuellen Stand und bleibt auf derselben Folie (die Adresse enthält `#numme
 </html>
 ```
 
-`<deck>`, `<slide>`, `<demo>`, `<backdrop>`, `<data>`, `<scatter>`, `<diagram>`, `<box>`,
-`<arrow>` und `<datatable>` sind Tags von alexplain.
+`<deck>`, `<slide>`, `<demo>`, `<backdrop>`, `<data>`, `<scatter>`, `<bars>`, `<pie>`, `<diagram>`,
+`<box>`, `<arrow>` und `<datatable>` sind Tags von alexplain.
 Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 
 ## `<deck>`: Attribute
@@ -255,7 +255,7 @@ gleiten mit.
 
 | Attribut | Wirkung |
 |---|---|
-| `id="touren"` | Name, auf den sich `<scatter data="…">` und `<datatable data="…">` beziehen |
+| `id="touren"` | Name, auf den sich `<scatter data="…">`, `<bars>`, `<pie>` und `<datatable data="…">` beziehen |
 | `src="assets/x.csv"` | CSV (Trenner `,` `;` oder Tab, erste Zeile = Spaltennamen) oder JSON (Liste von Objekten). Bei `;` gilt auch das Dezimalkomma (`1,5`). |
 | `key="name"` | Spalte, die einen Punkt benennt: Über sie gilt ein Punkt auf zwei Folien als derselbe, sie steht oben im Tooltip, und `highlight`/`label` beziehen sich auf sie. Ohne `key` zählt die Zeilennummer. |
 
@@ -313,6 +313,93 @@ Eine Spalte gilt als Zahl, wenn jeder nicht leere Wert eine Zahl ist, sonst als 
 - Bis etwa 10 000 Punkte pro Diagramm bleibt auch der Morph flüssig, auf einem kräftigen
   Rechner bis etwa 20 000.
 - Beispiel: `examples/scatter/` im Framework-Repo.
+
+## Balken und Torten: `<bars>` und `<pie>`
+
+Beide lesen aus `<data>` (siehe oben). Die Daten sind **immer breit**: eine Zeile pro Balken
+(bzw. pro Segment), eine Spalte pro Serie oder Stufe. Kein langes Format, kein Umformen.
+
+```html
+<data id="freizeit" key="thema">
+thema,sehr wichtig,wichtig,weniger wichtig,unwichtig
+Natur,46,35,14,5
+Sport,21,34,29,16
+</data>
+
+<bars data="wege" label="weg" value="2025"></bars>                                  einfach
+<bars data="freizeit" label="thema" stack="sehr wichtig, wichtig, weniger wichtig, unwichtig"></bars>  gestapelt
+<bars data="rad" label="viertel" group="heute ziel" err="heute_lo heute_hi"></bars>  gruppiert
+<pie data="wege" label="weg" value="2025" hole="0.6" center="{sum} Befragte"></pie>  Spalte über Zeilen
+<pie data="freizeit" row="Natur" of="sehr wichtig, wichtig, weniger wichtig, unwichtig"></pie>  Zeile über Spalten
+<pie data="budget" levels="bereich posten" value="betrag" focus="Essen"></pie>  Sunburst (Ebenen als Spalten)
+```
+
+Spaltenlisten (`stack`, `group`, `of`, `err`) dürfen Kommas haben, müssen aber nicht: Ohne
+Kommas werden Wörter zum längsten passenden Spaltennamen zusammengesetzt, `stack="sehr wichtig
+wichtig"` findet also die Spalte `sehr wichtig`. Mit Kommas ist es eindeutig.
+
+**`<bars>`**: füllt wie ein Bild den freien Platz der Folie. Waagrechte Balken, Namen links.
+
+| Attribut | Wirkung |
+|---|---|
+| `data="wege"` | welche Daten (Pflicht) |
+| `label="weg"` | Spalte mit den Namen der Balken; über sie gilt ein Balken auf zwei Folien als derselbe. Ohne Angabe die `key`-Spalte der `<data>` |
+| `value="anzahl"` | **einfache Balken**: eine Zahlenspalte |
+| `stack="a b c"` | **gestapelt**: eine Spalte pro Segment, Zahlen in den Segmenten (zu schmale ohne Zahl), Legende oben |
+| `group="heute ziel"` | **gruppiert**: Balken nebeneinander, die erste Serie gefüllt, weitere umrandet, Zahl am Balkenende |
+| `sort="desc"` | Reihenfolge: `desc` (größter oben, Standard bei `value`), `asc`, `none` (wie in den Daten, Standard bei `stack` und `group`) oder ein Spaltenname, auch mit Richtung (`sort="sehr wichtig"`, `sort="anzahl asc"`). Nach Wert heißt: bei `stack` nach der Summe, bei `group` nach der ersten Serie. Eine Zahlenspalte ohne Richtung sortiert absteigend, eine Textspalte aufsteigend. |
+| `highlight="Rad"` | diese Zeilen hervorheben (Namen, durch Komma getrennt): Name in Akzentfarbe und größer, der Rest grau. Bei `value` wird der Balken Akzent, bei `stack`/`group` behält er seine Farben. |
+| `where="2020 > 0"` | nur Zeilen, für die alle Bedingungen gelten (wie bei `<scatter>`) |
+| `values="off"` | Zahlen an den Balken ausblenden; `values="1"` zeigt eine Nachkommastelle. Standard: so viele Stellen, wie die Daten haben |
+| `err="lo hi"` | Fehlerbalken: Spaltenpaar unten/oben. Bei `group` ein Paar pro Serie, durch Komma getrennt (`err="heute_lo heute_hi, ziel_lo ziel_hi"`). Nicht bei `stack`. |
+| `range="0 100"` | fester Wertebereich statt automatisch (die Achse beginnt immer bei 0) |
+| `x-label="Befragte"` | Titel der Werteachse. Standard bei `value` der Spaltenname, sonst keiner; `x-label=""` blendet ihn aus |
+| `orient="v"` | senkrechte Balken, Namen darunter |
+| `legend="off"` | Legende bei `stack`/`group` ausblenden |
+| `morph="name"` | Morph mit dem Diagramm gleichen Namens auf der Nachbarfolie |
+
+**`<pie>`**: Torte, Donut oder Halbkreis, Namen und Prozente außen.
+
+| Attribut | Wirkung |
+|---|---|
+| `data`, `label`, `where`, `highlight`, `morph` | wie bei `<bars>` |
+| `value="anteil"` | eine Zahlenspalte: ein Segment pro Zeile |
+| (ohne `value`) | `label` allein zählt die Zeilen pro Kategorie (`<pie data="personen" label="verkehrsmittel">`) |
+| `row="Natur" of="a b c"` | eine Zeile (Name aus der `label`- bzw. `key`-Spalte), ein Segment pro Spalte |
+| `hole="0.6"` | Loch in der Mitte als Anteil des Radius: `0` Torte (Standard), `0.6` Donut. Beim Sunburst die Scheibe in der Mitte, Standard `0.3` |
+| `center="{sum} Befragte"` | Text im Loch (ab etwa `hole="0.4"`); `{sum}` wird die Summe, groß, der Rest kleiner darunter. Beim Sunburst mit `focus` die Summe des Knotens unter seinem Namen |
+| `start="-90" sweep="180"` | Anfangswinkel und Gesamtwinkel in Grad, 0 = 12 Uhr, im Uhrzeigersinn. `start="-90" sweep="180"` ist ein Halbkreis (Tacho) |
+| `highlight="Rad"` | das Segment rückt heraus und wird Akzent, der Rest grau |
+| `turn` | dreht das hervorgehobene Segment auf 12 Uhr |
+| `labels="off"` | Namen und Prozente außen ausblenden (beim Sunburst: die Namen in den Ringen) |
+| `levels="bereich posten"` | **Sunburst**: eine Spalte pro Ebene, von innen nach außen, eine Zeile pro Blatt. `value` summiert, ohne `value` zählen die Zeilen. Eine leere Zelle beendet den Pfad (das Blatt liegt dann weiter innen). `label`, `row`, `of` gelten hier nicht |
+| `focus="Essen"` | nur mit `levels`: zoomt in diesen Knoten; er wird die Scheibe in der Mitte (Name und Summe), seine Teile füllen den Ring. Mehrdeutige Namen als Pfad: `focus="Essen / Supermarkt"` |
+
+- **Farben:** Serie bzw. Kategorie i bekommt Farbe i aus `--ax-series` (Akzent, dunklerer
+  Akzent, dann Grautöne). Die Farbe hängt an der Spalte bzw. Kategorie, nicht an der Stelle, ein
+  Segment behält sie also beim Sortieren und Filtern. Mehr als 5 Serien: Warnung, die Farben
+  wiederholen sich. Mehr als 6 Segmente in einer Torte: Warnung (dann lieber Balken).
+- **Morph:** Zwei `<bars>` bzw. zwei `<pie>` mit demselben `morph` und denselben `data` morphen
+  Balken für Balken bzw. Segment für Segment. Werte, Reihenfolge, Hervorhebung, Achse (die
+  Ticks gleiten mit der Skala) und Filter gehen fließend über; Zahlen zählen mit. Neue Balken
+  wachsen aus 0, wegfallende schrumpfen. Bei `<pie>` wachsen neue Kategorien aus Breite 0 an
+  ihrer Stelle, dazu gleiten Loch, Drehung und Winkel (Torte → Donut → Halbkreis). Bei
+  einfachen Balken paaren sich die Balken über die Zeile, `value="2020"` → `value="2025"` zeigt
+  also die Veränderung.
+- **Morph zwischen Arten** (gleiche `data`, gleicher `morph`, in beide Richtungen):
+  - `<pie row="Natur" of="a b c">` ↔ `<bars label="thema" stack="a b c">`: der Ring rollt sich ab
+    und wird die Zeile `Natur` der gestapelten Balken; die anderen Zeilen blenden am Ende ein.
+  - `<pie label="weg" value="2025">` ↔ `<bars label="weg" value="2025">`: erst ein
+    100-%-Streifen, dann stellen sich die Stücke nacheinander als Balken auf (mit `orient="v"`
+    am schönsten).
+  - `<scatter>` ↔ `<pie label="weg">` (ohne `value`, zählt Zeilen): jeder Punkt fliegt in sein
+    Segment, dann füllt sich die Fläche. Geht nur mit Punkten, nicht mit `mark="density"`.
+  - Sunburst ↔ Sunburst mit denselben `levels`: Zoom über `focus` (als Folienfolge, nicht per Klick).
+    Dieselben Spalten in anderer Reihenfolge (`levels="region typ"` → `levels="typ region"`,
+    beide ohne `focus`): Umgruppieren, die Blätter wandern entlang des Rings.
+- Sonst (einfach gegen gestapelt oder gruppiert, waagrecht gegen senkrecht, Torte gegen Sunburst)
+  gibt es keinen Morph, die Folien blenden über.
+- Beispiel: `examples/balken/` im Framework-Repo.
 
 ## Diagramme: `<diagram>`, `<box>`, `<arrow>`
 
@@ -475,6 +562,7 @@ Nur diese Variablen benutzen:
 | `var(--ax-accent)` | die Akzentfarbe |
 | `var(--ax-accent-2)` | die zweite Akzentfarbe, noch sparsamer |
 | `var(--ax-stroke)` | Standard-Linienstärke (4px) |
+| `--ax-series` | Farben der Serien in `<bars>` und der Segmente in `<pie>`, vom Theme gesetzt (Akzent, dunklerer Akzent, dann Grautöne). Liest die Engine, nicht selbst in Folien benutzen |
 
 Themes (T schaltet während des Vortrags um, Reihenfolge per `<deck themes="…">`; das neue
 Theme wischt dabei weich von oben rechts herein, angeglichene Bilder sind schon fertig):

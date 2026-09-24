@@ -10,13 +10,14 @@ import { findPairs, startTransition } from './morph.js';
 import { loadTables } from './data.js';
 import { setupScatters } from './scatter.js';
 import { setupDiagrams } from './diagram.js';
+import { setupCharts } from './chart.js';
 import { setupTables } from './table.js';
 import { setupTexture } from './texture.js';
 import { setupGrading } from './grade.js';
 import { warn, checkDeck } from './warn.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.13.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -64,6 +65,7 @@ export function boot() {
   const tables = loadTables(deck);
   const scatters = setupScatters(deck, tables);
   const diagrams = setupDiagrams(deck);
+  const charts = setupCharts(deck, tables);
   setupTables(deck, tables);
 
   // --- Parallax backdrops ---------------------------------------------------
@@ -171,7 +173,7 @@ export function boot() {
     const by = Math.ceil(Math.max(0, (H / s - SLIDE_H) / 2));
     stage.style.setProperty('--ax-bleed-x', bx + 'px');
     stage.style.setProperty('--ax-bleed-y', by + 'px');
-    if (camera) { scatters.refresh(slides[current], duration); diagrams.refresh(); }
+    if (camera) { scatters.refresh(slides[current], duration); diagrams.refresh(); charts.refresh(); }
     if (bx !== bleedX) {
       bleedX = bx;
       endTransition();
@@ -206,6 +208,7 @@ export function boot() {
       markTexture();
       scatters.retheme();
       scatters.refresh(slides[current], 0);
+      charts.refresh();
       graded = grading.apply();
       return graded;
     };
@@ -239,6 +242,7 @@ export function boot() {
     slides.forEach((s, i) => s.classList.toggle('ax-far', i < range[0] || i > range[1]));
     scatters.refresh(slides[current], duration);
     diagrams.refresh();
+    charts.refresh();
   }
 
   function endTransition() { transition?.finish(); transition = null; }
@@ -309,6 +313,7 @@ export function boot() {
     blank.classList.remove('ax-on');
     for (const s of slides) s.classList.remove('ax-far');
     diagrams.refresh();
+    charts.refresh();
     scatters.setVector(true);
     const behind = bands.filter(b => b.f < 1).sort((a, b) => a.f - b.f);
     const before = bands.filter(b => b.f > 1).sort((a, b) => a.f - b.f);
@@ -364,7 +369,7 @@ export function boot() {
   // demos. Resolves after the next frame has been painted.
   const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const images = [...deck.querySelectorAll('img')].map(img => img.decode().catch(() => {}));
-  const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, ...images, graded, texture.ready()])
+  const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, charts.ready, ...images, graded, texture.ready()])
     .then(() => (printParam !== null ? demos.loadAll() : null))
     .then(() => {
       if (printParam === null) return;

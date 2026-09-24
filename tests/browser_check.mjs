@@ -1,5 +1,5 @@
 // Drives the showcase deck in headless Chrome/Edge over the DevTools protocol
-// and checks navigation, theme, demo focus handling and console errors.
+// and checks navigation, theme, demo focus handling, charts and console errors.
 // Screenshots of every slide land in tests/_shots/.
 //
 // Run: node tests/browser_check.mjs          (no npm packages needed)
@@ -611,6 +611,60 @@ try {
   check('Textur: normale Folie in dark #0c0c0c', String(px) === '12,12,12', String(px));
   await toggleTheme();
 
+  // Bar charts and pies (examples/balken): drawn on every slide, the morph
+  // stand-in starts exactly on the old chart, redraw on theme change.
+  await cdp('Page.navigate', { url: `${base}/examples/balken/index.html` });
+  for (let i = 0; i < 50; i++) { if (await js('!!window.alexplain').catch(() => false)) break; await sleep(100); }
+  await js('window.alexplain.ready');
+  const nCharts = await js('window.alexplain.total');
+  for (let i = 0; i < nCharts; i++) {
+    await js(`window.alexplain.go(${i})`); await settle(); await sleep(100);
+    await shot('balken-' + String(i + 1).padStart(2, '0') + '-' + (await js(`document.querySelectorAll('slide')[${i}].id`)));
+  }
+  const chartsDrawn = await js(`[...document.querySelectorAll('bars, pie')].map(c => [c.closest('slide').id, c.dataset.axError || '',
+    c.querySelectorAll('svg rect, svg path').length].join(':')).filter(s => !/^[^:]+::[1-9]/.test(s)).join(' ')`);
+  check('Balken und Torten: alle gezeichnet, keine Fehler', chartsDrawn === '', chartsDrawn);
+  // Boxes of the visible rects and paths of an SVG, in page pixels, sorted.
+  const boxesOf = sel => `[...document.querySelector('${sel}').querySelectorAll('rect, path')].filter(e => e.getAttribute('opacity') !== '0')
+    .map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(v => Math.round(v)).join(','); }).sort().join(' ')`;
+  for (const [from, to] of [['hervorheben', 'frueher'], ['gestapelt', 'gestapelt-sortiert'], ['donut', 'drehen'], ['drehen', 'halbkreis'],
+    ['abwickeln-ring', 'abwickeln-balken'], ['aufstellen-torte', 'aufstellen-balken'], ['sunburst', 'sunburst-essen'], ['nach-region', 'nach-typ']]) {
+    await js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === '${from}'))`); await settle(); await sleep(100);
+    const still = await js(boxesOf(`slide#${from} svg.ax-chart`));
+    // go() draws frame 0 of the stand-in synchronously.
+    const start = await js(`(() => { window.alexplain.next(); return ${boxesOf('.ax-chart-morph')}; })()`);
+    check(`Balken/Torten-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, start === still, `\n  ${still}\n  ${start}`);
+    await sleep(550);
+    await shot(`balken-morph-${to}-mitte`);
+    await settle();
+    check(`Balken/Torten-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
+      && [...document.querySelectorAll('bars, pie')].every(e => e.style.visibility === '')`));
+  }
+  // Back from bars to the pie: the strip rolls up again.
+  const goId = id => js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === '${id}'))`);
+  await goId('aufstellen-balken'); await settle();
+  check('Balken → Torte: Stellvertreter', await js(`(() => { window.alexplain.prev(); return document.querySelectorAll('.ax-chart-morph').length === 1; })()`));
+  await sleep(550);
+  await shot('balken-morph-aufstellen-zurueck-mitte');
+  await settle();
+  // Scatter → pie: the points fly into their slices; at t = 0 the pie is still invisible.
+  await goId('punkte'); await settle(); await sleep(100);
+  check('Punkte → Keile: Stellvertreter mit Canvas, Torte bei t=0 unsichtbar', await js(`(() => { window.alexplain.next();
+    const m = document.querySelector('.ax-scatter-morph');
+    return !!m && !!m.querySelector('canvas') && m.querySelector('svg.ax-chart').querySelectorAll('path').length === 0; })()`));
+  await sleep(700);
+  await shot('balken-morph-keile-mitte');
+  await settle();
+  check('Punkte → Keile: aufgeräumt', await js(`document.querySelectorAll('.ax-scatter-morph').length === 0
+    && [...document.querySelectorAll('scatter, pie')].every(e => e.style.visibility === '')`));
+  const firstFill = () => js(`document.querySelector('slide#gestapelt svg.ax-chart rect').getAttribute('fill')`);
+  await js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === 'gestapelt'))`); await settle();
+  const fillGrey = await firstFill();
+  await toggleTheme(); await sleep(100);
+  check('Balken: Farben folgen dem Theme', (await firstFill()) !== fillGrey && (await firstFill()) === 'rgb(250,0,15)', `${fillGrey} -> ${await firstFill()}`);
+  await shot('balken-gestapelt-light');
+  await toggleTheme();
+
   // --- Print and export -------------------------------------------------------
   const openUrl = async url => {
     await cdp('Page.navigate', { url });
@@ -656,6 +710,11 @@ try {
     && await js(`document.querySelector('.ax-print-texture').style.backgroundImage.startsWith('url("data:image/png')`), await printed());
   await js('window.alexplain.printOnly(1)'); await sleep(100);
   await shot('print-textur-02-light');
+
+  await openUrl(`${base}/examples/balken/index.html?print`);
+  check('?print: Balken und Torten auf jeder Seite als SVG', await js(`[...document.querySelectorAll('bars, pie')].every(c => c.querySelectorAll('svg rect, svg path').length > 0)`));
+  await js('window.alexplain.printOnly(7)'); await sleep(100);
+  await shot('print-balken-08');
 
   // <deck sans-src>: font files from the deck folder replace Inter.
   await openUrl(`${base}/tests/fixtures/sans-src/index.html`);

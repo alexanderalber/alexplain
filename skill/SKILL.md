@@ -1,6 +1,6 @@
 ---
 name: alexplain
-description: Vorträge und Folien mit alexplain bauen (HTML-Präsentationsframework, <deck>/<slide>/<demo>/<scatter>/<diagram>/<datatable>). Nutze diesen Skill, wenn in einem Ordner mit engine/alexplain.js oder engine/REFERENCE.md gearbeitet wird, wenn Folien, ein Vortrag, eine Präsentation oder eine Live-Demo in einer Präsentation gebaut oder geändert werden sollen, oder wenn ein neuer alexplain-Vortrag angelegt werden soll.
+description: Vorträge und Folien mit alexplain bauen (HTML-Präsentationsframework, <deck>/<slide>/<demo>/<scatter>/<bars>/<pie>/<diagram>/<datatable>). Nutze diesen Skill, wenn in einem Ordner mit engine/alexplain.js oder engine/REFERENCE.md gearbeitet wird, wenn Folien, ein Vortrag, eine Präsentation oder eine Live-Demo in einer Präsentation gebaut oder geändert werden sollen, oder wenn ein neuer alexplain-Vortrag angelegt werden soll.
 ---
 
 # alexplain-Vorträge bauen

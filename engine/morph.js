@@ -10,6 +10,7 @@ import { animate, lerp } from './core/tween.js';
 import { matchPairs, mixColor, lerpRect, progressAlong } from './core/morph.js';
 import { prepareScatterMorph } from './scatter.js';
 import { prepareDiagramMorph } from './diagram.js';
+import { prepareChartMorph, prepareDotsMorph } from './chart.js';
 import { isShape, inSvg, prepareShapeMorph } from './shape.js';
 import { MIX, snapshot, makeClone } from './ghost.js';
 
@@ -85,6 +86,15 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
   // Diagrams morph box by box and arrow by arrow.
   if (a.localName === 'diagram' && b.localName === 'diagram') {
     return prepareDiagramMorph(a, b, A, B, overlay) || { render() {}, restore() {} };
+  }
+  // Bar charts and pies morph bar by bar and slice by slice, and unroll
+  // into each other; the points of a scatter fly into the slices of a pie.
+  const chart = el => ['bars', 'pie'].includes(el.localName);
+  if ([a.localName, b.localName].sort().join() === 'pie,scatter') {
+    return prepareDotsMorph(a, b, A, B, overlay) || { render() {}, restore() {} };
+  }
+  if (chart(a) && chart(b)) {
+    return prepareChartMorph(a, b, A, B, overlay) || { render() {}, restore() {} };
   }
   const sa = snapshot(a), sb = snapshot(b);
   // Same content: one stand-in that changes box and colour. Different
