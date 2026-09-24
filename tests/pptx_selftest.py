@@ -8,7 +8,7 @@ enthält absichtlich alles, was der Import können soll: Titel und Aufzählung a
 Platzhalter, Standardformen mit Stellwerten, eigene Pfade mit Bögen, Gruppen mit
 Skalierung, Drehung, Spiegelung, Pfeilspitzen, Strichmuster, Verlauf, Bild mit
 Zuschnitt, Tabelle, Diagramm, Notizen, Animation und einen Morph-Übergang.
-Nur Standardbibliothek. Ansehen: python examples/pptx/serve.py, dann /pptx-quelle.html.
+Nur Standardbibliothek. Ansehen: python examples/pptx/serve.py, dann /examples/pptx/pptx-quelle.html.
 """
 import pathlib
 import re
@@ -415,7 +415,7 @@ def main():
     else:
         check(f"alle {len(pptx_import.PRESETS) - 1} Standardformen lassen sich berechnen", True)
 
-    print(f"{'Alles gut' if not failed else f'{failed} Fehler'}. Ansehen: python examples/pptx/serve.py, dann /pptx-quelle.html")
+    print(f"{'Alles gut' if not failed else f'{failed} Fehler'}. Ansehen: python examples/pptx/serve.py, dann /examples/pptx/pptx-quelle.html")
     sys.exit(1 if failed else 0)
 
 
