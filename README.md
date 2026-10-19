@@ -1,73 +1,101 @@
 # alexplain
 
-Ein kleines, bewusst eigenwilliges Präsentationsframework für den Browser: Folien als HTML,
-eine Schrift, eine Größe, weiß auf Grau, Live-Demos direkt in der Folie. Kein Build-Schritt,
-keine Abhängigkeiten, kein Internet nötig.
+A small, deliberately opinionated presentation framework for the browser: slides as HTML,
+one text size, one statement per slide, white on grey by default (light and dark themes
+included), live demos right inside the slide. No build step, no dependencies, no internet
+connection needed.
 
-Entstanden, weil PowerPoint beim Start einer Präsentation die Bildschirmausgabe eigenmächtig
-von „Duplizieren“ auf „Erweitern“ umstellt und Live-Demos nur per Alt-Tab erreichbar sind.
-Ein Browser im Vollbild tut weder das eine noch braucht er das andere.
+It exists because PowerPoint, when a presentation starts, switches the display output from
+"Duplicate" to "Extend" on its own, and live demos can only be reached via Alt-Tab.
+A full-screen browser does neither the one nor needs the other.
 
-## Neuer Vortrag
+## What's in it
+
+- **Slides and camera**: one large canvas, transitions `travel`, `stay` and `cut`, free
+  placement with `at`, parallax bands (`<backdrop>`), footer and progress bar.
+- **Morph**: elements with the same `morph` name glide from one slide to the next, including
+  SVG shapes (path morph) and charts, point by point or box by box, even across chart types
+  (pie unrolls into bars, dots become wedges, matrix cells become Sankey bands, Venn regions
+  become UpSet bars).
+- **Charts, all built in**: scatter plots and beeswarms (`<scatter>`), bars and pies
+  including sunburst (`<bars>`, `<pie>`), box-and-arrow diagrams (`<diagram>`), sortable
+  tables with live filter (`<datatable>`), table joins (`<join>`), confusion matrix and Sankey
+  (`<matrix>`, `<sankey>`), sets (`<venn>`, `<upset>`), radar and histogram (`<radar>`,
+  `<histogram>`).
+- **Look**: themes grey, light and dark, every colour a CSS variable; colour grading that
+  matches photos to the theme palette (`<img grade>`); glass panels for text over photos;
+  texture backgrounds for section slides. Two bundled typefaces: Inter, plus Computer Modern
+  for formulas.
+- **Live demos** (`<demo>`): any HTML page inside a slide, with clear rules for when
+  keystrokes belong to the demo and when to the talk.
+- **Extras**: per-slide sound, effect modules (`<deck fx="...">`), PDF and PPTX export,
+  import of existing PowerPoint files.
+
+## New talk
 
 ```
-python new_deck.py C:\pfad\zum\vortrag
+python new_deck.py C:\path\to\talk
 ```
 
-Ohne Argument (Run-Button im Editor) fragt ein Dialog nach dem Ordner. Angelegt wird:
+Without an argument (Run button in the editor) a dialog asks for the folder. It creates:
 
 ```
-vortrag/
-  index.html     die Folien
-  assets/        Bilder, Daten
-  demos/         Live-Demos
-  engine/        Kopie der Engine aus diesem Repo (samt REFERENCE.md)
-  serve.py       startet Server und Browser
-  export.py      PDF und PPTX (ein Bild pro Folie) nach export/
-  AGENTS.md, CLAUDE.md   Hinweise für KI-Assistenten
+talk/
+  index.html     the slides
+  assets/        images, data
+  demos/         live demos
+  engine/        copy of the engine from this repo (including REFERENCE.md)
+  serve.py       starts server and browser
+  export.py      PDF and PPTX (one image per slide) into export/
+  AGENTS.md, CLAUDE.md   notes for AI assistants
 ```
 
-Der Vortrag ist danach vollständig unabhängig von diesem Repo. Er kann in einem eigenen oder
-einem beliebigen anderen Repo liegen und läuft auch in Jahren noch mit genau der Engine, mit
-der er gebaut wurde. Eine neuere Engine holt man bewusst mit `python update_deck.py <ordner>`.
+From then on the talk is fully independent of this repo. It can live in its own repo or any
+other, and will still run years from now with exactly the engine it was built with. A newer
+engine is pulled in deliberately with `python update_deck.py <folder>`.
 
-## Vortragen
+## Presenting
 
-`python serve.py` im Vortragsordner, dann F für Vollbild. H zeigt alle Tasten.
+`python serve.py` in the talk folder, then F for full screen. H shows all keys.
 
 ## Export
 
-`python export.py` im Vortragsordner schreibt `export/<name>.pdf` (Vektoren, Text durchsuchbar)
-und `export/<name>.pptx` (ein Bild pro Folie, für Rechner mit nur PowerPoint). Braucht Chrome
-oder Edge. Im Framework-Repo exportiert `python engine/export.py examples/grafiken` ein Beispiel.
+`python export.py` in the talk folder writes `export/<name>.pdf` (vectors, searchable text)
+and `export/<name>.pptx` (one image per slide, for machines that only have PowerPoint). Needs
+Chrome or Edge. In the framework repo, `python engine/export.py examples/grafiken` exports an
+example.
 
-## Doku
+## Documentation
 
-- [engine/REFERENCE.md](engine/REFERENCE.md): alle Tags, Attribute, Tasten und Stilregeln.
-- [examples/rundgang/](examples/rundgang/): eine Folie pro Grundfunktion (Layouts, Schriften,
-  Demos, Morph), dazu Pfad-Morph, Farben und Themes, Texturfolien. Starten mit
-  `python examples/rundgang/serve.py`. Daneben `tune.html` mit Reglern für die Textur.
-- [examples/grafiken/](examples/grafiken/): Streudiagramme, Balken und Torten, Kästen und
-  Pfeile, Tabellen mit Live-Filter. Starten mit `python examples/grafiken/serve.py`.
-- [examples/landschaft/](examples/landschaft/): Parallax-Bänder und Morph in einem kleinen
-  Vortrag, starten mit `python examples/landschaft/serve.py`. Eigenständig, weil die Bänder
-  hinter jeder Folie des Vortrags liegen.
-- [examples/pptx/](examples/pptx/): eine übernommene PowerPoint-Datei, erzeugt von
+- [engine/REFERENCE.md](engine/REFERENCE.md): all tags, attributes, keys and style rules
+  (in German, like the example slides).
+- [examples/rundgang/](examples/rundgang/): one slide per basic feature (layouts, fonts,
+  demos, morph), plus path morph, colours and themes, texture slides. Start with
+  `python examples/rundgang/serve.py`. Alongside it, `tune.html` with sliders for the texture.
+- [examples/grafiken/](examples/grafiken/): scatter plots, bars and pies, boxes and arrows,
+  tables with live filter. Start with `python examples/grafiken/serve.py`.
+- [examples/landschaft/](examples/landschaft/): parallax bands and morph in a small talk,
+  start with `python examples/landschaft/serve.py`. Separate because the bands sit behind
+  every slide of the talk.
+- [examples/halloween/](examples/halloween/): the effect module `fx="halloween"` (spider
+  webs, ghosts, radar turning into a web, histogram turning into a ghost), start with
+  `python examples/halloween/serve.py`.
+- [examples/pptx/](examples/pptx/): an imported PowerPoint file, generated by
   `tests/pptx_selftest.py`.
-- [skill/SKILL.md](skill/SKILL.md): Skill für Claude Code (nach `~/.claude/skills/alexplain/`
-  kopieren). Copilot und andere lesen die `AGENTS.md` im Vortragsordner.
+- [skill/SKILL.md](skill/SKILL.md): skill for Claude Code (copy to `~/.claude/skills/alexplain/`).
+  Copilot and others read the `AGENTS.md` in the talk folder.
 
 ## Tests
 
 ```
-node tests/_selftest.mjs       reine Logik
-node tests/browser_check.mjs   Beispiele in Headless-Chrome/Edge, Screenshots in tests/_shots/
+node tests/_selftest.mjs       pure logic
+node tests/browser_check.mjs   examples in headless Chrome/Edge, screenshots in tests/_shots/
 ```
 
-## Lizenzen
+## Licences
 
-Der Code steht unter der MIT-Lizenz, siehe [LICENSE](LICENSE). Eine Kopie liegt in
-`engine/LICENSE` und reist so mit jedem Vortrag mit.
+The code is under the MIT licence, see [LICENSE](LICENSE). A copy lives in
+`engine/LICENSE` and so travels with every talk.
 
-Die mitgelieferten Schriften (Inter, Computer Modern Unicode) stehen unter der SIL Open Font
-License, siehe [engine/fonts/FONTS.txt](engine/fonts/FONTS.txt).
+The bundled fonts (Inter, Computer Modern Unicode) are under the SIL Open Font
+License, see [engine/fonts/FONTS.txt](engine/fonts/FONTS.txt).
