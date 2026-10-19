@@ -1,6 +1,6 @@
-// <bars>, <pie> and <join>: the DOM part they share. Each chart is one SVG,
+// <bars>, <pie>, <join>, <matrix> and <sankey>: the DOM part they share. Each chart is one SVG,
 // drawn from a frame (a list of shapes and texts) that core/bars.js,
-// core/pie.js or core/join.js computes. Only SVG, no canvas: there are few elements, and print and export
+// core/pie.js, core/join.js, core/matrix.js or core/sankey.js computes. Only SVG, no canvas: there are few elements, and print and export
 // get vectors for free. Colours are read from the theme variables of the
 // element (--ax-series and friends) and written as rgb, so the morph can
 // blend them; a theme switch redraws.
@@ -18,15 +18,20 @@ import { warn, slideOf } from './warn.js';
 import { BARS } from './bars.js';
 import { PIE } from './pie.js';
 import { JOIN } from './join.js';
+import { MATRIX, SANKEY } from './matrix.js';
+import { bandPath } from './core/sankey.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
-const KINDS = { bars: BARS, pie: PIE, join: JOIN };
+const KINDS = { bars: BARS, pie: PIE, join: JOIN, matrix: MATRIX, sankey: SANKEY };
+export const CHART_TAGS = Object.keys(KINDS);
+// Kinds of one family can morph into each other.
+const family = k => k.family || (k === JOIN ? 'join' : 'chart');
 const charts = new WeakMap();
 
 export function setupCharts(deck, tables) {
   const speed = Number(deck.getAttribute('speed') || 1200);
   let current = null;
-  const list = [...deck.querySelectorAll('slide bars, slide pie, slide join')].map(el => {
+  const list = [...deck.querySelectorAll(CHART_TAGS.map(t => 'slide ' + t).join(', '))].map(el => {
     const c = new Chart(el, tables, KINDS[el.localName], { speed, current: () => current });
     charts.set(el, c);
     return c;
@@ -65,8 +70,9 @@ function theme(el) {
   for (const n of ['fg', 'bg', 'muted', 'faint', 'line', 'accent']) out[n] = rgb(v(n));
   out.accent2 = rgb(v('accent-2'));
   out.series = splitList(v('series')).map(rgb);
+  out.cmap = v('cmap');
   probe.remove();
-  out.key = ['fg', 'bg', 'muted', 'faint', 'line', 'accent', 'accent-2', 'series'].map(v).join('|');
+  out.key = ['fg', 'bg', 'muted', 'faint', 'line', 'accent', 'accent-2', 'series', 'cmap'].map(v).join('|');
   return out;
 }
 
@@ -209,6 +215,9 @@ export function markup({ fs, prims }) {
       if (!p.d) continue;
       const sep = p.sep ? ` stroke="${css(p.sep.rgb)}" stroke-width="${n(p.sep.w)}" stroke-linejoin="round"` : '';
       out.push(`<path d="${p.d}" fill="${css(p.rgb)}"${sep}${op(p.alpha)}/>`);
+    } else if (p.t === 'band') {
+      if (Math.max(p.a1 - p.a0, p.b1 - p.b0) <= 0.05 || p.x1 - p.x0 <= 0.05) continue;
+      out.push(`<path d="${bandPath(p)}" fill="${css(p.rgb)}"${op(p.alpha)}/>`);
     } else if (p.t === 'line') {
       out.push(`<line x1="${n(p.x1)}" y1="${n(p.y1)}" x2="${n(p.x2)}" y2="${n(p.y2)}" stroke="${css(p.rgb)}" stroke-width="${p.w}"${op(p.alpha)}/>`);
     } else if (p.t === 'text') {
@@ -227,12 +236,13 @@ export function markup({ fs, prims }) {
 // chart types that do not fit, not drawn); the slides then cross-fade.
 // <bars> and <pie> of one kind morph bar by bar and slice by slice; a pie
 // and bars unroll into each other (core/unroll.js). Two <join> morph cell by
-// cell (core/join.js) and ask for a longer duration.
+// cell (core/join.js) and ask for a longer duration. A <matrix> and a
+// <sankey> morph within their kind and into each other (core/sankey.js).
 export function prepareChartMorph(a, b, A, B, overlay) {
   const ca = charts.get(a), cb = charts.get(b);
   const data = c => (c.kind.sources ? c.kind.sources(c.el).join(' ') : c.el.getAttribute('data'));
   if (!ca || !cb || data(ca) !== data(cb)) return null;
-  if ((ca.kind === JOIN) !== (cb.kind === JOIN)) return null;
+  if (family(ca.kind) !== family(cb.kind)) return null;
   const La = ca.measure(), Lb = cb.measure();
   if (!La || !Lb) return null;
   if (ca.kind === cb.kind && !ca.kind.morphable(La, Lb)) return null;
@@ -241,12 +251,12 @@ export function prepareChartMorph(a, b, A, B, overlay) {
   const U = union(A, B);
   const oa = { x: A.x - U.x, y: A.y - U.y }, ob = { x: B.x - U.x, y: B.y - U.y };
   let blend;
-  if (ca.kind === cb.kind) blend = ca.kind.blend(La, Lb, oa, ob);
+  if (ca.kind === cb.kind || family(ca.kind) === 'flow') blend = ca.kind.blend(La, Lb, oa, ob);
   else if (ca.kind === PIE) blend = makeUnrollBlend(La, Lb, oa, ob);
   else { const f = makeUnrollBlend(Lb, La, ob, oa); blend = f && (e => f(1 - e)); }
   if (!blend) return null;
   const svg = document.createElementNS(SVGNS, 'svg');
-  svg.setAttribute('class', ca.kind === JOIN ? 'ax-chart-morph ax-join-morph' : 'ax-chart-morph');
+  svg.setAttribute('class', 'ax-chart-morph' + (ca.kind === JOIN ? ' ax-join-morph' : family(ca.kind) === 'flow' ? ' ax-flow-morph' : ''));
   place(svg, U);
   overlay.append(svg);
   const restore = hide(a, b);

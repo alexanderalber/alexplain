@@ -298,8 +298,8 @@ scatter[data-ax-error]::before { content: "<scatter>: " attr(data-ax-error); fon
 /* --- Bar charts and pies ------------------------------------------------ */
 /* One SVG per chart (engine/chart.js). Colours come from the theme variables,
    series colours from --ax-series; text sizes are written in pixels. */
-:is(bars, pie) { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0; }
-slide[layout="split"] > :is(bars, pie) { justify-self: stretch; align-self: stretch; }
+:is(bars, pie, matrix, sankey) { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0; }
+slide[layout="split"] > :is(bars, pie, matrix, sankey) { justify-self: stretch; align-self: stretch; }
 .ax-chart { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; font-size: 0.55em; pointer-events: none; }
 .ax-chart-morph { position: absolute; overflow: visible; font-size: 0.55em; }
 bars[data-ax-error]::before { content: "<bars>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
@@ -312,6 +312,10 @@ join > .ax-chart { font-size: 1em; }
 join > .ax-chart, .ax-join-morph { font-variant-numeric: tabular-nums; }
 join[data-ax-error]::before { content: "<join>: " attr(data-ax-error); font-size: 0.85em; color: var(--ax-muted); }
 pie[data-ax-error]::before { content: "<pie>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
+matrix[data-ax-error]::before { content: "<matrix>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
+sankey[data-ax-error]::before { content: "<sankey>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
+/* Numbers in matrix cells and at sankey nodes line up and do not jitter while they count. */
+:is(matrix, sankey) > .ax-chart, .ax-flow-morph { font-variant-numeric: tabular-nums; }
 
 /* --- Diagrams ------------------------------------------------------------ */
 /* Boxes and arrow labels are placed by engine/diagram.js (at= counts grid

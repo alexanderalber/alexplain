@@ -738,6 +738,34 @@ try {
   const fillOf = id => js(`[...document.querySelectorAll('slide#${id} join svg text')].find(e => e.textContent === 'Ahornweg 3').getAttribute('fill')`);
   check('Join: Hervorheben in derselben Stufe in speed', !(await js('window.alexplain.moving')) && (await fillOf('join-haus')) !== (await fillOf('join-breit')));
 
+  // <matrix> and <sankey>: drawn, the stand-in starts exactly on the old
+  // chart, matrix to sankey takes longer and plays backwards, colours follow the theme.
+  const flows = await js(`[...document.querySelectorAll('matrix, sankey')].map(c => [c.closest('slide').id, c.dataset.axError || '',
+    c.querySelectorAll('svg path').length].join(':')).join(' ')`);
+  check('Matrix und Sankey: alle gezeichnet, 16 Zellen bzw. 14 Bänder (zwei Nullen)', flows.split(' ').length === 5 && flows.split(' ').every(s => /^matrix[^:]*::16$|^sankey[^:]*::14$/.test(s)), flows);
+  for (const [from, to, dir, long] of [['matrix', 'matrix-anteil', 'next', false], ['matrix-anteil', 'sankey', 'next', true],
+    ['sankey', 'sankey-richtig', 'next', false], ['sankey-richtig', 'sankey-vampir', 'next', false], ['sankey', 'matrix-anteil', 'prev', true]]) {
+    await goId(from); await settle(); await sleep(100);
+    const still = (await js(boxesOf(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
+    const start = await js(`(() => { window.alexplain.${dir}(); return ${boxesOf('.ax-flow-morph')} + ' | ' + ${textsOf('.ax-flow-morph')}; })()`);
+    check(`Matrix/Sankey-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, start === still, `\n  ${still.slice(0, 300)}\n  ${start.slice(0, 300)}`);
+    await sleep(long ? zoomSpeed * 1.5 : zoomSpeed / 2);
+    await shot(`flow-morph-${from}-${to}-mitte`);
+    if (long) check(`Matrix/Sankey-Morph ${from} → ${to}: dauert länger als speed`, await js('window.alexplain.moving && document.querySelectorAll(".ax-flow-morph").length === 1'));
+    for (let i = 0; i < 100 && await js('window.alexplain.moving'); i++) await sleep(50);
+    check(`Matrix/Sankey-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-flow-morph').length === 0
+      && [...document.querySelectorAll('matrix, sankey')].every(e => e.style.visibility === '')`));
+  }
+  await goId('matrix'); await settle();
+  const cellFill = () => js(`document.querySelector('slide#matrix svg.ax-chart path').getAttribute('fill')`);
+  const cellGrey = await cellFill();
+  await shot('flow-matrix-grey');
+  await themeTo('light'); await sleep(100);
+  check('Matrix: Colormap folgt dem Theme (ax-red in light)', (await cellFill()) !== cellGrey && (await cellFill()) === 'rgb(125,0,8)', `${cellGrey} -> ${await cellFill()}`);
+  await goId('sankey-richtig'); await settle();
+  await shot('flow-sankey-richtig-light');
+  await themeTo('grey'); await sleep(100);
+
   // --- Print and export -------------------------------------------------------
   const openUrl = async url => {
     await cdp('Page.navigate', { url });
@@ -766,6 +794,7 @@ try {
     === [...document.querySelectorAll('slide')].map((s, i, all) => s.hasAttribute('bare') ? '' : (i + 1) + ' / ' + all.length).filter(Boolean).join()`),
     await js(`[...document.querySelectorAll('.ax-print-hud .ax-footer')].map(f => f.lastElementChild.textContent).join()`));
   check('?print: Balken und Torten auf jeder Seite als SVG', await js(`[...document.querySelectorAll('bars, pie')].every(c => c.querySelectorAll('svg rect, svg path').length > 0)`));
+  check('?print: Matrix und Sankey als SVG', await js(`[...document.querySelectorAll('matrix, sankey')].every(c => c.querySelectorAll('svg path').length >= 14 && c.querySelectorAll('svg text').length > 8)`));
   check('?print: jede Stufe von <join> als SVG-Text', await js(`[...document.querySelectorAll('join')].every(j => j.querySelectorAll('svg text').length > 20)`));
   await js(`window.alexplain.printOnly(${await idx('join-breit')})`); await sleep(100);
   await shot('print-grafiken-join-breit');

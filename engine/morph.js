@@ -10,7 +10,7 @@ import { animate, lerp } from './core/tween.js';
 import { matchPairs, mixColor, mixNumbers, lerpRect, progressAlong } from './core/morph.js';
 import { prepareScatterMorph } from './scatter.js';
 import { prepareDiagramMorph } from './diagram.js';
-import { prepareChartMorph, prepareDotsMorph } from './chart.js';
+import { prepareChartMorph, prepareDotsMorph, CHART_TAGS } from './chart.js';
 import { isShape, inSvg, prepareShapeMorph } from './shape.js';
 import { MIX, snapshot, makeClone } from './ghost.js';
 
@@ -122,8 +122,9 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
   }
   // Bar charts and pies morph bar by bar and slice by slice, and unroll
   // into each other; the points of a scatter fly into the slices of a pie;
-  // the cells of a <join> fly from one step to the next.
-  const chart = el => ['bars', 'pie', 'join'].includes(el.localName);
+  // the cells of a <join> fly from one step to the next; a <matrix> unfolds
+  // into a <sankey>.
+  const chart = el => CHART_TAGS.includes(el.localName);
   if ([a.localName, b.localName].sort().join() === 'pie,scatter') {
     return prepareDotsMorph(a, b, A, B, overlay) || none;
   }

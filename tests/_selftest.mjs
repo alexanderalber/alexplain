@@ -24,6 +24,8 @@ import { layoutPie, resolvePie, makePieBlend, unionKeys, fitPie } from '../engin
 import { stripPoint, stripPath, rectPath, unrollPairs, makeUnrollBlend } from '../engine/core/unroll.js';
 import { pieSpots, makeDotsBlend } from '../engine/core/dots.js';
 import { layoutSunburst, resolveSunburst, makeSunburstBlend, sunMorphable, ringAt, hitSunburst, zoomTarget } from '../engine/core/sunburst.js';
+import { readFlows, diagonal, layoutMatrix, resolveMatrix, formatFlow } from '../engine/core/matrix.js';
+import { layoutSankey, resolveSankey, makeFlowBlend, bandPath } from '../engine/core/sankey.js';
 import { parseTables, parseOn, buildModel, layoutJoin, resolveJoin, makeJoinBlend, pairCells, unease, joinMorphable, MIN_FS } from '../engine/core/join.js';
 
 let failed = 0;
@@ -1326,6 +1328,111 @@ test('makeJoinBlend: ends are the still frames, backwards plays forwards reverse
   assert.ok([...Array(50)].some((_, i) => f(i / 50).prims.some(p => p.t === 'rect' && p.r > 0)), 'keys light up');
   assert.ok(Math.abs(unease(easeInOutCubic(0.3)) - 0.3) < 1e-9 && Math.abs(unease(easeInOutCubic(0.8)) - 0.8) < 1e-9);
   assert.ok(joinMorphable(S, W));
+});
+
+// --- <matrix> and <sankey> ------------------------------------------------------
+
+const KOST = () => tableFromCSV(['ist,Hexe,Vampir,Gespenst,Kürbis', 'Hexe,52,9,3,1', 'Vampir,11,34,4,1', 'Gespenst,2,6,27,0', 'Kürbis,1,0,2,17'].join('\n'), 'ist');
+const FLOW_THEME = { fg: [255, 255, 255], bg: [90, 95, 100], muted: [200, 200, 200], faint: [120, 125, 130], line: [255, 255, 255],
+  accent: [111, 227, 210], accent2: [180, 242, 233], series: [[111, 227, 210], [98, 158, 152], [201, 207, 210], [154, 161, 166]], cmap: 'ax-teal' };
+const mxspec = (o = {}) => ({ label: 'ist', of: null, norm: 'none', xLabel: 'erkannt', yLabel: null, highlight: [], values: 'auto', cmap: null, ...o });
+const skspec = (o = {}) => ({ label: 'ist', of: null, color: 'class', xLabel: 'erkannt', yLabel: null, highlight: [], values: 'auto', ...o });
+const FBOX = { w: 1600, h: 800 };
+const mlay = o => resolveMatrix(layoutMatrix(KOST(), mxspec(o), FBOX, { fs: 31 }), FLOW_THEME);
+const slay = o => resolveSankey(layoutSankey(KOST(), skspec(o), FBOX, { fs: 31 }), FLOW_THEME);
+
+test('readFlows: wide table, number columns by default, sums, diagonal by name', () => {
+  const F = readFlows(KOST(), { label: 'ist', of: null });
+  assert.deepEqual(F.cols, ['Hexe', 'Vampir', 'Gespenst', 'Kürbis']);
+  assert.deepEqual(F.rowSum, [65, 50, 35, 20]);
+  assert.deepEqual(F.colSum, [66, 49, 36, 19]);
+  assert.equal(F.total, 170);
+  assert.ok(diagonal(F)(1, 1) && !diagonal(F)(1, 0));
+  assert.deepEqual(readFlows(KOST(), { label: 'ist', of: ['Vampir', 'Hexe'] }).v[0], [9, 52]);
+  assert.throws(() => readFlows(KOST(), { label: 'ist', of: ['Zombie'] }), /Zombie/);
+  assert.equal(formatFlow(0.765, { pct: true, digits: 1 }), '76,5 %');
+});
+
+test('layoutMatrix: square cells, numbers or shares, colormap and contrast', () => {
+  const M = mlay();
+  assert.equal(M.links.length, 16);
+  const c = M.links[0];
+  assert.ok(Math.abs((c.x1 - c.x0) - (c.a1 - c.a0)) < 1e-9 && c.a0 === c.b0 && c.a1 === c.b1 && c.c === 0, 'a cell is a flat band');
+  assert.equal(c.text, '52');
+  assert.equal(M.links.find(l => l.key.endsWith('Kürbis') && l.ri === 0).color.t, 1 / 52);
+  const R = mlay({ norm: 'row' });
+  assert.equal(R.links[0].text, '80 %');
+  assert.equal(R.links[0].color.t, 52 / 65, 'shares of a row against 1');
+  assert.deepEqual(M.links[0].rgb, [200, 245, 238], 'largest cell takes the top of the colormap');
+  assert.ok(contrast(M.links[0].trgb, M.links[0].rgb) >= 3.5 && contrast(M.links[15].trgb, M.links[15].rgb) >= 3.5);
+  assert.ok(['r\u0001Hexe', 'c\u0001Kürbis', 'xt', 'yt'].every(k => M.labels.some(t => t.key === k)));
+  assert.equal(M.labels.find(t => t.key === 'yt').text, 'ist', 'y-label defaults to the label column');
+  const H = mlay({ highlight: ['Vampir'] });
+  assert.ok(H.links[0].dim && !H.links[4].dim);
+  assert.equal(mlay({ values: null }).links[0].text, null);
+  const bad = resolveMatrix(layoutMatrix(KOST(), mxspec({ cmap: 'gibtsnicht' }), FBOX, { fs: 31 }), FLOW_THEME);
+  assert.match(bad.problems[0], /gibtsnicht/);
+});
+
+test('layoutSankey: nodes by sums, bands stack on both sides, colours by mode', () => {
+  const S = slay();
+  const L = S.nodes.filter(n => n.side === 'L'), R = S.nodes.filter(n => n.side === 'R');
+  assert.ok(Math.abs(L[0].h / L[3].h - 65 / 20) < 1e-9 && Math.abs(R[0].h / R[3].h - 66 / 19) < 1e-9);
+  for (const n of L) {
+    const own = S.links.filter(l => l.ri === n.i);
+    assert.ok(Math.abs(own[0].a0 - n.y) < 1e-9 && Math.abs(own.at(-1).a1 - (n.y + n.h)) < 1e-9);
+  }
+  for (const n of R) {
+    const own = S.links.filter(l => l.ci === n.j);
+    assert.ok(Math.abs(own[0].b0 - n.y) < 1e-9 && Math.abs(own.at(-1).b1 - (n.y + n.h)) < 1e-9);
+  }
+  assert.ok(S.links.every(l => l.c === 1 && Math.abs((l.a1 - l.a0) - (l.b1 - l.b0)) < 1e-9));
+  assert.equal(S.links[5].color, 1);
+  const C = slay({ color: 'correct' });
+  assert.deepEqual(C.links.filter(l => l.color === 'accent').map(l => l.ri), [0, 1, 2, 3]);
+  assert.ok(C.links.filter(l => l.color === 'accent').every(l => l.z === 1));
+  const V = slay({ highlight: ['Vampir'] });
+  assert.ok(V.links.filter(l => l.color === 'accent').every(l => l.ri === 1));
+  assert.equal(S.labels.find(t => t.key === 'nR\u0001Hexe').text, '66');
+  assert.ok(S.links.every(l => l.x0 >= 0 && l.x1 <= FBOX.w));
+});
+
+test('bandPath: curvature 0 is the cell, 1 the S of a sankey', () => {
+  assert.equal(bandPath({ x0: 0, x1: 10, a0: 0, a1: 5, b0: 0, b1: 5, c: 0 }), 'M0,0C0,0 10,0 10,0L10,5C10,5 0,5 0,5Z');
+  assert.equal(bandPath({ x0: 0, x1: 10, a0: 0, a1: 5, b0: 20, b1: 25, c: 1 }), 'M0,0C5,0 5,20 10,20L10,25C5,25 5,5 0,5Z');
+});
+
+test('makeFlowBlend: ends are the still frames for every pair, backwards is forwards reversed', () => {
+  const o = { x: 0, y: 0 }, M = mlay(), R = mlay({ norm: 'row' }), S = slay(), C = slay({ color: 'correct' });
+  const still = L => JSON.stringify(makeFlowBlend(L, L, o, o)(1));
+  for (const [A, B] of [[M, R], [S, C], [M, S], [S, M], [R, C]]) {
+    const f = makeFlowBlend(A, B, o, o);
+    assert.equal(JSON.stringify(f(0)), still(A));
+    assert.equal(JSON.stringify(f(1)), still(B));
+    for (const e of [0.2, 0.5, 0.8]) assert.ok(f(e).prims.every(p => Number.isFinite(p.x ?? p.x0)), 'finite frame');
+  }
+  const r6 = fr => JSON.stringify(fr, (k, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v));
+  assert.equal(r6(makeFlowBlend(M, S, o, o)(0.3)), r6(makeFlowBlend(S, M, o, o)(0.7)));
+  // Row by row: in the middle the first row has become bands, the last is still cells.
+  const mid = makeFlowBlend(M, S, o, o)(easeInOutCubic(0.45)).prims.filter(p => p.t === 'band');
+  assert.ok(mid.some(p => p.c > 0.99) && mid.some(p => p.c === 0 && p.a1 - p.a0 > 100));
+  // Counts in the right nodes count up as the bands arrive.
+  const counts = makeFlowBlend(M, S, o, o)(easeInOutCubic(0.5)).prims.filter(p => p.t === 'text' && /^\d+$/.test(p.text) && p.anchor === 'start');
+  assert.ok(counts.length && counts.some(p => Number(p.text) < 66 && Number(p.text) > 0));
+  // A count becomes a share by fading, numbers of one kind count along.
+  const fade = makeFlowBlend(M, R, o, o)(0.25).prims.filter(p => p.t === 'text' && p.text === '52');
+  assert.ok(fade.length === 1 && fade[0].alpha > 0 && fade[0].alpha < 1);
+  const M2 = resolveMatrix(layoutMatrix(tableFromCSV(['ist,Hexe,Vampir,Gespenst,Kürbis', 'Hexe,40,9,3,1', 'Vampir,11,34,4,1', 'Gespenst,2,6,27,0', 'Kürbis,1,0,2,17'].join('\n'), 'ist'), mxspec(), FBOX, { fs: 31 }), FLOW_THEME);
+  assert.ok(makeFlowBlend(M, M2, o, o)(0.5).prims.some(p => p.t === 'text' && p.text === '46'));
+  const S2 = resolveSankey(layoutSankey(tableFromCSV(['ist,Hexe,Vampir', 'Hexe,10,0', 'Vampir,0,30'].join('\n'), 'ist'), skspec(), FBOX, { fs: 31 }), FLOW_THEME);
+  assert.ok(makeFlowBlend(S, S2, o, o)(0.5).prims.length > 0, 'other classes fade');
+});
+
+test('checkAttrs: matrix and sankey', () => {
+  assert.deepEqual(checkAttrs('matrix', [['data', 'k'], ['norm', 'row'], ['x-label', 'a'], ['cmap', 'viridis']]), []);
+  assert.match(checkAttrs('matrix', [['norm', 'zeile']])[0], /erlaubt sind none, row, col, all/);
+  assert.match(checkAttrs('sankey', [['colour', 'class']])[0], /gemeint: color/);
+  assert.match(checkAttrs('sankey', [['color', 'rot']])[0], /class, correct/);
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }

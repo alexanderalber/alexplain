@@ -116,9 +116,18 @@ B6,Bonbon,1
 B6,Gummi,3
   </data>
 
+  <!-- Konfusionsmatrix: eine Zeile pro tatsächlichem Kostüm, eine Spalte pro erkanntem. Erfunden. -->
+  <data id="kostueme" key="ist">
+ist,Hexe,Vampir,Gespenst,Kürbis
+Hexe,52,9,3,1
+Vampir,11,34,4,1
+Gespenst,2,6,27,0
+Kürbis,1,0,2,17
+  </data>
+
   <slide id="titel" bare>
     <h2>Grafiken</h2>
-    <p class="muted">Streudiagramme, Balken und Torten, Kästen und Pfeile, Tabellen</p>
+    <p class="muted">Streudiagramme, Balken und Torten, Kästen und Pfeile, Tabellen, Konfusionsmatrix</p>
   </slide>
 
   <!-- Streudiagramme -->
@@ -498,6 +507,38 @@ B6,Gummi,3
     <h1 morph="titel">Alles aus dem Ahornweg</h1>
     <join morph="beute" step="wide" highlight="H1" tables="haeuser = Häuser, besuche = Besuche, beute = Beute" on="haus, besuch" pivot="sorte menge"
       columns="haus = Haus, strasse = Straße, besuch = Besuch, kostuem = Kostüm, sorte = Sorte, menge = Menge"></join>
+  </slide>
+
+  <!-- Konfusionsmatrix und Sankey -->
+
+  <slide id="erkenner" bare>
+    <h2>Konfusionsmatrix und Sankey</h2>
+    <p class="muted">Ein erfundener Kostüm-Erkenner an der Haustür</p>
+  </slide>
+
+  <slide id="matrix">
+    <h1 morph="titel">Was der Erkenner sagt</h1>
+    <matrix morph="kostueme" data="kostueme" label="ist" x-label="erkannt als" y-label="tatsächlich"></matrix>
+  </slide>
+
+  <slide id="matrix-anteil">
+    <h1 morph="titel">Anteil pro Kostüm</h1>
+    <matrix morph="kostueme" data="kostueme" label="ist" norm="row" x-label="erkannt als" y-label="tatsächlich"></matrix>
+  </slide>
+
+  <slide id="sankey">
+    <h1 morph="titel">Wohin die Kostüme gehen</h1>
+    <sankey morph="kostueme" data="kostueme" label="ist" x-label="erkannt als" y-label="tatsächlich"></sankey>
+  </slide>
+
+  <slide id="sankey-richtig">
+    <h1 morph="titel">Richtig erkannt</h1>
+    <sankey morph="kostueme" data="kostueme" label="ist" color="correct" x-label="erkannt als" y-label="tatsächlich"></sankey>
+  </slide>
+
+  <slide id="sankey-vampir">
+    <h1 morph="titel">Vampire werden zu Hexen</h1>
+    <sankey morph="kostueme" data="kostueme" label="ist" highlight="Vampir" x-label="erkannt als" y-label="tatsächlich"></sankey>
   </slide>
 
   <slide id="ende" bare>

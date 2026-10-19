@@ -589,6 +589,78 @@ Tabellen hängen als Kette aneinander: zu einer Zeile der oberen gehören mehrer
   rechtsbündig im deutschen Format, Linien wie bei Tabellen. Im Druck jede Stufe als Vektor.
 - Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Tabellen verbinden“.
 
+## Konfusionsmatrix und Sankey: `<matrix>` und `<sankey>`
+
+Zeigen, wie gut etwas erkannt wird: tatsächliche Klassen gegen erkannte. Die Daten sind breit wie
+bei `<bars>`: eine Zeile pro tatsächlicher Klasse, eine Spalte pro erkannter Klasse, in den Zellen
+die Anzahl. Beide Tags lesen dieselben Daten und morphen ineinander: jede Zelle der Matrix wird
+ihr Band im Sankey.
+
+```html
+<data id="kostueme" key="ist">
+ist,Hexe,Vampir,Gespenst,Kürbis
+Hexe,52,9,3,1
+Vampir,11,34,4,1
+Gespenst,2,6,27,0
+Kürbis,1,0,2,17
+</data>
+
+<matrix morph="k" data="kostueme" label="ist" x-label="erkannt als" y-label="tatsächlich"></matrix>
+<matrix morph="k" data="kostueme" label="ist" norm="row" x-label="erkannt als" y-label="tatsächlich"></matrix>
+<sankey morph="k" data="kostueme" label="ist" x-label="erkannt als" y-label="tatsächlich"></sankey>
+<sankey morph="k" data="kostueme" label="ist" color="correct" x-label="erkannt als" y-label="tatsächlich"></sankey>
+```
+
+**`<matrix>`**: quadratische Zellen, Zeilennamen links, Spaltennamen oben (zu lange drehen sich
+um 45°), die Zahl in jeder Zelle. Füllt wie ein Bild den freien Platz.
+
+**`<sankey>`**: links die tatsächlichen Klassen, rechts die erkannten, je ein Balken (Knoten) mit
+Name und Summe; ein Band pro Zelle, so breit wie die Anzahl. Leere Zellen haben kein Band.
+
+| Attribut | Wirkung |
+|---|---|
+| `data="kostueme"` | welche Daten (Pflicht) |
+| `label="ist"` | Spalte mit den Namen der tatsächlichen Klassen. Ohne Angabe die `key`-Spalte der `<data>` |
+| `of="Hexe Vampir Gespenst"` | die Spalten der erkannten Klassen, in dieser Reihenfolge (wie `stack` bei `<bars>`, Kommas erlaubt). Ohne Angabe alle Zahlenspalten |
+| `x-label="erkannt als"` | Titel der erkannten Klassen: über den Spalten der Matrix, über den rechten Knoten im Sankey. Standard: keiner |
+| `y-label="tatsächlich"` | Titel der tatsächlichen Klassen: links an der Matrix (gedreht), über den linken Knoten im Sankey. Standard: der Name der `label`-Spalte; `y-label=""` blendet ihn aus |
+| `highlight="Vampir"` | diese Zeilen hervorheben (Namen, durch Komma getrennt). Matrix: die anderen Zeilen treten zurück. Sankey: ihre Bänder und ihr Knoten in Akzentfarbe, der Rest grau |
+| `values="off"` | keine Zahlen (Matrix: in den Zellen, Sankey: an den Knoten); `values="1"` zeigt eine Nachkommastelle |
+| `duration="5000"` | Dauer des Morphs zwischen Matrix und Sankey in ms (auf einer der beiden Folien, der größere Wert gilt). Standard: dreimal `speed` des Decks |
+| `morph="name"` | Morph mit dem `<matrix>` oder `<sankey>` gleichen Namens auf der Nachbarfolie (gleiche `data`) |
+
+Nur `<matrix>`:
+
+| Attribut | Wirkung |
+|---|---|
+| `norm="row"` | Anteile statt Anzahlen, in Prozent: `row` pro Zeile (wie viel einer Klasse wohin geht), `col` pro Spalte (woraus eine Erkennung besteht), `all` an allem. Standard `none` (Anzahlen) |
+| `cmap="viridis"` | Colormap der Zellen (eingebaute Namen wie bei `<scatter>`, keine JSON-Datei). Standard: die des Themes |
+
+Nur `<sankey>`:
+
+| Attribut | Wirkung |
+|---|---|
+| `color="class"` | Farbe pro tatsächlicher Klasse aus `--ax-series` (Standard). Ein rechter Knoten bekommt die Farbe der Zeile gleichen Namens |
+| `color="correct"` | richtig Erkanntes (Zeile und Spalte heißen gleich, sonst die Diagonale) in Akzentfarbe, Fehler grau |
+
+- **Farben:** Matrix-Zellen nach der Colormap des Themes (`ax-teal`, `ax-red`, `plasma`): bei
+  Anzahlen und `norm="all"` gegen die größte Zelle, bei `row`/`col` gegen 100 %, eine Zeile mit
+  60 % sieht also nicht perfekt aus. Zahlen hell oder dunkel, je nachdem, was mehr Kontrast gibt.
+- **Morph** (in beide Richtungen):
+  - `<matrix>` → `<sankey>`: Zuerst gleiten die Spaltennamen nach rechts zu ihren Knoten (die
+    leer bereitstehen). Dann Zeile für Zeile: jede Zelle wird schmal wie ihr Band (eine Null
+    verschwindet dabei), ihre Enden laufen zu den Knoten, sie biegt sich zum Band; der Zeilenname
+    gleitet mit zum linken Knoten. Die Zahlen in den Zellen blenden aus, die rechten Knoten füllen
+    sich und zählen mit. Rückwärts dieselbe Bewegung rückwärts.
+  - `<matrix>` ↔ `<matrix>`: Werte und Farben gleiten, `norm` wechselt die Zahlen per Überblendung,
+    gleiche Art von Zahlen zählt mit.
+  - `<sankey>` ↔ `<sankey>`: `color`, `highlight` und Werte gleiten.
+  - Zellen oder Klassen nur auf einer Seite (anderes `of`) blenden aus bzw. ein.
+- Mehr als 5 Klassen bei `color="class"`: Warnung, die Farben wiederholen sich. Grob passen 8 bis
+  10 Klassen auf eine Folie.
+- Im Druck und Export als Vektor.
+- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Konfusionsmatrix und Sankey“.
+
 ## Text
 
 - `<h1>` Titel, `<h2>`/`<h3>` zentrierte Überschriften ohne Titelposition, `<p>`, `<ul>`/`<ol>`.
@@ -646,7 +718,7 @@ Nur diese Variablen benutzen:
 | `var(--ax-accent-2)` | die zweite Akzentfarbe, noch sparsamer (Schlüssel in `<join>`) |
 | `var(--ax-stroke)` | Standard-Linienstärke (4px) |
 | `--ax-glass`, `--ax-frost`, `--ax-glass-blur` | Tönung (Anteil von `--ax-bg`) und Unschärfe von `.glass` und `.frost`, vom Theme gesetzt. Nicht selbst benutzen, die Klassen nehmen |
-| `--ax-series` | Farben der Serien in `<bars>` und der Segmente in `<pie>`, vom Theme gesetzt (Akzent, dunklerer Akzent, dann Grautöne). Liest die Engine, nicht selbst in Folien benutzen |
+| `--ax-series` | Farben der Serien in `<bars>`, der Segmente in `<pie>` und der Klassen in `<sankey>`, vom Theme gesetzt (Akzent, dunklerer Akzent, dann Grautöne). Liest die Engine, nicht selbst in Folien benutzen |
 
 Themes (T schaltet während des Vortrags um, Reihenfolge per `<deck themes="…">`; das neue
 Theme wischt dabei weich von oben rechts herein, angeglichene Bilder sind schon fertig):
