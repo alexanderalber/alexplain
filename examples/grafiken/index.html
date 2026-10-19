@@ -117,6 +117,9 @@ B6,Gummi,3
   </data>
 
   <!-- Konfusionsmatrix: eine Zeile pro tatsächlichem Kostüm, eine Spalte pro erkanntem. Erfunden. -->
+  <!-- Eine Zeile pro Kind, eine 0/1-Spalte pro Menge. -->
+  <data id="kinder" src="assets/kinder.csv" key="kind"></data>
+
   <data id="kostueme" key="ist">
 ist,Hexe,Vampir,Gespenst,Kürbis
 Hexe,52,9,3,1
@@ -539,6 +542,48 @@ Kürbis,1,0,2,17
   <slide id="sankey-vampir">
     <h1 morph="titel">Vampire werden zu Hexen</h1>
     <sankey morph="kostueme" data="kostueme" label="ist" highlight="Vampir" x-label="erkannt als" y-label="tatsächlich"></sankey>
+  </slide>
+
+  <!-- Mengen: Venn und UpSet -->
+
+  <slide id="mengen" bare>
+    <h2>Mengen: Venn und UpSet</h2>
+    <p class="muted">113 erfundene Kinder an der Haustür: Süßes bekommen, Saures angedroht, im Kostüm</p>
+  </slide>
+
+  <slide id="venn">
+    <h1 morph="titel">Wer hatte was?</h1>
+    <venn morph="kinder" data="kinder" sets="Süßes Saures Kostüm"></venn>
+  </slide>
+
+  <slide id="upset">
+    <h1 morph="titel">Jede Region ein Balken</h1>
+    <upset morph="kinder" data="kinder" sets="Süßes Saures Kostüm"></upset>
+  </slide>
+
+  <slide id="upset-grad">
+    <h1 morph="titel">Sortiert nach Zahl der Mengen</h1>
+    <upset morph="kinder" data="kinder" sets="Süßes Saures Kostüm" sort="degree"></upset>
+  </slide>
+
+  <slide id="upset-saures">
+    <h1 morph="titel">Alle mit Saurem</h1>
+    <upset morph="kinder" data="kinder" sets="Süßes Saures Kostüm" sort="degree" highlight="Saures"></upset>
+  </slide>
+
+  <slide id="upset-gross">
+    <h1 morph="titel">Nur die ab zehn Jahren</h1>
+    <upset morph="kinder" data="kinder" sets="Süßes Saures Kostüm" sort="degree" highlight="Saures" where="alter >= 10"></upset>
+  </slide>
+
+  <slide id="venn-gross">
+    <h1 morph="titel">Ab zehn, wieder als Venn</h1>
+    <venn morph="kinder" data="kinder" sets="Süßes Saures Kostüm" highlight="Saures" where="alter >= 10"></venn>
+  </slide>
+
+  <slide id="venn-alle">
+    <h1 morph="titel">Und alle Altersstufen</h1>
+    <venn morph="kinder" data="kinder" sets="Süßes Saures Kostüm" highlight="Saures"></venn>
   </slide>
 
   <slide id="ende" bare>

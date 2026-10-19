@@ -40,6 +40,8 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   eigene Dauer verlangen (`duration`, `startTransition`).
 - Halloween-Plan Session 1 bis 3 fertig: Glas und Ton (0.15.0), `<join>` (0.16.0), `<matrix>` und `<sankey>`
   mit Morph Zelle → Band (0.17.0, `core/matrix.js`, `core/sankey.js`).
+- Halloween-Plan Session 4 fertig: Korrekturen Hash-Sprung und Titel bei langen Morphs (0.17.1), `<venn>` und
+  `<upset>` mit Morph Region → Balken (0.18.0, `core/venn.js`, `core/upset.js`).
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 
@@ -70,5 +72,5 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   `examples/pptx/quelle.pptx` von Hand und übernimmt sie nach `examples/pptx/pptx-quelle.html`;
   beides danach mit committen. Bilder zum Ansehen: `python engine/export.py examples/pptx --pptx --page pptx-quelle.html`.
 - `node tests/browser_check.mjs`: startet eigenen Static-Server und Headless-Chrome/Edge per
-  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Pfad-Morph, Streudiagramme, Balken und Torten, Diagramme, Tabellen, Matrix und Sankey, Druckansicht, Konsolenfehler; Screenshots nach
+  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Pfad-Morph, Streudiagramme, Balken und Torten, Diagramme, Tabellen, Matrix und Sankey, Venn und UpSet, Druckansicht, Konsolenfehler; Screenshots nach
   `tests/_shots/` (gitignored). Screenshots nach Layout-Änderungen ansehen.

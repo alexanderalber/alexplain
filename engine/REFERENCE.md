@@ -69,7 +69,7 @@ Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 | `sans-src="assets/fonts/x.woff2, …"` | Schriftdateien aus dem Vortragsordner statt Inter, ohne Installation (siehe Eigene Schrift) | keine |
 | `footer="links \| rechts"` | Fußzeile; `\|` trennt linkes und rechtes Ende. `{n}` = Foliennummer, `{total}` = Anzahl | keine |
 | `progress` | dünner Fortschrittsbalken am unteren Rand | aus |
-| `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung; der Morph zwischen zwei Stufen von `<join>` und zwischen `<matrix>` und `<sankey>` dauert dreimal so lang) | 1200 |
+| `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung; der Morph zwischen zwei Stufen von `<join>`, zwischen `<matrix>` und `<sankey>` sowie zwischen `<venn>` und `<upset>` dauert dreimal so lang) | 1200 |
 | `gap="0"` | Abstand zwischen Folien auf der Fläche, in px | 0 |
 | `parallax="0.15 1.3"` | Geschwindigkeit der Bänder `bg` und `fg` relativ zu den Folien (siehe Parallax) | `0.15 1.3` |
 | `fx="name"` | lädt ein Effekte-Modul aus `engine/fx/` (siehe Effekte-Module) | keins |
@@ -220,7 +220,7 @@ Größe, Farbe, Hintergrund, Rahmenfarbe und Deckkraft fließend. Alles andere b
 - Ist der Inhalt gleich (etwa derselbe Titel), bleibt er ruhig stehen oder gleitet. Ist er
   verschieden, blendet der alte Inhalt in den neuen über, während die Box gleitet.
 - Sprünge über mehr als eine Folie sind immer harte Schnitte, auch mit Morph.
-- Braucht ein Morph länger als `speed` (`<join>` zwischen Stufen, `<matrix>` ↔ `<sankey>`), bleibt
+- Braucht ein Morph länger als `speed` (`<join>` zwischen Stufen, `<matrix>` ↔ `<sankey>`, `<venn>` ↔ `<upset>`), bleibt
   der Rest bei `stay` im gewohnten Tempo: die Folien blenden in den ersten `speed` ms über, einfache
   Paare (etwa ein Titel mit neuem Text) ebenso, nur die Grafik nimmt sich ihre Zeit. Bei `travel`
   fährt die Kamera so lange wie der längste Morph.
@@ -664,6 +664,67 @@ Nur `<sankey>`:
   10 Klassen auf eine Folie.
 - Im Druck und Export als Vektor.
 - Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Konfusionsmatrix und Sankey“.
+
+## Mengen: `<venn>` und `<upset>`
+
+Wer gehört zu welchen Mengen, und wie viele zu welcher Kombination? Die Daten haben **eine Zeile
+pro Element** und eine Spalte pro Menge mit 0 oder 1 (auch `ja`/`x`/`true`; leer zählt als 0).
+Beide Tags lesen dieselben Daten und morphen ineinander: jede Region des Venn-Diagramms wird ihr
+Balken im UpSet-Plot.
+
+```html
+<data id="kinder" src="assets/kinder.csv" key="kind"></data>
+<!-- kind,alter,Süßes,Saures,Kostüm
+     K001,5,1,0,1 ... -->
+
+<venn morph="m" data="kinder" sets="Süßes Saures Kostüm"></venn>
+<upset morph="m" data="kinder" sets="Süßes Saures Kostüm"></upset>
+<upset morph="m" data="kinder" sets="Süßes Saures Kostüm" sort="degree" highlight="Saures"></upset>
+```
+
+Gezählt wird **exklusiv**: ein Kind mit Süßem und Kostüm zählt nur in der Region „Süßes und Kostüm,
+nicht Saures“. Die Zahlen aller Regionen ergeben zusammen die Elemente, die in mindestens einer
+Menge sind. Zeilen ohne jede Menge erscheinen nicht.
+
+**`<venn>`**: schematisch, nicht flächentreu (die Zahlen tragen die Größe): zwei Kreise
+nebeneinander oder drei im Dreieck, die Zahl in jeder Region, die Mengennamen außen. Jede Menge
+färbt ihren Kreis leicht mit ihrer Farbe aus `--ax-series`, Überschneidungen werden kräftiger.
+Höchstens 3 Mengen; bei mehr meldet `<venn>` einen Fehler, dafür gibt es `<upset>`.
+
+**`<upset>`**: oben ein Balken pro Kombination (nur Kombinationen mit mindestens einem Element),
+die Zahl darüber; darunter die Punktmatrix: eine Zeile pro Menge, volle Punkte zeigen, welche
+Mengen der Balken meint. Links die Größe jeder Menge als Balken in ihrer Farbe. Geht auch mit mehr
+als drei Mengen (bis 10; bei mehr als etwa 20 Kombinationen wird es eng).
+
+| Attribut | Wirkung |
+|---|---|
+| `data="kinder"` | welche Daten (Pflicht) |
+| `sets="Süßes Saures Kostüm"` | die Spalten der Mengen, in dieser Reihenfolge (Pflicht; Kommas erlaubt, wie `stack` bei `<bars>`) |
+| `value="anzahl"` | Daten schon gezählt: eine Zeile pro Kombination, die Spalte nennt die Anzahl |
+| `where="alter >= 10"` | nur passende Zeilen (wie bei `<scatter>`) |
+| `highlight="Saures"` | Regionen bzw. Balken hervorheben, die in dieser Menge liegen; `Süßes & Kostüm` heißt: in beiden (auch zusätzlich in weiteren). Mehrere durch Komma. Der Rest tritt zurück |
+| `values="off"` | keine Zahlen; `values="1"` zeigt eine Nachkommastelle |
+| `duration="5000"` | Dauer des Morphs zwischen `<venn>` und `<upset>` in ms (auf einer der beiden Folien, der größere Wert gilt). Standard: dreimal `speed` des Decks |
+| `morph="name"` | Morph mit dem `<venn>` oder `<upset>` gleichen Namens auf der Nachbarfolie (gleiche `data`, gleiche `sets`) |
+
+Nur `<upset>`:
+
+| Attribut | Wirkung |
+|---|---|
+| `sort="desc"` | Balken nach Größe, der größte links (Standard) |
+| `sort="degree"` | erst nach Zahl der Mengen (einzelne Mengen links), dann nach Größe |
+
+- **Morph** (in beide Richtungen):
+  - `<venn>` → `<upset>`: Das Diagramm rückt in die freie Ecke links oben und wird kleiner. Dann
+    fliegt Region für Region (in der Reihenfolge der Balken) zu ihrem Balken und wird zu ihm, die
+    Zahl reitet mit an die Balkenspitze; leere Regionen blenden aus. Dann fällt jeder Kreis in den
+    Balken seiner Menge darunter, der Name gleitet mit, und die Punktzeile dieser Menge blendet ein.
+    Rückwärts dieselbe Bewegung rückwärts.
+  - `<venn>` ↔ `<venn>`: Farben gleiten (`highlight`), Zahlen zählen (`where`).
+  - `<upset>` ↔ `<upset>`: Balken gleiten an ihren neuen Platz (`sort`), wachsen oder schrumpfen
+    (`where`), Kombinationen nur auf einer Seite blenden aus bzw. ein.
+- Im Druck und Export als Vektor.
+- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Mengen: Venn und UpSet“.
 
 ## Text
 

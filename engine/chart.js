@@ -1,6 +1,6 @@
-// <bars>, <pie>, <join>, <matrix> and <sankey>: the DOM part they share. Each chart is one SVG,
-// drawn from a frame (a list of shapes and texts) that core/bars.js,
-// core/pie.js, core/join.js, core/matrix.js or core/sankey.js computes. Only SVG, no canvas: there are few elements, and print and export
+// <bars>, <pie>, <join>, <matrix>, <sankey>, <venn> and <upset>: the DOM part they share. Each
+// chart is one SVG, drawn from a frame (a list of shapes and texts) that core/bars.js,
+// core/pie.js, core/join.js, core/matrix.js, core/sankey.js, core/venn.js or core/upset.js computes. Only SVG, no canvas: there are few elements, and print and export
 // get vectors for free. Colours are read from the theme variables of the
 // element (--ax-series and friends) and written as rgb, so the morph can
 // blend them; a theme switch redraws.
@@ -19,10 +19,11 @@ import { BARS } from './bars.js';
 import { PIE } from './pie.js';
 import { JOIN } from './join.js';
 import { MATRIX, SANKEY } from './matrix.js';
+import { VENN, UPSET } from './venn.js';
 import { bandPath } from './core/sankey.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
-const KINDS = { bars: BARS, pie: PIE, join: JOIN, matrix: MATRIX, sankey: SANKEY };
+const KINDS = { bars: BARS, pie: PIE, join: JOIN, matrix: MATRIX, sankey: SANKEY, venn: VENN, upset: UPSET };
 export const CHART_TAGS = Object.keys(KINDS);
 // Kinds of one family can morph into each other.
 const family = k => k.family || (k === JOIN ? 'join' : 'chart');
@@ -214,7 +215,13 @@ export function markup({ fs, prims }) {
     } else if (p.t === 'path') {
       if (!p.d) continue;
       const sep = p.sep ? ` stroke="${css(p.sep.rgb)}" stroke-width="${n(p.sep.w)}" stroke-linejoin="round"` : '';
-      out.push(`<path d="${p.d}" fill="${css(p.rgb)}"${sep}${op(p.alpha)}/>`);
+      // fill: opacity of the fill (0: outline only); line: an outline { rgb, w, alpha }.
+      const fo = p.fill ?? 1, ln = p.line;
+      const line = ln && ln.alpha > 0.002 && ln.w > 0.05
+        ? ` stroke="${css(ln.rgb)}" stroke-width="${n(ln.w)}"` + (ln.alpha < 0.999 ? ` stroke-opacity="${Math.round(ln.alpha * 1000) / 1000}"` : '') : '';
+      if (fo <= 0.002 && !line) continue;
+      const fill = fo <= 0.002 ? 'none' : css(p.rgb) + (fo < 0.999 ? `" fill-opacity="${Math.round(fo * 1000) / 1000}` : '');
+      out.push(`<path d="${p.d}" fill="${fill}"${sep}${line}${op(p.alpha)}/>`);
     } else if (p.t === 'band') {
       if (Math.max(p.a1 - p.a0, p.b1 - p.b0) <= 0.05 || p.x1 - p.x0 <= 0.05) continue;
       out.push(`<path d="${bandPath(p)}" fill="${css(p.rgb)}"${op(p.alpha)}/>`);
@@ -237,7 +244,8 @@ export function markup({ fs, prims }) {
 // <bars> and <pie> of one kind morph bar by bar and slice by slice; a pie
 // and bars unroll into each other (core/unroll.js). Two <join> morph cell by
 // cell (core/join.js) and ask for a longer duration. A <matrix> and a
-// <sankey> morph within their kind and into each other (core/sankey.js).
+// <sankey> morph within their kind and into each other (core/sankey.js), as
+// do a <venn> and an <upset> (core/upset.js).
 export function prepareChartMorph(a, b, A, B, overlay) {
   const ca = charts.get(a), cb = charts.get(b);
   const data = c => (c.kind.sources ? c.kind.sources(c.el).join(' ') : c.el.getAttribute('data'));
@@ -251,12 +259,12 @@ export function prepareChartMorph(a, b, A, B, overlay) {
   const U = union(A, B);
   const oa = { x: A.x - U.x, y: A.y - U.y }, ob = { x: B.x - U.x, y: B.y - U.y };
   let blend;
-  if (ca.kind === cb.kind || family(ca.kind) === 'flow') blend = ca.kind.blend(La, Lb, oa, ob);
+  if (ca.kind === cb.kind || ['flow', 'sets'].includes(family(ca.kind))) blend = ca.kind.blend(La, Lb, oa, ob);
   else if (ca.kind === PIE) blend = makeUnrollBlend(La, Lb, oa, ob);
   else { const f = makeUnrollBlend(Lb, La, ob, oa); blend = f && (e => f(1 - e)); }
   if (!blend) return null;
   const svg = document.createElementNS(SVGNS, 'svg');
-  svg.setAttribute('class', 'ax-chart-morph' + (ca.kind === JOIN ? ' ax-join-morph' : family(ca.kind) === 'flow' ? ' ax-flow-morph' : ''));
+  svg.setAttribute('class', 'ax-chart-morph' + (ca.kind === JOIN ? ' ax-join-morph' : ['flow', 'sets'].includes(family(ca.kind)) ? ' ax-flow-morph' : ''));
   place(svg, U);
   overlay.append(svg);
   const restore = hide(a, b);

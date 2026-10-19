@@ -24,6 +24,8 @@ export const TAGS = {
   join: ['tables', 'step', 'on', 'pivot', 'columns', 'where', 'highlight', 'duration'],
   matrix: ['data', 'label', 'of', 'norm', 'x-label', 'y-label', 'highlight', 'values', 'cmap', 'duration'],
   sankey: ['data', 'label', 'of', 'color', 'x-label', 'y-label', 'highlight', 'values', 'duration'],
+  venn: ['data', 'sets', 'value', 'where', 'highlight', 'values', 'duration'],
+  upset: ['data', 'sets', 'value', 'where', 'highlight', 'values', 'sort', 'duration'],
 };
 
 // "tag attr" -> allowed values, for attributes with a fixed set of values.
@@ -46,6 +48,7 @@ const VALUES = {
   'join step': ['sources', 'joined', 'wide'],
   'matrix norm': ['none', 'row', 'col', 'all'],
   'sankey color': ['class', 'correct'],
+  'upset sort': ['desc', 'degree'],
 };
 
 // Effect modules (engine/fx/, loaded by <deck fx>) bring tags and attributes

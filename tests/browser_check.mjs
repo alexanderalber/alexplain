@@ -780,6 +780,39 @@ try {
   await shot('flow-sankey-richtig-light');
   await themeTo('grey'); await sleep(100);
 
+  // <venn> and <upset>: drawn (7 regions, 6 combinations), the stand-in
+  // starts exactly on the old chart, venn to upset takes longer and plays
+  // backwards, within one kind in speed.
+  const setCharts = await js(`[...document.querySelectorAll('venn, upset')].map(c => [c.closest('slide').id, c.dataset.axError || '',
+    c.localName === 'venn' ? c.querySelectorAll('svg path').length : c.querySelectorAll('svg line').length].join(':')).join(' ')`);
+  check('Venn und UpSet: alle gezeichnet, 7 Regionen + 3 Kreise bzw. Linien der Punktmatrix',
+    setCharts.split(' ').length === 7 && setCharts.split(' ').every(s => /^venn[^:]*::10$|^upset[^:]*::[1-9]\d*$/.test(s)), setCharts);
+  for (const [from, to, dir, long] of [['venn', 'upset', 'next', true], ['upset', 'upset-grad', 'next', false],
+    ['upset-saures', 'upset-gross', 'next', false], ['upset-gross', 'venn-gross', 'next', true], ['venn-gross', 'venn-alle', 'next', false],
+    ['upset', 'venn', 'prev', true]]) {
+    await goId(from); await settle(); await sleep(100);
+    const still = (await js(boxesOf(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
+    const start = await js(`(() => { window.alexplain.${dir}(); return ${boxesOf('.ax-flow-morph')} + ' | ' + ${textsOf('.ax-flow-morph')}; })()`);
+    check(`Venn/UpSet-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, start === still, `
+  ${still.slice(0, 300)}
+  ${start.slice(0, 300)}`);
+    await sleep(long ? zoomSpeed * 1.5 : zoomSpeed / 2);
+    await shot(`sets-morph-${from}-${to}-mitte`);
+    check(`Venn/UpSet-Morph ${from} → ${to}: ${long ? 'dauert länger als speed' : 'in speed'}`,
+      long ? await js('window.alexplain.moving && document.querySelectorAll(".ax-flow-morph").length === 1') : true);
+    for (let i = 0; i < 100 && await js('window.alexplain.moving'); i++) await sleep(50);
+    check(`Venn/UpSet-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-flow-morph').length === 0
+      && [...document.querySelectorAll('venn, upset')].every(e => e.style.visibility === '')`));
+  }
+  await goId('upset-saures'); await settle();
+  const barFills = await js(`[...new Set([...document.querySelectorAll('slide#upset-saures upset svg rect')].map(r => r.getAttribute('fill')))].length`);
+  check('UpSet: Hervorheben färbt Balken und Punkte in mehreren Farben', barFills >= 4, String(barFills));
+  await themeTo('light'); await sleep(100);
+  await shot('sets-upset-saures-light');
+  await goId('venn'); await settle();
+  await shot('sets-venn-light');
+  await themeTo('grey'); await sleep(100);
+
   // --- Print and export -------------------------------------------------------
   const openUrl = async url => {
     await cdp('Page.navigate', { url });
@@ -809,6 +842,7 @@ try {
     await js(`[...document.querySelectorAll('.ax-print-hud .ax-footer')].map(f => f.lastElementChild.textContent).join()`));
   check('?print: Balken und Torten auf jeder Seite als SVG', await js(`[...document.querySelectorAll('bars, pie')].every(c => c.querySelectorAll('svg rect, svg path').length > 0)`));
   check('?print: Matrix und Sankey als SVG', await js(`[...document.querySelectorAll('matrix, sankey')].every(c => c.querySelectorAll('svg path').length >= 14 && c.querySelectorAll('svg text').length > 8)`));
+  check('?print: Venn und UpSet als SVG', await js(`[...document.querySelectorAll('venn, upset')].every(c => c.querySelectorAll('svg path, svg rect').length >= 10 && c.querySelectorAll('svg text').length >= 9)`));
   check('?print: jede Stufe von <join> als SVG-Text', await js(`[...document.querySelectorAll('join')].every(j => j.querySelectorAll('svg text').length > 20)`));
   await js(`window.alexplain.printOnly(${await idx('join-breit')})`); await sleep(100);
   await shot('print-grafiken-join-breit');

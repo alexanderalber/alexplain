@@ -26,6 +26,8 @@ import { pieSpots, makeDotsBlend } from '../engine/core/dots.js';
 import { layoutSunburst, resolveSunburst, makeSunburstBlend, sunMorphable, ringAt, hitSunburst, zoomTarget } from '../engine/core/sunburst.js';
 import { readFlows, diagonal, layoutMatrix, resolveMatrix, formatFlow } from '../engine/core/matrix.js';
 import { layoutSankey, resolveSankey, makeFlowBlend, bandPath } from '../engine/core/sankey.js';
+import { readSets, member, parseHighlight, vennRegions, layoutVenn, resolveVenn, degree } from '../engine/core/venn.js';
+import { combos, layoutUpset, resolveUpset, makeSetBlend } from '../engine/core/upset.js';
 import { parseTables, parseOn, buildModel, layoutJoin, resolveJoin, makeJoinBlend, pairCells, unease, joinMorphable, MIN_FS } from '../engine/core/join.js';
 
 let failed = 0;
@@ -1433,6 +1435,129 @@ test('checkAttrs: matrix and sankey', () => {
   assert.match(checkAttrs('matrix', [['norm', 'zeile']])[0], /erlaubt sind none, row, col, all/);
   assert.match(checkAttrs('sankey', [['colour', 'class']])[0], /gemeint: color/);
   assert.match(checkAttrs('sankey', [['color', 'rot']])[0], /class, correct/);
+});
+
+// --- <venn> and <upset> ---------------------------------------------------------
+
+const SET_THEME = { fg: [255, 255, 255], bg: [85, 89, 95], muted: [201, 207, 210], faint: [123, 129, 135], line: [255, 255, 255],
+  accent: [111, 227, 210], accent2: [180, 242, 233], series: [[111, 227, 210], [98, 158, 152], [201, 207, 210]] };
+const KIDS = tableFromCSV(['kind,alter,Süßes,Saures,Kostüm',
+  'K1,5,1,0,1', 'K2,9,1,1,1', 'K3,6,1,0,0', 'K4,11,0,1,1', 'K5,7,1,0,1', 'K6,12,1,1,0', 'K7,8,0,0,1', 'K8,10,0,1,1', 'K9,4,0,0,0'].join('\n'), 'kind');
+const SETS3 = ['Süßes', 'Saures', 'Kostüm'];
+const vspec = (x = {}) => ({ sets: SETS3, value: null, where: [], highlight: [], values: 'auto', ...x });
+const SBOX = { w: 1600, h: 760 };
+
+test('readSets: exclusive regions, set sizes, value= and where=', () => {
+  const D = readSets(KIDS, vspec());
+  // masks: 1 Süßes, 2 Saures, 4 Kostüm
+  assert.deepEqual(D.counts, [1, 1, 0, 1, 1, 2, 2, 1]);
+  assert.deepEqual(D.size, [5, 4, 6]);
+  assert.equal(D.total, 8);
+  assert.equal(readSets(KIDS, vspec({ where: parseWhere('alter >= 10') })).total, 3);
+  const pre = tableFromCSV(['Süßes,Saures,anzahl', '1,0,12', '1,1,3.5', 'ja,,2'].join('\n'));
+  const P = readSets(pre, { sets: ['Süßes', 'Saures'], value: 'anzahl' });
+  assert.deepEqual(P.counts, [0, 14, 0, 3.5]);
+  assert.equal(P.digits, 1);
+  assert.ok(member(1) && member('x') && member('Ja') && !member(0) && !member('') && !member(null));
+  assert.throws(() => readSets(KIDS, vspec({ sets: ['Süßes'] })), /weniger als zwei/);
+  assert.throws(() => readSets(KIDS, vspec({ sets: ['Süßes', 'Gruselig'] })), /Gruselig/);
+  assert.deepEqual(parseHighlight(['Saures', 'Süßes & Kostüm', 'Zombie'], SETS3), { masks: [2, 5], unknown: ['Zombie'] });
+  assert.equal(degree(7), 3);
+});
+
+test('vennRegions: three circles give seven closed regions drawn from exact arcs', () => {
+  const r = 100, k = Math.sqrt(3) / 2;
+  const circles = [{ cx: 0, cy: 0, r }, { cx: r, cy: 0, r }, { cx: r / 2, cy: r * k, r }];
+  const regions = vennRegions(circles);
+  assert.deepEqual([...regions.keys()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7]);
+  for (const [m, shape] of regions) {
+    assert.equal(shape.length, 1, 'one subpath for mask ' + m);
+    const p = shape[0].pts;
+    assert.ok(Math.hypot(p[0] - p[p.length - 2], p[1] - p[p.length - 1]) < 1e-6, 'closed');
+    for (let i = 0; i < p.length; i += 6) assert.ok(circles.some(c => Math.abs(Math.hypot(p[i] - c.cx, p[i + 1] - c.cy) - c.r) < 1e-6), 'anchor on a circle');
+  }
+  // The middle of three circles is bounded by three arcs, one curve each.
+  assert.equal(regions.get(7)[0].pts.length, 2 + 6 * 3);
+});
+
+test('layoutVenn: numbers in their regions, names outside, at most three sets', () => {
+  const V = resolveVenn(layoutVenn(KIDS, vspec(), SBOX, { fs: 31 }), SET_THEME);
+  assert.equal(V.regions.length, 7);
+  for (const g of V.regions) {
+    const inside = V.circles.reduce((m, c) => m | (Math.hypot(g.x - c.cx, g.y - c.cy) < c.r ? 1 << c.i : 0), 0);
+    assert.equal(inside, g.mask, 'number of region ' + g.mask + ' lies in it');
+  }
+  assert.equal(V.regions.find(g => g.mask === 2).text, '0');
+  for (const t of V.labels) {
+    const c = V.circles.find(c => c.name === t.text);
+    assert.ok(Math.hypot(t.x - c.cx, t.y - c.cy) > c.r, 'name outside its circle');
+  }
+  assert.ok(V.circles.every(c => c.cx - c.r >= 0 && c.cx + c.r <= SBOX.w && c.cy - c.r >= 0 && c.cy + c.r <= SBOX.h));
+  // Colours: overlaps are tinted by every set, a highlight takes the accent.
+  const dist = g => Math.hypot(...g.rgb.map((v, i) => v - SET_THEME.bg[i]));
+  assert.ok(dist(V.regions.find(g => g.mask === 7)) > dist(V.regions.find(g => g.mask === 1)));
+  const H = resolveVenn(layoutVenn(KIDS, vspec({ highlight: ['Saures'] }), SBOX, { fs: 31 }), SET_THEME);
+  assert.equal(H.regions.filter(g => g.marked).map(g => g.mask).sort().join(), '2,3,6,7');
+  assert.equal(layoutVenn(KIDS, vspec({ sets: ['Süßes', 'Kostüm'] }), SBOX, { fs: 31 }).regions.length, 3);
+  const four = tableFromCSV(['a,b,c,d', '1,0,1,1'].join('\n'));
+  assert.throws(() => layoutVenn(four, vspec({ sets: ['a', 'b', 'c', 'd'] }), SBOX, { fs: 31 }), /<upset>/);
+  assert.match(layoutVenn(KIDS, vspec({ highlight: ['Zombie'] }), SBOX, { fs: 31 }).problems[0], /Zombie/);
+});
+
+test('layoutUpset: bars by sort, dot matrix, set sizes', () => {
+  const U = resolveUpset(layoutUpset(KIDS, { ...vspec(), sort: 'desc' }, SBOX, { fs: 31 }), SET_THEME);
+  const D = readSets(KIDS, vspec());
+  assert.deepEqual(U.combos, combos(D, 'desc'));
+  assert.equal(U.combos.length, 6, 'empty combination left out');
+  const bars = U.items.filter(it => it.role === 'bar');
+  for (let k = 1; k < bars.length; k++) {
+    assert.ok(bars[k].x > bars[k - 1].x);
+    assert.ok(D.counts[bars[k].mask] <= D.counts[bars[k - 1].mask]);
+    assert.ok(Math.abs(bars[k].y + bars[k].h - (bars[0].y + bars[0].h)) < 1e-9, 'one base line');
+  }
+  assert.deepEqual(combos(D, 'degree').map(degree), [1, 1, 2, 2, 2, 3]);
+  // Full dots exactly for the sets of the column, a line joins them.
+  for (const b of bars) {
+    const full = U.items.filter(it => it.role === 'dot' && it.mask === b.mask && it.color !== 'faint').map(it => it.i).sort();
+    assert.deepEqual(full, [0, 1, 2].filter(i => b.mask & (1 << i)));
+    assert.equal(U.items.some(it => it.role === 'line' && it.mask === b.mask), degree(b.mask) > 1);
+  }
+  const sb = U.items.filter(it => it.role === 'setBar');
+  assert.ok(sb[2].w > sb[1].w && sb[2].rgb === SET_THEME.series[2]);
+  assert.ok(U.items.every(it => (it.x ?? it.x1) >= 0 && (it.x ?? it.x1) <= SBOX.w && (it.y ?? it.y1) >= 0 && (it.y ?? it.y1) <= SBOX.h));
+  const H = resolveUpset(layoutUpset(KIDS, { ...vspec({ highlight: ['Süßes & Kostüm'] }), sort: 'desc' }, SBOX, { fs: 31 }), SET_THEME);
+  assert.deepEqual(H.items.filter(it => it.role === 'bar' && it.color === 'accent').map(it => it.mask).sort(), [5, 7]);
+});
+
+test('makeSetBlend: ends are the still frames for every pair, upset to venn is venn to upset reversed', () => {
+  const o = { x: 0, y: 0 }, ob = { x: 40, y: -10 };
+  const V = resolveVenn(layoutVenn(KIDS, vspec(), SBOX, { fs: 31 }), SET_THEME);
+  const VH = resolveVenn(layoutVenn(KIDS, vspec({ highlight: ['Saures'], where: parseWhere('alter > 5') }), SBOX, { fs: 31 }), SET_THEME);
+  const U = resolveUpset(layoutUpset(KIDS, { ...vspec(), sort: 'desc' }, SBOX, { fs: 31 }), SET_THEME);
+  const UD = resolveUpset(layoutUpset(KIDS, { ...vspec({ where: parseWhere('alter >= 8') }), sort: 'degree' }, SBOX, { fs: 31 }), SET_THEME);
+  const still = (L, at) => JSON.stringify(makeSetBlend(L, L, at, at)(1));
+  for (const [A, B] of [[V, VH], [V, U], [U, V], [U, UD], [VH, UD]]) {
+    const f = makeSetBlend(A, B, o, ob);
+    assert.equal(JSON.stringify(f(0)), still(A, o));
+    assert.equal(JSON.stringify(f(1)), still(B, ob));
+    for (const e of [0.2, 0.5, 0.8]) assert.ok(f(e).prims.every(p => Number.isFinite(p.x ?? p.x1 ?? 0) && (p.t !== 'path' || !/NaN/.test(p.d))), 'finite frame');
+  }
+  const r6 = fr => JSON.stringify(fr, (k, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v));
+  assert.equal(r6(makeSetBlend(V, U, o, o)(0.3)), r6(makeSetBlend(U, V, o, o)(0.7)));
+  // Mid-way some regions have become bars and others still wait in the diagram.
+  assert.ok(makeSetBlend(V, U, o, o)(easeInOutCubic(0.45)).prims.filter(p => p.t === 'path').length >= 4);
+  // Other sets do not morph.
+  const V2 = resolveVenn(layoutVenn(KIDS, vspec({ sets: ['Süßes', 'Kostüm'] }), SBOX, { fs: 31 }), SET_THEME);
+  assert.equal(makeSetBlend(V, V2, o, o), null);
+  // Within upset, numbers count along: 6 of desc and the new degree layout.
+  assert.ok(makeSetBlend(U, UD, o, o)(0.5).prims.filter(p => p.t === 'text').length > 6);
+});
+
+test('checkAttrs: venn and upset', () => {
+  assert.deepEqual(checkAttrs('venn', [['data', 'k'], ['sets', 'a b'], ['highlight', 'a'], ['where', 'x > 1']]), []);
+  assert.deepEqual(checkAttrs('upset', [['sort', 'degree'], ['value', 'n']]), []);
+  assert.match(checkAttrs('upset', [['sort', 'groesse']])[0], /desc, degree/);
+  assert.match(checkAttrs('venn', [['set', 'a b']])[0], /gemeint: sets/);
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }
