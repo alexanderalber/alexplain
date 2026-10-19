@@ -31,7 +31,7 @@ import { combos, layoutUpset, resolveUpset, makeSetBlend } from '../engine/core/
 import { parseTables, parseOn, buildModel, layoutJoin, resolveJoin, makeJoinBlend, pairCells, unease, joinMorphable, MIN_FS } from '../engine/core/join.js';
 import { layoutRadar, resolveRadar, makeRadarBlend } from '../engine/core/radar.js';
 import { binEdges, binCounts, layoutHistogram, resolveHistogram, makeHistogramBlend, histogramRects } from '../engine/core/histogram.js';
-import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeGhostBlend, makeWebBlend, spiderRest,
+import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeGhostBlend, ghostCore, makeWebBlend, spiderRest,
          spiderwebPrims, flyby } from '../engine/fx/spooky.js';
 
 let failed = 0;
@@ -1664,21 +1664,41 @@ test('spooky: webs are reproducible, a radar state blends exactly, rings sag inw
   assert.equal((ringPath(open, 0).match(/Q/g) || []).length, 4);
 });
 
-test('spooky: ghost strips tile the ghost, the morph ends on the still ghost', () => {
+test('spooky: histogram to ghost: the middle columns melt into one path, the rest fades, the end is the still ghost', () => {
   const G = ghostShape({ x: 100, y: 50, w: 300, h: 400 });
-  // Neighbouring strips share their edge points.
+  // Neighbouring parts of a ghost outline share their edge points.
   const a = ghostPoints(G, 0, 0.5, 20, 6), b = ghostPoints(G, 0.5, 1, 20, 6);
   assert.deepEqual(a[10], b[0]);
   const top = Math.min(...ghostPoints(G).map(p => p[1]));
   assert.ok(Math.abs(top - 50) < 0.5, String(top));
-  const colors = { body: [255, 255, 255], line: [255, 255, 255], face: [85, 89, 95] };
-  const rects = Array.from({ length: 6 }, (_, i) => ({ x0: 600 + i * 40, x1: 638 + i * 40, y0: 500 - i * 10, y1: 600, rgb: [111, 227, 210] }));
+  const colors = { body: [255, 255, 255], line: [40, 40, 40], face: [85, 89, 95] };
+  // Ten columns of a bell: the middle are the five within 1.5 sd of the mean.
+  const H = [2, 13, 30, 63, 74, 65, 39, 12, 1, 1];
+  const rects = H.map((n, i) => ({ x0: 601 + i * 40, x1: 639 + i * 40, y0: 600 - 4 * n, y1: 600, n, rgb: [111, 227, 210] }));
+  assert.deepEqual(ghostCore(rects), [2, 6]);
+  assert.deepEqual(ghostCore(rects.slice(0, 3)), [0, 2]);
+  // A narrow peak still keeps three columns around the tallest.
+  assert.deepEqual(ghostCore([0, 0, 0, 9, 0, 0].map((n, i) => ({ x0: i * 10, x1: i * 10 + 8, y0: 100 - n, y1: 100 }))), [2, 4]);
   const f = makeGhostBlend(rects, [{ t: 'text', x: 0, y: 0, text: '10', alpha: 1, rgb: [1, 1, 1] }], G, colors, 31);
   assert.equal(rr6(f(1).prims), rr6(ghostPrims(G, colors)));
-  const p0 = f(0).prims.filter(p => p.t === 'path');
-  assert.equal(p0.length, 6);
-  assert.ok(p0[0].d.startsWith('M600,500L'));
-  assert.ok(f(0).prims.some(p => p.t === 'text' && p.alpha === 1));
+  const f0 = f(0).prims;
+  // At t = 0: the outer columns as they were, the middle as one path that
+  // runs along their tops and dips into the gaps.
+  const outer = f0.filter(p => p.t === 'rect');
+  assert.deepEqual(outer.map(r => [r.x, r.y, r.w, r.h, r.alpha]), [0, 1, 7, 8, 9].map(i => [rects[i].x0, rects[i].y0, 38, 600 - rects[i].y0, 1]));
+  const paths = f0.filter(p => p.t === 'path');
+  assert.equal(paths.length, 1);
+  const pts = paths[0].d.slice(1, -1).split('L').map(s => s.split(',').map(Number));
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  assert.deepEqual([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], [681, 879, 600 - 4 * 74, 600]);
+  assert.ok(paths[0].d.startsWith('M681,600L681,480L'), paths[0].d.slice(0, 30));
+  assert.ok(pts.some(p => p[0] === 719 && p[1] === 600) && pts.some(p => p[0] === 721 && p[1] === 600), 'gap between columns');
+  assert.ok(paths[0].line.alpha === 0);
+  assert.ok(f0.some(p => p.t === 'text' && p.alpha === 1));
+  // Halfway through the melt: one path, no gaps, the outer columns gone.
+  const mid = f(0.45).prims;
+  assert.equal(mid.filter(p => p.t === 'rect').length, 0);
+  assert.equal(mid.filter(p => p.t === 'path').length, 1);
 });
 
 test('spooky: radar to web starts on the radar polygons and ends on the still web with its spider', () => {

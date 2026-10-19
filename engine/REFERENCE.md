@@ -958,10 +958,13 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
   Ringe wandern auf ihre Fäden und hängen dann zwischen den Speichen durch. Dem Klumpen wachsen
   Beine und Kopf, die Spinne lässt sich an ihrem Faden herab und federt nach. Rückwärts genauso
   rückwärts.
-- **`<histogram>` → `<ghost>`**: Achsen und Beschriftung blenden aus; Säule für Säule, von der
-  Mitte nach außen, wird jede Säule ein senkrechter Streifen des Gespensts: die Oberkante biegt
-  sich zur Kopfform, die Unterkante zum Wellensaum, die Lücken schließen sich. Dann ist es ein
-  Umriss, die Augen gehen auf, und es hüpft einmal. Am schönsten mit ungefähr normalverteilten Daten.
+- **`<histogram>` → `<ghost>`**: Achsen, Beschriftung und die äußeren Säulen (die Ränder der
+  Verteilung) sinken weg und blenden aus. Die mittleren Säulen verschmelzen zu einer Fläche: die
+  Fugen schließen sich, die Treppe wird weich und legt sich auf die Glockenkurve, die zum ganzen
+  Histogramm passt. Die Glocke wird zum Gespenst (Kopf, Seiten, Wellensaum), die Augen gehen auf,
+  es hüpft einmal. Als Mitte gelten die Säulen, deren Mitte höchstens 1,5 Standardabweichungen vom
+  Mittelwert entfernt liegt (mindestens drei um die höchste Säule). Am schönsten mit ungefähr
+  normalverteilten Daten. Rückwärts genauso rückwärts.
 - Farben aus dem Theme: Fäden `--ax-muted`, Spinne `--ax-fg`, Gespenst `--ax-fg` mit Augen in
   `--ax-bg` (im Theme light hell mit schwarzem Umriss und schwarzen Augen). Auf Texturfolien
   gelten deren Farben.

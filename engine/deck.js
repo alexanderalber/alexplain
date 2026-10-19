@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.19.0';
+export const VERSION = '0.19.1';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],

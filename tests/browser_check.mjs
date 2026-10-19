@@ -828,6 +828,26 @@ try {
     const na = nums(ba), nb = nums(bb);
     return ta === tb && na.length === nb.length && na.every((v, i) => Math.abs(v - nb[i]) <= 1);
   };
+  // Like near, but a box of a may also be the union of several boxes of b
+  // (columns drawn as one path); every box of b is used once.
+  const nearMerged = (a, b) => {
+    const [ba, ta] = a.split(' | '), [bb, tb] = b.split(' | ');
+    const boxes = s => s.split(' ').filter(Boolean).map(x => x.split(',').map(Number));
+    const A = boxes(ba), B = boxes(bb), used = new Set();
+    const close = (p, q) => p.every((v, i) => Math.abs(v - q[i]) <= 1);
+    for (const r of A) {
+      const same = B.findIndex((q, i) => !used.has(i) && close(r, q));
+      if (same >= 0) { used.add(same); continue; }
+      const inside = B.map((q, i) => i).filter(i => !used.has(i) && B[i][0] >= r[0] - 1 && B[i][1] >= r[1] - 1
+        && B[i][0] + B[i][2] <= r[0] + r[2] + 1 && B[i][1] + B[i][3] <= r[1] + r[3] + 1);
+      if (inside.length < 2) return false;
+      const x0 = Math.min(...inside.map(i => B[i][0])), y0 = Math.min(...inside.map(i => B[i][1]));
+      const u = [x0, y0, Math.max(...inside.map(i => B[i][0] + B[i][2])) - x0, Math.max(...inside.map(i => B[i][1] + B[i][3])) - y0];
+      if (!close(r, u)) return false;
+      inside.forEach(i => used.add(i));
+    }
+    return ta === tb && used.size === B.length;
+  };
   for (const [from, to] of [['radar', 'radar-2025'], ['radar-2025', 'radar-kuerbis'], ['histogramm', 'histogramm-gross'], ['histogramm-gross', 'histogramm-fein']]) {
     await goId(from); await settle(); await sleep(100);
     const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
@@ -979,7 +999,8 @@ try {
       await hgo(from);
       const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
       const start = await js(`(() => { window.alexplain.next(); return ${solid('.axh-morph')} + ' | ' + ${textsOf('.axh-morph')}; })()`);
-      check(`halloween: Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, near(start, still), `
+      // The histogram's middle columns start as one path: its box is the union of theirs.
+      check(`halloween: Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, sel === 'histogram' ? nearMerged(start, still) : near(start, still), `
   ${still.slice(0, 300)}
   ${start.slice(0, 300)}`);
       await sleep(hwSpeed * 1.4);

@@ -226,58 +226,126 @@ export function ghostPrims(G, colors, { open = 1, alpha = 1, line = 3 } = {}) {
 
 // --- Morph: histogram -> ghost --------------------------------------------------
 //
+// The middle of the distribution melts into a ghost, the rest just goes.
+// "Middle" (ghostCore): the columns whose centre lies within 1.5 standard
+// deviations of the weighted mean (weights: the counts), at least three
+// neighbouring columns around the tallest one, all of them when there are
+// three or fewer. Returns [i0, i1], both included.
+export function ghostCore(rects) {
+  const n = rects.length;
+  if (n <= 3) return [0, n - 1];
+  const c = rects.map(r => (r.x0 + r.x1) / 2), w = rects.map(r => Math.max(0, r.y1 - r.y0));
+  const sum = w.reduce((a, b) => a + b, 0);
+  if (!(sum > 0)) return [0, n - 1];
+  const mu = c.reduce((a, x, i) => a + x * w[i], 0) / sum;
+  const sd = Math.sqrt(c.reduce((a, x, i) => a + (x - mu) ** 2 * w[i], 0) / sum);
+  const top = w.indexOf(Math.max(...w));
+  let i0 = top, i1 = top;
+  while (i0 > 0 && Math.abs(c[i0 - 1] - mu) <= 1.5 * sd) i0--;
+  while (i1 < n - 1 && Math.abs(c[i1 + 1] - mu) <= 1.5 * sd) i1++;
+  // Too few: grow towards the taller neighbour, on a tie towards the shorter side.
+  while (i1 - i0 < 2) {
+    const left = i0 > 0 && (i1 === n - 1 || w[i0 - 1] > w[i1 + 1] || (w[i0 - 1] === w[i1 + 1] && top - i0 <= i1 - top));
+    if (left) i0--; else i1++;
+  }
+  return [i0, i1];
+}
+
+// Normal cumulative distribution (Abramowitz and Stegun 7.1.26, error < 1.5e-7).
+const Phi = z => {
+  const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.3275911 * x);
+  const erf = 1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x);
+  return 0.5 * (1 + Math.sign(z) * erf);
+};
+
 // rects: the columns of the histogram ({ x0, x1, y0 top, y1 base, rgb }),
 // other: the rest of its frame (axes, labels) as primitives, G: the target
 // ghost, colors: its colours. Returns t => frame with t the linear time 0..1:
-//   0 to 0.25   axes and labels fade
-//   0.05 to 0.6 column by column from the middle out, each column becomes a
-//               vertical strip of the ghost: its top edge bends into the head,
-//               its base into the hem, the gaps close
-//   0.58        the strips become one outline
-//   0.6 to 0.82 eyes and mouth open
-//   0.8 to 1    a little hop
+//   0 to 0.25    axes and labels fade
+//   0 to 0.3     the outer columns sink and fade
+//   0.03 to 0.14 the gaps between the middle columns close
+//   0.1 to 0.42  the middle columns melt into one smooth shape: the steps blur, the top settles on the normal curve
+//                fitted to the whole histogram
+//   0.38 to 0.72 the bell becomes the ghost: head, sides, wavy hem; it takes
+//                the ghost's colour and outline
+//   0.7 to 0.86  eyes and mouth open
+//   0.84 to 1    a little hop
+// From the start the middle is one path whose points are interpolated, so
+// it never shows strips.
 export function makeGhostBlend(rects, other, G, colors, fs) {
-  const n = rects.length, mid = (n - 1) / 2, far = Math.max(1, mid);
-  const strips = rects.map((r, i) => {
-    const t0 = 0.05 + 0.2 * Math.abs(i - mid) / far;
-    return { r, u0: i / n, u1: (i + 1) / n, t0, t1: t0 + 0.35 };
+  const n = rects.length;
+  const [i0, i1] = ghostCore(rects);
+  const core = rects.slice(i0, i1 + 1), outer = rects.filter((_, i) => i < i0 || i > i1);
+  const base = Math.max(...rects.map(r => r.y1));
+  // The normal curve fitted to all columns, in pixels.
+  const h = rects.map(r => Math.max(0, r.y1 - r.y0)), c = rects.map(r => (r.x0 + r.x1) / 2);
+  const sum = h.reduce((a, b) => a + b, 0) || 1;
+  const pitch = n > 1 ? rects[1].x0 - rects[0].x0 : rects[0].x1 - rects[0].x0;
+  const mu = c.reduce((a, x, i) => a + x * h[i], 0) / sum;
+  const sd = Math.max(pitch / 2, Math.sqrt(c.reduce((a, x, i) => a + (x - mu) ** 2 * h[i], 0) / sum));
+  const amp = sum * pitch / (sd * Math.sqrt(TAU));
+  const bellAt = x => amp * Math.exp(-0.5 * ((x - mu) / sd) ** 2);
+  // The steps of the middle columns blurred by a Gaussian of width sg; the
+  // first and last step reach on to infinity, so the sides stay up.
+  const cut = core.map((r, k) => k === 0 ? -Infinity : (core[k - 1].x1 + r.x0) / 2);
+  const stepsAt = (x, sg) => core.reduce((a, r, k) => {
+    const lo = cut[k], hi = k + 1 < core.length ? cut[k + 1] : Infinity;
+    return a + (r.y1 - r.y0) * ((hi === Infinity ? 1 : Phi((hi - x) / sg)) - (lo === -Infinity ? 0 : Phi((lo - x) / sg)));
+  }, 0);
+  // The top edge as points: per column its bottom left corner (in the gap),
+  // M + 1 points along its top, its bottom right corner.
+  const M = 10, top = [];
+  core.forEach((r, k) => {
+    top.push({ x: r.x0, k, gap: true });
+    for (let i = 0; i <= M; i++) top.push({ x: lerp(r.x0, r.x1, i / M), k, gap: false });
+    top.push({ x: r.x1, k, gap: true });
   });
-  const S = 10, K = 24;   // samples per strip along top and base, and along its sides
+  const T = top.length, K = 24;
+  const xL = core[0].x0, xR = core[core.length - 1].x1;
+  // The melted middle at s (0: the columns, 1: the bell) with the gaps
+  // closed by g, as a point list in
+  // the order of ghostPoints: top, right side, base, left side.
+  const shape = (s, g) => {
+    const es = ease(s), sg = s * pitch * 0.9, toBell = ease(phase(s, 0.25, 1));
+    const pts = top.map((p, i) => {
+      const x = lerp(p.x, lerp(xL, xR, i / (T - 1)), es);
+      const hh = s <= 0 ? core[p.k].y1 - core[p.k].y0 : lerp(stepsAt(x, sg), bellAt(x), toBell);
+      return [x, base - (p.gap ? g * hh : hh)];
+    });
+    const [ax, ay] = pts[T - 1], [bx, by] = pts[0];
+    for (let i = 1; i < K; i++) pts.push([ax, lerp(ay, base, i / K)]);
+    for (let i = 0; i < T; i++) pts.push([lerp(xR, xL, i / (T - 1)), base]);
+    for (let i = 1; i < K; i++) pts.push([bx, lerp(base, by, i / K)]);
+    return pts;
+  };
   return t => {
     const prims = [];
     const fade = 1 - ease(phase(t, 0, 0.25));
     if (fade > 0.002) for (const p of other) prims.push({ ...p, alpha: p.alpha * fade });
-    const hop = Math.sin(Math.PI * phase(t, 0.8, 1)) * G.box.h * 0.05;
-    const g = hop ? ghostShape({ ...G.box, y: G.box.y - hop }) : G;
-    if (t < 0.58) {
-      for (const s of strips) {
-        const p = ease(phase(t, s.t0, s.t1));
-        // The strip of the ghost and the column as point lists of the same
-        // length: top edge, right side, base, left side.
-        const to = ghostPoints(g, s.u0, s.u1, S * n, K);
-        const m = (to.length - 2 * (K - 1)) / 2 - 1;
-        const r = s.r, from = [];
-        for (let i = 0; i <= m; i++) from.push([lerp(r.x0, r.x1, i / m), r.y0]);
-        for (let i = 1; i < K; i++) from.push([r.x1, lerp(r.y0, r.y1, i / K)]);
-        for (let i = m; i >= 0; i--) from.push([lerp(r.x0, r.x1, i / m), r.y1]);
-        for (let i = 1; i < K; i++) from.push([r.x0, lerp(r.y1, r.y0, i / K)]);
-        const pts = to.map(([x, y], i) => [lerp(from[i][0], x, p), lerp(from[i][1], y, p)]);
-        const rgb = mixRgb(s.r.rgb, colors.body, p);
-        // The outline takes the ghost's line colour as the strip arrives: where
-        // it is the body colour (grey, dark) it hides the seams, where it is
-        // not (light: a pale ghost with a dark line) the strips show their
-        // edges until they fuse into one outline.
-        prims.push({ t: 'path', d: 'M' + pts.map(pt => P(...pt)).join('L') + 'Z', rgb,
-          line: { rgb: mixRgb(rgb, colors.line, p), w: 1.2 + 0.8 * p, alpha: 1 }, alpha: 1 });
-      }
-    } else {
-      const lineIn = ease(phase(t, 0.58, 0.62));
-      prims.push({ t: 'path', d: ghostPath(g), rgb: colors.body, line: { rgb: colors.line, w: lerp(2, 3, lineIn), alpha: 1 }, alpha: 1 });
-      const o = phase(t, 0.6, 0.82);
-      // Eyes open with a slight overshoot.
-      const open = o <= 0 ? 0 : o >= 1 ? 1 : 1 + 0.25 * Math.sin(Math.PI * o) * (o > 0.5 ? 1 : 0) - Math.pow(1 - o, 3);
-      if (open > 0.01) for (const f of ghostFace(g, Math.max(0, open))) prims.push({ t: 'path', d: ellipsePath(f.cx, f.cy, f.rx, f.ry), rgb: colors.face, alpha: 1 });
+    const so = ease(phase(t, 0, 0.3));
+    if (so < 1) for (const r of outer) {
+      const hh = (r.y1 - r.y0) * (1 - 0.6 * so);
+      prims.push({ t: 'rect', x: r.x0, y: r.y1 - hh, w: Math.max(0, r.x1 - r.x0), h: hh, rgb: r.rgb, alpha: 1 - so });
     }
+    const hop = Math.sin(Math.PI * phase(t, 0.84, 1)) * G.box.h * 0.05;
+    const g = hop ? ghostShape({ ...G.box, y: G.box.y - hop }) : G;
+    const pg = ease(phase(t, 0.38, 0.72));
+    const rgb = mixRgb(core[0].rgb, colors.body, ease(phase(t, 0.38, 0.7)));
+    if (pg < 1) {
+      let pts = shape(phase(t, 0.1, 0.42), ease(phase(t, 0.03, 0.14)));
+      if (pg > 0) {
+        const to = ghostPoints(g, 0, 1, T - 1, K);
+        pts = pts.map(([x, y], i) => [lerp(x, to[i][0], pg), lerp(y, to[i][1], pg)]);
+      }
+      const li = ease(phase(t, 0.48, 0.72));
+      prims.push({ t: 'path', d: 'M' + pts.map(p => P(...p)).join('L') + 'Z', rgb, line: { rgb: colors.line, w: 3 * li, alpha: li }, alpha: 1 });
+    } else {
+      prims.push({ t: 'path', d: ghostPath(g), rgb: colors.body, line: { rgb: colors.line, w: 3, alpha: 1 }, alpha: 1 });
+    }
+    const o = phase(t, 0.7, 0.86);
+    // Eyes open with a slight overshoot.
+    const open = o <= 0 ? 0 : o >= 1 ? 1 : 1 + 0.25 * Math.sin(Math.PI * o) * (o > 0.5 ? 1 : 0) - Math.pow(1 - o, 3);
+    if (open > 0.01) for (const f of ghostFace(g, Math.max(0, open))) prims.push({ t: 'path', d: ellipsePath(f.cx, f.cy, f.rx, f.ry), rgb: colors.face, alpha: 1 });
     return { fs, prims };
   };
 }
