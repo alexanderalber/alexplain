@@ -23,6 +23,10 @@ lädt das Modul selbst (`<link>` mit `new URL('./name.css', import.meta.url)`), 
 | `on(name, fn)` | Ereignisse, siehe unten |
 | `waitFor(promise)` | `alexplain.ready` (und damit `export.py`) wartet zusätzlich darauf; nur in `setup` aufrufen |
 | `extendTags(tag, attrs, values)` | eigene Tags und Attribute für die Prüfung beim Start, siehe `core/check.js`: `extendTags('ghost', ['speed'])`, `extendTags('slide', ['ghost'])`, `extendTags('x', ['mode'], { mode: ['a', 'b'] })` |
+| `charts` | Promise, erfüllt, wenn alle Diagramme gezeichnet sind (für `waitFor`, wenn ein eigenes Tag ein Diagramm befragt) |
+| `chart(el)` | Layout eines gezeichneten Diagramms (`<radar>`, `<histogram>`, ...) mit aufgelösten Farben (`L.ink`), oder `null`; Aufbau siehe `engine/core/<art>.js`. Ausgangspunkt für einen Morph von einem Diagramm zu einem eigenen Tag |
+| `colors(el)` | Theme-Farben als `[r, g, b]` dort, wo `el` sitzt (`fg`, `bg`, `muted`, `faint`, `line`, `accent`, `accent2`, `series`) |
+| `markup(frame)` | SVG-Markup aus einem Frame von Zeichen-Primitiven (`rect`, `path`, `band`, `line`, `text`, siehe `engine/chart.js`), wie es die Diagramme zeichnen |
 | `registerMorph(tagA, tagB, prepare)` | Morph zwischen zwei Tags, siehe `morph.js`; wird vor den eingebauten Fällen gefragt und gilt rückwärts mit |
 | `warn(msg, node)` | Warnung mit Foliennummer |
 
@@ -40,3 +44,8 @@ Weltpixeln (`{x, y, w, h}`) und die Overlay-Ebene. Es gibt `{ render(e), restore
 (e von 0 = a bis 1 = b; `restore` räumt die Stellvertreter weg und macht die Originale wieder
 sichtbar) oder `null`, dann blenden die Folien nur über. Braucht der Morph mehr Zeit als `speed`, gibt
 es zusätzlich `duration` in ms an; der Übergang dauert dann so lange (wie bei `<join>`).
+
+Beispiel: `halloween.js` (mit der Geometrie in `spooky.js`, DOM-frei und von `tests/_selftest.mjs`
+geprüft). Es zeichnet seine Tags in SVG mit Klassen statt Farben (Farben in `halloween.css` aus
+`--ax-*`), damit ein Theme-Wechsel ohne Neuzeichnen geht, und seine Morphs in rgb aus denselben
+Variablen, damit das letzte Bild des Morphs gleich dem Standbild ist.

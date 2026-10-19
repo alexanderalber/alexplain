@@ -1,0 +1,301 @@
+// Halloween effects for <deck fx="halloween">. Loaded only with that
+// attribute; the geometry lives in fx/spooky.js (DOM-free), this file puts it
+// into the page through the hooks of engine/fx/README.md:
+//   <spiderweb spokes rings seed spider>  a web with a spider on its thread;
+//                                   a <radar> with the same morph name turns into it
+//   <ghost>                         a ghost; a <histogram> turns into it
+//   <deck cobwebs="tl tr bl br">    webs in the screen corners, above everything
+//   <slide ghost="2">               arriving with a step forward, ghosts fly by
+// Static drawings use classes (colours from halloween.css, so a theme switch
+// needs no redraw); the morphs draw in rgb read from the same variables.
+import { parseColor } from '../core/morph.js';
+import { unease } from '../core/join.js';
+import { radarGeometry, makeRadarBlend } from '../core/radar.js';
+import { histogramRects, makeHistogramBlend } from '../core/histogram.js';
+import { polar } from '../core/chart.js';
+import { webState, radarState, spiderwebPrims, spiderRest, spiderPrims, makeWebBlend, ghostShape, ghostBox, ghostPrims,
+         makeGhostBlend, flyby, webPrims } from './spooky.js';
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+const CORNERS = ['tl', 'tr', 'bl', 'br'];
+const DEFAULT_CORNERS = ['tr', 'bl'];
+let api;
+
+export function setup(a) {
+  api = a;
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = new URL('./halloween.css', import.meta.url).href;
+  const cssReady = new Promise(r => { css.onload = css.onerror = r; });
+  document.head.append(css);
+
+  api.extendTags('spiderweb', ['spokes', 'rings', 'seed', 'spider', 'duration'], { spider: ['', 'on', 'off'] });
+  api.extendTags('ghost', ['duration']);
+  api.extendTags('deck', ['cobwebs']);
+  api.extendTags('slide', ['ghost']);
+
+  const webs = [...api.deck.querySelectorAll('slide spiderweb')];
+  const ghosts = [...api.deck.querySelectorAll('slide ghost')];
+  for (const el of [...webs, ...ghosts]) {
+    const svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('class', 'axh-svg');
+    el.append(svg);
+  }
+  const drawAll = () => { for (const el of webs) drawWeb(el); for (const el of ghosts) drawGhost(el); };
+  // Webs ask their radar for the number of spokes, so they wait for the charts.
+  api.waitFor(Promise.all([cssReady, api.charts]).then(drawAll));
+  api.on('fit', drawAll);
+
+  const cobwebs = setupCobwebs(cssReady);
+
+  api.registerMorph('radar', 'spiderweb', prepareWeb);
+  api.registerMorph('histogram', 'ghost', prepareGhost);
+
+  api.on('slide', d => {
+    // A ghost in place starts hovering from its rest position.
+    for (const g of d.slide.querySelectorAll('ghost > .axh-svg')) restartHover(g);
+    if (api.printing || d.step !== 1 || d.jump || !d.slide.hasAttribute('ghost')) return;
+    const n = Number(d.slide.getAttribute('ghost') || 1);
+    if (!Number.isFinite(n) || n < 1) { api.warn(`ghost="${d.slide.getAttribute('ghost')}": Anzahl von 1 bis 12 erwartet`, d.slide); return; }
+    flyBy(Math.min(12, Math.round(n)), d.index);
+  });
+  api.on('print', p => {
+    if (!p.printing) return;
+    for (const f of api.hud.querySelectorAll('.axh-flyby')) f.remove();
+    if (cobwebs) api.slides.forEach((_, i) => p.add(i, cobwebs.printCopy()));
+  });
+}
+
+// --- Drawing --------------------------------------------------------------------
+
+const q = v => Math.round(v * 10) / 10;
+// Primitives with class names in place of colours (rgb is a name from
+// halloween.css: thread, spider, eye, ghost, ghost-line, ghost-face).
+function classMarkup(prims) {
+  const out = [];
+  for (const p of prims) {
+    const op = p.alpha < 0.999 ? ` opacity="${Math.round(p.alpha * 1000) / 1000}"` : '';
+    if (p.t === 'line') {
+      out.push(`<line x1="${q(p.x1)}" y1="${q(p.y1)}" x2="${q(p.x2)}" y2="${q(p.y2)}" class="axh-s-${p.rgb}" stroke-width="${q(p.w)}" stroke-linecap="round"${op}/>`);
+    } else if (p.t === 'path') {
+      const fill = (p.fill ?? 1) > 0.002, ln = p.line;
+      const cls = [fill ? `axh-f-${p.rgb}` : '', ln ? `axh-s-${ln.rgb}` : ''].filter(Boolean).join(' ');
+      const stroke = ln ? ` stroke-width="${q(ln.w)}" stroke-linejoin="round"${ln.cap ? ' stroke-linecap="round"' : ''}` : '';
+      out.push(`<path d="${p.d}" class="${cls}"${fill ? '' : ' fill="none"'}${stroke}${op}/>`);
+    }
+  }
+  return out.join('');
+}
+
+// The colours of the effects as rgb where el sits, for the morphs.
+function inks(el) {
+  const probe = document.createElement('span');
+  el.append(probe);
+  const rgb = v => {
+    probe.style.color = `var(--${v})`;
+    const c = parseColor(getComputedStyle(probe).color);
+    return c ? c.slice(0, 3) : [128, 128, 128];
+  };
+  const out = { web: rgb('axh-web'), body: rgb('axh-spider'), eye: rgb('axh-eye'),
+    ghost: { body: rgb('axh-ghost'), line: rgb('axh-ghost-line'), face: rgb('axh-ghost-face') } };
+  probe.remove();
+  return out;
+}
+
+const NAMES = { web: 'thread', body: 'spider', eye: 'eye' };
+const GHOST_NAMES = { body: 'ghost', line: 'ghost-line', face: 'ghost-face' };
+
+// The <radar> a web morphs with: same morph name, nearest slide first.
+function partnerRadar(el) {
+  const name = el.getAttribute('morph');
+  if (!name) return null;
+  const at = api.slides.indexOf(el.closest('slide'));
+  const list = [...api.deck.querySelectorAll('slide radar[morph]')].filter(r => r.getAttribute('morph') === name)
+    .sort((r1, r2) => Math.abs(api.slides.indexOf(r1.closest('slide')) - at) - Math.abs(api.slides.indexOf(r2.closest('slide')) - at));
+  for (const r of list) { const L = api.chart(r); if (L) return L; }
+  return null;
+}
+
+// The web state of a <spiderweb> at offset o (frame coordinates).
+function webOf(el, o = { x: 0, y: 0 }) {
+  const w = el.offsetWidth, h = el.offsetHeight;
+  if (!w || !h) return null;
+  const num = (n, d) => { const v = Number(el.getAttribute(n)); return el.hasAttribute(n) && Number.isFinite(v) && v > 0 ? v : d; };
+  const L = !el.hasAttribute('spokes') || !el.hasAttribute('rings') ? partnerRadar(el) : null;
+  const spokes = Math.min(24, Math.max(3, Math.round(num('spokes', L ? L.axes.length : 8))));
+  const rings = Math.min(20, Math.max(1, Math.round(num('rings', L ? L.rings.length : 6))));
+  const R = Math.min(w, h) / 2 * 0.86;
+  return webState({ cx: o.x + w / 2, cy: o.y + h / 2, R, spokes, rings, seed: num('seed', 1) });
+}
+const hasSpider = el => el.getAttribute('spider') !== 'off';
+
+function drawWeb(el) {
+  const W = webOf(el);
+  if (!W) return;
+  el.querySelector(':scope > .axh-svg').innerHTML = classMarkup(spiderwebPrims(W, NAMES, { spider: hasSpider(el) }));
+}
+
+function ghostOf(el, o = { x: 0, y: 0 }) {
+  const w = el.offsetWidth, h = el.offsetHeight;
+  if (!w || !h) return null;
+  const b = ghostBox(w, h);
+  return ghostShape({ ...b, x: b.x + o.x, y: b.y + o.y });
+}
+
+function drawGhost(el) {
+  const G = ghostOf(el);
+  if (!G) return;
+  el.querySelector(':scope > .axh-svg').innerHTML = classMarkup(ghostPrims(G, GHOST_NAMES));
+}
+
+function restartHover(svg) {
+  svg.style.animation = 'none';
+  void svg.getBoundingClientRect();
+  svg.style.animation = '';
+}
+
+// --- Morphs ------------------------------------------------------------------
+
+const union = (A, B) => {
+  const U = { x: Math.min(A.x, B.x), y: Math.min(A.y, B.y) };
+  U.w = Math.max(A.x + A.w, B.x + B.w) - U.x;
+  U.h = Math.max(A.y + A.h, B.y + B.h) - U.y;
+  return U;
+};
+
+// The stand-in: one SVG over both boxes, originals hidden while it runs. The
+// engine hands an eased e; the choreography runs in linear time.
+function standIn(a, b, A, B, overlay, blend, after = () => {}) {
+  const U = union(A, B);
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('class', 'ax-chart-morph axh-morph');
+  Object.assign(svg.style, { left: U.x + 'px', top: U.y + 'px', width: U.w + 'px', height: U.h + 'px' });
+  overlay.append(svg);
+  const hidden = [a, b].map(el => [el, el.style.visibility]);
+  for (const [el] of hidden) el.style.visibility = 'hidden';
+  const render = e => { svg.innerHTML = api.markup(blend(unease(e))); };
+  render(0);
+  const speed = Number(api.deck.getAttribute('speed') || 1200);
+  const ms = [a, b].map(el => Number(el.getAttribute('duration'))).filter(v => Number.isFinite(v) && v > 0);
+  return {
+    render,
+    restore() { svg.remove(); for (const [el, v] of hidden) el.style.visibility = v; after(); },
+    duration: ms.length ? Math.max(...ms) : 3 * speed,
+  };
+}
+const offsets = (A, B) => { const U = union(A, B); return [{ x: A.x - U.x, y: A.y - U.y }, { x: B.x - U.x, y: B.y - U.y }]; };
+
+// <radar> -> <spiderweb>.
+function prepareWeb(a, b, A, B, overlay) {
+  const L = api.chart(a);
+  if (!L) return null;
+  const [oa, ob] = offsets(A, B);
+  const W = webOf(b, ob);
+  if (!W || W.angles.length !== L.angles.length) return null;
+  const G = radarGeometry(L, oa);
+  const rad = v => G.R * Math.max(0, (v - G.d0) / (G.d1 - G.d0));
+  const state = radarState(G, L.angles, L.rings.map(r => rad(r.v)));
+  const chosen = L.polys.find(p => p.color === 'accent') || L.polys[0];
+  const polys = L.polys.map(p => ({ pts: p.vals.map((v, k) => polar(G.cx, G.cy, rad(v), L.angles[k])), rgb: p.rgb, fill: p.fill, w: p.w,
+    chosen: p === chosen, z: p.z })).sort((p1, p2) => p1.z - p2.z);
+  // Names, ticks and legend come from the radar's own frame, they only fade.
+  const other = makeRadarBlend(L, L, oa, oa)(1).prims.filter(p => p.t === 'text' || p.t === 'rect');
+  const ink = inks(b);
+  const blend = makeWebBlend({ state, polys, other, ink: L.ink }, { state: W, spider: hasSpider(b) ? spiderRest(W) : null },
+    { web: ink.web, body: ink.body, eye: ink.eye }, L.fs);
+  return standIn(a, b, A, B, overlay, blend);
+}
+
+// <histogram> -> <ghost>.
+function prepareGhost(a, b, A, B, overlay) {
+  const L = api.chart(a);
+  if (!L) return null;
+  const [oa, ob] = offsets(A, B);
+  const G = ghostOf(b, ob);
+  if (!G) return null;
+  const rects = histogramRects(L, oa).map(r => ({ ...r, rgb: L.rgb }));
+  const other = makeHistogramBlend(L, L, oa, oa)(1).prims.filter(p => !(p.t === 'rect' && String(p.id).startsWith('bin')));
+  const blend = makeGhostBlend(rects, other, G, inks(b).ghost, L.fs);
+  return standIn(a, b, A, B, overlay, blend, () => { const svg = b.querySelector(':scope > .axh-svg'); if (svg) restartHover(svg); });
+}
+
+// --- Corner webs ------------------------------------------------------------------
+
+function setupCobwebs(cssReady) {
+  if (!api.deck.hasAttribute('cobwebs')) return null;
+  const raw = (api.deck.getAttribute('cobwebs') || '').trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const bad = raw.filter(c => !CORNERS.includes(c));
+  if (bad.length) api.warn(`<deck cobwebs="${api.deck.getAttribute('cobwebs')}">: erlaubt sind ${CORNERS.join(', ')}`, api.deck);
+  const corners = raw.length ? [...new Set(raw.filter(c => CORNERS.includes(c)))] : DEFAULT_CORNERS;
+  const S = 300;   // size of the box of one web in slide pixels
+  const make = () => corners.map((c, i) => {
+    const box = document.createElement('div');
+    box.className = `axh-cobweb axh-${c}`;
+    const W = webState({ cx: -12, cy: -12, R: S * 0.86, spokes: 6, rings: 6, seed: 11 + i * 7, a0: Math.PI / 2 + 0.04, a1: Math.PI - 0.04 });
+    let inner = classMarkup(webPrims(W, { rgb: 'thread', w: 1.5 }));
+    // The first web at the top has a small spider on a thread.
+    if (c[0] === 't' && corners.findIndex(k => k[0] === 't') === i) {
+      const [ax, ay] = polar(W.cx, W.cy, W.rings[3][2], W.angles[2]);
+      const s = 9, len = 120, dy = 26;
+      const spider = classMarkup(spiderPrims(ax, ay + len, s, { colors: NAMES }));
+      inner += `<line class="axh-s-thread axh-dangle-thread" x1="${q(ax)}" y1="${q(ay)}" x2="${q(ax)}" y2="${q(ay + len - s * 1.6)}" stroke-width="1.4"` +
+        ` style="transform-origin: ${q(ax)}px ${q(ay)}px; --axh-k: ${((len - s * 1.6 + dy) / (len - s * 1.6)).toFixed(3)}"/>` +
+        `<g class="axh-dangle-spider" style="--axh-dy: ${dy}px">${spider}</g>`;
+    }
+    box.innerHTML = `<svg viewBox="0 0 ${S} ${S}">${inner}</svg>`;
+    return box;
+  });
+  const keyframes = document.createElement('style');
+  keyframes.textContent = '@keyframes axh-dangle-thread { from { transform: scaleY(1); } to { transform: scaleY(var(--axh-k)); } }' +
+    '@keyframes axh-dangle-spider { from { transform: translateY(0); } to { transform: translateY(var(--axh-dy)); } }';
+  document.head.append(keyframes);
+  cssReady.then(() => api.hud.append(...make()));
+  return {
+    // A still copy for a printed page.
+    printCopy() {
+      const wrap = document.createElement('div');
+      wrap.className = 'axh-print-cobwebs';
+      wrap.append(...make());
+      return wrap;
+    },
+  };
+}
+
+// --- Fly-by ----------------------------------------------------------------------
+
+let flights = 0;
+function flyBy(n, seed) {
+  const hud = api.hud, cs = getComputedStyle(hud);
+  const bx = parseFloat(cs.getPropertyValue('--ax-bleed-x')) || 0, by = parseFloat(cs.getPropertyValue('--ax-bleed-y')) || 0;
+  const w = hud.offsetWidth + 2 * bx, h = hud.offsetHeight + 2 * by;
+  const box = document.createElement('div');
+  box.className = 'axh-flyby';
+  box.style.inset = `${-by}px ${-bx}px`;
+  hud.append(box);
+  const list = flyby(n, w, h, seed * 31 + 7 + (flights++) * 101).map(f => {
+    const svg = document.createElementNS(SVGNS, 'svg');
+    const gw = f.size * 0.74, pad = f.size * 0.3;
+    svg.setAttribute('width', gw + 2 * pad);
+    svg.setAttribute('height', f.size + 2 * pad);
+    svg.setAttribute('viewBox', `${-pad} ${-pad} ${gw + 2 * pad} ${f.size + 2 * pad}`);
+    svg.style.opacity = '0';
+    box.append(svg);
+    return { f, svg, gw, pad };
+  });
+  const t0 = performance.now();
+  const end = Math.max(...list.map(({ f }) => f.t0 + f.dur));
+  const frame = () => {
+    if (!box.isConnected) return;
+    const ms = performance.now() - t0;
+    for (const { f, svg, gw, pad } of list) {
+      const s = f.at(ms);
+      if (!s) { svg.style.opacity = '0'; continue; }
+      const G = ghostShape({ x: 0, y: 0, w: gw, h: f.size }, { phase: s.phase, sway: 0.1 });
+      svg.innerHTML = classMarkup(ghostPrims(G, GHOST_NAMES, { line: 2.5 }));
+      svg.style.opacity = String(s.alpha);
+      svg.style.transform = `translate(${s.x - gw / 2 - pad}px, ${s.y - f.size / 2 - pad}px) rotate(${s.rot}rad)${s.flip ? ' scaleX(-1)' : ''}`;
+    }
+    if (ms < end) requestAnimationFrame(frame); else box.remove();
+  };
+  requestAnimationFrame(frame);
+}

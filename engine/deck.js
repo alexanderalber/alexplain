@@ -10,7 +10,7 @@ import { findPairs, startTransition, registerMorph } from './morph.js';
 import { loadTables } from './data.js';
 import { setupScatters } from './scatter.js';
 import { setupDiagrams } from './diagram.js';
-import { setupCharts } from './chart.js';
+import { setupCharts, chartLayout, theme as themeColors, markup } from './chart.js';
 import { setupTables } from './table.js';
 import { setupTexture } from './texture.js';
 import { setupGrading } from './grade.js';
@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.18.1';
+export const VERSION = '0.19.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -96,6 +96,8 @@ function build(deck, effects) {
     for (const fn of hooks[name]) { try { fn(arg); } catch (e) { console.error(e); } }
   };
   const fxWaits = [];
+  let chartsDone;
+  const chartsReady = new Promise(r => { chartsDone = r; });
   const api = {
     version: VERSION, deck, slides, hud, overlay,
     get index() { return current; },
@@ -106,6 +108,8 @@ function build(deck, effects) {
       hooks[name].push(fn);
     },
     waitFor(promise) { fxWaits.push(Promise.resolve(promise).catch(e => console.error(e))); },
+    get charts() { return chartsReady; },
+    chart: chartLayout, colors: themeColors, markup,
     warn, extendTags, registerMorph,
   };
   for (const { name, mod } of effects) {
@@ -120,6 +124,7 @@ function build(deck, effects) {
   const scatters = setupScatters(deck, tables);
   const diagrams = setupDiagrams(deck);
   const charts = setupCharts(deck, tables);
+  charts.ready.then(() => chartsDone());
   setupTables(deck, tables);
   const sounds = setupSounds(slides, { print: printParam !== null });
 

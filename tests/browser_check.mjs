@@ -813,6 +813,41 @@ try {
   await shot('sets-venn-light');
   await themeTo('grey'); await sleep(100);
 
+  // <radar> and <histogram>: drawn, the stand-in starts exactly on the old
+  // chart, within the kind in speed.
+  const rhCharts = await js(`[...document.querySelectorAll('radar, histogram')].map(c => [c.closest('slide').id, c.dataset.axError || '',
+    c.querySelectorAll('svg path, svg rect').length].join(':')).join(' ')`);
+  check('Radar und Histogramm: alle gezeichnet', rhCharts.split(' ').length === 6 && rhCharts.split(' ').every(s => /^[^:]+::[1-9]\d*$/.test(s)), rhCharts);
+  const solid = sel => `[...document.querySelector('${sel}').querySelectorAll('rect, path')].filter(e => e.getAttribute('opacity') !== '0')
+    .map(e => e.getBoundingClientRect()).filter(r => r.width >= 0.5 && r.height >= 0.5)
+    .map(r => [r.left, r.top, r.width, r.height].map(v => Math.round(v)).join(',')).sort().join(' ')`;
+  // Same boxes within a pixel: rectangles are written to 0.1 px, paths to 0.01 px.
+  const near = (a, b) => {
+    const [ba, ta] = a.split(' | '), [bb, tb] = b.split(' | ');
+    const nums = s => s.split(/[ ,]/).filter(Boolean).map(Number);
+    const na = nums(ba), nb = nums(bb);
+    return ta === tb && na.length === nb.length && na.every((v, i) => Math.abs(v - nb[i]) <= 1);
+  };
+  for (const [from, to] of [['radar', 'radar-2025'], ['radar-2025', 'radar-kuerbis'], ['histogramm', 'histogramm-gross'], ['histogramm-gross', 'histogramm-fein']]) {
+    await goId(from); await settle(); await sleep(100);
+    const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
+    const start = await js(`(() => { window.alexplain.next(); return ${solid('.ax-chart-morph')} + ' | ' + ${textsOf('.ax-chart-morph')}; })()`);
+    check(`Radar/Histogramm-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, near(start, still), `
+  ${still.slice(0, 300)}
+  ${start.slice(0, 300)}`);
+    await sleep(zoomSpeed / 2);
+    await shot(`rh-morph-${from}-${to}-mitte`);
+    for (let i = 0; i < 100 && await js('window.alexplain.moving'); i++) await sleep(50);
+    check(`Radar/Histogramm-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
+      && [...document.querySelectorAll('radar, histogram')].every(e => e.style.visibility === '')`));
+  }
+  await themeTo('light'); await sleep(100);
+  await goId('radar-kuerbis'); await settle();
+  await shot('rh-radar-kuerbis-light');
+  await goId('histogramm-gross'); await settle();
+  await shot('rh-histogramm-gross-light');
+  await themeTo('grey'); await sleep(100);
+
   // --- Print and export -------------------------------------------------------
   const openUrl = async url => {
     await cdp('Page.navigate', { url });
@@ -843,6 +878,7 @@ try {
   check('?print: Balken und Torten auf jeder Seite als SVG', await js(`[...document.querySelectorAll('bars, pie')].every(c => c.querySelectorAll('svg rect, svg path').length > 0)`));
   check('?print: Matrix und Sankey als SVG', await js(`[...document.querySelectorAll('matrix, sankey')].every(c => c.querySelectorAll('svg path').length >= 14 && c.querySelectorAll('svg text').length > 8)`));
   check('?print: Venn und UpSet als SVG', await js(`[...document.querySelectorAll('venn, upset')].every(c => c.querySelectorAll('svg path, svg rect').length >= 10 && c.querySelectorAll('svg text').length >= 9)`));
+  check('?print: Radar und Histogramm als SVG', await js(`[...document.querySelectorAll('radar, histogram')].every(c => c.querySelectorAll('svg path, svg rect').length >= 5 && c.querySelectorAll('svg text').length >= 5)`));
   check('?print: jede Stufe von <join> als SVG-Text', await js(`[...document.querySelectorAll('join')].every(j => j.querySelectorAll('svg text').length > 20)`));
   await js(`window.alexplain.printOnly(${await idx('join-breit')})`); await sleep(100);
   await shot('print-grafiken-join-breit');
@@ -923,6 +959,74 @@ try {
   // The warnings and 404s above are wanted.
   warnings.splice(warnFrom);
   for (let i = errors.length - 1; i >= errFrom; i--) if (/gibtsnicht|fehlt\.mp3|404/.test(errors[i])) errors.splice(i, 1);
+
+  // <deck fx="halloween"> (examples/halloween): webs, ghost, corner webs, the
+  // two morphs, the fly-by and print.
+  {
+    const warnFrom = warnings.length;
+    await openUrl(`${base}/examples/halloween/index.html`);
+    const hwSpeed = await js(`Number(document.querySelector('deck').getAttribute('speed') || 1200)`);
+    const hidx = id => js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === '${id}')`);
+    const hgo = async id => { await js(`window.alexplain.go(${await hidx(id)})`); await settle(); await sleep(100); };
+    check('halloween: Netz mit sechs Speichen (aus dem Radar) und Spinne am Faden, Gespenst gezeichnet',
+      await js(`document.querySelectorAll('spiderweb svg line').length === 7 && document.querySelectorAll('spiderweb svg path').length > 10
+        && document.querySelectorAll('ghost svg path').length === 4`), await js(`document.querySelectorAll('spiderweb svg line').length + ' ' + document.querySelectorAll('ghost svg path').length`));
+    check('halloween: zwei Ecknetze im HUD (rechts oben, links unten), mit Spinne', await js(`[...document.querySelectorAll('.ax-stage > .ax-hud > .axh-cobweb')].map(c => c.className).join() === 'axh-cobweb axh-tr,axh-cobweb axh-bl'
+      && document.querySelectorAll('.axh-cobweb .axh-dangle-spider').length === 1`));
+    check('halloween: Farben aus den Theme-Variablen', await js(`(() => { const s = document.querySelector('spiderweb svg line'), p = document.createElement('span');
+      p.style.color = 'var(--ax-muted)'; document.querySelector('slide#netz').append(p); const ok = getComputedStyle(s).stroke === getComputedStyle(p).color; p.remove(); return ok; })()`));
+    for (const [from, to, sel] of [['sieger', 'netz', 'radar'], ['lautstaerke', 'gespenst', 'histogram']]) {
+      await hgo(from);
+      const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
+      const start = await js(`(() => { window.alexplain.next(); return ${solid('.axh-morph')} + ' | ' + ${textsOf('.axh-morph')}; })()`);
+      check(`halloween: Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, near(start, still), `
+  ${still.slice(0, 300)}
+  ${start.slice(0, 300)}`);
+      await sleep(hwSpeed * 1.4);
+      await shot(`halloween-morph-${from}-${to}-mitte`);
+      check(`halloween: Morph ${from} → ${to}: dauert länger als speed`, await js(`window.alexplain.moving && document.querySelectorAll('.axh-morph').length === 1`));
+      for (let i = 0; i < 120 && await js('window.alexplain.moving'); i++) await sleep(50);
+      check(`halloween: Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.axh-morph').length === 0
+        && [...document.querySelectorAll('${sel}, spiderweb, ghost')].every(e => e.style.visibility === '')`));
+      await shot(`halloween-${to}`);
+    }
+    check('halloween: Gespenst schwebt im Stand', await js(`getComputedStyle(document.querySelector('ghost > svg')).animationName === 'axh-hover'`));
+    await js('window.alexplain.prev()');
+    check('halloween: Morph rückwärts (Gespenst → Histogramm)', await js(`document.querySelectorAll('.axh-morph').length === 1`));
+    for (let i = 0; i < 120 && await js('window.alexplain.moving'); i++) await sleep(50);
+    // Fly-by: a step forward onto the marked slide, not a jump, not backwards.
+    await hgo('gespenst');
+    await js('window.alexplain.next()'); await sleep(900);
+    check('halloween: Vorbeiflug mit zwei Gespenstern beim Schritt vorwärts', await js(`document.querySelectorAll('.ax-hud > .axh-flyby > svg').length === 2
+      && [...document.querySelectorAll('.axh-flyby > svg')].some(s => Number(s.style.opacity) > 0.3)`));
+    await shot('halloween-vorbeiflug');
+    for (let i = 0; i < 80 && await js(`!!document.querySelector('.axh-flyby')`); i++) await sleep(50);
+    check('halloween: Vorbeiflug nach höchstens vier Sekunden weg', await js(`!document.querySelector('.axh-flyby')`));
+    await hgo('titel'); await hgo('buh');
+    check('halloween: Sprung auf die Folie ohne Vorbeiflug', await js(`!document.querySelector('.axh-flyby')`));
+    await hgo('ende'); await js('window.alexplain.prev()'); await sleep(200);
+    check('halloween: rückwärts ohne Vorbeiflug', await js(`!document.querySelector('.axh-flyby')`));
+    await settle();
+    await themeTo('light'); await sleep(100);
+    await hgo('netz'); await shot('halloween-netz-light');
+    await hgo('gespenst'); await shot('halloween-gespenst-light');
+    await openUrl(`${base}/examples/halloween/index.html?print`);
+    check('halloween ?print: Ecknetze auf jeder Seite, still; Netz und Gespenst gezeichnet, kein Vorbeiflug',
+      await js(`[...document.querySelectorAll('slide')].every(s => s.querySelectorAll(':scope > .axh-print-cobwebs > .axh-cobweb').length === 2)
+        && getComputedStyle(document.querySelector('.axh-print-cobwebs svg')).animationName === 'none'
+        && getComputedStyle(document.querySelector('ghost > svg')).animationName === 'none'
+        && document.querySelectorAll('spiderweb svg line').length === 7 && !document.querySelector('.axh-flyby')`));
+    await js(`window.alexplain.printOnly(${await hidx('netz')})`); await sleep(100);
+    await shot('print-halloween-netz');
+    check('halloween: keine Warnungen', warnings.length === warnFrom, warnings.slice(warnFrom).join('\n  '));
+    // Without fx="halloween" the tags are unknown and nothing is loaded.
+    await openUrl(`${base}/tests/fixtures/fx-off/index.html`);
+    const off = warnings.slice(warnFrom);
+    check('ohne fx: Halloween-Tags und -Attribute warnen, Modul nicht geladen',
+      ['unbekanntes Tag <spiderweb>', 'unbekanntes Tag <ghost>', 'unbekanntes Attribut cobwebs', 'unbekanntes Attribut ghost'].every(w => off.some(o => o.includes(w)))
+      && await js(`!performance.getEntriesByType('resource').some(r => r.name.includes('halloween')) && !document.querySelector('.axh-cobweb')`), off.join('\n  '));
+    warnings.splice(warnFrom);
+  }
 
   // <deck sans-src>: font files from the deck folder replace Inter.
   await openUrl(`${base}/tests/fixtures/sans-src/index.html`);

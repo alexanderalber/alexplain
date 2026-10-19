@@ -29,6 +29,10 @@ import { layoutSankey, resolveSankey, makeFlowBlend, bandPath } from '../engine/
 import { readSets, member, parseHighlight, vennRegions, layoutVenn, resolveVenn, degree } from '../engine/core/venn.js';
 import { combos, layoutUpset, resolveUpset, makeSetBlend } from '../engine/core/upset.js';
 import { parseTables, parseOn, buildModel, layoutJoin, resolveJoin, makeJoinBlend, pairCells, unease, joinMorphable, MIN_FS } from '../engine/core/join.js';
+import { layoutRadar, resolveRadar, makeRadarBlend } from '../engine/core/radar.js';
+import { binEdges, binCounts, layoutHistogram, resolveHistogram, makeHistogramBlend, histogramRects } from '../engine/core/histogram.js';
+import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeGhostBlend, makeWebBlend, spiderRest,
+         spiderwebPrims, flyby } from '../engine/fx/spooky.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -1575,6 +1579,143 @@ test('checkAttrs: venn and upset', () => {
   assert.deepEqual(checkAttrs('upset', [['sort', 'degree'], ['value', 'n']]), []);
   assert.match(checkAttrs('upset', [['sort', 'groesse']])[0], /desc, degree/);
   assert.match(checkAttrs('venn', [['set', 'a b']])[0], /gemeint: sets/);
+});
+
+// --- Radar, histogram (0.19.0) and the Halloween geometry (engine/fx/spooky.js) ---
+
+const R_THEME = { fg: [255, 255, 255], bg: [85, 89, 95], muted: [201, 207, 210], faint: [123, 129, 135], line: [255, 255, 255],
+  accent: [111, 227, 210], accent2: [180, 242, 233], series: [[111, 227, 210], [98, 158, 152], [201, 207, 210], [154, 161, 166]] };
+const PETS = () => ({ ...tableFromCSV(['tier,jahr,Grusel,Beine,Netz,Nacht,Leise', 'Katze,1,4,4,0,8,8', 'Spinne,1,9,10,10,7,10',
+  'Katze,2,5,4,0,9,8', 'Spinne,2,8,10,9,7,10', 'Eule,2,6,2,0,10,9'].join('\n')), key: 'tier' });
+const rspec = (o = {}) => ({ label: null, of: null, range: null, where: [], highlight: [], ...o });
+const RBOX = { w: 1600, h: 800 };
+const rlay = o => resolveRadar(layoutRadar(PETS(), rspec(o), RBOX, { fs: 31 }), R_THEME);
+const rr6 = fr => JSON.stringify(fr, (k, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v));
+// Visible primitives of a frame, in any order (ticks on one side only are drawn after the others).
+const rvis = fr => fr.prims.filter(p => p.alpha > 0.002).map(p => rr6(p)).sort();
+
+test('layoutRadar: axes without where columns, round domain, colours by first appearance, highlight', () => {
+  const L = rlay({ where: parseWhere('jahr = 1') });
+  assert.deepEqual(L.axes, ['Grusel', 'Beine', 'Netz', 'Nacht', 'Leise']);
+  assert.deepEqual(L.domain, [0, 10]);
+  assert.deepEqual(L.rings.map(r => r.label), ['2', '4', '6', '8', '10']);
+  assert.equal(L.polys.length, 2);
+  assert.ok(Math.abs(L.angles[1] - Math.PI * 2 / 5) < 1e-9);
+  // Eule appears only in year 2, but keeps its colour index 2 (first appearance over all rows).
+  const L2 = rlay({ where: parseWhere('jahr = 2') });
+  assert.deepEqual(L2.polys.map(p => p.color), [0, 1, 2]);
+  const H = rlay({ where: parseWhere('jahr = 2'), highlight: ['Spinne'] });
+  assert.deepEqual(H.polys.map(p => p.color), ['faint', 'accent', 'faint']);
+  assert.deepEqual(rlay({ where: parseWhere('jahr = 2'), range: [0, 20] }).domain, [0, 20]);
+  assert.throws(() => layoutRadar(PETS(), rspec({ of: ['Grusel', 'Beine'] }), RBOX), /mindestens drei Achsen/);
+  assert.throws(() => layoutRadar(PETS(), rspec({ where: parseWhere('jahr = 9') }), RBOX), /keine Zeile/);
+});
+
+test('makeRadarBlend: e = 0 and 1 are the still charts, rows come and go, other axes do not morph', () => {
+  const A = rlay({ where: parseWhere('jahr = 1') }), B = rlay({ where: parseWhere('jahr = 2'), highlight: ['Eule'] });
+  const o = { x: 0, y: 0 };
+  const f = makeRadarBlend(A, B, o, o);
+  assert.deepEqual(rvis(f(0)), (rvis(makeRadarBlend(A, A, o, o)(1))));
+  assert.deepEqual(rvis(f(1)), (rvis(makeRadarBlend(B, B, o, o)(1))));
+  const C = resolveRadar(layoutRadar(PETS(), rspec({ of: ['Grusel', 'Beine', 'Netz'] }), RBOX, { fs: 31 }), R_THEME);
+  assert.equal(makeRadarBlend(A, C, o, o), null);
+});
+
+const TUET = () => tableFromCSV(['kind,g,alter', ...Array.from({ length: 60 }, (_, i) => `K${i},${100 + ((i * 37) % 61) * 5},${5 + (i % 10)}`)].join('\n'), 'kind');
+const hspec = (o = {}) => ({ x: 'g', bins: null, range: null, where: [], values: null, xLabel: null, yLabel: null, ...o });
+const hlay = o => resolveHistogram(layoutHistogram(TUET(), hspec(o), RBOX, { fs: 31 }), R_THEME);
+
+test('binEdges and binCounts: round edges, exact split with range and bins, last class closed', () => {
+  assert.deepEqual(binEdges([3, 47, 12], { bins: 5 }).edges, [0, 10, 20, 30, 40, 50]);
+  assert.deepEqual(binEdges([1, 2], { bins: 4, range: [0, 10] }).edges, [0, 2.5, 5, 7.5, 10]);
+  assert.deepEqual(binCounts([0, 9.99, 10, 50, 51, -1], [0, 10, 20, 30, 40, 50]), [2, 1, 0, 0, 1]);
+});
+
+test('layoutHistogram: where keeps the classes, counts sum up, morph exact at 0 and 1', () => {
+  const A = hlay(), B = hlay({ where: parseWhere('alter >= 10'), values: 'auto' });
+  assert.deepEqual(A.edges, B.edges);
+  assert.equal(A.bins.reduce((s, b) => s + b.n, 0), 60);
+  assert.equal(B.bins.reduce((s, b) => s + b.n, 0), 30);
+  assert.equal(A.xTitle, 'g');
+  const o = { x: 0, y: 0 }, f = makeHistogramBlend(A, B, o, o);
+  assert.deepEqual(rvis(f(0)), (rvis(makeHistogramBlend(A, A, o, o)(1))));
+  assert.deepEqual(rvis(f(1)), (rvis(makeHistogramBlend(B, B, o, o)(1))));
+  const rects = histogramRects(A);
+  assert.equal(rects.length, A.bins.length);
+  assert.ok(rects.every(r => r.y1 >= r.y0 && r.x1 > r.x0));
+  assert.ok(hlay({ range: [200, 300] }).outside > 0);
+  assert.throws(() => layoutHistogram(TUET(), hspec({ x: 'gewicht' }), RBOX), /gewicht/);
+});
+
+test('spooky: webs are reproducible, a radar state blends exactly, rings sag inwards', () => {
+  const W = webState({ cx: 500, cy: 400, R: 300, spokes: 6, rings: 5, seed: 3 });
+  assert.equal(rr6(W), rr6(webState({ cx: 500, cy: 400, R: 300, spokes: 6, rings: 5, seed: 3 })));
+  assert.notEqual(rr6(W), rr6(webState({ cx: 500, cy: 400, R: 300, spokes: 6, rings: 5, seed: 4 })));
+  const angles = Array.from({ length: 6 }, (_, i) => i * Math.PI * 2 / 6);
+  const Rd = radarState({ cx: 100, cy: 100, R: 80 }, angles, [16, 32, 48, 64, 80]);
+  const b0 = blendWeb(Rd, W, 0, 0), b1 = blendWeb(Rd, W, 1, 1);
+  assert.equal(rr6(b0.rings), rr6(Rd.rings));
+  assert.equal(b0.sag, 0);
+  assert.equal(rr6(b1.rings), rr6(W.rings));
+  // Without sag a ring is straight: the control point is the midpoint.
+  assert.ok(ringPath(Rd, 4).startsWith('M100,20Q134.64,40 '));
+  const open = webState({ cx: 0, cy: 0, R: 200, spokes: 5, rings: 4, seed: 1, a0: Math.PI / 2, a1: Math.PI });
+  assert.ok(open.open && Math.abs(open.angles[0] - Math.PI / 2) < 1e-9 && Math.abs(open.angles[4] - Math.PI) < 1e-9);
+  assert.equal((ringPath(open, 0).match(/Q/g) || []).length, 4);
+});
+
+test('spooky: ghost strips tile the ghost, the morph ends on the still ghost', () => {
+  const G = ghostShape({ x: 100, y: 50, w: 300, h: 400 });
+  // Neighbouring strips share their edge points.
+  const a = ghostPoints(G, 0, 0.5, 20, 6), b = ghostPoints(G, 0.5, 1, 20, 6);
+  assert.deepEqual(a[10], b[0]);
+  const top = Math.min(...ghostPoints(G).map(p => p[1]));
+  assert.ok(Math.abs(top - 50) < 0.5, String(top));
+  const colors = { body: [255, 255, 255], line: [255, 255, 255], face: [85, 89, 95] };
+  const rects = Array.from({ length: 6 }, (_, i) => ({ x0: 600 + i * 40, x1: 638 + i * 40, y0: 500 - i * 10, y1: 600, rgb: [111, 227, 210] }));
+  const f = makeGhostBlend(rects, [{ t: 'text', x: 0, y: 0, text: '10', alpha: 1, rgb: [1, 1, 1] }], G, colors, 31);
+  assert.equal(rr6(f(1).prims), rr6(ghostPrims(G, colors)));
+  const p0 = f(0).prims.filter(p => p.t === 'path');
+  assert.equal(p0.length, 6);
+  assert.ok(p0[0].d.startsWith('M600,500L'));
+  assert.ok(f(0).prims.some(p => p.t === 'text' && p.alpha === 1));
+});
+
+test('spooky: radar to web starts on the radar polygons and ends on the still web with its spider', () => {
+  const angles = Array.from({ length: 5 }, (_, i) => i * Math.PI * 2 / 5);
+  const A = radarState({ cx: 300, cy: 300, R: 200 }, angles, [40, 80, 120, 160, 200]);
+  const W = webState({ cx: 900, cy: 400, R: 250, spokes: 5, rings: 6, seed: 1 });
+  const pts = angles.map(a => [300 + 100 * Math.sin(a), 300 - 100 * Math.cos(a)]);
+  const colors = { web: [201, 207, 210], body: [255, 255, 255], eye: [85, 89, 95] };
+  const f = makeWebBlend({ state: A, polys: [{ pts, rgb: [111, 227, 210], fill: 0.3, w: 4, chosen: true }], other: [], ink: { faint: [123, 129, 135] } },
+    { state: W, spider: spiderRest(W) }, colors, 31);
+  const start = f(0).prims.filter(p => p.t === 'path' && p.fill === 0.3);
+  assert.equal(start.length, 1);
+  assert.ok(start[0].d.startsWith('M300,200L'));
+  assert.equal(rr6(f(1).prims), rr6(spiderwebPrims(W, colors)));
+  // Mid-way there is no spider yet, at 0.6 it has legs.
+  assert.ok(!f(0.3).prims.some(p => p.line?.cap));
+  assert.ok(f(0.6).prims.some(p => p.line?.cap));
+});
+
+test('spooky: the fly-by crosses the screen and is over', () => {
+  const list = flyby(3, 1920, 1080, 7);
+  assert.equal(list.length, 3);
+  for (const g of list) {
+    assert.equal(g.at(g.t0 - 1), null);
+    assert.equal(g.at(g.t0 + g.dur + 1), null);
+    const a = g.at(g.t0 + 1), b = g.at(g.t0 + g.dur - 1);
+    assert.ok(Math.abs(b.x - a.x) > 1920);
+    assert.ok(g.at(g.t0 + g.dur / 2).alpha > 0.5);
+  }
+  assert.equal(rr6(flyby(3, 1920, 1080, 7).map(g => g.at(900))), rr6(list.map(g => g.at(900))));
+});
+
+test('checkAttrs: radar and histogram; halloween attributes only after extendTags', () => {
+  assert.deepEqual(checkAttrs('radar', [['data', 'd'], ['of', 'a b c'], ['range', '0 10'], ['highlight', 'x'], ['where', 'j = 1']]), []);
+  assert.deepEqual(checkAttrs('histogram', [['data', 'd'], ['x', 'g'], ['bins', '12'], ['where', 'a > 1'], ['values', ''], ['x-label', 'G']]), []);
+  assert.match(checkAttrs('histogram', [['bin', '12']])[0], /gemeint: bins/);
+  assert.match(checkAttrs('deck', [['cobwebs', '']])[0], /unbekanntes Attribut cobwebs/);
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }

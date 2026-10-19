@@ -1,0 +1,386 @@
+// Geometry of the Halloween effects, DOM-free (tests/_selftest.mjs checks it):
+// spider webs, a spider, a ghost, and the two morphs radar -> web and
+// histogram -> ghost as frames of drawing primitives (see engine/chart.js,
+// markup()). engine/fx/halloween.js puts them into the page.
+//
+// Angles in radians, 0 = 12 o'clock, clockwise (as in core/chart.js).
+import { lerp, easeInOutCubic as ease } from '../core/tween.js';
+import { polar, mixRgb, TAU } from '../core/chart.js';
+
+const q = v => Math.round(v * 100) / 100;
+const P = (x, y) => `${q(x)},${q(y)}`;
+const clamp01 = x => Math.min(1, Math.max(0, x));
+// Progress of a phase from t0 to t1 at time t, 0..1.
+export const phase = (t, t0, t1) => clamp01((t - t0) / (t1 - t0));
+
+// A small seeded random generator (mulberry32), so a web looks the same on
+// every load, in print and in the morph.
+export function rng(seed = 1) {
+  let a = (Math.floor(Number(seed) * 9973) ^ 0x9e3779b9) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// --- Webs ---------------------------------------------------------------------
+//
+// A web state: { cx, cy, angles: [spoke directions], len: [spoke lengths],
+//   rings: [[radius on spoke k] per ring], sag: 0..1, open: bool (a corner
+//   web does not close its rings), alpha: [per ring] (optional) }.
+// Rings run from spoke to spoke as quadratic curves whose control point is
+// pulled towards the hub by sag, so 0 gives the straight rings of a radar.
+
+// A web for a box: n spokes around the full circle (or between the angles
+// a0..a1 when open), k rings, everything a little irregular from the seed.
+export function webState({ cx, cy, R, spokes = 8, rings = 6, seed = 1, a0 = null, a1 = null }) {
+  const rand = rng(seed), n = Math.max(3, Math.round(spokes)), k = Math.max(1, Math.round(rings));
+  const open = a0 !== null && a1 !== null;
+  const step = open ? (a1 - a0) / (n - 1) : TAU / n;
+  const angles = Array.from({ length: n }, (_, i) => {
+    const base = open ? a0 + i * step : i * step;
+    const edge = open && (i === 0 || i === n - 1);
+    return base + (edge ? 0 : (rand() - 0.5) * step * 0.34);
+  });
+  const len = angles.map(() => R * (1.02 + rand() * 0.1));
+  const ringR = Array.from({ length: k }, (_, j) => {
+    const f = k === 1 ? 1 : 0.2 + 0.8 * Math.pow(j / (k - 1), 0.92);
+    return angles.map(() => R * f * (0.95 + rand() * 0.1));
+  });
+  return { cx, cy, angles, len, rings: ringR, sag: 1, open };
+}
+
+// The radar as a web state: straight spokes of length R, a ring per tick
+// value at the same radius on every spoke, no sag.
+export function radarState(G, angles, ringRadii) {
+  return { cx: G.cx, cy: G.cy, angles: [...angles], len: angles.map(() => G.R), rings: ringRadii.map(r => angles.map(() => r)), sag: 0, open: false };
+}
+
+// Web states A and B with the same number of spokes blended at e. Rings pair
+// from the outside in; a ring on one side only fades (alpha).
+export function blendWeb(A, B, e, eSag = e) {
+  const n = A.angles.length;
+  const ka = A.rings.length, kb = B.rings.length, k = Math.max(ka, kb);
+  const rings = [], alpha = [];
+  for (let j = 0; j < k; j++) {
+    const ja = ka - k + j, jb = kb - k + j;   // aligned at the outer ring
+    const ra = A.rings[ja], rb = B.rings[jb];
+    if (ra && rb) { rings.push(ra.map((r, i) => lerp(r, rb[i], e))); alpha.push(1); }
+    else if (ra) { rings.push(ra.map(r => r)); alpha.push(1 - e); }
+    else { rings.push(rb.map(r => r)); alpha.push(e); }
+  }
+  // Angles take the short way round.
+  const angles = A.angles.map((a, i) => { let b = B.angles[i]; while (b - a > Math.PI) b -= TAU; while (a - b > Math.PI) b += TAU; return lerp(a, b, e); });
+  return { cx: lerp(A.cx, B.cx, e), cy: lerp(A.cy, B.cy, e), angles, len: A.len.map((l, i) => lerp(l, B.len[i], e)),
+    rings, alpha, sag: lerp(A.sag, B.sag, eSag), open: A.open && B.open, n };
+}
+
+// Path data of ring j of a web state: one quadratic per pair of neighbouring spokes.
+export function ringPath(W, j) {
+  const n = W.angles.length, r = W.rings[j];
+  const pt = i => polar(W.cx, W.cy, r[i], W.angles[i]);
+  let d = 'M' + P(...pt(0));
+  const last = W.open ? n - 1 : n;
+  for (let i = 0; i < last; i++) {
+    const i2 = (i + 1) % n;
+    const [x1, y1] = pt(i), [x2, y2] = pt(i2);
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    // The thread sags towards the hub, more for long threads.
+    const s = W.sag * 0.3;
+    d += `Q${P(lerp(mx, W.cx, s), lerp(my, W.cy, s))} ${P(x2, y2)}`;
+  }
+  return d;
+}
+
+// A web state as primitives: spokes as lines, rings as paths.
+export function webPrims(W, { rgb, w = 2, alpha = 1 } = {}) {
+  const out = [];
+  W.angles.forEach((a, i) => {
+    const [x, y] = polar(W.cx, W.cy, W.len[i], a);
+    out.push({ t: 'line', x1: q(W.cx), y1: q(W.cy), x2: q(x), y2: q(y), rgb, w, alpha });
+  });
+  W.rings.forEach((_, j) => {
+    const al = alpha * (W.alpha ? W.alpha[j] : 1);
+    if (al > 0.002) out.push({ t: 'path', d: ringPath(W, j), rgb, fill: 0, line: { rgb, w, alpha: 1 }, alpha: al });
+  });
+  return out;
+}
+
+// --- Spider -------------------------------------------------------------------
+
+// Path data of an ellipse (four cubics).
+export function ellipsePath(cx, cy, rx, ry) {
+  const k = 0.5523;
+  return `M${P(cx, cy - ry)}C${P(cx + k * rx, cy - ry)} ${P(cx + rx, cy - k * ry)} ${P(cx + rx, cy)}` +
+    `C${P(cx + rx, cy + k * ry)} ${P(cx + k * rx, cy + ry)} ${P(cx, cy + ry)}` +
+    `C${P(cx - k * rx, cy + ry)} ${P(cx - rx, cy + k * ry)} ${P(cx - rx, cy)}` +
+    `C${P(cx - rx, cy - k * ry)} ${P(cx - k * rx, cy - ry)} ${P(cx, cy - ry)}Z`;
+}
+
+// A spider hanging head up at (x, y) (centre of the body), body radius s.
+// legs 0..1 grows the legs, face 0..1 the eyes. thread: y where its thread
+// starts (null: none). colors: { body, thread, eye }.
+export function spiderPrims(x, y, s, { legs = 1, face = 1, thread = null, colors, alpha = 1, wiggle = 0 }) {
+  const out = [];
+  if (thread !== null && y - s > thread) {
+    out.push({ t: 'line', x1: q(x), y1: q(thread), x2: q(x), y2: q(y - s * 1.6), rgb: colors.thread, w: Math.max(1.2, s * 0.09), alpha });
+  }
+  if (legs > 0.01) {
+    // Four legs a side: thigh out and up to the knee, shin down to the foot;
+    // the front pair reaches up, the back pair down. Angles in degrees from
+    // the horizontal, positive downwards.
+    const LEGS = [[-70, -10], [-38, 30], [-12, 62], [14, 95]];
+    const rad = d => d * Math.PI / 180;
+    for (const side of [-1, 1]) {
+      LEGS.forEach(([up, low], i) => {
+        const jig = wiggle * Math.sin(i * 1.9 + side * 1.3) * 12;
+        const l1 = s * 1.15 * legs, l2 = s * 1.45 * legs;
+        const hx = x + side * s * 0.35, hy = y - s * 0.35 + i * s * 0.22;
+        const kx = hx + side * l1 * Math.cos(rad(up + jig)), ky = hy + l1 * Math.sin(rad(up + jig));
+        const fx = kx + side * l2 * Math.cos(rad(low + jig)), fy = ky + l2 * Math.sin(rad(low + jig));
+        out.push({ t: 'path', d: `M${P(hx, hy)}L${P(kx, ky)}L${P(fx, fy)}`, rgb: colors.body, fill: 0,
+          line: { rgb: colors.body, w: Math.max(1.5, s * 0.15), alpha: 1, cap: true }, alpha });
+      });
+    }
+  }
+  out.push({ t: 'path', d: ellipsePath(x, y + s * 0.15, s * 0.9, s), rgb: colors.body, alpha });
+  const hr = s * 0.55 * Math.min(1, 0.4 + legs * 0.6);
+  out.push({ t: 'path', d: ellipsePath(x, y - s * 1.05, hr, hr * 0.92), rgb: colors.body, alpha });
+  if (face > 0.01) {
+    const er = s * 0.17;
+    for (const side of [-1, 1]) out.push({ t: 'path', d: ellipsePath(x + side * hr * 0.42, y - s * 1.1, er, er * face), rgb: colors.eye, alpha });
+  }
+  return out;
+}
+
+// --- Ghost --------------------------------------------------------------------
+//
+// A ghost in the box { x, y, w, h }: the head is the top of a normal
+// distribution (so a histogram of normal data turns into it naturally),
+// shoulders at half height, the body flares a little towards a wavy hem.
+// Points are given by u (0..1 across) and v (0 at the top curve, 1 at the hem).
+
+const SIGMA = 0.26, SHOULDER = 0.5, ROUND = 0.32, FLARE = 0.14, HEM = 0.1, WAVES = 4;
+const ARM = 0.085, ARM_Y = 0.58, ARM_H = 0.07;   // little arms: size, height, thickness (shares of w and h)
+const bell = u => Math.exp(-0.5 * ((u - 0.5) / SIGMA) ** 2);
+const B0 = bell(0);
+
+export function ghostShape(box, { phase = 0, sway = 0 } = {}) {
+  const { x, y, w, h } = box;
+  // The bell, filled out (power ROUND < 1): round on top, steep at the sides.
+  const top = u => y + h * SHOULDER * (1 - Math.pow(Math.max(0, (bell(u) - B0) / (1 - B0)), ROUND));
+  const hem = u => y + h - h * HEM * (1 - Math.pow(Math.abs(Math.sin(Math.PI * WAVES * u + phase)), 0.75));
+  // Horizontal position: the body is narrower at the top and flares out;
+  // the outermost tenth on each side bulges into a little arm; sway bends
+  // the lower body sideways (a flying ghost trails).
+  const at = (u, yy) => {
+    const v = clamp01((yy - y) / h);
+    const edge = Math.max(0, (Math.abs(u - 0.5) * 2 - 0.85) / 0.15) ** 2 * Math.sign(u - 0.5);
+    const arm = edge * ARM * w * Math.exp(-(((v - ARM_Y) / ARM_H) ** 2));
+    return x + w / 2 + (u - 0.5) * w * (1 - FLARE + FLARE * v) + arm - sway * w * v * v;
+  };
+  return { box, top, hem, at };
+}
+
+// Outline of the part u0..u1 of a ghost as point list (u0 = 0, u1 = 1: the
+// whole ghost): top curve, right side down, hem back, left side up. n:
+// samples along the curves, k along the sides.
+export function ghostPoints(G, u0 = 0, u1 = 1, n = 64, k = 40) {
+  const m = Math.max(2, Math.ceil(n * (u1 - u0) - 1e-6));
+  const pts = [];
+  const side = (u, down) => {
+    const a = G.top(u), b = G.hem(u);
+    for (let i = 1; i < k; i++) { const yy = lerp(a, b, down ? i / k : 1 - i / k); pts.push([G.at(u, yy), yy]); }
+  };
+  for (let i = 0; i <= m; i++) { const u = lerp(u0, u1, i / m), yy = G.top(u); pts.push([G.at(u, yy), yy]); }
+  side(u1, true);
+  for (let i = m; i >= 0; i--) { const u = lerp(u0, u1, i / m), yy = G.hem(u); pts.push([G.at(u, yy), yy]); }
+  side(u0, false);
+  return pts;
+}
+export const ghostPath = (G, u0 = 0, u1 = 1, n = 64) => 'M' + ghostPoints(G, u0, u1, n).map(p => P(...p)).join('L') + 'Z';
+
+// Eyes and mouth of a ghost: [{ cx, cy, rx, ry }]. open 0..1 opens them.
+export function ghostFace(G, open = 1) {
+  const { x, y, w, h } = G.box;
+  const ey = y + h * 0.27, my = y + h * 0.41;
+  const eye = u => ({ cx: G.at(u, ey), cy: ey, rx: w * 0.065, ry: w * 0.09 * open });
+  return [eye(0.4), eye(0.6), { cx: G.at(0.5, my), cy: my, rx: w * 0.04 * open, ry: w * 0.055 * open }];
+}
+
+// The box of a ghost that fits into a box of size w x h, centred.
+export function ghostBox(w, h) {
+  const gh = Math.min(h * 0.92, w * 1.15), gw = gh * 0.74;
+  return { x: (w - gw) / 2, y: (h - gh) / 2, w: gw, h: gh };
+}
+
+// A ghost as primitives. colors: { body, line, face }.
+export function ghostPrims(G, colors, { open = 1, alpha = 1, line = 3 } = {}) {
+  const out = [{ t: 'path', d: ghostPath(G), rgb: colors.body, line: { rgb: colors.line, w: line, alpha: 1 }, alpha }];
+  if (open > 0.01) for (const f of ghostFace(G, open)) out.push({ t: 'path', d: ellipsePath(f.cx, f.cy, f.rx, f.ry), rgb: colors.face, alpha });
+  return out;
+}
+
+// --- Morph: histogram -> ghost --------------------------------------------------
+//
+// rects: the columns of the histogram ({ x0, x1, y0 top, y1 base, rgb }),
+// other: the rest of its frame (axes, labels) as primitives, G: the target
+// ghost, colors: its colours. Returns t => frame with t the linear time 0..1:
+//   0 to 0.25   axes and labels fade
+//   0.05 to 0.6 column by column from the middle out, each column becomes a
+//               vertical strip of the ghost: its top edge bends into the head,
+//               its base into the hem, the gaps close
+//   0.58        the strips become one outline
+//   0.6 to 0.82 eyes and mouth open
+//   0.8 to 1    a little hop
+export function makeGhostBlend(rects, other, G, colors, fs) {
+  const n = rects.length, mid = (n - 1) / 2, far = Math.max(1, mid);
+  const strips = rects.map((r, i) => {
+    const t0 = 0.05 + 0.2 * Math.abs(i - mid) / far;
+    return { r, u0: i / n, u1: (i + 1) / n, t0, t1: t0 + 0.35 };
+  });
+  const S = 10, K = 24;   // samples per strip along top and base, and along its sides
+  return t => {
+    const prims = [];
+    const fade = 1 - ease(phase(t, 0, 0.25));
+    if (fade > 0.002) for (const p of other) prims.push({ ...p, alpha: p.alpha * fade });
+    const hop = Math.sin(Math.PI * phase(t, 0.8, 1)) * G.box.h * 0.05;
+    const g = hop ? ghostShape({ ...G.box, y: G.box.y - hop }) : G;
+    if (t < 0.58) {
+      for (const s of strips) {
+        const p = ease(phase(t, s.t0, s.t1));
+        // The strip of the ghost and the column as point lists of the same
+        // length: top edge, right side, base, left side.
+        const to = ghostPoints(g, s.u0, s.u1, S * n, K);
+        const m = (to.length - 2 * (K - 1)) / 2 - 1;
+        const r = s.r, from = [];
+        for (let i = 0; i <= m; i++) from.push([lerp(r.x0, r.x1, i / m), r.y0]);
+        for (let i = 1; i < K; i++) from.push([r.x1, lerp(r.y0, r.y1, i / K)]);
+        for (let i = m; i >= 0; i--) from.push([lerp(r.x0, r.x1, i / m), r.y1]);
+        for (let i = 1; i < K; i++) from.push([r.x0, lerp(r.y1, r.y0, i / K)]);
+        const pts = to.map(([x, y], i) => [lerp(from[i][0], x, p), lerp(from[i][1], y, p)]);
+        const rgb = mixRgb(s.r.rgb, colors.body, p);
+        // The outline takes the ghost's line colour as the strip arrives: where
+        // it is the body colour (grey, dark) it hides the seams, where it is
+        // not (light: a pale ghost with a dark line) the strips show their
+        // edges until they fuse into one outline.
+        prims.push({ t: 'path', d: 'M' + pts.map(pt => P(...pt)).join('L') + 'Z', rgb,
+          line: { rgb: mixRgb(rgb, colors.line, p), w: 1.2 + 0.8 * p, alpha: 1 }, alpha: 1 });
+      }
+    } else {
+      const lineIn = ease(phase(t, 0.58, 0.62));
+      prims.push({ t: 'path', d: ghostPath(g), rgb: colors.body, line: { rgb: colors.line, w: lerp(2, 3, lineIn), alpha: 1 }, alpha: 1 });
+      const o = phase(t, 0.6, 0.82);
+      // Eyes open with a slight overshoot.
+      const open = o <= 0 ? 0 : o >= 1 ? 1 : 1 + 0.25 * Math.sin(Math.PI * o) * (o > 0.5 ? 1 : 0) - Math.pow(1 - o, 3);
+      if (open > 0.01) for (const f of ghostFace(g, Math.max(0, open))) prims.push({ t: 'path', d: ellipsePath(f.cx, f.cy, f.rx, f.ry), rgb: colors.face, alpha: 1 });
+    }
+    return { fs, prims };
+  };
+}
+
+// --- Morph: radar -> spider web ------------------------------------------------
+//
+// from: { state (radarState), polys: [{ pts: [[x, y]], rgb, fill, w, chosen }],
+//   other: [primitives that only fade: names, ticks, legend], ink: { faint } },
+// to: { state (webState), spider: { x, y, s } | null }, colors: { web, body,
+//   eye }. Returns t => frame with t the linear time 0..1:
+//   0 to 0.2     names, ticks and legend fade; other polygons sink and fade
+//   0.05 to 0.45 the chosen polygon draws together into a blob at the hub
+//   0.15 to 0.7  spokes swing to the web, rings move to their threads,
+//   0.35 to 0.8  the rings sag between the spokes
+//   0.45 to 0.65 the blob grows legs and a head: a spider
+//   0.65 to 1    it drops on its thread and bounces to rest
+export function makeWebBlend(from, to, colors, fs) {
+  const A = from.state, Bw = to.state, sp = to.spider;
+  const hub = [Bw.cx, Bw.cy];
+  return t => {
+    const prims = [];
+    const fade = 1 - ease(phase(t, 0, 0.2));
+    const pw = ease(phase(t, 0.15, 0.7)), ps = ease(phase(t, 0.35, 0.8));
+    const W = blendWeb(A, Bw, pw, ps);
+    prims.push(...webPrims(W, { rgb: mixRgb(from.ink.faint, colors.web, pw), w: lerp(1.5, 2, pw) }));
+
+    const pc = ease(phase(t, 0.05, 0.45));
+    for (const p of from.polys) {
+      if (!p.chosen || !sp) {
+        const k = ease(phase(t, 0, 0.25));
+        const pts = p.pts.map(([x, y]) => [lerp(x, A.cx, k * 0.6), lerp(y, A.cy, k * 0.6)]);
+        if (k < 1) prims.push({ t: 'path', d: 'M' + pts.map(pt => P(...pt)).join('L') + 'Z', rgb: p.rgb, fill: p.fill,
+          line: { rgb: p.rgb, w: p.w, alpha: 1 }, alpha: 1 - k });
+        continue;
+      }
+      if (t >= 0.45) continue;
+      // Towards a small round blob at the (moving) hub.
+      const cx = lerp(A.cx, Bw.cx, pc), cy = lerp(A.cy, Bw.cy, pc);
+      const pts = p.pts.map(([x, y]) => {
+        const [bx, by] = polar(cx, cy, sp.s, Math.atan2(x - A.cx, -(y - A.cy)));
+        return [lerp(x, bx, pc), lerp(y, by, pc)];
+      });
+      const rgb = mixRgb(p.rgb, colors.body, pc * pc);   // keeps its colour until it is small
+      prims.push({ t: 'path', d: 'M' + pts.map(pt => P(...pt)).join('L') + 'Z', rgb, fill: lerp(p.fill, 1, pc),
+        line: { rgb, w: p.w, alpha: 1 }, alpha: 1 });
+    }
+    if (fade > 0.002) for (const p of from.other) prims.push({ ...p, alpha: p.alpha * fade });
+
+    if (sp && t >= 0.45) {
+      const legs = ease(phase(t, 0.45, 0.65));
+      // Drop with a damped bounce, exact rest at t = 1.
+      const d = phase(t, 0.65, 1);
+      const fall = d <= 0 ? 0 : 1 - Math.cos(d * Math.PI * 2.5) * Math.exp(-4.2 * d) * (1 - d);
+      const y = lerp(hub[1], sp.y, fall), x = lerp(hub[0], sp.x, fall);
+      prims.push(...spiderPrims(x, y, sp.s, { legs, face: legs, thread: d > 0 ? hub[1] : null,
+        colors: { body: colors.body, thread: colors.web, eye: colors.eye }, wiggle: (1 - d) * legs }));
+    }
+    return { fs, prims };
+  };
+}
+
+// The resting spider of a web: below the hub, on its thread.
+export const spiderRest = W => {
+  const R = Math.max(...W.len);
+  return { x: W.cx, y: W.cy + R * 0.48, s: R * 0.065 };
+};
+
+// A complete web with its spider as primitives (the static <spiderweb>).
+export function spiderwebPrims(W, colors, { spider = true } = {}) {
+  const out = webPrims(W, { rgb: colors.web, w: 2 });
+  if (spider) {
+    const sp = spiderRest(W);
+    out.push(...spiderPrims(sp.x, sp.y, sp.s, { thread: W.cy, colors: { body: colors.body, thread: colors.web, eye: colors.eye } }));
+  }
+  return out;
+}
+
+// --- Fly-by -----------------------------------------------------------------
+//
+// n ghosts across a screen of width w and height h, from a seed: their
+// paths as functions of the time in ms. Each: { size, t0, dur, at(ms) ->
+// { x, y, rot, phase, flip, alpha } | null (not on screen) }.
+export function flyby(n, w, h, seed = 1) {
+  const rand = rng(seed), out = [];
+  for (let i = 0; i < n; i++) {
+    const size = h * (0.16 + rand() * 0.1);
+    const ltr = (i + Math.floor(rand() * 2)) % 2 === 0;
+    const dur = 1700 + rand() * 1000, t0 = i * 320 + rand() * 300;
+    const y0 = h * (0.2 + 0.6 * ((i + 0.5) / n)) + (rand() - 0.5) * h * 0.15;
+    const amp = h * (0.05 + rand() * 0.06), waves = 1.2 + rand() * 0.8, ph = rand() * TAU;
+    const alpha = 0.55 + rand() * 0.2;
+    out.push({ size, t0, dur, ltr, at(ms) {
+      const s = (ms - t0) / dur;
+      if (s < 0 || s > 1) return null;
+      const x0 = -size, x1 = w + size;
+      const x = ltr ? lerp(x0, x1, s) : lerp(x1, x0, s);
+      const y = y0 + amp * Math.sin(TAU * waves * s + ph);
+      const slope = amp * TAU * waves * Math.cos(TAU * waves * s + ph) / (x1 - x0);
+      // Fade in and out at the edges.
+      const edge = Math.min(1, s / 0.08, (1 - s) / 0.08);
+      return { x, y, rot: Math.atan(slope) * (ltr ? 1 : -1) * 0.8, phase: ms / 160, flip: !ltr, alpha: alpha * edge };
+    } });
+  }
+  return out;
+}
+

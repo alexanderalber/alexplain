@@ -42,6 +42,10 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   mit Morph Zelle → Band (0.17.0, `core/matrix.js`, `core/sankey.js`).
 - Halloween-Plan Session 4 fertig: Korrekturen Hash-Sprung und Titel bei langen Morphs (0.17.1), `<venn>` und
   `<upset>` mit Morph Region → Balken (0.18.0, `core/venn.js`, `core/upset.js`).
+- Halloween-Plan Session 5 fertig: `color="correct"` nur mit Diagonale (0.18.1); `<radar>` und `<histogram>`
+  im Kern (0.19.0, `core/radar.js`, `core/histogram.js`, DOM in `engine/radar.js`); Modul `engine/fx/halloween.js`
+  (+ `.css`, Geometrie DOM-frei in `engine/fx/spooky.js`): `<spiderweb>`, `<ghost>`, `<deck cobwebs>`,
+  `<slide ghost>`, Morphs Radar → Netz und Histogramm → Gespenst. Beispiel `examples/halloween/`.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

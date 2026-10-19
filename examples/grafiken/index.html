@@ -118,6 +118,17 @@ B6,Gummi,3
 
   <!-- Konfusionsmatrix: eine Zeile pro tatsächlichem Kostüm, eine Spalte pro erkanntem. Erfunden. -->
   <!-- Eine Zeile pro Kind, eine 0/1-Spalte pro Menge. -->
+  <data id="tueten" src="assets/tueten.csv" key="kind"></data>
+  <!-- Radar: eine Zeile pro Polygon, eine Spalte pro Achse (Noten 0 bis 10, erfunden). -->
+  <data id="kostuemnoten" key="kostuem">
+kostuem,jahr,Grusel,Bequem,Billig,Basteln,Erkennbar
+Hexe,2024,6,7,6,5,9
+Vampir,2024,8,4,5,3,8
+Gespenst,2024,7,9,9,4,6
+Hexe,2025,7,6,5,6,9
+Gespenst,2025,5,9,9,7,8
+Kürbis,2025,3,5,7,8,10
+  </data>
   <data id="kinder" src="assets/kinder.csv" key="kind"></data>
 
   <data id="kostueme" key="ist">
@@ -584,6 +595,43 @@ Kürbis,1,0,2,17
   <slide id="venn-alle">
     <h1 morph="titel">Und alle Altersstufen</h1>
     <venn morph="kinder" data="kinder" sets="Süßes Saures Kostüm" highlight="Saures"></venn>
+  </slide>
+
+  <!-- Radar und Histogramm -->
+
+  <slide id="radar-teil" bare>
+    <h2>Radar und Histogramm</h2>
+    <p class="muted">Kostüme nach Noten, Tüten nach Gewicht</p>
+  </slide>
+
+  <slide id="radar">
+    <h1 morph="titel">Kostüme 2024</h1>
+    <radar morph="noten" data="kostuemnoten" where="jahr = 2024" range="0 10"></radar>
+  </slide>
+
+  <slide id="radar-2025">
+    <h1 morph="titel">Kostüme 2025</h1>
+    <radar morph="noten" data="kostuemnoten" where="jahr = 2025" range="0 10"></radar>
+  </slide>
+
+  <slide id="radar-kuerbis">
+    <h1 morph="titel">Der Kürbis ist neu</h1>
+    <radar morph="noten" data="kostuemnoten" where="jahr = 2025" range="0 10" highlight="Kürbis"></radar>
+  </slide>
+
+  <slide id="histogramm">
+    <h1 morph="titel">Wie schwer die Tüten sind</h1>
+    <histogram morph="tueten" data="tueten" x="gramm" x-label="Gramm pro Tüte" y-label="Kinder"></histogram>
+  </slide>
+
+  <slide id="histogramm-gross">
+    <h1 morph="titel">Nur die ab zehn Jahren</h1>
+    <histogram morph="tueten" data="tueten" x="gramm" where="alter >= 10" values x-label="Gramm pro Tüte" y-label="Kinder"></histogram>
+  </slide>
+
+  <slide id="histogramm-fein">
+    <h1 morph="titel">Feinere Klassen</h1>
+    <histogram morph="tueten" data="tueten" x="gramm" bins="24" range="100 700" x-label="Gramm pro Tüte" y-label="Kinder"></histogram>
   </slide>
 
   <slide id="ende" bare>

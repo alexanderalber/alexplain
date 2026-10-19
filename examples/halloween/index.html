@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>alexplain · Halloween</title>
+  <!-- Lädt die Engine direkt aus dem Repo. Die Daten sind erfunden. -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../engine/alexplain.css">
+  <script type="module" src="../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- fx="halloween" lädt engine/fx/halloween.js: <spiderweb>, <ghost>, cobwebs, <slide ghost>. -->
+<deck fx="halloween" cobwebs footer="alexplain · Halloween | {n} / {total}" progress>
+
+  <!-- Radar: eine Zeile pro Polygon, eine Spalte pro Achse (Noten 0 bis 10). -->
+  <data id="haustiere" key="tier">
+tier,Grusel,Beine,Netzbau,Nachtaktiv,Kuschelig,Leise
+Katze,4,4,0,8,9,8
+Fledermaus,7,2,0,10,3,9
+Spinne,9,10,10,7,1,10
+  </data>
+  <!-- Histogramm: Rohdaten, eine Zeile pro Wert (300 Buhs, ungefähr normalverteilt). -->
+  <data id="buh" src="assets/buh.csv" key="buh"></data>
+
+  <slide id="titel" bare texture>
+    <h2>Halloween</h2>
+    <p class="muted">Spinnen, Gespenster und ein paar Daten</p>
+  </slide>
+
+  <slide id="haustiere">
+    <h1 morph="titel">Das gruseligste Haustier?</h1>
+    <radar morph="tier" data="haustiere" range="0 10"></radar>
+  </slide>
+
+  <slide id="sieger">
+    <h1 morph="titel">Klarer Sieger</h1>
+    <radar morph="tier" data="haustiere" range="0 10" highlight="Spinne"></radar>
+  </slide>
+
+  <!-- Gleicher morph-Name: das Radar wird zum Netz, das hervorgehobene Polygon zur Spinne. -->
+  <slide id="netz">
+    <h1 morph="titel">Und so wohnt sie</h1>
+    <spiderweb morph="tier"></spiderweb>
+  </slide>
+
+  <slide id="lautstaerke">
+    <h1 morph="titel">Wie laut ist ein Buh?</h1>
+    <histogram morph="buh" data="buh" x="dezibel" x-label="Dezibel" y-label="Buhs"></histogram>
+  </slide>
+
+  <slide id="gespenst">
+    <h1 morph="titel">Normalverteilt gruselig</h1>
+    <ghost morph="buh"></ghost>
+  </slide>
+
+  <!-- Beim Ankommen per Schritt vorwärts fliegen zwei Gespenster vorbei.
+       Mit Ton: sound="assets/buh.mp3" dazuschreiben (eigene Datei mitbringen). -->
+  <slide id="buh" ghost="2">
+    <h2>Buh!</h2>
+  </slide>
+
+  <slide id="ende" bare texture>
+    <h2>Ende</h2>
+  </slide>
+
+</deck>
+</body>
+</html>

@@ -69,10 +69,11 @@ Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 | `sans-src="assets/fonts/x.woff2, …"` | Schriftdateien aus dem Vortragsordner statt Inter, ohne Installation (siehe Eigene Schrift) | keine |
 | `footer="links \| rechts"` | Fußzeile; `\|` trennt linkes und rechtes Ende. `{n}` = Foliennummer, `{total}` = Anzahl | keine |
 | `progress` | dünner Fortschrittsbalken am unteren Rand | aus |
-| `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung; der Morph zwischen zwei Stufen von `<join>`, zwischen `<matrix>` und `<sankey>` sowie zwischen `<venn>` und `<upset>` dauert dreimal so lang) | 1200 |
+| `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung; der Morph zwischen zwei Stufen von `<join>`, zwischen `<matrix>` und `<sankey>`, zwischen `<venn>` und `<upset>` sowie die Halloween-Morphs dauert dreimal so lang) | 1200 |
 | `gap="0"` | Abstand zwischen Folien auf der Fläche, in px | 0 |
 | `parallax="0.15 1.3"` | Geschwindigkeit der Bänder `bg` und `fg` relativ zu den Folien (siehe Parallax) | `0.15 1.3` |
 | `fx="name"` | lädt ein Effekte-Modul aus `engine/fx/` (siehe Effekte-Module) | keins |
+| `cobwebs` | nur mit `fx="halloween"`: Spinnennetze in den Bildschirmecken (siehe Effekte-Module) | keine |
 
 ## `<slide>`: Attribute und Layouts
 
@@ -91,6 +92,7 @@ Bildschirmrand.
 | `transition="stay"` | Übergang von der vorigen Folie zu dieser: `travel`, `stay` oder `cut` (siehe Übergänge) |
 | `texture`, `texture="red"` | Zwischenfolie mit Textur: ohne Wert die Farbe des Themes, sonst `red`, `black` oder ein Bild wie `assets/grund.jpg` (siehe Textur) |
 | `sound="assets/ton.mp3"` | spielt die Datei, wenn man mit einem Schritt vorwärts auf die Folie kommt (siehe Ton) |
+| `ghost="2"` | nur mit `fx="halloween"`: beim Ankommen fliegen Gespenster vorbei (siehe Effekte-Module) |
 
 **Standard-Layout:** Alle Kinder stehen zentriert untereinander (horizontal und vertikal).
 
@@ -220,7 +222,7 @@ Größe, Farbe, Hintergrund, Rahmenfarbe und Deckkraft fließend. Alles andere b
 - Ist der Inhalt gleich (etwa derselbe Titel), bleibt er ruhig stehen oder gleitet. Ist er
   verschieden, blendet der alte Inhalt in den neuen über, während die Box gleitet.
 - Sprünge über mehr als eine Folie sind immer harte Schnitte, auch mit Morph.
-- Braucht ein Morph länger als `speed` (`<join>` zwischen Stufen, `<matrix>` ↔ `<sankey>`, `<venn>` ↔ `<upset>`), bleibt
+- Braucht ein Morph länger als `speed` (`<join>` zwischen Stufen, `<matrix>` ↔ `<sankey>`, `<venn>` ↔ `<upset>`, `<radar>` → `<spiderweb>`, `<histogram>` → `<ghost>`), bleibt
   der Rest bei `stay` im gewohnten Tempo: die Folien blenden in den ersten `speed` ms über, einfache
   Paare (etwa ein Titel mit neuem Text) ebenso, nur die Grafik nimmt sich ihre Zeit. Bei `travel`
   fährt die Kamera so lange wie der längste Morph.
@@ -726,6 +728,71 @@ Nur `<upset>`:
 - Im Druck und Export als Vektor.
 - Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Mengen: Venn und UpSet“.
 
+## Radar und Histogramm: `<radar>` und `<histogram>`
+
+**`<radar>`** (Spinnendiagramm) vergleicht wenige Dinge über mehrere Merkmale. Die Daten sind
+breit wie bei `<bars>`: **eine Zeile pro Polygon, eine Spalte pro Achse**.
+
+```html
+<data id="noten" key="kostuem">
+kostuem,jahr,Grusel,Bequem,Billig,Basteln,Erkennbar
+Hexe,2024,6,7,6,5,9
+Vampir,2024,8,4,5,3,8
+Hexe,2025,7,6,5,6,9
+</data>
+
+<radar morph="r" data="noten" where="jahr = 2024" range="0 10"></radar>
+<radar morph="r" data="noten" where="jahr = 2025" range="0 10" highlight="Hexe"></radar>
+```
+
+| Attribut | Wirkung |
+|---|---|
+| `data="noten"` | welche Daten (Pflicht) |
+| `label="kostuem"` | Spalte mit dem Namen jedes Polygons. Standard: `key` der Daten |
+| `of="Grusel Bequem Billig"` | die Achsen, in dieser Reihenfolge im Uhrzeigersinn ab 12 Uhr (Kommas erlaubt). Standard: alle Zahlenspalten außer denen, die `where` nennt. Mindestens 3 |
+| `range="0 10"` | Wertebereich vom Mittelpunkt bis zum äußeren Ring. Standard: 0 bis zur nächsten runden Zahl |
+| `where="jahr = 2025"` | nur passende Zeilen (wie bei `<scatter>`) |
+| `highlight="Hexe"` | Polygon hervorheben (Akzentfarbe, kräftiger gefüllt, obenauf), der Rest tritt zurück. Mehrere durch Komma |
+| `morph="name"` | Morph mit dem `<radar>` gleichen Namens auf der Nachbarfolie |
+
+- Ringe und Speichen in `--ax-faint`, Werte der Ringe an der oberen Speiche. Polygone nach
+  `--ax-series` (eine Zeile behält ihre Farbe über `where` hinweg), leicht gefüllt. Ab zwei
+  Polygonen steht rechts eine Legende. Mehr als 5 Polygone: Warnung.
+- **Morph** `<radar>` ↔ `<radar>` bei gleichen Achsen: Werte gleiten, Ringe wandern mit dem
+  Wertebereich, Zeilen nur auf einer Seite schrumpfen in die Mitte bzw. wachsen heraus, Farben
+  gleiten (`highlight`). Andere Achsen: kein Morph (Überblendung).
+
+**`<histogram>`** zeigt, wie sich Rohdaten verteilen: die Engine bildet die Klassen selbst. Die
+Daten haben **eine Zeile pro Wert**.
+
+```html
+<data id="tueten" src="assets/tueten.csv" key="kind"></data>
+<!-- kind,gramm,alter
+     K001,190,5 ... -->
+
+<histogram morph="h" data="tueten" x="gramm" x-label="Gramm pro Tüte" y-label="Kinder"></histogram>
+<histogram morph="h" data="tueten" x="gramm" where="alter >= 10" values></histogram>
+```
+
+| Attribut | Wirkung |
+|---|---|
+| `data="tueten"` | welche Daten (Pflicht) |
+| `x="gramm"` | die Spalte mit den Werten (Pflicht) |
+| `bins="12"` | Zahl der Klassen. Standard: nach der Zahl der Werte (5 bis 30). Ohne `range` beginnen und enden die Klassen auf runden Zahlen, die Zahl ist dann ungefähr |
+| `range="100 700"` | Bereich der Klassen; mit `bins` genau so viele gleich breite Klassen. Werte außerhalb fehlen (Warnung) |
+| `where="alter >= 10"` | nur passende Zeilen zählen. Die Klassen kommen aus **allen** Zeilen, damit sie beim Filtern gleich bleiben |
+| `values` | Anzahl über jeder Säule (`values="off"` oder weglassen: keine) |
+| `x-label="Gramm"`, `y-label="Kinder"` | Achsentitel. Standard: x der Spaltenname, y keiner |
+| `morph="name"` | Morph mit dem `<histogram>` gleichen Namens auf der Nachbarfolie |
+
+- Senkrechte Säulen ohne Lücke (2 px Fuge) in der ersten Farbe aus `--ax-series`, Achsen wie bei
+  `<bars orient="v">`, die Klassengrenzen unten beschriftet (bei engen Klassen jede zweite usw.).
+- **Morph** `<histogram>` ↔ `<histogram>`: Säulen wachsen und schrumpfen an ihrem Platz (`where`),
+  die Zählachse gleitet mit. Bei anderen Klassen (`bins`, `range`) gleiten die Säulen der Reihe
+  nach in ihre neue Breite; das sieht ordentlich aus, sagt aber weniger.
+- Im Druck und Export als Vektor.
+- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Radar und Histogramm“.
+
 ## Text
 
 - `<h1>` Titel, `<h2>`/`<h3>` zentrierte Überschriften ohne Titelposition, `<p>`, `<ul>`/`<ol>`.
@@ -856,11 +923,51 @@ unverändert.
 ## Effekte-Module: `<deck fx>`
 
 `<deck fx="name">` lädt beim Start das Modul `engine/fx/name.js`. Ein Modul bringt eigene Tags
-und Attribute mit; was es gibt, steht dann in diesem Abschnitt. Ohne `fx` lädt die Engine
-nichts davon. Mehrere Module durch Leerzeichen trennen. Ein unbekannter Name gibt eine
-Warnung.
+und Attribute mit; was es gibt, steht in diesem Abschnitt. Ohne `fx` lädt die Engine
+nichts davon, und die Tags des Moduls gelten als unbekannt (Warnung). Mehrere Module durch
+Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 
-Derzeit liegt kein Modul in `engine/fx/`.
+### `fx="halloween"`: Spinnen und Gespenster
+
+```html
+<deck fx="halloween" cobwebs>
+  <slide><radar morph="tier" data="haustiere" range="0 10" highlight="Spinne"></radar></slide>
+  <slide><spiderweb morph="tier"></spiderweb></slide>
+
+  <slide><histogram morph="buh" data="buh" x="dezibel"></histogram></slide>
+  <slide><ghost morph="buh"></ghost></slide>
+
+  <slide ghost="2" sound="assets/buh.mp3"><h2>Buh!</h2></slide>
+</deck>
+```
+
+| Tag / Attribut | Wirkung |
+|---|---|
+| `<spiderweb>` | ein Spinnennetz mit einer Spinne am Faden, so groß wie der Platz, den es bekommt (wie ein Diagramm). Speichen, nach innen durchhängende Ringfäden, leicht unregelmäßig |
+| `spokes="8"`, `rings="6"` | Zahl der Speichen und Ringe. Standard: die des `<radar>` mit gleichem `morph`-Namen, sonst 8 und 6 |
+| `seed="2"` | anderes Zufallsmuster (Standard 1; gleich bleibt gleich, auch im Druck) |
+| `spider="off"` | ohne Spinne |
+| `<ghost>` | ein Comic-Gespenst (Kopf wie der Scheitel einer Normalverteilung, Ärmchen, Wellensaum), schwebt im Stand sanft auf und ab |
+| `duration="5000"` | (an `<spiderweb>`/`<ghost>` oder dem Diagramm davor) Dauer des Morphs in ms. Standard: dreimal `speed` |
+| `<deck cobwebs>` | Spinnennetze fest in den Bildschirmecken, über allem, schwingen leicht; in einem hängt eine kleine Spinne. Ohne Wert rechts oben und links unten, sonst die Ecken nennen: `cobwebs="tl tr"` (`tl tr bl br`) |
+| `<slide ghost="2">` | kommt man mit einem Schritt vorwärts auf die Folie, fliegen so viele halbtransparente Gespenster in Wellenbahnen quer über den Bildschirm (etwa 2 bis 3 s, vor allem anderen). Rückwärts, bei Sprüngen und im Druck nicht. Nur auf Folien, die es haben, nie zufällig. Ton dazu mit `sound` (eigene Datei) |
+
+- **`<radar>` → `<spiderweb>`** (gleicher `morph`-Name): Namen, Ringwerte, Legende und die übrigen
+  Polygone blenden aus; das hervorgehobene Polygon (ohne `highlight` das erste) zieht sich in der
+  Mitte zu einem Klumpen zusammen. Die Speichen schwenken in ihre Netzlage und werden Fäden, die
+  Ringe wandern auf ihre Fäden und hängen dann zwischen den Speichen durch. Dem Klumpen wachsen
+  Beine und Kopf, die Spinne lässt sich an ihrem Faden herab und federt nach. Rückwärts genauso
+  rückwärts.
+- **`<histogram>` → `<ghost>`**: Achsen und Beschriftung blenden aus; Säule für Säule, von der
+  Mitte nach außen, wird jede Säule ein senkrechter Streifen des Gespensts: die Oberkante biegt
+  sich zur Kopfform, die Unterkante zum Wellensaum, die Lücken schließen sich. Dann ist es ein
+  Umriss, die Augen gehen auf, und es hüpft einmal. Am schönsten mit ungefähr normalverteilten Daten.
+- Farben aus dem Theme: Fäden `--ax-muted`, Spinne `--ax-fg`, Gespenst `--ax-fg` mit Augen in
+  `--ax-bg` (im Theme light hell mit schwarzem Umriss und schwarzen Augen). Auf Texturfolien
+  gelten deren Farben.
+- **Druck und Export:** alles still. `<spiderweb>` und `<ghost>` stehen an ihrem Platz, kein
+  Vorbeiflug, die Ecknetze sind auf jeder Seite (still), weil sie zum Aussehen gehören.
+- Beispiel: `examples/halloween/` im Framework-Repo.
 
 ## Live-Demos: `<demo>`
 

@@ -1,0 +1,66 @@
+/* Halloween effects (engine/fx/halloween.js), loaded only with <deck fx="halloween">.
+   Every colour comes from the theme variables. The --axh-* names are set on
+   slides and the HUD too, so a textured slide (which sets its own --ax-*)
+   passes its colours on. */
+
+:root, slide, .ax-hud {
+  --axh-web: var(--ax-muted);        /* threads of webs */
+  --axh-spider: var(--ax-fg);
+  --axh-eye: var(--ax-bg);           /* eyes of the spider */
+  --axh-ghost: var(--ax-fg);         /* body of a ghost */
+  --axh-ghost-line: var(--ax-fg);    /* its outline (same as the body: none to see) */
+  --axh-ghost-face: var(--ax-bg);    /* eyes and mouth */
+}
+/* On white a white ghost needs an outline, and dark eyes. */
+:root[data-ax-theme="light"], :root[data-ax-theme="light"] :is(slide, .ax-hud) {
+  --axh-ghost: color-mix(in srgb, var(--ax-fg) 4%, var(--ax-bg));
+  --axh-ghost-face: var(--ax-fg);
+}
+
+/* Classes of the drawn parts: f- fill, s- stroke. */
+.axh-f-spider { fill: var(--axh-spider); }
+.axh-s-spider { stroke: var(--axh-spider); }
+.axh-f-eye { fill: var(--axh-eye); }
+.axh-s-thread { stroke: var(--axh-web); }
+.axh-f-thread { fill: var(--axh-web); }
+.axh-f-ghost { fill: var(--axh-ghost); }
+.axh-s-ghost-line { stroke: var(--axh-ghost-line); }
+.axh-f-ghost-face { fill: var(--axh-ghost-face); }
+
+/* <spiderweb> and <ghost> take the room they get, like charts. */
+:is(spiderweb, ghost) { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0; }
+slide[layout="split"] > :is(spiderweb, ghost) { justify-self: stretch; align-self: stretch; }
+.axh-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+
+/* A ghost in its place hovers gently. halloween.js restarts the animation when
+   the slide is reached, so it starts where a morph ends. */
+ghost > .axh-svg { animation: axh-hover 3.2s ease-in-out infinite; }
+@keyframes axh-hover { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.8%); } }
+
+/* <deck cobwebs>: webs in the screen corners, above everything, swinging a little. */
+.axh-cobweb { position: absolute; width: 300px; height: 300px; pointer-events: none; z-index: 5; opacity: 0.8; }
+.axh-cobweb > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible;
+  transform-origin: 0 0; animation: axh-swing 7s ease-in-out infinite alternate; }
+.axh-tl { left: calc(-1 * var(--ax-bleed-x)); top: calc(-1 * var(--ax-bleed-y)); }
+.axh-tr { right: calc(-1 * var(--ax-bleed-x)); top: calc(-1 * var(--ax-bleed-y)); transform: scaleX(-1); }
+.axh-bl { left: calc(-1 * var(--ax-bleed-x)); bottom: calc(-1 * var(--ax-bleed-y)); transform: scaleY(-1); }
+.axh-br { right: calc(-1 * var(--ax-bleed-x)); bottom: calc(-1 * var(--ax-bleed-y)); transform: scale(-1, -1); }
+.axh-tr > svg { animation-delay: -2.5s; }
+.axh-bl > svg { animation-delay: -4s; animation-duration: 8s; }
+.axh-br > svg { animation-delay: -1s; animation-duration: 6.5s; }
+@keyframes axh-swing { from { transform: rotate(-1.2deg); } to { transform: rotate(1.4deg); } }
+/* The little spider on its thread goes up and down; thread and spider share
+   the timing, so they stay joined. */
+.axh-dangle-thread { transform-box: view-box; animation: axh-dangle-thread 5s ease-in-out infinite alternate; }
+.axh-dangle-spider { animation: axh-dangle-spider 5s ease-in-out infinite alternate; }
+
+/* <slide ghost="2">: the ghosts flying by. */
+.axh-flyby { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: visible; }
+.axh-flyby > svg { position: absolute; left: 0; top: 0; overflow: visible; will-change: transform, opacity; }
+
+/* Print and export: everything still. The corner webs are part of the look
+   and are printed on every page (still). */
+html.ax-print ghost > .axh-svg, html.ax-print .axh-cobweb > svg,
+html.ax-print .axh-dangle-thread, html.ax-print .axh-dangle-spider { animation: none; }
+html.ax-print .axh-flyby { display: none; }
+.axh-print-cobwebs { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }

@@ -26,6 +26,8 @@ export const TAGS = {
   sankey: ['data', 'label', 'of', 'color', 'x-label', 'y-label', 'highlight', 'values', 'duration'],
   venn: ['data', 'sets', 'value', 'where', 'highlight', 'values', 'duration'],
   upset: ['data', 'sets', 'value', 'where', 'highlight', 'values', 'sort', 'duration'],
+  radar: ['data', 'label', 'of', 'range', 'where', 'highlight'],
+  histogram: ['data', 'x', 'bins', 'range', 'where', 'values', 'x-label', 'y-label'],
 };
 
 // "tag attr" -> allowed values, for attributes with a fixed set of values.

@@ -1,6 +1,7 @@
-// <bars>, <pie>, <join>, <matrix>, <sankey>, <venn> and <upset>: the DOM part they share. Each
-// chart is one SVG, drawn from a frame (a list of shapes and texts) that core/bars.js,
-// core/pie.js, core/join.js, core/matrix.js, core/sankey.js, core/venn.js or core/upset.js computes. Only SVG, no canvas: there are few elements, and print and export
+// <bars>, <pie>, <join>, <matrix>, <sankey>, <venn>, <upset>, <radar> and <histogram>: the DOM
+// part they share. Each chart is one SVG, drawn from a frame (a list of shapes and texts) that
+// core/bars.js, core/pie.js, core/join.js, core/matrix.js, core/sankey.js, core/venn.js,
+// core/upset.js, core/radar.js or core/histogram.js computes. Only SVG, no canvas: there are few elements, and print and export
 // get vectors for free. Colours are read from the theme variables of the
 // element (--ax-series and friends) and written as rgb, so the morph can
 // blend them; a theme switch redraws.
@@ -20,10 +21,11 @@ import { PIE } from './pie.js';
 import { JOIN } from './join.js';
 import { MATRIX, SANKEY } from './matrix.js';
 import { VENN, UPSET } from './venn.js';
+import { RADAR, HISTOGRAM } from './radar.js';
 import { bandPath } from './core/sankey.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
-const KINDS = { bars: BARS, pie: PIE, join: JOIN, matrix: MATRIX, sankey: SANKEY, venn: VENN, upset: UPSET };
+const KINDS = { bars: BARS, pie: PIE, join: JOIN, matrix: MATRIX, sankey: SANKEY, venn: VENN, upset: UPSET, radar: RADAR, histogram: HISTOGRAM };
 export const CHART_TAGS = Object.keys(KINDS);
 // Kinds of one family can morph into each other.
 const family = k => k.family || (k === JOIN ? 'join' : 'chart');
@@ -55,8 +57,9 @@ export function setupCharts(deck, tables) {
 }
 
 // The theme colours as [r, g, b], read where the element sits (a textured
-// slide sets its own). series: the list from --ax-series.
-function theme(el) {
+// slide sets its own). series: the list from --ax-series. Also for effect
+// modules (api.colors).
+export function theme(el) {
   const cs = getComputedStyle(el);
   const probe = document.createElement('span');
   document.body.append(probe);
@@ -215,10 +218,11 @@ export function markup({ fs, prims }) {
     } else if (p.t === 'path') {
       if (!p.d) continue;
       const sep = p.sep ? ` stroke="${css(p.sep.rgb)}" stroke-width="${n(p.sep.w)}" stroke-linejoin="round"` : '';
-      // fill: opacity of the fill (0: outline only); line: an outline { rgb, w, alpha }.
+      // fill: opacity of the fill (0: outline only); line: an outline { rgb, w, alpha, cap (round ends) }.
       const fo = p.fill ?? 1, ln = p.line;
       const line = ln && ln.alpha > 0.002 && ln.w > 0.05
-        ? ` stroke="${css(ln.rgb)}" stroke-width="${n(ln.w)}"` + (ln.alpha < 0.999 ? ` stroke-opacity="${Math.round(ln.alpha * 1000) / 1000}"` : '') : '';
+        ? ` stroke="${css(ln.rgb)}" stroke-width="${n(ln.w)}"` + (ln.alpha < 0.999 ? ` stroke-opacity="${Math.round(ln.alpha * 1000) / 1000}"` : '')
+          + (ln.cap ? ' stroke-linecap="round" stroke-linejoin="round"' : '') : '';
       if (fo <= 0.002 && !line) continue;
       const fill = fo <= 0.002 ? 'none' : css(p.rgb) + (fo < 0.999 ? `" fill-opacity="${Math.round(fo * 1000) / 1000}` : '');
       out.push(`<path d="${p.d}" fill="${fill}"${sep}${line}${op(p.alpha)}/>`);
@@ -306,6 +310,17 @@ export function prepareDotsMorph(a, b, A, B, overlay) {
   };
   render(0);
   return { render, restore() { box.remove(); restore(); } };
+}
+
+// The layout of a drawn chart with its colours resolved for where it sits,
+// or null (not a chart, not loaded, broken). For effect modules (api.chart):
+// a morph from a <radar> to an own tag starts from this.
+export function chartLayout(el) {
+  const c = charts.get(el);
+  const L = c?.measure();
+  if (!L) return null;
+  c.resolve(L, theme(el));
+  return L;
 }
 
 const union = (A, B) => {
