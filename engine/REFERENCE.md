@@ -72,6 +72,7 @@ Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 | `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung) | 1200 |
 | `gap="0"` | Abstand zwischen Folien auf der Fläche, in px | 0 |
 | `parallax="0.15 1.3"` | Geschwindigkeit der Bänder `bg` und `fg` relativ zu den Folien (siehe Parallax) | `0.15 1.3` |
+| `fx="name"` | lädt ein Effekte-Modul aus `engine/fx/` (siehe Effekte-Module) | keins |
 
 ## `<slide>`: Attribute und Layouts
 
@@ -89,6 +90,7 @@ Bildschirmrand.
 | `layout="split"` | zwei Spalten nebeneinander, je ein Kindelement; ein `<h1>` steht darüber |
 | `transition="stay"` | Übergang von der vorigen Folie zu dieser: `travel`, `stay` oder `cut` (siehe Übergänge) |
 | `texture`, `texture="red"` | Zwischenfolie mit Textur: ohne Wert die Farbe des Themes, sonst `red`, `black` oder ein Bild wie `assets/grund.jpg` (siehe Textur) |
+| `sound="assets/ton.mp3"` | spielt die Datei, wenn man mit einem Schritt vorwärts auf die Folie kommt (siehe Ton) |
 
 **Standard-Layout:** Alle Kinder stehen zentriert untereinander (horizontal und vertikal).
 
@@ -115,6 +117,34 @@ in Folienpixeln, gemessen von oben links:
 Freie Platzierung mit normalem Fluss auf derselben Folie zu mischen geht, ist aber selten nötig.
 Ausnahme: Für Kästen in einem `<diagram>` zählt `at` in Rasterfeldern, nicht in Pixeln
 (siehe Diagramme).
+
+## Glas: Text über Fotos
+
+Die Klassen `glass` und `frost` machen aus einem beliebigen Element eine Glastafel: Was
+dahinter liegt, wird unscharf, darüber liegt ein Hauch der Hintergrundfarbe, dazu eine feine
+Kante und runde Ecken. Gedacht für Text über Vollbildern.
+
+```html
+<slide layout="full">
+  <img src="assets/foto.jpg" alt="">
+  <div class="glass" at="160 260 900 300">
+    <p>Ein Satz über dem Foto</p>
+  </div>
+</slide>
+```
+
+| Klasse | Wirkung |
+|---|---|
+| `glass` | leicht: wenig getönt, schwach unscharf, das Bild bleibt gut erkennbar |
+| `frost` | Milchglas: stark getönt und deutlich unscharf, für längeren Text oder unruhige Bilder |
+
+- Auf `layout="full"` liegen alle anderen Kinder über dem Bild, mit `at` frei platziert oder
+  ohne `at` in der Mitte. Ein `<h1>` bleibt der Titel oben links; `<h1><span class="glass">…</span></h1>`
+  legt ihn auf Glas.
+- Tönung und Unschärfe kommen aus dem Theme und wechseln mit T.
+- Glas morpht: Eine Tafel mit `morph` gleitet auf die nächste Folie, auch von `glass` zu
+  `frost` (die Unschärfe geht fließend über).
+- Im Export (PDF und PPTX) gibt es keine Unschärfe, dort ist die Tafel stattdessen dichter getönt.
 
 ## Parallax: `<backdrop>`
 
@@ -564,6 +594,7 @@ Nur diese Variablen benutzen:
 | `var(--ax-accent)` | die Akzentfarbe |
 | `var(--ax-accent-2)` | die zweite Akzentfarbe, noch sparsamer |
 | `var(--ax-stroke)` | Standard-Linienstärke (4px) |
+| `--ax-glass`, `--ax-frost`, `--ax-glass-blur` | Tönung (Anteil von `--ax-bg`) und Unschärfe von `.glass` und `.frost`, vom Theme gesetzt. Nicht selbst benutzen, die Klassen nehmen |
 | `--ax-series` | Farben der Serien in `<bars>` und der Segmente in `<pie>`, vom Theme gesetzt (Akzent, dunklerer Akzent, dann Grautöne). Liest die Engine, nicht selbst in Folien benutzen |
 
 Themes (T schaltet während des Vortrags um, Reihenfolge per `<deck themes="…">`; das neue
@@ -618,6 +649,30 @@ unverändert.
 - Große Fotos kosten beim Laden und beim Theme-Wechsel einen Moment (Bilder über 3840 px
   werden dafür verkleinert).
 - Beispiel: `examples/rundgang/` im Framework-Repo, Teile „Farben und Themes“ und „Textur“.
+
+## Ton: `<slide sound>`
+
+```html
+<slide sound="assets/knarzen.mp3"> ... </slide>
+```
+
+- Der Ton spielt, wenn man mit einem Schritt **vorwärts** auf die Folie kommt. Rückwärts
+  bleibt es still (sonst käme er bei jedem Zurückblättern wieder), ebenso bei Sprüngen
+  (Zahl + Enter, Pos1/Ende) und im Export.
+- Formate: was der Browser abspielt, also `mp3`, `ogg`, `wav`. Pfad relativ zu `index.html`.
+- Die Datei wird schon auf der Nachbarfolie geladen, der Ton kommt also ohne Verzögerung.
+  Fehlt sie, warnen Browser-Konsole und `export.py`.
+- Browser spielen Töne erst, nachdem auf der Seite einmal eine Taste gedrückt oder geklickt
+  wurde. Im Vortrag ist das immer so; nach einem Neuladen (F5) einmal blättern.
+
+## Effekte-Module: `<deck fx>`
+
+`<deck fx="name">` lädt beim Start das Modul `engine/fx/name.js`. Ein Modul bringt eigene Tags
+und Attribute mit; was es gibt, steht dann in diesem Abschnitt. Ohne `fx` lädt die Engine
+nichts davon. Mehrere Module durch Leerzeichen trennen. Ein unbekannter Name gibt eine
+Warnung.
+
+Derzeit liegt kein Modul in `engine/fx/`.
 
 ## Live-Demos: `<demo>`
 

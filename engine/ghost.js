@@ -9,7 +9,7 @@ export const SNAP = ['display', 'flexDirection', 'alignItems', 'justifyContent',
   'objectFit', 'objectPosition', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
   'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle',
   'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderRadius',
-  'backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat', 'boxShadow'];
+  'backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat', 'boxShadow', 'backdropFilter'];
 // Blended between the old and the new element.
 export const MIX = ['color', 'backgroundColor', 'borderTopColor', 'borderRightColor', 'borderBottomColor',
   'borderLeftColor', 'fill', 'stroke'];

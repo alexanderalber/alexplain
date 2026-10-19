@@ -7,8 +7,8 @@ const GLOBAL = new Set(['id', 'class', 'style', 'title', 'lang', 'hidden', 'morp
 
 // Tag -> attributes the engine reads. Keep in step with engine/REFERENCE.md.
 export const TAGS = {
-  deck: ['theme', 'themes', 'font', 'sans', 'sans-src', 'footer', 'progress', 'speed', 'gap', 'parallax'],
-  slide: ['bare', 'layout', 'transition', 'texture'],
+  deck: ['theme', 'themes', 'font', 'sans', 'sans-src', 'footer', 'progress', 'speed', 'gap', 'parallax', 'fx'],
+  slide: ['bare', 'layout', 'transition', 'texture', 'sound'],
   backdrop: ['layer'],
   demo: ['src', 'still', 'keys'],
   data: ['src', 'key'],
@@ -41,6 +41,19 @@ const VALUES = {
   'pie labels': ['', 'on', 'off'],
   'pie zoom': ['', 'on', 'off'],
 };
+
+// Effect modules (engine/fx/, loaded by <deck fx>) bring tags and attributes
+// of their own: extendTags('ghost', ['speed']) adds a tag, extendTags('slide',
+// ['ghost']) an attribute to an existing one. values maps an attribute to its
+// allowed values, as in VALUES: { mode: ['a', 'b'] }. Runs before checkDeck.
+export function extendTags(tag, attrs = [], values = {}) {
+  const list = TAGS[tag] || (TAGS[tag] = []);
+  for (const a of attrs) if (!list.includes(a)) list.push(a);
+  for (const [attr, allowed] of Object.entries(values)) {
+    if (!list.includes(attr)) list.push(attr);
+    VALUES[`${tag} ${attr}`] = [...allowed];
+  }
+}
 
 // Attributes that moved elsewhere: "tag attr" -> hint.
 const MOVED = {

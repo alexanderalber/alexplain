@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, widenRange,
          parseParallax, parseLayer, tileSpan } from '../engine/core/nav.js';
 import { Camera, animate, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
-import { transitionKind, matchPairs, parseColor, mixColor, mixPaint, lerpRect, progressAlong } from '../engine/core/morph.js';
+import { transitionKind, matchPairs, parseColor, mixColor, mixNumbers, mixPaint, lerpRect, progressAlong } from '../engine/core/morph.js';
 import { parsePath, arcCurves, ellipseShape, rectShape, polyShape, transformShape, pathData, refine, alignShapes,
          makeShapeBlend, curveCount, curvesFor } from '../engine/core/path.js';
 import { COLORMAPS, colormap, sampleColormap, colormapFromHex } from '../engine/core/colormaps.js';
@@ -14,7 +14,7 @@ import { parseGrid, parseCells, parseEnd, parseVia, extent, layoutDiagram, route
          makeDiagramBlend, boxKeys } from '../engine/core/diagram.js';
 import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
-import { checkAttrs, closest } from '../engine/core/check.js';
+import { checkAttrs, closest, extendTags, TAGS } from '../engine/core/check.js';
 import { parseFontSources } from '../engine/core/font.js';
 import { spread, bandwidth, boxesForGauss, densityGrid, densityLine, contourSegments } from '../engine/core/density.js';
 import { splitList, splitColumns, parseErr, parseValues, textOn, contrast, arcPath, sectorBounds, nearAngle, formatPercent,
@@ -186,6 +186,20 @@ test('parseColor / mixColor', () => {
   assert.equal(mixColor('rgba(0, 0, 0, 0)', 'rgb(200, 100, 50)', 0.5), 'rgba(200, 100, 50, 0.5)');
   assert.equal(mixColor('none', 'rgb(1, 2, 3)', 0.4), 'none');
   assert.equal(mixColor('none', 'rgb(1, 2, 3)', 0.6), 'rgb(1, 2, 3)');
+  // color-mix(in srgb, ...) comes back as color(srgb ...), channels 0..1.
+  assert.deepEqual(parseColor('color(srgb 0.2 0.4 1 / 0.3)'), [51, 102, 255, 0.3]);
+  assert.deepEqual(parseColor('color(srgb 0 0 0)'), [0, 0, 0, 1]);
+  assert.equal(parseColor('color(display-p3 1 0 0)'), null);
+  assert.equal(mixColor('color(srgb 0 0 0 / 0.2)', 'rgba(200, 100, 50, 0.6)', 0.5), 'rgba(100, 50, 25, 0.4)');
+});
+
+test('mixNumbers: filters with the same shape blend, others switch halfway', () => {
+  assert.equal(mixNumbers('blur(12px) saturate(1.4)', 'blur(30px) saturate(1.2)', 0.5), 'blur(21px) saturate(1.3)');
+  assert.equal(mixNumbers('blur(12px) saturate(1.4)', 'blur(30px) saturate(1.2)', 0), 'blur(12px) saturate(1.4)');
+  assert.equal(mixNumbers('blur(12px) saturate(1.4)', 'blur(30px) saturate(1.2)', 1), 'blur(30px) saturate(1.2)');
+  assert.equal(mixNumbers('none', 'blur(30px)', 0.4), 'none');
+  assert.equal(mixNumbers('none', 'blur(30px)', 0.6), 'blur(30px)');
+  assert.equal(mixNumbers('none', 'none', 0.5), 'none');
 });
 
 test('lerpRect and progressAlong', () => {
@@ -885,6 +899,22 @@ test('checkAttrs: typos and bad values warn, known and global attributes do not'
   assert.deepEqual(checkAttrs('deck', [['texture', 'folds']]), ['<deck>: texture gibt es nicht mehr, die Textur steht jetzt pro Folie: <slide texture>']);
   assert.equal(closest('slied', ['slide', 'deck']), 'slide');
   assert.equal(closest('banana', ['slide', 'deck']), null);
+});
+
+test('extendTags: effect modules add tags, attributes and value lists', () => {
+  assert.deepEqual(checkAttrs('slide', [['sound', 'assets/a.mp3']]), []);
+  assert.deepEqual(checkAttrs('deck', [['fx', 'halloween']]), []);
+  assert.equal(TAGS.probetag, undefined);
+  extendTags('probetag', ['spokes'], { mode: ['a', 'b'] });
+  assert.deepEqual(checkAttrs('probetag', [['spokes', '8'], ['mode', 'a']]), []);
+  assert.deepEqual(checkAttrs('probetag', [['mode', 'c']]), ['<probetag mode="c">: erlaubt sind a, b']);
+  assert.deepEqual(checkAttrs('probetag', [['spoke', '8']]), ['<probetag>: unbekanntes Attribut spoke (gemeint: spokes?)']);
+  extendTags('slide', ['probeattr']);
+  extendTags('slide', ['probeattr']);
+  assert.equal(TAGS.slide.filter(a => a === 'probeattr').length, 1, 'no duplicates');
+  assert.deepEqual(checkAttrs('slide', [['probeattr', '2'], ['layout', 'full']]), []);
+  delete TAGS.probetag;
+  TAGS.slide.splice(TAGS.slide.indexOf('probeattr'), 1);
 });
 
 test('parseFontSources: paths with bold, italic or a weight; typos are reported', () => {

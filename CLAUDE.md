@@ -30,6 +30,11 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   (`<pie levels>`, Zoom per `focus`, Umgruppieren) in `core/sunburst.js`.
 - Klick-Zoom im Sunburst fertig (0.14.0): `<pie levels zoom>`, Treffer in `core/sunburst.js`, flüchtig.
   Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
+- 0.15.0 fertig: Glas (`.glass`/`.frost`, Theme-Variablen `--ax-glass`/`--ax-frost`/`--ax-glass-blur`,
+  im Druck dichter getönt statt unscharf), `<slide sound>` (`engine/sound.js`) und Erweiterungspunkte
+  für Effekte-Module: `<deck fx="name">` lädt `engine/fx/name.js` und ruft `setup(api)`,
+  `registerMorph` in `engine/morph.js`, `extendTags` in `core/check.js`. Doku für Modul-Autoren:
+  `engine/fx/README.md`; Testmodul `tests/fixtures/fx/`.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

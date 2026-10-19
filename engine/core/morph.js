@@ -27,12 +27,17 @@ export function matchPairs(fromList, toList) {
 }
 
 // "rgb(1, 2, 3)", "rgba(1, 2, 3, 0.5)", "rgb(1 2 3 / 0.5)" -> [r, g, b, a], else null.
+// Also "color(srgb 0.1 0.2 0.3 / 0.5)", which is how browsers report the
+// result of color-mix(in srgb, ...) (the glass panels use it).
 export function parseColor(str) {
-  const m = /^rgba?\(([^)]*)\)$/.exec(String(str || '').trim());
+  str = String(str || '').trim();
+  const srgb = /^color\(srgb\s+([^)]*)\)$/.exec(str);
+  const m = srgb || /^rgba?\(([^)]*)\)$/.exec(str);
   if (!m) return null;
   const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
   if (p.length < 3 || p.length > 4 || p.some(v => !Number.isFinite(v))) return null;
-  return [p[0], p[1], p[2], p.length === 4 ? p[3] : 1];
+  const k = srgb ? 255 : 1;
+  return [p[0] * k, p[1] * k, p[2] * k, p.length === 4 ? p[3] : 1];
 }
 
 // Blend two computed colours. A fully transparent side takes the colour of
@@ -45,6 +50,19 @@ export function mixColor(a, b, t) {
   if (cb[3] === 0) cb.splice(0, 3, ...ca.slice(0, 3));
   const [r, g, bl, al] = ca.map((v, i) => lerp(v, cb[i], t));
   return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(bl)}, ${Math.round(al * 1000) / 1000})`;
+}
+
+// Blend two values that differ only in their numbers, such as the filters
+// "blur(12px) saturate(1.4)" and "blur(30px) saturate(1.2)". Anything else
+// switches over halfway.
+export function mixNumbers(a, b, t) {
+  const num = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
+  a = String(a); b = String(b);
+  if (a === b) return a;
+  const na = a.match(num) || [], nb = b.match(num) || [];
+  if (a.replace(num, '#') !== b.replace(num, '#') || na.length !== nb.length) return t < 0.5 ? a : b;
+  let k = 0;
+  return a.replace(num, () => { const v = lerp(Number(na[k]), Number(nb[k]), t); k++; return String(Math.round(v * 1000) / 1000); });
 }
 
 export const lerpRect = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t) });

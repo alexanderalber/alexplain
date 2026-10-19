@@ -6,7 +6,7 @@ import { SLIDE_W, SLIDE_H, clamp, parseHash, formatHash, fillTemplate, parseAt,
 import { Camera, lerpPose } from './core/tween.js';
 import { transitionKind } from './core/morph.js';
 import { setupDemos, releaseFocus } from './demo.js';
-import { findPairs, startTransition } from './morph.js';
+import { findPairs, startTransition, registerMorph } from './morph.js';
 import { loadTables } from './data.js';
 import { setupScatters } from './scatter.js';
 import { setupDiagrams } from './diagram.js';
@@ -14,10 +14,12 @@ import { setupCharts } from './chart.js';
 import { setupTables } from './table.js';
 import { setupTexture } from './texture.js';
 import { setupGrading } from './grade.js';
+import { setupSounds } from './sound.js';
 import { warn, checkDeck } from './warn.js';
+import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.14.2';
+export const VERSION = '0.15.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -34,7 +36,33 @@ const HELP = [
 export function boot() {
   const deck = document.querySelector('deck');
   if (!deck) return showError('alexplain: kein <deck>-Element gefunden.');
+  // <deck fx="name">: effect modules from engine/fx/ (or a path to a module
+  // of the deck's own) are loaded first, so their tags count as known.
+  const names = (deck.getAttribute('fx') || '').split(/[\s,]+/).filter(Boolean);
+  if (!names.length) return build(deck, []);
+  return loadEffects(names).then(effects => build(deck, effects));
+}
 
+// [{ name, mod }] for every module that loaded and has a setup(api).
+async function loadEffects(names) {
+  const out = [];
+  for (const name of names) {
+    const own = /\.m?js$/i.test(name) || name.includes('/');
+    if (!own && !/^[a-z][a-z0-9-]*$/.test(name)) { warn(`<deck fx="${name}">: ungültiger Name eines Effekte-Moduls`); continue; }
+    const url = own ? new URL(name, document.baseURI).href : new URL(`./fx/${name}.js`, import.meta.url).href;
+    try {
+      const mod = await import(url);
+      if (typeof mod.setup !== 'function') warn(`<deck fx="${name}">: Modul hat keine Funktion setup(api)`);
+      else out.push({ name, mod });
+    } catch (e) {
+      warn(own ? `<deck fx="${name}">: Modul lässt sich nicht laden (${e.message})`
+        : `<deck fx="${name}">: unbekanntes Effekte-Modul ${name} (engine/fx/${name}.js fehlt oder hat einen Fehler: ${e.message})`);
+    }
+  }
+  return out;
+}
+
+function build(deck, effects) {
   const slides = [...deck.querySelectorAll(':scope > slide')];
   const backdrops = [...deck.querySelectorAll(':scope > backdrop')];
   if (!slides.length) return showError('alexplain: <deck> enthält keine <slide>.');
@@ -57,6 +85,32 @@ export function boot() {
   stage.append(world, hud);
   deck.append(stage);
   slides.forEach((slide, i) => { slide.dataset.axIndex = String(i); layer.append(slide); });
+
+  // --- Effect modules ---------------------------------------------------------
+  // Each module's setup(api) runs here, before the deck is checked, so tags
+  // and attributes it declares with extendTags count as known. See engine/fx/README.md.
+  let current = 0;
+  let printed = null;   // print mode: nodes added for print, removed afterwards
+  const hooks = { slide: [], theme: [], print: [], fit: [] };
+  const emit = (name, arg) => {
+    for (const fn of hooks[name]) { try { fn(arg); } catch (e) { console.error(e); } }
+  };
+  const fxWaits = [];
+  const api = {
+    version: VERSION, deck, slides, hud, overlay,
+    get index() { return current; },
+    get theme() { return document.documentElement.dataset.axTheme || 'grey'; },
+    get printing() { return printed !== null; },
+    on(name, fn) {
+      if (!hooks[name]) throw new Error(`alexplain fx: unbekanntes Ereignis ${name} (${Object.keys(hooks).join(', ')})`);
+      hooks[name].push(fn);
+    },
+    waitFor(promise) { fxWaits.push(Promise.resolve(promise).catch(e => console.error(e))); },
+    warn, extendTags, registerMorph,
+  };
+  for (const { name, mod } of effects) {
+    try { mod.setup(api); } catch (e) { warn(`<deck fx="${name}">: setup ist fehlgeschlagen: ${e.message}`); }
+  }
   checkDeck(deck);
   layer.append(overlay);
   const texture = setupTexture(deck, slides);
@@ -67,6 +121,7 @@ export function boot() {
   const diagrams = setupDiagrams(deck);
   const charts = setupCharts(deck, tables);
   setupTables(deck, tables);
+  const sounds = setupSounds(slides, { print: printParam !== null });
 
   // --- Parallax backdrops ---------------------------------------------------
   // <backdrop layer="bg|fg|factor"> is a band across the whole deck. Its
@@ -173,7 +228,7 @@ export function boot() {
     const by = Math.ceil(Math.max(0, (H / s - SLIDE_H) / 2));
     stage.style.setProperty('--ax-bleed-x', bx + 'px');
     stage.style.setProperty('--ax-bleed-y', by + 'px');
-    if (camera) { scatters.refresh(slides[current], duration); diagrams.refresh(); charts.refresh(); }
+    if (camera) { scatters.refresh(slides[current], duration); diagrams.refresh(); charts.refresh(); emit('fit'); }
     if (bx !== bleedX) {
       bleedX = bx;
       endTransition();
@@ -210,6 +265,7 @@ export function boot() {
       scatters.refresh(slides[current], 0);
       charts.refresh();
       graded = grading.apply();
+      emit('theme', t);
       return graded;
     };
     if (!sweep || !document.startViewTransition || printed || matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return; }
@@ -218,7 +274,6 @@ export function boot() {
   }
 
   // --- Camera and navigation ---------------------------------------------
-  let current = 0;
   let range = null;
   let camera = null;
   let transition = null;
@@ -274,7 +329,7 @@ export function boot() {
       transition = t;
     }
     camera.moveTo(poses[i], { duration, instant: kind !== 'travel' });
-    update();
+    update(from, jump);
   }
 
   // Footer and progress bar take the text colours of a textured slide: of
@@ -286,13 +341,17 @@ export function boot() {
     hud.dataset.axTexture = k === 'red' || k === 'black' ? k : '';
   }
 
-  function update() {
+  // from: the slide before (null at the start); jump: not a single step.
+  function update(from = null, jump = true) {
     if (footerTpl !== null) fillFooter(footer, current);
     progress.firstChild.style.width = progressWidth(current);
     hud.classList.toggle('ax-bare', slides[current].hasAttribute('bare'));
     history.replaceState(null, '', formatHash(current, ids));
     demos.prepare(current);
+    sounds.prepare(current);
+    if (!printed) sounds.arrive(current, jump ? null : from);
     document.dispatchEvent(new CustomEvent('alexplain:slide', { detail: { index: current, slide: slides[current] } }));
+    emit('slide', { index: current, slide: slides[current], from, step: from === null ? 0 : current - from, jump });
   }
 
   const demos = setupDemos(slides, { onNav: a => (a === 'next' ? go(current + 1) : go(current - 1)) });
@@ -303,7 +362,6 @@ export function boot() {
   // each as it looks when the camera stands on it: backdrops at their parallax
   // offset, footer and progress bar of its own, scatter points as SVG.
   // Transitions do not exist on paper.
-  let printed = null;   // nodes added for print, removed afterwards
   function enterPrint() {
     if (printed) return;
     endTransition();
@@ -319,6 +377,7 @@ export function boot() {
     const behind = bands.filter(b => b.f < 1).sort((a, b) => a.f - b.f);
     const before = bands.filter(b => b.f > 1).sort((a, b) => a.f - b.f);
     texture.pause();
+    sounds.stop();
     slides.forEach((slide, i) => {
       const add = node => { slide.append(node); printed.push(node); };
       const tex = texture.printUrl(i);
@@ -348,12 +407,15 @@ export function boot() {
       }
       add(h);
     });
+    // Effect modules put still versions of their effects onto the pages.
+    emit('print', { printing: true, add: (i, node) => { slides[i].append(node); printed.push(node); } });
   }
   function leavePrint() {
     if (!printed || printParam !== null) return;
     for (const n of printed) n.remove();
     printed = null;
     document.documentElement.classList.remove('ax-print');
+    emit('print', { printing: false });
     scatters.setVector(false);
     texture.resume();
     fit();
@@ -370,7 +432,7 @@ export function boot() {
   // demos. Resolves after the next frame has been painted.
   const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const images = [...deck.querySelectorAll('img')].map(img => img.decode().catch(() => {}));
-  const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, charts.ready, ...images, graded, texture.ready()])
+  const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, charts.ready, ...images, graded, texture.ready(), ...fxWaits])
     .then(() => (printParam !== null ? demos.loadAll() : null))
     .then(() => {
       if (printParam === null) return;

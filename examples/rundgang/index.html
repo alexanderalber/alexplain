@@ -216,6 +216,29 @@
     <img src="assets/kiste.webp" grade alt="">
   </slide>
 
+  <!-- Glas: Text über Vollbildern. Die Tafel morpht von .glass zu .frost. -->
+  <slide id="glas" layout="full" bare>
+    <img src="assets/beeren.webp" alt="">
+    <div class="glass" morph="tafel" at="160 260 900 300">
+      <p>Glas über einem Foto</p>
+      <p class="muted">leicht und durchsichtig</p>
+    </div>
+  </slide>
+
+  <slide id="milchglas" layout="full" bare>
+    <img src="assets/beeren.webp" alt="">
+    <div class="frost" morph="tafel" at="860 150 900 300">
+      <p>Milchglas</p>
+      <p class="muted">stark und milchig</p>
+    </div>
+  </slide>
+
+  <slide id="glas-titel" layout="full" bare>
+    <img src="assets/baum.webp" alt="">
+    <h1><span class="glass">Titel auf Glas</span></h1>
+    <p class="frost">auch ohne at, mitten im Bild</p>
+  </slide>
+
   <slide id="colormap">
     <h1>Colormap aus dem Theme</h1>
     <scatter data="touren" x="strecke_km log" y="hoehenmeter log" color="dauer_h" x-label="Strecke in km" y-label="Höhenmeter" color-label="Dauer in h"></scatter>

@@ -29,8 +29,19 @@ function check(name, ok, extra = '') {
   if (!ok) failed++;
 }
 
+// A tenth of a second of silence as WAV, for <slide sound> in tests/fixtures/fx
+// (no audio file in the repo).
+function tinyWav(n = 800) {
+  const b = Buffer.alloc(44 + n, 128);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28);
+  b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40);
+  return b;
+}
+
 // --- static server ---------------------------------------------------------
 const server = createServer(async (req, res) => {
+  if (req.url.split('?')[0] === '/tests/fixtures/fx/ton.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(tinyWav()); return; }
   const path = join(REPO, decodeURIComponent(new URL(req.url, 'http://x').pathname));
   try {
     const body = await readFile(path);
@@ -248,6 +259,33 @@ try {
   check('Morph: schnelles Blättern hinterlässt nichts', (await js(clean)) === '0 0 0' && (await js('window.alexplain.index')) === await idx('morph-a'), await js(clean));
   const placed = await js(`[...document.querySelectorAll('slide')].every((s, i, all) => i === 0 || parseFloat(s.style.left) > parseFloat(all[i - 1].style.left))`);
   check('Morph: alle Folien wieder an ihrem Platz', placed);
+
+  // Glass: panels over a full picture blur what lies behind them, lie above
+  // the picture, and the morph from .glass to .frost blends the blur.
+  await js(`window.alexplain.go(${await idx('glas')})`); await settle(); await sleep(150);
+  const glass = await js(`(() => {
+    const g = document.querySelector('slide#glas .glass'), r = g.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + 20, r.top + 20);
+    const cs = getComputedStyle(g);
+    return [cs.backdropFilter, g.contains(hit), cs.backgroundColor].join(' | ');
+  })()`);
+  check('Glas: Unschärfe, liegt über dem Vollbild', /^blur\(12px\) saturate\(1\.4\) \| true \|/.test(glass), glass);
+  await key('ArrowRight'); await sleep(500);
+  const glassMid = await js(`(() => {
+    const c = document.querySelector('.ax-morph > div');
+    return c ? [c.style.backdropFilter, document.querySelector('slide#glas').style.opacity !== ''].join(' | ') : 'kein Klon';
+  })()`);
+  const blur = Number((/blur\(([\d.]+)px\)/.exec(glassMid) || [])[1]);
+  check('Glas-Morph: Klon mischt die Unschärfe, Folien blenden über', blur > 12 && blur < 30 && glassMid.endsWith('true'), glassMid);
+  await shot('glas-morph-mitte');
+  await settle(); await sleep(100);
+  await shot('glas-milchglas');
+  await key('ArrowRight'); await settle(); await sleep(150);
+  const titleGlass = await js(`(() => {
+    const p = document.querySelector('slide#glas-titel p.frost'), r = p.getBoundingClientRect();
+    return p.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  })()`);
+  check('Glas: Kind ohne at liegt über dem Vollbild', titleGlass);
 
   // Deep link.
   await open('rundgang', '#serif');
@@ -710,6 +748,7 @@ try {
 
   await openUrl(`${base}/examples/rundgang/index.html?print&theme=light`);
   check('?print light: Bilder angeglichen', await js(`[...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
+  check('?print: Glas ohne Unschärfe, dichter getönt', await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glas .glass')); return cs.backdropFilter === 'none' && cs.backgroundColor.includes('srgb'); })()`));
   // Texture slides get a printed texture, a picture texture keeps its <img>.
   const printed = () => js(`[...document.querySelectorAll('slide')].map(s => s.querySelector(':scope > .ax-print-texture') ? 1 : 0).join('')`);
   const textured = await js(`[...document.querySelectorAll('slide')].map(s => ['', 'red', 'black'].includes(s.getAttribute('texture')) ? 1 : 0).join('')`);
@@ -721,6 +760,58 @@ try {
   check('?print dark: Bilder angeglichen', await js(`[...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
   await js(`window.alexplain.printOnly(${await idx('vergleich')})`); await sleep(100);
   await shot('print-rundgang-vergleich-dark');
+
+  // <deck fx>: effect modules and their hooks, with a test module
+  // (tests/fixtures/fx/probe.js); <slide sound> with play() mocked.
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `HTMLMediaElement.prototype.play = function () {
+    (window.__played ||= []).push(this.src.split('/').pop()); return Promise.resolve(); };` });
+  const warnFrom = warnings.length, errFrom = errors.length;
+  await openUrl(`${base}/tests/fixtures/fx/index.html`);
+  const fx = () => js('JSON.stringify({ e: window.__fx.events, r: window.__fx.renders, p: window.__played || [] })').then(JSON.parse);
+  check('fx: Modul geladen, setup(api) mit Version, waitFor hält ready auf', await js(`window.__fx.version === window.alexplain.version && window.__fx.waited`));
+  check('fx: HUD-Element des Moduls', await js(`!!document.querySelector('.ax-stage > .ax-hud > .probe-hud')`));
+  let f = await fx();
+  check('fx: Folienereignis beim Start', f.e.includes('slide 0 null 0 true a') && f.e.includes('theme grey'), JSON.stringify(f.e));
+  const ownWarn = () => warnings.slice(warnFrom);
+  check('fx: extendTags macht Tags und Attribute bekannt, Werte geprüft',
+    !ownWarn().some(w => /unbekannt(es Tag <(funke|stern)>|es Attribut wackel)/.test(w)) && ownWarn().some(w => w.includes('<funke farbe="gruen">: erlaubt sind rot, blau')), ownWarn().join('\n  '));
+  check('fx: unbekanntes Modul warnt', ownWarn().some(w => w.includes('unbekanntes Effekte-Modul gibtsnicht')), ownWarn().join('\n  '));
+  check('sound: Nachbarfolie noch nicht vorgeladen', !ownWarn().some(w => w.includes('fehlt.mp3')));
+  await js('window.alexplain.next()');
+  f = await fx();
+  check('fx: registerMorph wird vor den eingebauten Fällen gefragt', f.r[0] === 0 && await js(`!!document.querySelector('.ax-morph .probe-morph')`), JSON.stringify(f.r));
+  await settle(); await sleep(100);
+  f = await fx();
+  check('fx: Morph läuft bis 1 und räumt auf', f.r.at(-1) === 1 && await js(`!document.querySelector('.probe-morph')`), JSON.stringify(f.r.slice(-3)));
+  check('sound: Schritt vorwärts spielt', JSON.stringify(f.p) === '["ton.wav"]', JSON.stringify(f.p));
+  check('fx: Folienereignis mit Herkunft und Schritt', f.e.at(-1) === 'slide 1 0 1 false b', JSON.stringify(f.e.at(-1)));
+  for (let i = 0; i < 20 && !ownWarn().some(w => w.includes('fehlt.mp3')); i++) await sleep(100);
+  check('sound: Nachbarfolie vorgeladen, fehlende Datei warnt', ownWarn().some(w => /Folie 3: sound="fehlt\.mp3"/.test(w)), ownWarn().join('\n  '));
+  await js('window.__fx.renders.length = 0; window.alexplain.next()');
+  f = await fx();
+  check('fx: andere Richtung spielt den Morph rückwärts', f.r[0] === 1, JSON.stringify(f.r));
+  await settle();
+  await js('window.alexplain.prev()'); await settle();
+  await js('window.alexplain.go(0)'); await settle();
+  await js('window.alexplain.go(2)'); await settle();
+  f = await fx();
+  check('sound: rückwärts und Sprünge still', JSON.stringify(f.p) === '["ton.wav","fehlt.mp3"]', JSON.stringify(f.p));
+  await toggleTheme();
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+  f = await fx();
+  check('fx: Theme- und Größenereignis', f.e.includes('theme light') && f.e.includes('fit'), JSON.stringify(f.e.slice(-4)));
+  await shot('fx-hud');
+  const printWarnFrom = warnings.length;
+  await openUrl(`${base}/tests/fixtures/fx/index.html?print`);
+  f = await fx();
+  for (let i = 0; i < 20 && !warnings.slice(printWarnFrom).some(w => w.includes('fehlt.mp3')); i++) await sleep(100);
+  check('sound: fehlende Datei warnt auch im Export', warnings.slice(printWarnFrom).some(w => /Folie 3: sound="fehlt\.mp3"/.test(w)));
+  check('fx: Druckereignis, Knoten pro Seite, kein Ton', f.e.includes('print true') && f.p.length === 0
+    && await js(`[...document.querySelectorAll('slide')].every(s => s.querySelector(':scope > .probe-print'))`), JSON.stringify(f));
+  // The warnings and 404s above are wanted.
+  warnings.splice(warnFrom);
+  for (let i = errors.length - 1; i >= errFrom; i--) if (/gibtsnicht|fehlt\.mp3|404/.test(errors[i])) errors.splice(i, 1);
 
   // <deck sans-src>: font files from the deck folder replace Inter.
   await openUrl(`${base}/tests/fixtures/sans-src/index.html`);
