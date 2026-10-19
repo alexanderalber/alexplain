@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <title>alexplain · Textur einstellen</title>
   <!-- Tuning-Deck: Folien wie der Textur-Teil von index.html, dazu Regler für die Szene der Falten. Die Werte
-       gelten nur in dieser Seite; was gefällt, per "Werte kopieren" in PARAMS
-       (engine/texture.js) bzw. --ax-texture-red/-black (engine/alexplain.css) übernehmen. -->
+       gelten nur in dieser Seite; was gefällt, per "Werte kopieren" als <deck texture-params>
+       in den Vortrag bzw. als --ax-texture-red/-black in dessen CSS übernehmen. -->
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="../../engine/alexplain.css">
   <script type="module" src="../../engine/alexplain.js"></script>
@@ -97,7 +97,7 @@ import { PARAMS } from '../../engine/texture.js';
 
 // name: [label, min, max, step]
 const RANGES = {
-  cell: ['Raster', 300, 1400, 10], gridY: ['Zeilenlage', 0, 700, 10], parallax: ['Parallax', 0, 1, 0.01],
+  cell: ['Raster', 300, 1400, 10], gridY: ['Zeilenlage', 0, 700, 10], angle: ['Drehung', -1.57, 1.57, 0.01], parallax: ['Parallax', 0, 1, 0.01],
   breaks: ['Feldgrenzen', 0, 1, 0.01], cyl: ['Zylinder', 0, 1, 0.01], tilt: ['Wölbung', 0, 1.57, 0.01],
   quarter: ['Viertelkreise', 0, 1, 0.01], circle: ['große Kreise', 0, 1, 0.01], raised: ['erhöhte Felder', 0, 1, 0.01],
   height: ['Höhe', 0, 300, 1], circleH: ['Kreishöhe', 0, 400, 1], shadow: ['Schattentiefe', 0, 1, 0.01],
@@ -175,7 +175,8 @@ for (const b of document.querySelectorAll('[data-theme]')) b.addEventListener('c
 function dump() {
   const changed = Object.fromEntries(Object.keys(RANGES).filter(k => PARAMS[k] !== DEFAULT[k]).map(k => [k, PARAMS[k]]));
   const ramps = [...document.querySelectorAll('.rampe')].map(d => `${d.dataset.var}: ${[...d.querySelectorAll('input')].map(x => x.value).join(', ')};`);
-  document.getElementById('aus').value = 'geändert: ' + JSON.stringify(changed, null, 1) + '\n' + ramps.join('\n');
+  const params = Object.entries(changed).map(([k, v]) => `${k} ${v}`).join(', ');
+  document.getElementById('aus').value = `<deck texture-params="${params}">\n` + ramps.join('\n');
 }
 
 document.getElementById('zu').addEventListener('click', () => document.getElementById('tune').classList.toggle('zu'));

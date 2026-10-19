@@ -1,9 +1,11 @@
 // Textured interlude slides: <slide texture>, <slide texture="red|black">,
 // or <slide texture="assets/x.jpg">. The texture is for a title or a break
 // between sections, not a background for pictures or charts.
-//   - red, black: folds, a relief of bent panels, quarter discs and circles
-//     on an orthogonal grid, with cast shadows, drawn by WebGL. The relief is
-//     one piece for the whole deck; a textured slide is a window onto it.
+//   - red, black: folds, a relief of bent panels on a turned grid, with cast
+//     shadows, drawn by WebGL; quarter discs and large circles on request.
+//     <deck texture-params="..."> sets the scene per deck (PARAMS below).
+//     The relief is one piece for the whole deck; a textured slide is a
+//     window onto it.
 //     Neighbouring slides of the same colour form one window, so a run of
 //     textured slides reads as one surface. The relief is still: it only
 //     shifts with the camera, slower than the slides (parallax), and is not
@@ -19,19 +21,22 @@
 // arc is flat and the edge lies exactly at the screen edge.
 // Without WebGL2 a textured slide gets the second colour of its ramp, flat.
 import { parseColor } from './core/morph.js';
+import { parseSceneParams } from './core/scene.js';
+import { warn } from './warn.js';
 
 const RES = 0.75;               // canvas pixels per screen pixel
 
 // The parameters of the scene. tune() changes them at run time (tuning deck).
 export const PARAMS = {
-  cell: 720,          // grid cell (slide px)
+  cell: 600,          // grid cell (slide px)
   gridY: 250,         // y of one row line (slide px)
+  angle: 0.45,        // turn of the grid (rad), 0 for rows along x
   parallax: 0.2,      // the relief moves this share of the camera travel
-  breaks: 0.35,       // chance of a panel border between two cells (at most 4 cells anyway)
-  cyl: 0.6,           // share of the panels that are cylinders, the rest are cones
+  breaks: 0.5,        // chance of a panel border between two cells (at most 4 cells anyway)
+  cyl: 1,             // share of the panels that are cylinders, the rest are cones
   tilt: 1.4,          // largest tilt of a surface normal (rad)
-  quarter: 0.15,      // share of the cells with a quarter disc
-  circle: 0.5,        // chance of a large circle per block of 5 columns
+  quarter: 0,         // share of the cells with a quarter disc
+  circle: 0,          // chance of a large circle per block of 5 columns
   raised: 0.3,        // share of the panels raised above their neighbours
   height: 60,         // height of raised panels and quarter discs (slide px), for the offset of their shadows
   circleH: 120,       // height of the circles above the panels (slide px)
@@ -126,8 +131,11 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 
 float scene(vec2 w) {
   vec2 p = vec2(w.x + uShift, w.y - P_gridY);
+  // The grid turned by angle: p in grid coordinates, the light turned with it.
+  float ca = cos(P_angle), sa = sin(P_angle);
+  p = vec2(ca * p.x + sa * p.y, -sa * p.x + ca * p.y);
   vec2 q = vec2(w.x - uOrigin.x, w.y);   // slide px from the screen's left edge
-  float el = P_el, az = P_az;
+  float el = P_el, az = P_az - P_angle;
   vec3 L = vec3(vec2(cos(az), sin(az)) * cos(el), sin(el));
   vec2 toL = normalize(L.xy);
   float aa = uUnit, cot = cos(el) / sin(el);
@@ -204,7 +212,7 @@ float scene(vec2 w) {
 
   // A soft pool of light on the side the light comes from.
   if (P_pool > 0.0) {
-    vec2 lc = vec2(960.0, 540.0) + toL * 600.0 * cos(el);
+    vec2 lc = vec2(960.0, 540.0) + vec2(cos(P_az), sin(P_az)) * 600.0 * cos(el);
     v *= 0.45 + 0.55 * exp(-dot(q - lc, q - lc) / (P_pool * P_pool));
   }
   return pow(clamp(v * P_exposure, 0.0, 1.0), P_gamma);
@@ -297,6 +305,10 @@ function program(canvas) {
 const COLOURS = ['red', 'black'];
 
 export function setupTexture(deck, slides) {
+  // <deck texture-params="...">: this deck's own scene.
+  const own = parseSceneParams(deck.getAttribute('texture-params'), PARAMS);
+  for (const msg of own.problems) warn(msg);
+  Object.assign(PARAMS, own.params);
   const attrs = slides.map(s => s.getAttribute('texture'));
   const box = document.createElement('div');
   box.className = 'ax-texture';

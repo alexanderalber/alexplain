@@ -16,6 +16,7 @@ import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, bu
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
 import { checkAttrs, closest, extendTags, TAGS } from '../engine/core/check.js';
 import { parseFontSources } from '../engine/core/font.js';
+import { parseSceneParams } from '../engine/core/scene.js';
 import { spread, bandwidth, boxesForGauss, densityGrid, densityLine, contourSegments } from '../engine/core/density.js';
 import { splitList, splitColumns, parseErr, parseValues, textOn, contrast, arcPath, sectorBounds, nearAngle, formatPercent,
          fillCenter, polar, TAU } from '../engine/core/chart.js';
@@ -936,6 +937,19 @@ test('parseFontSources: paths with bold, italic or a weight; typos are reported'
   assert.deepEqual(parseFontSources(null), { faces: [], problems: [] });
   assert.deepEqual(parseFontSources('a.woff2 fett').problems, ['sans-src: unbekannte Angabe "fett" bei a.woff2, erlaubt sind bold, italic oder 100 bis 900']);
   assert.deepEqual(checkAttrs('deck', [['sans-src', 'a.woff2']]), []);
+});
+
+test('parseSceneParams: name and number pairs over the known parameters; typos are reported', () => {
+  const known = { cell: 600, angle: 0.45, quarter: 0 };
+  assert.deepEqual(parseSceneParams(' cell 720,angle -0.3 ,, quarter .15', known), { params: { cell: 720, angle: -0.3, quarter: 0.15 }, problems: [] });
+  assert.deepEqual(parseSceneParams(null, known), { params: {}, problems: [] });
+  assert.deepEqual(parseSceneParams('zelle 5, cell, angle x, quarter 1 2', known).problems, [
+    'texture-params: unbekannter Parameter "zelle", erlaubt sind cell, angle, quarter',
+    'texture-params: "cell" ist kein Paar aus Name und Zahl',
+    'texture-params: "angle x" ist kein Paar aus Name und Zahl',
+    'texture-params: "quarter 1 2" ist kein Paar aus Name und Zahl',
+  ]);
+  assert.deepEqual(checkAttrs('deck', [['texture-params', 'cell 720']]), []);
 });
 
 // --- <bars> and <pie> ------------------------------------------------------

@@ -50,6 +50,9 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   `engine/fx/spooky.js`); Glas 2 (0.20.0): dichtere Tönung mit eigener Tönungs- und Textfarbe, Verlauf,
   Körnung (feTurbulence als data-URL), Lichtkante und Schlagschatten, alles auf dem Element selbst
   (Variablen `--ax-glass-*` in allen drei Themes), Beispielfolie `#glas-formen` im Rundgang.
+- 0.21.0 fertig: Szene der Textur pro Vortrag per `<deck texture-params>` (`core/scene.js`), Raster
+  drehbar (`angle`); Standard jetzt schräge gewölbte Felder ohne Kreise. Eigene Szenen und Farbrampen
+  gehören in den Vortrag, nicht als Standard oder Beispiel ins Repo.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

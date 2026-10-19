@@ -72,6 +72,7 @@ Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 | `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung; der Morph zwischen zwei Stufen von `<join>`, zwischen `<matrix>` und `<sankey>`, zwischen `<venn>` und `<upset>` sowie die Halloween-Morphs dauert dreimal so lang) | 1200 |
 | `gap="0"` | Abstand zwischen Folien auf der Fläche, in px | 0 |
 | `parallax="0.15 1.3"` | Geschwindigkeit der Bänder `bg` und `fg` relativ zu den Folien (siehe Parallax) | `0.15 1.3` |
+| `texture-params="cell 600, angle 0.45"` | eigene Szene der Textur für diesen Vortrag (siehe Textur) | keine |
 | `fx="name"` | lädt ein Effekte-Modul aus `engine/fx/` (siehe Effekte-Module) | keins |
 | `cobwebs` | nur mit `fx="halloween"`: Spinnennetze in den Bildschirmecken (siehe Effekte-Module) | keine |
 
@@ -878,7 +879,7 @@ Diagrammen oder viel Text. Alle anderen Folien bleiben einfarbig (light weiß, d
 <slide texture="assets/grund.jpg">…</slide>         eigenes Bild, randlos, steht still
 ```
 
-- Die Textur ist ein Relief aus gewölbten Feldern, Viertelkreisen und großen Kreisen mit
+- Die Textur ist ein Relief aus gewölbten Feldern auf einem schräg gestellten Raster, mit
   Schlagschatten. Sie steht still; beim Blättern läuft sie langsamer mit als die Folien
   (Parallax). Mehrere Texturfolien gleicher Farbe hintereinander zeigen eine durchgehende
   Fläche, die beim Blättern weiterwandert.
@@ -887,6 +888,16 @@ Diagrammen oder viel Text. Alle anderen Folien bleiben einfarbig (light weiß, d
 - Auf roten und schwarzen Texturfolien ist die Schrift hell, auch in light, ebenso Fußzeile und
   Fortschrittsbalken. Auf Rot wird `.accent` weiß, auf Schwarz bleibt er rot.
 - Im Export liegt die Textur auf den Texturfolien, still.
+- Eigene Szene pro Vortrag: `<deck texture-params="…">`, eine Liste aus Name und Zahl, z. B.
+  `texture-params="angle -0.3, cell 800, raised 0.5"`. Die wichtigsten Namen:
+  `cell` (Rastergröße in px), `angle` (Drehung des Rasters im Bogenmaß, 0 = waagerecht),
+  `breaks` (Anteil der Feldgrenzen), `cyl` (Anteil gewölbter Felder, der Rest sind Fächer),
+  `quarter` (Anteil der Felder mit Viertelkreis), `circle` (große Kreise), `raised` (erhöhte
+  Felder), `az`/`el` (Richtung und Höhe des Lichts). Alle Namen mit Standardwerten stehen in
+  `PARAMS` in `engine/texture.js`; unbekannte Namen warnen. Werte zum Ausprobieren:
+  `examples/rundgang/tune.html` im Framework-Repo, das Feld „Werte kopieren“ liefert die
+  fertige Zeile. Die Farben kommen aus `--ax-texture-red` und `--ax-texture-black` (je vier
+  Farben von Schatten bis Glanzlicht), im eigenen CSS des Vortrags überschreibbar.
 
 **Fotos an das Theme angleichen: `<img grade>`.** Pro Bild entscheiden: ohne `grade` bleibt
 ein Bild wie geliefert, mit `grade` wird es an die Farben des Themes angeglichen (Grautöne plus
