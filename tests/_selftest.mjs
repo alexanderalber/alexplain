@@ -1399,6 +1399,23 @@ test('layoutSankey: nodes by sums, bands stack on both sides, colours by mode', 
   assert.ok(S.links.every(l => l.x0 >= 0 && l.x1 <= FBOX.w));
 });
 
+test('diagonal: by name, by position only when square, else none and a warning', () => {
+  const T = (rows) => tableFromCSV(rows.join('\n'), 'haus');
+  const rect = T(['haus,Riegel,Gummi,Lolli,Keks,Chips,Apfel', 'H1,3,1,0,2,1,0', 'H2,0,4,1,0,2,1', 'H3,1,0,3,1,0,2']);
+  const Fr = readFlows(rect, { label: 'haus', of: null });
+  const dr = diagonal(Fr);
+  assert.ok(dr.none);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 6; j++) assert.equal(dr(i, j), false);
+  const sq = T(['haus,A,B,C', 'X,1,2,3', 'Y,4,5,6', 'Z,7,8,9']);
+  const ds = diagonal(readFlows(sq, { label: 'haus', of: null }));
+  assert.ok(!ds.none && ds(1, 1) && !ds(1, 2));
+  const S = layoutSankey(rect, skspec({ label: 'haus', color: 'correct' }), FBOX, { fs: 31 });
+  assert.ok(S.links.every(l => l.color === 'faint'));
+  assert.match(S.problems[0], /gleiche Namen/);
+  assert.deepEqual(layoutSankey(rect, skspec({ label: 'haus', color: 'class' }), FBOX, { fs: 31 }).problems, []);
+  assert.deepEqual(layoutSankey(KOST(), skspec({ color: 'correct' }), FBOX, { fs: 31 }).problems, []);
+});
+
 test('bandPath: curvature 0 is the cell, 1 the S of a sankey', () => {
   assert.equal(bandPath({ x0: 0, x1: 10, a0: 0, a1: 5, b0: 0, b1: 5, c: 0 }), 'M0,0C0,0 10,0 10,0L10,5C10,5 0,5 0,5Z');
   assert.equal(bandPath({ x0: 0, x1: 10, a0: 0, a1: 5, b0: 20, b1: 25, c: 1 }), 'M0,0C5,0 5,20 10,20L10,25C5,25 5,5 0,5Z');

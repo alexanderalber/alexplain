@@ -44,10 +44,15 @@ export function readFlows(table, spec) {
 }
 
 // The diagonal: row i and column j are the same class when their names
-// match; when no name matches at all, by position.
+// match; when no name matches at all, by position, but only in a square
+// matrix (3 houses by 6 sorts have no diagonal). diagonal(F).none tells
+// that there is no diagonal at all.
 export function diagonal(F) {
   const byName = F.names.some(n => F.cols.includes(n));
-  return (i, j) => (byName ? F.names[i] === F.cols[j] : i === j);
+  const square = F.names.length === F.cols.length;
+  const fn = (i, j) => (byName ? F.names[i] === F.cols[j] : square && i === j);
+  fn.none = !byName && !square;
+  return fn;
 }
 
 // Number formats: { pct, digits }. A count, or a share shown as percent.

@@ -93,7 +93,10 @@ export function layoutSankey(table, spec, box, opts = {}) {
   if (yTitle) labels.push({ key: 'yt', text: yTitle, x: xL + nw - (wL + nw) / 2, y: titleY, anchor: 'middle', rot: 0, size: 1, w: measure(yTitle), color: 'muted' });
   if (xTitle) labels.push({ key: 'xt', text: xTitle, x: xR + (wR + nw) / 2, y: titleY, anchor: 'middle', rot: 0, size: 1, w: measure(xTitle), color: 'muted' });
 
-  return { flow: 'sankey', box: { ...box }, fs, locale, mode, links, nodes, labels, data: F, problems: [] };
+  const problems = mode === 'correct' && diag.none
+    ? ['color="correct" braucht gleiche Namen in Zeilen und Spalten (oder gleich viele Zeilen wie Spalten); so ist nichts markiert']
+    : [];
+  return { flow: 'sankey', box: { ...box }, fs, locale, mode, links, nodes, labels, data: F, problems };
 }
 
 // Colours as concrete rgb: a number is a series index, a name a theme colour.

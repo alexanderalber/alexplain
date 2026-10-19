@@ -65,6 +65,7 @@ export const SANKEY = {
   resolve: resolveSankey,
   problems(L, colors) {
     const n = L.mode === 'class' ? L.data.names.length : 0;
-    return n > colors.series.length ? [`${n} Klassen, --ax-series hat ${colors.series.length} Farben; die Farben wiederholen sich`] : [];
+    const own = L.problems || [];
+    return n > colors.series.length ? [...own, `${n} Klassen, --ax-series hat ${colors.series.length} Farben; die Farben wiederholen sich`] : own;
   },
 };

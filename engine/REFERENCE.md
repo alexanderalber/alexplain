@@ -645,7 +645,7 @@ Nur `<sankey>`:
 | Attribut | Wirkung |
 |---|---|
 | `color="class"` | Farbe pro tatsächlicher Klasse aus `--ax-series` (Standard). Ein rechter Knoten bekommt die Farbe der Zeile gleichen Namens |
-| `color="correct"` | richtig Erkanntes (Zeile und Spalte heißen gleich, sonst die Diagonale) in Akzentfarbe, Fehler grau |
+| `color="correct"` | richtig Erkanntes (Zeile und Spalte heißen gleich; heißt keine gleich, die Diagonale, aber nur bei gleich vielen Zeilen wie Spalten) in Akzentfarbe, Fehler grau. Ohne gleiche Namen und nicht quadratisch (etwa 3 Häuser × 6 Sorten) gibt es kein „richtig“: alles grau und eine Warnung, dann `color="class"` nehmen |
 
 - **Farben:** Matrix-Zellen nach der Colormap des Themes (`ax-teal`, `ax-red`, `plasma`): bei
   Anzahlen und `norm="all"` gegen die größte Zelle, bei `row`/`col` gegen 100 %, eine Zeile mit
