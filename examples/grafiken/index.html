@@ -80,6 +80,42 @@ Süd,Solar,30
 Süd,Wasser,24
   </data>
 
+  <!-- Tabellen verbinden: zu einem Haus gehören mehrere Besuche, zu einem Besuch mehrere Zeilen Beute. -->
+  <data id="haeuser" key="haus">
+haus,strasse
+H1,Ahornweg 3
+H2,Birkenweg 8
+H3,Eichenplatz 1
+  </data>
+  <data id="besuche" key="besuch">
+besuch,haus,kostuem
+B1,H1,Hexe
+B2,H1,Vampir
+B3,H1,Gespenst
+B4,H2,Hexe
+B5,H3,Kürbis
+B6,H3,Skelett
+  </data>
+  <data id="beute">
+besuch,sorte,menge
+B1,Schoko,3
+B1,Gummi,2
+B1,Lolli,1
+B2,Schoko,2
+B2,Bonbon,4
+B3,Gummi,5
+B3,Lolli,2
+B3,Schoko,1
+B4,Schoko,4
+B4,Gummi,1
+B5,Bonbon,3
+B5,Lolli,2
+B5,Gummi,2
+B6,Schoko,2
+B6,Bonbon,1
+B6,Gummi,3
+  </data>
+
   <slide id="titel" bare>
     <h2>Grafiken</h2>
     <p class="muted">Streudiagramme, Balken und Torten, Kästen und Pfeile, Tabellen</p>
@@ -431,6 +467,37 @@ Süd,Wasser,24
       columns="name = Tour, hoehenmeter = Höhenmeter"></datatable>
     <scatter data="touren" x="strecke_km log" y="hoehenmeter log" highlight="W039" label="W039" r="5"
       x-label="Strecke in km" y-label="Höhenmeter"></scatter>
+  </slide>
+
+  <!-- Tabellen verbinden -->
+
+  <slide id="verbinden" bare>
+    <h2>Tabellen verbinden</h2>
+    <p class="muted">Häuser, Besuche und Beute einer erfundenen Halloween-Nacht</p>
+  </slide>
+
+  <slide id="join-quellen">
+    <h1 morph="titel">Drei Tabellen</h1>
+    <join morph="beute" step="sources" tables="haeuser = Häuser, besuche = Besuche, beute = Beute" on="haus, besuch" pivot="sorte menge"
+      columns="haus = Haus, strasse = Straße, besuch = Besuch, kostuem = Kostüm, sorte = Sorte, menge = Menge"></join>
+  </slide>
+
+  <slide id="join-lang">
+    <h1 morph="titel">JOIN: eine Zeile pro Beute</h1>
+    <join morph="beute" step="joined" tables="haeuser = Häuser, besuche = Besuche, beute = Beute" on="haus, besuch" pivot="sorte menge"
+      columns="haus = Haus, strasse = Straße, besuch = Besuch, kostuem = Kostüm, sorte = Sorte, menge = Menge"></join>
+  </slide>
+
+  <slide id="join-breit">
+    <h1 morph="titel">Pivot: eine Zeile pro Besuch</h1>
+    <join morph="beute" step="wide" tables="haeuser = Häuser, besuche = Besuche, beute = Beute" on="haus, besuch" pivot="sorte menge"
+      columns="haus = Haus, strasse = Straße, besuch = Besuch, kostuem = Kostüm, sorte = Sorte, menge = Menge"></join>
+  </slide>
+
+  <slide id="join-haus">
+    <h1 morph="titel">Alles aus dem Ahornweg</h1>
+    <join morph="beute" step="wide" highlight="H1" tables="haeuser = Häuser, besuche = Besuche, beute = Beute" on="haus, besuch" pivot="sorte menge"
+      columns="haus = Haus, strasse = Straße, besuch = Besuch, kostuem = Kostüm, sorte = Sorte, menge = Menge"></join>
   </slide>
 
   <slide id="ende" bare>

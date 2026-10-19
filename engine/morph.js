@@ -35,7 +35,7 @@ function customMorph(a, b) {
   if (!back) return null;
   return (A, B, overlay) => {
     const it = back.prepare(b, a, B, A, overlay);
-    return it && { render: e => it.render(1 - e), restore: () => it.restore() };
+    return it && { render: e => it.render(1 - e), restore: () => it.restore(), duration: it.duration };
   };
 }
 
@@ -48,9 +48,13 @@ export function findPairs(fromSlide, toSlide) {
 // origin. glide(e) is called on every frame of a stay transition (the camera
 // has cut, the backdrops follow it here). onDone runs once, after the last
 // frame or on finish(), and must put displaced slides back.
+// A stand-in may ask for more time ({ duration } in ms, <join> does); the
+// transition then takes the longest, and returns it, so a travelling camera
+// can take as long.
 export function startTransition({ kind, pairs, from, to, overlay, duration, pose, glide = () => {}, onDone }) {
   const stay = kind === 'stay';
   const items = pairs.map(([a, b]) => prepare(a, b, stay ? to.pose : from.pose, from.slide, to, overlay));
+  duration = Math.max(duration, ...items.map(it => it.duration || 0));
 
   if (stay) {
     // Put the old slide on top of the new one.
@@ -85,7 +89,7 @@ export function startTransition({ kind, pairs, from, to, overlay, duration, pose
   }
 
   return {
-    kind,
+    kind, duration,
     update(p) { if (!stay && !done) render(progressAlong(p, from.pose, to.pose)); },
     finish,
   };
@@ -117,8 +121,9 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
     return prepareDiagramMorph(a, b, A, B, overlay) || none;
   }
   // Bar charts and pies morph bar by bar and slice by slice, and unroll
-  // into each other; the points of a scatter fly into the slices of a pie.
-  const chart = el => ['bars', 'pie'].includes(el.localName);
+  // into each other; the points of a scatter fly into the slices of a pie;
+  // the cells of a <join> fly from one step to the next.
+  const chart = el => ['bars', 'pie', 'join'].includes(el.localName);
   if ([a.localName, b.localName].sort().join() === 'pie,scatter') {
     return prepareDotsMorph(a, b, A, B, overlay) || none;
   }

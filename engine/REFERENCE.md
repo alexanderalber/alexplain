@@ -69,7 +69,7 @@ Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 | `sans-src="assets/fonts/x.woff2, …"` | Schriftdateien aus dem Vortragsordner statt Inter, ohne Installation (siehe Eigene Schrift) | keine |
 | `footer="links \| rechts"` | Fußzeile; `\|` trennt linkes und rechtes Ende. `{n}` = Foliennummer, `{total}` = Anzahl | keine |
 | `progress` | dünner Fortschrittsbalken am unteren Rand | aus |
-| `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung) | 1200 |
+| `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung; der Morph zwischen zwei Stufen von `<join>` dauert dreimal so lang) | 1200 |
 | `gap="0"` | Abstand zwischen Folien auf der Fläche, in px | 0 |
 | `parallax="0.15 1.3"` | Geschwindigkeit der Bänder `bg` und `fg` relativ zu den Folien (siehe Parallax) | `0.15 1.3` |
 | `fx="name"` | lädt ein Effekte-Modul aus `engine/fx/` (siehe Effekte-Module) | keins |
@@ -538,6 +538,57 @@ Größere Tabellen kommen aus `<data>` (siehe Streudiagramme) als `<datatable>`:
 - Zahlen erscheinen im deutschen Format, pro Spalte mit gleich vielen Nachkommastellen (höchstens drei).
 - Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Tabellen“.
 
+## Tabellen verbinden: `<join>`
+
+Zeigt, wie mehrere Tabellen zusammengefügt werden, in drei Stufen mit Morph dazwischen. Die
+Tabellen hängen als Kette aneinander: zu einer Zeile der oberen gehören mehrere der unteren
+(zu einem Haus mehrere Besuche, zu einem Besuch mehrere Zeilen Beute).
+
+```html
+<data id="haeuser" key="haus">…</data>
+<data id="besuche" key="besuch">…</data>       Spalten: besuch, haus, kostuem
+<data id="beute">…</data>                       Spalten: besuch, sorte, menge (lang)
+
+<slide><join morph="j" step="sources" tables="haeuser = Häuser, besuche = Besuche, beute = Beute"
+  on="haus, besuch" pivot="sorte menge"></join></slide>
+<slide><join morph="j" step="joined" …dieselben Attribute…></join></slide>
+<slide><join morph="j" step="wide" …dieselben Attribute…></join></slide>
+```
+
+| Stufe | Bild |
+|---|---|
+| `step="sources"` | die Tabellen nebeneinander, mit ihrem Namen darüber (Standard) |
+| `step="joined"` | JOIN: eine Zeile pro Zeile der letzten Tabelle, die Spalten der oberen hineinkopiert |
+| `step="wide"` | Pivot: eine Zeile pro Zeile der vorletzten Tabelle, eine Spalte pro Name aus der Namensspalte |
+
+| Attribut | Wirkung |
+|---|---|
+| `tables="haeuser besuche beute"` | die `<data>` von oben nach unten (Pflicht, mindestens zwei). Mit Komma lassen sie sich für die Überschrift umbenennen: `tables="haeuser = Häuser, besuche"` |
+| `on="haus, besuch"` | je Tabellenpaar die verbindende Spalte. Heißt sie unten anders: `on="haus = haus_id, besuch"`. Ohne Angabe die `key`-Spalte der oberen `<data>` |
+| `pivot="sorte menge"` | Namensspalte und Wertspalte für `step="wide"`. Mehrere Werte für denselben Namen werden summiert (Text: mit Komma aneinander) |
+| `columns="haus = Haus, sorte = Sorte"` | wie bei `<datatable>`: Auswahl, Reihenfolge, Titel. Gilt für die lange und die breite Tabelle; die Titel auch in den Quelltabellen. Neue Spalten aus dem Pivot stehen dort, wo die Namensspalte genannt ist (sonst am Ende), und lassen sich einzeln umbenennen (`Schoko = Schokolade`) |
+| `where="sorte != Lolli"` | nur Zeilen der langen Tabelle, für die alle Bedingungen gelten (Spaltennamen der langen Tabelle) |
+| `highlight="H1"` | Zeilen mit diesem Schlüssel in der Akzentfarbe, in allen Stufen (in den Quellen auch die Zeilen, aus denen sie stammen) |
+| `duration="5000"` | Dauer des Morphs zwischen zwei Stufen in ms (auf einer der beiden Folien, der größere Wert gilt). Standard: dreimal `speed` des Decks |
+| `morph="name"` | Morph mit dem `<join>` gleichen Namens auf der Nachbarfolie (gleiche `tables`) |
+
+- **Morph** (in beide Richtungen, auch über eine Stufe hinweg):
+  - `sources` → `joined`: eine Welle pro Tabelle, die unterste zuerst. Ihre Zeilen gleiten an ihren
+    Platz, dann kopiert jede Tabelle darüber ihre Zellen in alle Zeilen, zu denen sie gehören
+    (eine Zelle fächert in mehrere Zeilen auf). Wo zwei Schlüssel zusammentreffen, leuchten sie
+    kurz auf. Wartende Tabellen treten zurück, bis sie dran sind.
+  - `joined` → `wide`: Zeile für Zeile der breiten Tabelle: die Werte fliegen in ihre Spalte, die
+    Namen in die Kopfzeile, doppelte Kopfdaten laufen zusammen.
+  - Rückwärts läuft dieselbe Bewegung rückwärts. Zwei Folien in derselben Stufe (etwa nur
+    `highlight` anders) morphen in der normalen Zeit.
+- **Schrift:** alle Stufen haben dieselbe Größe, höchstens die der Tabellen (0,6 em), sonst so groß,
+  dass die größte Stufe passt. Unter 16 px gibt es eine Warnung: dann `where`/`columns`
+  kürzen. Grob passen 20 Zeilen und 8 bis 10 kurze Spalten auf eine Folie mit Überschrift.
+- Alle Stufen stehen auf derselben Kopfzeile, die breite Tabelle sitzt also oben, wenn sie kürzer ist.
+- Zeilen ohne Partner oben fallen weg (inner join). Schlüsselspalten in `--ax-accent-2`, Zahlen
+  rechtsbündig im deutschen Format, Linien wie bei Tabellen. Im Druck jede Stufe als Vektor.
+- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Tabellen verbinden“.
+
 ## Text
 
 - `<h1>` Titel, `<h2>`/`<h3>` zentrierte Überschriften ohne Titelposition, `<p>`, `<ul>`/`<ol>`.
@@ -592,7 +643,7 @@ Nur diese Variablen benutzen:
 | `var(--ax-line)` | Linien, Umrisse |
 | `var(--ax-faint)` | sehr zurückhaltende Linien, Hilfsraster |
 | `var(--ax-accent)` | die Akzentfarbe |
-| `var(--ax-accent-2)` | die zweite Akzentfarbe, noch sparsamer |
+| `var(--ax-accent-2)` | die zweite Akzentfarbe, noch sparsamer (Schlüssel in `<join>`) |
 | `var(--ax-stroke)` | Standard-Linienstärke (4px) |
 | `--ax-glass`, `--ax-frost`, `--ax-glass-blur` | Tönung (Anteil von `--ax-bg`) und Unschärfe von `.glass` und `.frost`, vom Theme gesetzt. Nicht selbst benutzen, die Klassen nehmen |
 | `--ax-series` | Farben der Serien in `<bars>` und der Segmente in `<pie>`, vom Theme gesetzt (Akzent, dunklerer Akzent, dann Grautöne). Liest die Engine, nicht selbst in Folien benutzen |

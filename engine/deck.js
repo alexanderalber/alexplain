@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.15.0';
+export const VERSION = '0.16.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -319,6 +319,7 @@ function build(deck, effects) {
     // in both directions. Jumps are always cuts.
     const pairs = jump ? [] : findPairs(slides[from], slides[i]);
     const kind = jump ? 'cut' : transitionKind(slides[Math.max(from, i)].getAttribute('transition'), pairs.length > 0);
+    let time = duration;
     if (kind === 'stay' || (kind === 'travel' && pairs.length)) {
       // With stay the camera cuts, but the backdrops still glide over, so
       // the landscape does not jump.
@@ -327,8 +328,9 @@ function build(deck, effects) {
         glide: e => applyParallax(lerpPose(start, end, e)),
         onDone: () => { if (transition === t) transition = null; placeSlides(); applyParallax(camera.pose); } });
       transition = t;
+      time = t.duration;
     }
-    camera.moveTo(poses[i], { duration, instant: kind !== 'travel' });
+    camera.moveTo(poses[i], { duration: time, instant: kind !== 'travel' });
     update(from, jump);
   }
 

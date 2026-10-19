@@ -707,6 +707,37 @@ try {
   await js('window.alexplain.prev()'); await settle(); await sleep(100);
   check('Sunburst: nach dem Zurückblättern wieder der Stand aus dem HTML', (await sunPaths()) === 17);
 
+  // <join>: drawn on every step with one font size, the stand-in starts
+  // exactly on the old step, takes longer than speed, plays backwards, keys in accent-2.
+  const joins = await js(`[...document.querySelectorAll('join')].map(j => [j.closest('slide').id, j.dataset.axError || '',
+    j.querySelectorAll('svg text').length, j.querySelector('svg text')?.getAttribute('font-size')].join(':')).join(' ')`);
+  const joinSizes = new Set(joins.split(' ').map(s => s.split(':')[3]));
+  check('Join: alle Stufen gezeichnet, eine Schriftgröße', joins.split(' ').length === 4 && joins.split(' ').every(s => { const [, err, n] = s.split(':'); return !err && n > 20; })
+    && joinSizes.size === 1 && Number([...joinSizes][0]) >= 16, joins);
+  const textsOf = sel => `[...document.querySelector('${sel}').querySelectorAll('text')].filter(e => e.getAttribute('opacity') !== '0')
+    .map(e => { const r = e.getBoundingClientRect(); return e.textContent + '@' + [r.left, r.top].map(v => Math.round(v)).join(','); }).sort().join(' ')`;
+  const keyFill = await js(`(() => { const t = [...document.querySelectorAll('slide#join-lang join svg text')].find(e => e.textContent === 'B1');
+    const p = document.createElement('span'); p.style.color = getComputedStyle(document.querySelector('slide#join-lang')).getPropertyValue('--ax-accent-2'); document.body.append(p);
+    const c = getComputedStyle(p).color.replace(/\\s/g, ''); p.remove(); return t.getAttribute('fill') + ' ' + c; })()`);
+  check('Join: Schlüssel in --ax-accent-2', keyFill.split(' ')[0] === keyFill.split(' ')[1], keyFill);
+  for (const [from, to, dir] of [['join-quellen', 'join-lang', 'next'], ['join-lang', 'join-breit', 'next'], ['join-breit', 'join-lang', 'prev']]) {
+    await goId(from); await settle(); await sleep(100);
+    const still = await js(textsOf(`slide#${from} join svg.ax-chart`));
+    const start = await js(`(() => { window.alexplain.${dir}(); return ${textsOf('.ax-join-morph')}; })()`);
+    check(`Join-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, start === still, `\n  ${still.slice(0, 300)}\n  ${start.slice(0, 300)}`);
+    await sleep(zoomSpeed * 1.5);
+    await shot(`join-morph-${from}-${to}-mitte`);
+    check(`Join-Morph ${from} → ${to}: dauert länger als speed`, await js('window.alexplain.moving && document.querySelectorAll(".ax-join-morph").length === 1'));
+    for (let i = 0; i < 80 && await js('window.alexplain.moving'); i++) await sleep(50);
+    check(`Join-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-join-morph').length === 0
+      && [...document.querySelectorAll('join')].every(e => e.style.visibility === '')`));
+  }
+  // Within one step (highlight=) the morph takes speed, as any other.
+  await goId('join-breit'); await settle();
+  await js('window.alexplain.next()'); await sleep(zoomSpeed + 250);
+  const fillOf = id => js(`[...document.querySelectorAll('slide#${id} join svg text')].find(e => e.textContent === 'Ahornweg 3').getAttribute('fill')`);
+  check('Join: Hervorheben in derselben Stufe in speed', !(await js('window.alexplain.moving')) && (await fillOf('join-haus')) !== (await fillOf('join-breit')));
+
   // --- Print and export -------------------------------------------------------
   const openUrl = async url => {
     await cdp('Page.navigate', { url });
@@ -735,6 +766,9 @@ try {
     === [...document.querySelectorAll('slide')].map((s, i, all) => s.hasAttribute('bare') ? '' : (i + 1) + ' / ' + all.length).filter(Boolean).join()`),
     await js(`[...document.querySelectorAll('.ax-print-hud .ax-footer')].map(f => f.lastElementChild.textContent).join()`));
   check('?print: Balken und Torten auf jeder Seite als SVG', await js(`[...document.querySelectorAll('bars, pie')].every(c => c.querySelectorAll('svg rect, svg path').length > 0)`));
+  check('?print: jede Stufe von <join> als SVG-Text', await js(`[...document.querySelectorAll('join')].every(j => j.querySelectorAll('svg text').length > 20)`));
+  await js(`window.alexplain.printOnly(${await idx('join-breit')})`); await sleep(100);
+  await shot('print-grafiken-join-breit');
   await js(`window.alexplain.printOnly(${await idx('farbe')})`); await sleep(100);
   check('printOnly zeigt eine Folie', await js(`[...document.querySelectorAll('slide')].filter(s => s.getBoundingClientRect().height > 0).length === 1`));
   await shot('print-grafiken-farbe');

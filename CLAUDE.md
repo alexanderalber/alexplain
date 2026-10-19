@@ -35,6 +35,9 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   für Effekte-Module: `<deck fx="name">` lädt `engine/fx/name.js` und ruft `setup(api)`,
   `registerMorph` in `engine/morph.js`, `extendTags` in `core/check.js`. Doku für Modul-Autoren:
   `engine/fx/README.md`; Testmodul `tests/fixtures/fx/`.
+- 0.16.0 fertig: `<join>` (Tabellen verbinden in drei Stufen `sources`/`joined`/`wide`, Morph mit Fan-out
+  und Fan-in, Schlüssel in `--ax-accent-2`) in `core/join.js`; Morph-Stellvertreter dürfen eine
+  eigene Dauer verlangen (`duration`, `startTransition`).
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

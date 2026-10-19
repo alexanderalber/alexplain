@@ -24,6 +24,7 @@ import { layoutPie, resolvePie, makePieBlend, unionKeys, fitPie } from '../engin
 import { stripPoint, stripPath, rectPath, unrollPairs, makeUnrollBlend } from '../engine/core/unroll.js';
 import { pieSpots, makeDotsBlend } from '../engine/core/dots.js';
 import { layoutSunburst, resolveSunburst, makeSunburstBlend, sunMorphable, ringAt, hitSunburst, zoomTarget } from '../engine/core/sunburst.js';
+import { parseTables, parseOn, buildModel, layoutJoin, resolveJoin, makeJoinBlend, pairCells, unease, joinMorphable, MIN_FS } from '../engine/core/join.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -1225,6 +1226,107 @@ test('hitSunburst and zoomTarget: what a click hits and where it zooms', () => {
   assert.equal(hitSunburst(H, ...at(H, by('Essen')))?.key, 'Essen');
 });
 
+
+// --- <join> -------------------------------------------------------------------
+
+const JT = (csv, key = null) => ({ ...tableFromCSV(csv), key });
+const JOIN_SRC = () => [
+  { id: 'haeuser', title: 'Häuser', table: JT('haus,strasse\nH1,Ahornweg 3\nH2,Birkenweg 8\nH3,Eichenplatz 1\nH4,Leer 9', 'haus') },
+  { id: 'besuche', title: 'Besuche', table: JT('besuch,haus,kostuem\nB1,H1,Hexe\nB2,H1,Vampir\nB3,H2,Gespenst\nB4,H9,Niemand', 'besuch') },
+  { id: 'beute', title: 'Beute', table: JT('besuch,sorte,menge\nB1,Schoko,3\nB1,Gummi,2\nB2,Schoko,2\nB3,Lolli,1\nB3,Schoko,4\nB3,Schoko,1\nB4,Gummi,9') },
+];
+const jspec = (step, more = {}) => ({ tables: [], step, on: [null, null], pivot: 'sorte menge', columns: null, where: [], highlight: [], ...more });
+const JTHEME = { fg: [255, 255, 255], muted: [200, 200, 200], faint: [90, 90, 90], line: [250, 250, 250], accent: [0, 255, 0], accent2: [0, 0, 255] };
+const jlayout = (step, more, box = { w: 1600, h: 800 }) => resolveJoin(layoutJoin(JOIN_SRC(), jspec(step, more), box, { fs: 33.6 }), JTHEME);
+
+test('join attributes: tables with titles, on with defaults', () => {
+  assert.deepEqual(parseTables('a b c'), [{ id: 'a', title: 'a' }, { id: 'b', title: 'b' }, { id: 'c', title: 'c' }]);
+  assert.deepEqual(parseTables('haeuser = Häuser, beute'), [{ id: 'haeuser', title: 'Häuser' }, { id: 'beute', title: 'beute' }]);
+  assert.deepEqual(parseOn('haus = haus_id, besuch', 2), [['haus', 'haus_id'], ['besuch', 'besuch']]);
+  assert.deepEqual(parseOn('', 2), [null, null]);
+});
+
+test('buildModel: inner join, columns, keys from <data key>, pivot groups', () => {
+  const M = buildModel(JOIN_SRC(), jspec('joined'));
+  assert.deepEqual(M.cols.map(c => c.name), ['haus', 'strasse', 'besuch', 'kostuem', 'sorte', 'menge']);
+  assert.equal(M.rows.length, 6, 'B4 has no house H9: dropped');
+  assert.deepEqual(M.rows[3].idx, [1, 2, 3]);
+  assert.equal(M.rows[3].values.strasse, 'Birkenweg 8');
+  assert.deepEqual(M.pivot.names, ['Schoko', 'Gummi', 'Lolli']);
+  assert.deepEqual(M.pivot.groups.map(g => g.rows.length), [2, 1, 3]);
+  assert.throws(() => buildModel(JOIN_SRC(), jspec('joined', { on: [['haus', 'gibtsnicht'], null] })), /gibtsnicht/);
+  assert.throws(() => buildModel(JOIN_SRC(), jspec('wide', { pivot: 'sorte' })), /zwei Spalten/);
+  const W = buildModel(JOIN_SRC(), jspec('joined', { where: [{ col: 'sorte', op: '=', value: 'Schoko' }], highlight: ['H2'] }));
+  assert.equal(W.rows.length, 4);
+  assert.deepEqual(W.rows.map(r => r.hl), [false, false, true, true]);
+  assert.ok(W.hlSource.has('0\u00011') && W.hlSource.has('2\u00014') && !W.hlSource.has('2\u00013'), 'sources of highlighted long rows');
+});
+
+test('layoutJoin: one font size for every step, header line shared, numbers right, wide sums', () => {
+  const S = jlayout('sources'), J = jlayout('joined'), W = jlayout('wide');
+  assert.ok(S.fs === J.fs && J.fs === W.fs && S.fs <= 33.6, `${S.fs} ${J.fs} ${W.fs}`);
+  const head = L => L.lines.filter(l => l.color === 'line').map(l => l.y);
+  assert.ok([...head(S), ...head(J), ...head(W)].every(y => Math.abs(y - head(J)[0]) < 1e-6), 'header lines level');
+  assert.deepEqual(S.cells.filter(c => c.ri === -2).map(c => c.text), ['Häuser', 'Besuche', 'Beute']);
+  const cell = (L, text) => L.cells.find(c => c.text === text);
+  assert.equal(cell(J, 'Birkenweg 8').anchor, 'start');
+  assert.equal(J.cells.find(c => c.text === '4' && !c.head).anchor, 'end');
+  // B3: Schoko 4 + 1 = 5, Lolli 1; columns in order of appearance.
+  const b3 = W.cells.filter(c => c.row === 'W\u00012' && !c.head).map(c => c.text);
+  assert.deepEqual(b3, ['H2', 'Birkenweg 8', 'B3', 'Gespenst', '5', '1']);
+  assert.deepEqual(W.cells.filter(c => c.ri === -1).map(c => c.text), ['haus', 'strasse', 'besuch', 'kostuem', 'Schoko', 'Gummi', 'Lolli']);
+  assert.deepEqual(cell(J, 'H1').rgb, JTHEME.accent2, 'keys in accent-2');
+  const tiny = layoutJoin(JOIN_SRC(), jspec('joined'), { w: 300, h: 200 }, { fs: 33.6 });
+  assert.ok(tiny.fs < MIN_FS && tiny.problems.some(p => p.includes('Schrift')), String(tiny.fs));
+  assert.throws(() => layoutJoin(JOIN_SRC(), jspec('wide', { pivot: null }), { w: 900, h: 600 }), /pivot/);
+});
+
+test('layoutJoin: columns= picks, renames, places the pivot names', () => {
+  const columns = [{ col: 'besuch', title: 'Besuch' }, { col: 'sorte', title: 'Sorte' }, { col: 'Lolli', title: 'Lutscher' }, { col: 'menge', title: 'Menge' }];
+  const heads = L => L.cells.filter(c => c.ri === -1).map(c => c.text);
+  assert.deepEqual(heads(jlayout('joined', { columns })), ['Besuch', 'Sorte', 'Menge']);
+  assert.deepEqual(heads(jlayout('wide', { columns })), ['Besuch', 'Schoko', 'Gummi', 'Lutscher']);
+  assert.ok(heads(jlayout('sources', { columns })).includes('Besuch'), 'titles also in the sources');
+});
+
+test('pairCells: fan-out from the sources, fan-in to the wide table, headers by name', () => {
+  const S = jlayout('sources'), J = jlayout('joined'), W = jlayout('wide');
+  const sj = pairCells(S.cells, J.cells), jw = pairCells(J.cells, W.cells);
+  const h1 = S.cells.find(c => c.text === 'H1' && c.tab === 0);
+  assert.equal(sj.filter(([a]) => a === h1).length, 3, 'H1 feeds the 3 long rows of its visits');
+  const keyB1 = J.cells.find(c => c.row === 'J\u00010' && c.text === 'B1');
+  assert.deepEqual(sj.filter(([, b]) => b === keyB1).map(([a]) => a.tab).sort(), [1, 2], 'the key comes from both tables');
+  assert.ok(J.cells.every(b => sj.some(([, x]) => x === b)), 'every long cell has a source');
+  const wb3 = W.cells.find(c => c.text === 'Gespenst');
+  assert.equal(jw.filter(([, b]) => b === wb3).length, 3, 'duplicates run together');
+  const schoko = W.cells.find(c => c.head && c.text === 'Schoko');
+  assert.equal(jw.filter(([, b]) => b === schoko).length, 4, 'every Schoko flies into its header');
+  const five = W.cells.find(c => c.text === '5');
+  assert.deepEqual(jw.filter(([, b]) => b === five).map(([a]) => a.text).sort(), ['1', '4']);
+  assert.equal(jw.filter(([a]) => a.text === 'Ahornweg 3').length, 3, 'one target per long row: the rows agree');
+  // The same step twice: one to one.
+  const W2 = jlayout('wide', { highlight: ['B1'] });
+  assert.equal(pairCells(W.cells, W2.cells).length, W.cells.length);
+});
+
+test('makeJoinBlend: ends are the still frames, backwards plays forwards reversed', () => {
+  const S = jlayout('sources'), J = jlayout('joined'), W = jlayout('wide'), o = { x: 0, y: 0 };
+  const still = L => JSON.stringify(makeJoinBlend(L, L, o, o)(1));
+  for (const [A, B] of [[S, J], [J, W], [S, W], [W, J], [J, S]]) {
+    const f = makeJoinBlend(A, B, o, o);
+    assert.equal(JSON.stringify(f(0)), still(A));
+    assert.equal(JSON.stringify(f(1)), still(B));
+    const mid = f(0.5).prims;
+    assert.ok(mid.length > 0 && mid.every(p => Number.isFinite(p.x ?? p.x1)), 'finite middle frame');
+  }
+  const fw = makeJoinBlend(J, W, o, o), bw = makeJoinBlend(W, J, o, o);
+  const r6 = fr => JSON.stringify(fr, (k, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v));
+  assert.equal(r6(fw(0.3)), r6(bw(0.7)));
+  const f = makeJoinBlend(S, J, o, o);
+  assert.ok([...Array(50)].some((_, i) => f(i / 50).prims.some(p => p.t === 'rect' && p.r > 0)), 'keys light up');
+  assert.ok(Math.abs(unease(easeInOutCubic(0.3)) - 0.3) < 1e-9 && Math.abs(unease(easeInOutCubic(0.8)) - 0.8) < 1e-9);
+  assert.ok(joinMorphable(S, W));
+});
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }
 console.log('\nalle Tests ok');

@@ -1,6 +1,6 @@
-// <bars> and <pie>: the DOM part both share. Each chart is one SVG, drawn from
-// a frame (a list of shapes and texts) that core/bars.js or core/pie.js
-// computes. Only SVG, no canvas: there are few elements, and print and export
+// <bars>, <pie> and <join>: the DOM part they share. Each chart is one SVG,
+// drawn from a frame (a list of shapes and texts) that core/bars.js,
+// core/pie.js or core/join.js computes. Only SVG, no canvas: there are few elements, and print and export
 // get vectors for free. Colours are read from the theme variables of the
 // element (--ax-series and friends) and written as rgb, so the morph can
 // blend them; a theme switch redraws.
@@ -17,15 +17,16 @@ import { parseColor } from './core/morph.js';
 import { warn, slideOf } from './warn.js';
 import { BARS } from './bars.js';
 import { PIE } from './pie.js';
+import { JOIN } from './join.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
-const KINDS = { bars: BARS, pie: PIE };
+const KINDS = { bars: BARS, pie: PIE, join: JOIN };
 const charts = new WeakMap();
 
 export function setupCharts(deck, tables) {
   const speed = Number(deck.getAttribute('speed') || 1200);
   let current = null;
-  const list = [...deck.querySelectorAll('slide bars, slide pie')].map(el => {
+  const list = [...deck.querySelectorAll('slide bars, slide pie, slide join')].map(el => {
     const c = new Chart(el, tables, KINDS[el.localName], { speed, current: () => current });
     charts.set(el, c);
     return c;
@@ -62,9 +63,10 @@ function theme(el) {
   const v = n => cs.getPropertyValue('--ax-' + n).trim();
   const out = {};
   for (const n of ['fg', 'bg', 'muted', 'faint', 'line', 'accent']) out[n] = rgb(v(n));
+  out.accent2 = rgb(v('accent-2'));
   out.series = splitList(v('series')).map(rgb);
   probe.remove();
-  out.key = ['fg', 'bg', 'muted', 'faint', 'line', 'accent', 'series'].map(v).join('|');
+  out.key = ['fg', 'bg', 'muted', 'faint', 'line', 'accent', 'accent-2', 'series'].map(v).join('|');
   return out;
 }
 
@@ -88,10 +90,12 @@ class Chart {
       el.addEventListener('click', e => { const n = at(e); if (n) this.zoomTo(n); });
       el.addEventListener('pointermove', e => { el.style.cursor = at(e) ? 'pointer' : ''; });
     }
-    const dataId = el.getAttribute('data');
-    const table = tables.get(dataId);
-    if (!table) { this.fail(`<data id="${dataId}"> nicht gefunden`); return; }
-    this.ready = table.then(t => { this.table = t; this.draw(true); }).catch(err => this.fail(err.message));
+    // <join> reads several tables (tables=), the others one (data=).
+    const ids = kind.sources ? kind.sources(el) : [el.getAttribute('data')];
+    const missing = ids.find(id => !tables.get(id));
+    if (missing !== undefined || !ids.length) { this.fail(`<data id="${missing ?? ''}"> nicht gefunden`); return; }
+    this.ready = Promise.all(ids.map(id => tables.get(id)))
+      .then(ts => { this.table = kind.sources ? ts : ts[0]; this.draw(true); }).catch(err => this.fail(err.message));
   }
 
   fail(msg) {
@@ -118,9 +122,9 @@ class Chart {
     const ctx = (Chart.ctx ??= document.createElement('canvas').getContext('2d'));
     ctx.font = `${fs}px ${getComputedStyle(this.svg).fontFamily}`;
     try {
-      const { spec, problems } = this.kind.spec(this.el, this.table);
+      const { spec, problems, sources } = this.kind.spec(this.el, this.table);
       for (const p of problems) this.note(p);
-      this.layout = this.kind.layout(this.table, spec, { w, h },
+      this.layout = this.kind.layout(sources ?? this.table, spec, { w, h },
         { fs, measure: t => ctx.measureText(String(t)).width, locale: document.documentElement.lang || 'de' });
     } catch (err) { this.fail(err.message); return null; }
     if (this.zoomKey !== null && this.layout.sun) {
@@ -198,7 +202,8 @@ export function markup({ fs, prims }) {
       // have the same size.
       const fill = p.fill ?? 1, s = fill < 0.999 ? Math.min(p.stroke || 0, p.w / 2, p.h / 2) : 0;
       const paint = s > 0 ? ` fill-opacity="${Math.round(fill * 1000) / 1000}" stroke="${css(p.rgb)}" stroke-width="${n(s)}"` : '';
-      out.push(`<rect x="${n(p.x + s / 2)}" y="${n(p.y + s / 2)}" width="${n(p.w - s)}" height="${n(p.h - s)}"` +
+      const rx = p.r ? ` rx="${n(p.r)}"` : '';
+      out.push(`<rect x="${n(p.x + s / 2)}" y="${n(p.y + s / 2)}" width="${n(p.w - s)}" height="${n(p.h - s)}"${rx}` +
         ` fill="${css(p.rgb)}"${paint}${op(p.alpha)}/>`);
     } else if (p.t === 'path') {
       if (!p.d) continue;
@@ -221,10 +226,13 @@ export function markup({ fs, prims }) {
 // in world coordinates. Returns null when the two cannot morph (other data,
 // chart types that do not fit, not drawn); the slides then cross-fade.
 // <bars> and <pie> of one kind morph bar by bar and slice by slice; a pie
-// and bars unroll into each other (core/unroll.js).
+// and bars unroll into each other (core/unroll.js). Two <join> morph cell by
+// cell (core/join.js) and ask for a longer duration.
 export function prepareChartMorph(a, b, A, B, overlay) {
   const ca = charts.get(a), cb = charts.get(b);
-  if (!ca || !cb || a.getAttribute('data') !== b.getAttribute('data')) return null;
+  const data = c => (c.kind.sources ? c.kind.sources(c.el).join(' ') : c.el.getAttribute('data'));
+  if (!ca || !cb || data(ca) !== data(cb)) return null;
+  if ((ca.kind === JOIN) !== (cb.kind === JOIN)) return null;
   const La = ca.measure(), Lb = cb.measure();
   if (!La || !Lb) return null;
   if (ca.kind === cb.kind && !ca.kind.morphable(La, Lb)) return null;
@@ -238,13 +246,14 @@ export function prepareChartMorph(a, b, A, B, overlay) {
   else { const f = makeUnrollBlend(Lb, La, ob, oa); blend = f && (e => f(1 - e)); }
   if (!blend) return null;
   const svg = document.createElementNS(SVGNS, 'svg');
-  svg.setAttribute('class', 'ax-chart-morph');
+  svg.setAttribute('class', ca.kind === JOIN ? 'ax-chart-morph ax-join-morph' : 'ax-chart-morph');
   place(svg, U);
   overlay.append(svg);
   const restore = hide(a, b);
   const render = e => { svg.innerHTML = markup(blend(e)); };
   render(0);
-  return { render, restore() { svg.remove(); restore(); } };
+  const speed = Number(a.closest('deck')?.getAttribute('speed') || 1200);
+  return { render, restore() { svg.remove(); restore(); }, duration: ca.kind.duration?.(a, b, speed) };
 }
 
 // Stand-in for a <scatter> and a <pie> that counts rows (label= without

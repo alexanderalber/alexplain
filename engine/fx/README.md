@@ -38,4 +38,5 @@ Ereignisse für `api.on`:
 `prepare(a, b, A, B, overlay)` für `registerMorph` bekommt die beiden Elemente, ihre Boxen in
 Weltpixeln (`{x, y, w, h}`) und die Overlay-Ebene. Es gibt `{ render(e), restore() }` zurück
 (e von 0 = a bis 1 = b; `restore` räumt die Stellvertreter weg und macht die Originale wieder
-sichtbar) oder `null`, dann blenden die Folien nur über.
+sichtbar) oder `null`, dann blenden die Folien nur über. Braucht der Morph mehr Zeit als `speed`, gibt
+es zusätzlich `duration` in ms an; der Übergang dauert dann so lange (wie bei `<join>`).

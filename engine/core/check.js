@@ -21,6 +21,7 @@ export const TAGS = {
   box: ['name', 'shape', 'fill'],
   arrow: ['from', 'to', 'route', 'via', 'head', 'dashed', 'flip'],
   datatable: ['data', 'columns', 'sort', 'rows', 'where', 'highlight', 'filter'],
+  join: ['tables', 'step', 'on', 'pivot', 'columns', 'where', 'highlight', 'duration'],
 };
 
 // "tag attr" -> allowed values, for attributes with a fixed set of values.
@@ -40,6 +41,7 @@ const VALUES = {
   'pie turn': ['', 'on', 'off'],
   'pie labels': ['', 'on', 'off'],
   'pie zoom': ['', 'on', 'off'],
+  'join step': ['sources', 'joined', 'wide'],
 };
 
 // Effect modules (engine/fx/, loaded by <deck fx>) bring tags and attributes
