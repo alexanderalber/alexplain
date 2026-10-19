@@ -122,9 +122,11 @@ Ausnahme: Für Kästen in einem `<diagram>` zählt `at` in Rasterfeldern, nicht 
 
 ## Glas: Text über Fotos
 
-Die Klassen `glass` und `frost` machen aus einem beliebigen Element eine Glastafel: Was
-dahinter liegt, wird unscharf, darüber liegt ein Hauch der Hintergrundfarbe, dazu eine feine
-Kante und runde Ecken. Gedacht für Text über Vollbildern.
+Die Klassen `glass` und `frost` machen aus einem beliebigen Element eine Glastafel, die über
+dem Bild schwebt: Was dahinter liegt, wird unscharf und etwas farbiger, darüber liegt eine
+Tönung (oben links dichter, unten rechts durchsichtiger) mit feiner Körnung, dazu eine
+Lichtkante (oben hell, unten dunkler), ein weicher Schlagschatten und runde Ecken. Gedacht für
+Text über Vollbildern.
 
 ```html
 <slide layout="full">
@@ -137,16 +139,20 @@ Kante und runde Ecken. Gedacht für Text über Vollbildern.
 
 | Klasse | Wirkung |
 |---|---|
-| `glass` | leicht: wenig getönt, schwach unscharf, das Bild bleibt gut erkennbar |
-| `frost` | Milchglas: stark getönt und deutlich unscharf, für längeren Text oder unruhige Bilder |
+| `glass` | leicht: schwach unscharf, das Bild bleibt erkennbar |
+| `frost` | Milchglas: dichter getönt und deutlich unscharf, für längeren Text oder unruhige Bilder |
 
 - Auf `layout="full"` liegen alle anderen Kinder über dem Bild, mit `at` frei platziert oder
   ohne `at` in der Mitte. Ein `<h1>` bleibt der Titel oben links; `<h1><span class="glass">…</span></h1>`
   legt ihn auf Glas.
-- Tönung und Unschärfe kommen aus dem Theme und wechseln mit T.
+- Tönung, Textfarben, Kante und Schatten kommen aus dem Theme und wechseln mit T. Die Tönung ist
+  so dicht, dass Text und auch `class="muted"` auf der Tafel über hellen und dunklen Bildstellen
+  mindestens 4,5 : 1 Kontrast haben (gemessen an den Beispielfolien in allen drei Themes).
+  Im Theme grey ist die Tafel deshalb dunkler als der Folienhintergrund (Rauchglas).
 - Glas morpht: Eine Tafel mit `morph` gleitet auf die nächste Folie, auch von `glass` zu
   `frost` (die Unschärfe geht fließend über).
-- Im Export (PDF und PPTX) gibt es keine Unschärfe, dort ist die Tafel stattdessen dichter getönt.
+- Im Export (PDF und PPTX) gibt es keine Unschärfe, dort ist die Tafel stattdessen dichter getönt;
+  Schatten, Verlauf, Körnung und Kante bleiben.
 
 ## Parallax: `<backdrop>`
 
@@ -849,7 +855,8 @@ Nur diese Variablen benutzen:
 | `var(--ax-accent)` | die Akzentfarbe |
 | `var(--ax-accent-2)` | die zweite Akzentfarbe, noch sparsamer (Schlüssel in `<join>`) |
 | `var(--ax-stroke)` | Standard-Linienstärke (4px) |
-| `--ax-glass`, `--ax-frost`, `--ax-glass-blur` | Tönung (Anteil von `--ax-bg`) und Unschärfe von `.glass` und `.frost`, vom Theme gesetzt. Nicht selbst benutzen, die Klassen nehmen |
+| `--ax-glass`, `--ax-frost`, `--ax-glass-blur` | Tönung (Anteil von `--ax-glass-tint`) und Unschärfe von `.glass` und `.frost`, vom Theme gesetzt. Nicht selbst benutzen, die Klassen nehmen |
+| `--ax-glass-tint`, `--ax-glass-fg`, `--ax-glass-muted`, `--ax-glass-sheen`, `--ax-glass-edge`, `--ax-glass-hi`, `--ax-glass-lo`, `--ax-glass-shadow` | übriges Aussehen der Glastafeln (Tönungsfarbe, Text und gedämpfter Text auf Glas, Verlauf oben links, Rand, Lichtkante oben und unten, Schlagschatten), vom Theme gesetzt |
 | `--ax-series` | Farben der Serien in `<bars>`, der Segmente in `<pie>` und der Klassen in `<sankey>`, vom Theme gesetzt (Akzent, dunklerer Akzent, dann Grautöne). Liest die Engine, nicht selbst in Folien benutzen |
 
 Themes (T schaltet während des Vortrags um, Reihenfolge per `<deck themes="…">`; das neue

@@ -46,6 +46,10 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   im Kern (0.19.0, `core/radar.js`, `core/histogram.js`, DOM in `engine/radar.js`); Modul `engine/fx/halloween.js`
   (+ `.css`, Geometrie DOM-frei in `engine/fx/spooky.js`): `<spiderweb>`, `<ghost>`, `<deck cobwebs>`,
   `<slide ghost>`, Morphs Radar → Netz und Histogramm → Gespenst. Beispiel `examples/halloween/`.
+- Session 6 fertig: Histogramm → Gespenst neu (0.19.1, Mitte wird glatt, dann Gespenst, `ghostCore` in
+  `engine/fx/spooky.js`); Glas 2 (0.20.0): dichtere Tönung mit eigener Tönungs- und Textfarbe, Verlauf,
+  Körnung (feTurbulence als data-URL), Lichtkante und Schlagschatten, alles auf dem Element selbst
+  (Variablen `--ax-glass-*` in allen drei Themes), Beispielfolie `#glas-formen` im Rundgang.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

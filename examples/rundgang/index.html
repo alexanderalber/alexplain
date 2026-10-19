@@ -239,6 +239,23 @@
     <p class="frost">auch ohne at, mitten im Bild</p>
   </slide>
 
+  <!-- Glas über klaren Formen (nur CSS-Verläufe in Theme-Farben): Schatten, Lichtkante,
+       Verlauf und Körnung sieht man hier am besten. -->
+  <slide id="glas-formen" layout="full" bare>
+    <div at="0 0 1920 1080" style="background:
+      radial-gradient(circle at 30% 34%, var(--ax-accent) 0 230px, transparent 232px),
+      radial-gradient(circle at 66% 70%, var(--ax-accent-2) 0 280px, transparent 282px),
+      repeating-linear-gradient(115deg, var(--ax-faint) 0 46px, transparent 46px 120px), var(--ax-bg)"></div>
+    <div class="glass" at="220 300 700 480">
+      <p>glass</p>
+      <p class="muted">Schatten, Lichtkante, Verlauf, Körnung</p>
+    </div>
+    <div class="frost" at="1000 300 700 480">
+      <p>frost</p>
+      <p class="muted">dasselbe, nur milchiger</p>
+    </div>
+  </slide>
+
   <slide id="colormap">
     <h1>Colormap aus dem Theme</h1>
     <scatter data="touren" x="strecke_km log" y="hoehenmeter log" color="dauer_h" x-label="Strecke in km" y-label="Höhenmeter" color-label="Dauer in h"></scatter>

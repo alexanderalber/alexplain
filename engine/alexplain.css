@@ -25,8 +25,16 @@
                  (engine/texture.js). The ramps themselves are below the themes.
    --ax-shadow   drop shadow under scatter points, or none (then only with
                  <scatter shadow>, in a default colour).
-   --ax-glass, --ax-frost   share of --ax-bg in the background of .glass and
-                 .frost panels; --ax-glass-blur their blur (.frost blurs more).
+   --ax-glass, --ax-frost   share of --ax-glass-tint in the background of
+                 .glass and .frost panels; --ax-glass-blur their blur (.frost
+                 blurs more). The rest of the glass look, per theme:
+     --ax-glass-tint    tint colour of the panels
+     --ax-glass-fg, --ax-glass-muted   text and .muted text on a panel (at
+                        least 4.5:1 over light and dark parts of a picture)
+     --ax-glass-sheen   extra tint at the top left, fading out to the middle
+     --ax-glass-edge    the thin border; --ax-glass-hi, --ax-glass-lo the
+                        light edge at the top and the darker one at the bottom
+     --ax-glass-shadow  the soft drop shadow under the floating panel
    Elements that need an opaque backing (tooltips, table headers) use --ax-bg. */
 
 /* grey: white on mid grey, one turquoise accent. */
@@ -43,9 +51,17 @@
   --ax-grade: #ffffff 2, #c9cfd2 2, #9aa1a6 2, #7b8187 2, #55595f 3, #3a3d41 2, #22262b 2, #6fe3d2 1;
   --ax-texture: red;
   --ax-shadow: rgb(0 0 0 / .45);
-  --ax-glass: 30%;
-  --ax-frost: 70%;
+  --ax-glass: 66%;
+  --ax-frost: 84%;
   --ax-glass-blur: 12px;
+  --ax-glass-tint: #26292e;
+  --ax-glass-fg: #ffffff;
+  --ax-glass-muted: #e8ebed;
+  --ax-glass-sheen: rgb(38 41 46 / .3);
+  --ax-glass-edge: rgb(255 255 255 / .2);
+  --ax-glass-hi: rgb(255 255 255 / .45);
+  --ax-glass-lo: rgb(0 0 0 / .35);
+  --ax-glass-shadow: rgb(0 0 0 / .45);
   color-scheme: dark;
 }
 /* dark: white on black, red accents. */
@@ -62,9 +78,17 @@
   --ax-grade: #ffffff 1, #b3b3b3 2, #737373 2, #4d4d4d 2, #262626 3, #0c0c0c 3, #fa000f 1;
   --ax-texture: black;
   --ax-shadow: none;
-  --ax-glass: 35%;
-  --ax-frost: 72%;
+  --ax-glass: 60%;
+  --ax-frost: 82%;
   --ax-glass-blur: 12px;
+  --ax-glass-tint: #0c0c0c;
+  --ax-glass-fg: #ffffff;
+  --ax-glass-muted: #dedede;
+  --ax-glass-sheen: rgb(12 12 12 / .3);
+  --ax-glass-edge: rgb(255 255 255 / .16);
+  --ax-glass-hi: rgb(255 255 255 / .35);
+  --ax-glass-lo: rgb(0 0 0 / .5);
+  --ax-glass-shadow: rgb(0 0 0 / .65);
   color-scheme: dark;
 }
 /* light: black on white, red accents, neutral greys. */
@@ -81,9 +105,17 @@
   --ax-grade: #ffffff 4, #f4f4f4 2, #d9d9d9 2, #b3b3b3 2, #737373 2, #4d4d4d 2, #222222 1, #0c0c0c 2, #fa000f 1, #cc0000 1;
   --ax-texture: red;
   --ax-shadow: none;
-  --ax-glass: 40%;
-  --ax-frost: 75%;
+  --ax-glass: 62%;
+  --ax-frost: 82%;
   --ax-glass-blur: 12px;
+  --ax-glass-tint: #ffffff;
+  --ax-glass-fg: #0c0c0c;
+  --ax-glass-muted: #3a3a3a;
+  --ax-glass-sheen: rgb(255 255 255 / .45);
+  --ax-glass-edge: rgb(255 255 255 / .6);
+  --ax-glass-hi: rgb(255 255 255 / .95);
+  --ax-glass-lo: rgb(0 0 0 / .14);
+  --ax-glass-shadow: rgb(0 0 0 / .28);
   color-scheme: light;
 }
 
@@ -224,19 +256,32 @@ slide[layout="full"] > img, slide[layout="full"] > video {
    it stands in the source (flex items honour z-index without position). */
 slide[layout="full"] > :not(img, video, [class*="ax-print"]) { z-index: 1; }
 
-/* .glass and .frost: a panel that blurs what lies behind it, for text over
-   pictures. .glass is light and see-through, .frost milky. The tint is the
-   background colour of the theme, the edge a faint version of the text colour. */
+/* .glass and .frost: a panel that floats over a picture and blurs what lies
+   behind it, for text over pictures. .glass is see-through, .frost milky.
+   Everything sits on the element itself (no pseudo-elements), so a morph
+   clone, which copies computed styles, looks the same: the tint is the
+   background colour (blended in a morph), the sheen and a fine grain are
+   background images, the light edge and the drop shadow one box-shadow.
+   Colours from the --ax-glass-* variables of the theme. */
+:root {
+  /* A fine grain: grey noise at low opacity, tiled (feTurbulence, no file). */
+  --ax-glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 .07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
 :is(slide, .ax-morph) :is(.glass, .frost) {
-  background: color-mix(in srgb, var(--ax-bg) var(--ax-glass), transparent);
-  backdrop-filter: blur(var(--ax-glass-blur)) saturate(1.4);
-  border: 2px solid color-mix(in srgb, var(--ax-fg) 22%, transparent);
-  border-radius: 24px; padding: 0.5em 0.8em; color: var(--ax-fg);
+  background-color: color-mix(in srgb, var(--ax-glass-tint) var(--ax-glass), transparent);
+  background-image: var(--ax-glass-grain), linear-gradient(135deg, var(--ax-glass-sheen), transparent 65%);
+  background-size: 180px 180px, auto;
+  backdrop-filter: blur(var(--ax-glass-blur)) saturate(1.8);
+  border: 1px solid var(--ax-glass-edge);
+  box-shadow: inset 0 1px 0 var(--ax-glass-hi), inset 0 -1px 0 var(--ax-glass-lo),
+    0 3px 8px -3px var(--ax-glass-shadow), 0 30px 70px -20px var(--ax-glass-shadow);
+  border-radius: 24px; padding: 0.5em 0.8em; color: var(--ax-glass-fg);
 }
 :is(slide, .ax-morph) .frost {
-  background: color-mix(in srgb, var(--ax-bg) var(--ax-frost), transparent);
-  backdrop-filter: blur(calc(2.5 * var(--ax-glass-blur))) saturate(1.2);
+  background-color: color-mix(in srgb, var(--ax-glass-tint) var(--ax-frost), transparent);
+  backdrop-filter: blur(calc(2.5 * var(--ax-glass-blur))) saturate(1.6);
 }
+:is(slide, .ax-morph) :is(.glass, .frost) .muted, :is(slide, .ax-morph) .muted:is(.glass, .frost) { color: var(--ax-glass-muted); }
 
 /* layout="split": two columns side by side, the title above both. */
 slide[layout="split"] {
@@ -412,10 +457,11 @@ html.ax-print slide.ax-print-hidden { display: none; }
 .ax-print-hud { z-index: 4; }
 html.ax-print scatter > canvas { display: none; }
 /* PDF printing drops backdrop-filter (the picture behind stays sharp), so on
-   paper glass panels get a denser tint instead of the blur. */
+   paper glass panels get a denser tint instead of the blur; sheen, grain,
+   edge and shadow stay. */
 html.ax-print :is(.glass, .frost) { backdrop-filter: none; }
-html.ax-print .glass { background: color-mix(in srgb, var(--ax-bg) var(--ax-frost), transparent); }
-html.ax-print .frost { background: color-mix(in srgb, var(--ax-bg) calc((100% + var(--ax-frost)) / 2), transparent); }
+html.ax-print .glass { background-color: color-mix(in srgb, var(--ax-glass-tint) var(--ax-frost), transparent); }
+html.ax-print .frost { background-color: color-mix(in srgb, var(--ax-glass-tint) calc((100% + var(--ax-frost)) / 2), transparent); }
 /* Demos print their still picture where they have one, the live page otherwise. */
 html.ax-print demo > .ax-still { display: block; position: absolute; inset: 0; width: 100%; height: 100%;
   max-width: none; max-height: none; object-fit: contain; }

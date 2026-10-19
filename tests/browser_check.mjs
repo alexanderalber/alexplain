@@ -269,14 +269,20 @@ try {
     const cs = getComputedStyle(g);
     return [cs.backdropFilter, g.contains(hit), cs.backgroundColor].join(' | ');
   })()`);
-  check('Glas: Unschärfe, liegt über dem Vollbild', /^blur\(12px\) saturate\(1\.4\) \| true \|/.test(glass), glass);
+  check('Glas: Unschärfe, liegt über dem Vollbild', /^blur\(12px\) saturate\(1\.8\) \| true \|/.test(glass), glass);
+  // Glass 2: grain and sheen as background images, light edge and drop shadow in one box-shadow,
+  // all on the element itself (a morph clone copies them).
+  const look = await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glas .glass'));
+    return [cs.backgroundImage.startsWith('url("data:image/svg+xml') && cs.backgroundImage.includes('linear-gradient'),
+      (cs.boxShadow.match(/inset/g) || []).length === 2 && cs.boxShadow.split('px').length > 10].join(' '); })()`);
+  check('Glas: Körnung, Verlauf, Lichtkante und Schatten', look === 'true true', look);
   await key('ArrowRight'); await sleep(500);
   const glassMid = await js(`(() => {
     const c = document.querySelector('.ax-morph > div');
-    return c ? [c.style.backdropFilter, document.querySelector('slide#glas').style.opacity !== ''].join(' | ') : 'kein Klon';
+    return c ? [c.style.backdropFilter, c.style.boxShadow.includes('inset'), document.querySelector('slide#glas').style.opacity !== ''].join(' | ') : 'kein Klon';
   })()`);
   const blur = Number((/blur\(([\d.]+)px\)/.exec(glassMid) || [])[1]);
-  check('Glas-Morph: Klon mischt die Unschärfe, Folien blenden über', blur > 12 && blur < 30 && glassMid.endsWith('true'), glassMid);
+  check('Glas-Morph: Klon mischt die Unschärfe, Folien blenden über', blur > 12 && blur < 30 && glassMid.endsWith('true | true'), glassMid);
   await shot('glas-morph-mitte');
   await settle(); await sleep(100);
   await shot('glas-milchglas');
