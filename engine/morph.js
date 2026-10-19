@@ -6,7 +6,7 @@
 // the transition runs, both originals are hidden and a stand-in glides from
 // the old box to the new one, blending colours and opacity. The arithmetic
 // lives in core/morph.js.
-import { animate, lerp } from './core/tween.js';
+import { animate, lerp, easeInOutCubic } from './core/tween.js';
 import { matchPairs, mixColor, mixNumbers, lerpRect, progressAlong } from './core/morph.js';
 import { prepareScatterMorph } from './scatter.js';
 import { prepareDiagramMorph } from './diagram.js';
@@ -54,7 +54,15 @@ export function findPairs(fromSlide, toSlide) {
 export function startTransition({ kind, pairs, from, to, overlay, duration, pose, glide = () => {}, onDone }) {
   const stay = kind === 'stay';
   const items = pairs.map(([a, b]) => prepare(a, b, stay ? to.pose : from.pose, from.slide, to, overlay));
+  const speed = duration;
   duration = Math.max(duration, ...items.map(it => it.duration || 0));
+  // With stay and a long stand-in, everything else keeps its usual pace:
+  // plain pairs (a title with new text) and the cross-fade of the slides run
+  // in the first speed ms, while the long stand-ins take their time. A
+  // cross-fade of two texts stretched to three times speed lingers half
+  // transparent and looks restless. Travel stays tied to the camera.
+  const long = items.map(it => (it.duration || 0) > speed);
+  const share = speed / duration;
 
   if (stay) {
     // Put the old slide on top of the new one.
@@ -62,13 +70,16 @@ export function startTransition({ kind, pairs, from, to, overlay, duration, pose
     from.slide.style.top = to.pose.y + 'px';
   }
 
+  // e: travel progress along the camera path; t: linear time of a stay.
   function render(e) {
     for (const it of items) it.render(e);
-    if (stay) {
-      from.slide.style.opacity = String(1 - e);
-      to.slide.style.opacity = String(e);
-      glide(e);
-    }
+  }
+  function renderStay(t) {
+    const quick = easeInOutCubic(Math.min(1, t / share)), slow = easeInOutCubic(t);
+    items.forEach((it, k) => it.render(long[k] ? slow : quick));
+    from.slide.style.opacity = String(1 - quick);
+    to.slide.style.opacity = String(quick);
+    glide(quick);
   }
 
   let done = false, anim = null;
@@ -82,8 +93,8 @@ export function startTransition({ kind, pairs, from, to, overlay, duration, pose
   }
 
   if (stay) {
-    render(0);
-    anim = animate({ duration, onFrame: render, onDone: finish });
+    renderStay(0);
+    anim = animate({ duration, ease: t => t, onFrame: renderStay, onDone: finish });
   } else {
     render(progressAlong(pose, from.pose, to.pose));
   }

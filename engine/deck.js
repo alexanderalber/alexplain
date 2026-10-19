@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.17.0';
+export const VERSION = '0.17.1';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -510,6 +510,19 @@ function build(deck, effects) {
     }
     if (handled) e.preventDefault();
   });
+
+  // Editing the address to #some-id makes the browser scroll that element
+  // into view: <deck> clips with overflow hidden but is still scrollable, so
+  // the camera's picture slid out of the screen. Only the camera moves here;
+  // any scroll offset of the frame is undone at once (the scroll box of a
+  // <datatable> scrolls on its own and is not part of the frame).
+  const frameScroll = t => t === document || t === deck || t === stage || t === world
+    || (t instanceof Element && t.parentNode && (t.matches('.ax-layer') || t.localName === 'slide'));
+  document.addEventListener('scroll', e => {
+    if (printed || !frameScroll(e.target)) return;
+    const n = e.target === document ? document.scrollingElement : e.target;
+    if (n && (n.scrollLeft || n.scrollTop)) { n.scrollLeft = 0; n.scrollTop = 0; }
+  }, true);
 
   window.addEventListener('hashchange', () => {
     const i = parseHash(location.hash, ids);

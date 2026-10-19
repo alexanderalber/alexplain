@@ -469,6 +469,20 @@ try {
     await shot('landschaft-' + String(i + 1).padStart(2, '0'));
   }
 
+  // Editing only the hash of an open deck (#3 -> #join-quellen) is a fragment
+  // navigation: the browser scrolls <deck> to the element with that id and
+  // the picture went blank. The deck must hold its frame at scroll 0.
+  await open('grafiken', '#3');
+  await js('window.alexplain.ready');
+  await cdp('Page.navigate', { url: `${base}/examples/grafiken/index.html#join-quellen` });
+  await sleep(400); await settle(); await sleep(100);
+  const hashJump = await js(`JSON.stringify({ i: window.alexplain.index, want: [...document.querySelectorAll('slide')].findIndex(s => s.id === 'join-quellen'),
+    scroll: [document.scrollingElement, ...document.querySelectorAll('deck, .ax-stage, .ax-world, .ax-layer, slide')].reduce((m, n) => m + Math.abs(n.scrollLeft) + Math.abs(n.scrollTop), 0),
+    seen: (() => { const r = document.querySelector('slide#join-quellen').getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); })() })`);
+  const hj = JSON.parse(hashJump);
+  check('Adresse auf #id geändert: richtige Folie, kein Scroll-Versatz', hj.i === hj.want && hj.scroll === 0 && hj.seen === '0,0', hashJump);
+  await shot('hash-sprung');
+
   // Charts (examples/grafiken): scatter plots, bars and pies, diagrams, tables.
   await open('grafiken');
   await js('window.alexplain.ready');

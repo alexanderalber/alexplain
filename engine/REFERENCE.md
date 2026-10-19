@@ -69,7 +69,7 @@ Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 | `sans-src="assets/fonts/x.woff2, …"` | Schriftdateien aus dem Vortragsordner statt Inter, ohne Installation (siehe Eigene Schrift) | keine |
 | `footer="links \| rechts"` | Fußzeile; `\|` trennt linkes und rechtes Ende. `{n}` = Foliennummer, `{total}` = Anzahl | keine |
 | `progress` | dünner Fortschrittsbalken am unteren Rand | aus |
-| `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung; der Morph zwischen zwei Stufen von `<join>` dauert dreimal so lang) | 1200 |
+| `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung; der Morph zwischen zwei Stufen von `<join>` und zwischen `<matrix>` und `<sankey>` dauert dreimal so lang) | 1200 |
 | `gap="0"` | Abstand zwischen Folien auf der Fläche, in px | 0 |
 | `parallax="0.15 1.3"` | Geschwindigkeit der Bänder `bg` und `fg` relativ zu den Folien (siehe Parallax) | `0.15 1.3` |
 | `fx="name"` | lädt ein Effekte-Modul aus `engine/fx/` (siehe Effekte-Module) | keins |
@@ -220,6 +220,10 @@ Größe, Farbe, Hintergrund, Rahmenfarbe und Deckkraft fließend. Alles andere b
 - Ist der Inhalt gleich (etwa derselbe Titel), bleibt er ruhig stehen oder gleitet. Ist er
   verschieden, blendet der alte Inhalt in den neuen über, während die Box gleitet.
 - Sprünge über mehr als eine Folie sind immer harte Schnitte, auch mit Morph.
+- Braucht ein Morph länger als `speed` (`<join>` zwischen Stufen, `<matrix>` ↔ `<sankey>`), bleibt
+  der Rest bei `stay` im gewohnten Tempo: die Folien blenden in den ersten `speed` ms über, einfache
+  Paare (etwa ein Titel mit neuem Text) ebenso, nur die Grafik nimmt sich ihre Zeit. Bei `travel`
+  fährt die Kamera so lange wie der längste Morph.
 
 ### Pfad-Morph: eine Form wird zur anderen
 
