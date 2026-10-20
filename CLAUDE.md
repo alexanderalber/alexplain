@@ -4,7 +4,7 @@ Präsentationsframework im Browser. Dieses Repo ist das **Framework**; Vorträge
 und bekommen per `new_deck.py` eine Kopie von `engine/`. Wer an einem Vortrag arbeitet, ist
 im falschen Repo und sollte `engine/REFERENCE.md` im Vortragsordner lesen.
 
-Öffentliches Repo (geplant: github.com/alexanderalber/alexplain). Keine Vortragsinhalte,
+Öffentliches Repo (github.com/alexanderalber/alexplain). Keine Vortragsinhalte,
 keine privaten Daten, keine Fotos Dritter hier einchecken.
 
 ## Stand und Plan
