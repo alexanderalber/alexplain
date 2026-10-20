@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.22.1';
+export const VERSION = '0.23.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -29,6 +29,8 @@ const HELP = [
   ['T', 'Theme wechseln'],
   ['F', 'Vollbild'],
   ['B oder .', 'Bild aus (leere Fläche)'],
+  ['P', 'Player auf dieser Folie: Start/Pause'],
+  ['M', 'alle Töne stumm / wieder an'],
   ['Esc', 'Tastatur aus Demo oder Filterfeld zurückholen'],
   ['H oder ?', 'diese Hilfe'],
 ];
@@ -126,7 +128,7 @@ function build(deck, effects) {
   const charts = setupCharts(deck, tables);
   charts.ready.then(() => chartsDone());
   setupTables(deck, tables);
-  const sounds = setupSounds(slides, { print: printParam !== null });
+  const sounds = setupSounds(deck, slides, { print: printParam !== null });
 
   // --- Parallax backdrops ---------------------------------------------------
   // <backdrop layer="bg|fg|factor"> is a band across the whole deck. Its
@@ -356,7 +358,7 @@ function build(deck, effects) {
     history.replaceState(null, '', formatHash(current, ids));
     demos.prepare(current);
     sounds.prepare(current);
-    if (!printed) sounds.arrive(current, jump ? null : from);
+    if (!printed) { sounds.show(current); sounds.arrive(current, jump ? null : from); }
     document.dispatchEvent(new CustomEvent('alexplain:slide', { detail: { index: current, slide: slides[current] } }));
     emit('slide', { index: current, slide: slides[current], from, step: from === null ? 0 : current - from, jump });
   }
@@ -505,6 +507,8 @@ function build(deck, effects) {
       case 'f': case 'F': toggleFullscreen(); break;
       case 'b': case 'B': case '.': blank.classList.toggle('ax-on'); break;
       case 'h': case 'H': case '?': help.classList.toggle('ax-on'); break;
+      case 'p': case 'P': if (!printed) sounds.toggleHere(current); break;
+      case 'm': case 'M': if (!printed) sounds.toggleMute(); break;
       case 'Escape': help.classList.remove('ax-on'); blank.classList.remove('ax-on'); handled = false; break;
       case 'F5':
         // Clickers send F5 to "start the show". In fullscreen that would
@@ -558,6 +562,8 @@ function build(deck, effects) {
     setTheme,
     // Scene parameters of the folds, for tuning: tuneTexture({ cell: 540 }).
     tuneTexture: p => texture.tune(p),
+    // Sounds and players: [{ src, slide, paused, volume, muted }].
+    get sounds() { return sounds.state(); },
     ready,
     printOnly,
   };

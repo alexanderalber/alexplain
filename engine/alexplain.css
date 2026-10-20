@@ -503,6 +503,42 @@ datatable th.ax-sorted-desc::after { content: " \2193"; }
 .ax-filter:focus { border-bottom-color: var(--ax-accent); }
 datatable[data-ax-error]::before { content: "<datatable>: " attr(data-ax-error); color: var(--ax-muted); }
 
+/* --- <player>: play/pause, label, time, progress bar, volume (sound.js) --- */
+player { display: flex; align-items: center; gap: 0.6em; width: 18em; max-width: 100%; font-size: 0.6em; line-height: 1.2; text-align: left; }
+player button { all: unset; cursor: pointer; display: grid; place-items: center; flex: none; }
+player svg { width: 100%; height: 100%; display: block; }
+.ax-play { width: 2.4em; height: 2.4em; border-radius: 50%; background: var(--ax-accent); color: var(--ax-bg); }
+.ax-play svg { width: 55%; height: 55%; fill: currentColor; }
+.ax-play .ax-icon-pause, player.ax-playing .ax-icon-play { display: none; }
+player.ax-playing .ax-icon-pause { display: inline; }
+.ax-player-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0.35em; }
+.ax-player-top, .ax-player-bottom { display: flex; align-items: center; gap: 0.6em; }
+.ax-player-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ax-player-time { margin-left: auto; font-size: 0.75em; color: var(--ax-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The bar is taller than the line it draws, so it is easy to hit. */
+.ax-player-bar { flex: 1 1 auto; height: 0.8em; cursor: pointer; touch-action: none;
+  background: linear-gradient(var(--ax-faint), var(--ax-faint)) center / 100% 4px no-repeat; }
+.ax-player-bar > div { height: 4px; margin-top: calc(0.4em - 2px); width: 0; background: var(--ax-fg); pointer-events: none; }
+.ax-speaker { width: 1.1em; height: 1.1em; color: var(--ax-muted); }
+.ax-speaker svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ax-speaker .ax-icon-cross, html.ax-muted .ax-speaker .ax-icon-waves { display: none; }
+html.ax-muted .ax-speaker .ax-icon-cross { display: inline; }
+/* --ax-v: the slider value in percent, set by sound.js. */
+.ax-volume { appearance: none; -webkit-appearance: none; width: 4em; height: 0.8em; margin: 0; background: transparent; cursor: pointer; outline: none; }
+.ax-volume::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
+  background: linear-gradient(var(--ax-fg), var(--ax-fg)) 0 0 / var(--ax-v, 100%) 100% no-repeat, var(--ax-faint); }
+.ax-volume::-moz-range-track { height: 4px; border-radius: 2px;
+  background: linear-gradient(var(--ax-fg), var(--ax-fg)) 0 0 / var(--ax-v, 100%) 100% no-repeat, var(--ax-faint); }
+.ax-volume::-webkit-slider-thumb { -webkit-appearance: none; width: 0.6em; height: 0.6em; margin-top: calc(2px - 0.3em);
+  border: 0; border-radius: 50%; background: var(--ax-fg); }
+.ax-volume::-moz-range-thumb { width: 0.6em; height: 0.6em; border: 0; border-radius: 50%; background: var(--ax-fg); }
+.ax-volume:focus-visible::-webkit-slider-thumb { background: var(--ax-accent); }
+player audio { display: none; }
+/* M: a crossed-out speaker at the top right while everything is muted. */
+html.ax-muted .ax-stage > .ax-hud::after { content: ""; position: absolute; right: 40px; top: 30px; width: 44px; height: 44px;
+  background: var(--ax-muted);
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="black"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg>') center / contain no-repeat; }
+
 /* --- Print and export ------------------------------------------------------ */
 /* The engine sets html.ax-print before printing (and for ?print, which
    export.py uses): one slide per page, 1920 x 1080, as seen when standing on
@@ -524,6 +560,8 @@ html.ax-print slide.ax-print-hidden { display: none; }
 .ax-print-front { z-index: 3; }
 .ax-print-hud { z-index: 4; }
 html.ax-print scatter > canvas { display: none; }
+/* A button that does nothing on paper; the space it takes stays. */
+html.ax-print player { visibility: hidden; }
 /* PDF printing drops backdrop-filter (the picture behind stays sharp), so on
    paper glass panels get a denser tint instead of the blur; sheen, grain,
    edge and shadow stay. .smoke and .milk lose most of their see-through

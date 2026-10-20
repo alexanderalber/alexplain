@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>player</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Prüfdeck für <player> und sound-volume/sound-leave, gesteuert von tests/browser_check.mjs.
+     lang.wav (20 s Stille) erzeugt der Testserver, im Repo liegt keine Audiodatei. -->
+<deck footer="player | {n} / {total}">
+  <slide id="duck">
+    <h1>leave="duck"</h1>
+    <player src="lang.wav" volume="0.8" leave="duck">Leiser weiter</player>
+  </slide>
+  <slide id="stop">
+    <h1>leave="stop" (Standard)</h1>
+    <player src="lang.wav">Aus beim Blättern</player>
+  </slide>
+  <slide id="keep">
+    <h1>leave="keep"</h1>
+    <player src="lang.wav" volume="60%" leave="keep">Läuft weiter</player>
+  </slide>
+  <slide id="ton" sound="lang.wav" sound-volume="50%" sound-leave="stop">
+    <h1>sound-volume, sound-leave</h1>
+  </slide>
+  <slide id="leer">
+    <h1>Ohne Ton</h1>
+  </slide>
+</deck>
+</body>
+</html>

@@ -55,7 +55,7 @@ den aktuellen Stand und bleibt auf derselben Folie (die Adresse enthält `#numme
 ```
 
 `<deck>`, `<slide>`, `<demo>`, `<backdrop>`, `<data>`, `<scatter>`, `<bars>`, `<pie>`, `<diagram>`,
-`<box>`, `<arrow>` und `<datatable>` sind Tags von alexplain.
+`<box>`, `<arrow>`, `<datatable>` und `<player>` sind Tags von alexplain.
 Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 
 ## `<deck>`: Attribute
@@ -93,6 +93,8 @@ Bildschirmrand.
 | `transition="stay"` | Übergang von der vorigen Folie zu dieser: `travel`, `stay` oder `cut` (siehe Übergänge) |
 | `texture`, `texture="red"` | Zwischenfolie mit Textur: ohne Wert die Farbe des Themes, sonst `red`, `black` oder ein Bild wie `assets/grund.jpg` (siehe Textur) |
 | `sound="assets/ton.mp3"` | spielt die Datei, wenn man mit einem Schritt vorwärts auf die Folie kommt (siehe Ton) |
+| `sound-volume="0.5"` | Lautstärke dieses Tons, 0 bis 1 oder Prozent (siehe Ton) |
+| `sound-leave="stop"` | was der Ton tut, wenn man die Folie verlässt: `keep`, `duck`, `stop` (siehe Ton) |
 | `ghost="2"` | nur mit `fx="halloween"`: beim Ankommen fliegen Gespenster vorbei (siehe Effekte-Module) |
 
 **Standard-Layout:** Alle Kinder stehen zentriert untereinander (horizontal und vertikal).
@@ -942,7 +944,7 @@ unverändert.
   werden dafür verkleinert).
 - Beispiel: `examples/rundgang/` im Framework-Repo, Teile „Farben und Themes“ und „Textur“.
 
-## Ton: `<slide sound>`
+## Ton: `<slide sound>` und `<player>`
 
 ```html
 <slide sound="assets/knarzen.mp3"> ... </slide>
@@ -955,7 +957,43 @@ unverändert.
 - Die Datei wird schon auf der Nachbarfolie geladen, der Ton kommt also ohne Verzögerung.
   Fehlt sie, warnen Browser-Konsole und `export.py`.
 - Browser spielen Töne erst, nachdem auf der Seite einmal eine Taste gedrückt oder geklickt
-  wurde. Im Vortrag ist das immer so; nach einem Neuladen (F5) einmal blättern.
+  wurde. Im Vortrag ist das immer so; nach einem Neuladen (F5) einmal blättern. Ein Ton auf
+  der allerersten Folie spielt deshalb nicht von selbst; dafür eine leere Folie davor setzen
+  oder einen `<player>` nehmen.
+- `sound-volume="0.5"` (oder `"50%"`): leiser abspielen. `sound-leave`: siehe unten,
+  Standard ist hier `keep` (kurze Geräusche laufen einfach aus).
+
+**Player:** ein Knopf zum Abspielen, für Musik, die man selbst startet.
+
+```html
+<slide id="intro" bare>
+  <h2>Something's Brewing</h2>
+  <player src="assets/lied.mp3" volume="0.8" leave="duck">The Oil Remembers</player>
+</slide>
+```
+
+- Runder Knopf Start/Pause in der Akzentfarbe, daneben der Text aus dem Tag (darf fehlen),
+  Zeit, Fortschrittsbalken (Klick oder Ziehen springt) und Lautstärkeregler. Ein Klick auf
+  den Lautsprecher schaltet wie **M** alle Töne stumm.
+- **P** startet oder hält den ersten Player der aktuellen Folie an, ohne Maus.
+- Knöpfe nehmen keinen Fokus: Nach dem Klick blättern Leertaste und Pfeile weiter wie immer.
+  Der Regler gibt die Tastatur zurück, sobald er losgelassen wird.
+- `volume="0.8"` (oder `"80%"`): Startwert des Reglers, Standard 1.
+- `leave`: was beim Verlassen der Folie passiert, während die Musik läuft:
+
+| Wert | Wirkung |
+|---|---|
+| `stop` | blendet in 0,8 s aus und hält an (Standard beim Player) |
+| `duck` | läuft auf einem Viertel der Lautstärke weiter, zurück auf der Folie wieder laut |
+| `keep` | läuft unverändert weiter (Standard bei `<slide sound>`) |
+
+- Breite 18em bei Schriftgröße 0.6em; mit `at` frei platzieren, mit `style="width: …"` breiter
+  oder schmaler. Farben aus dem Theme (`--ax-accent`, `--ax-fg`, `--ax-faint`, `--ax-muted`).
+- Die Datei wird beim Erreichen der Nachbarfolie ganz geladen (deshalb klappt das Springen
+  im Balken mit jedem Server). Fehlt sie, warnen Konsole und `export.py`.
+- Im Druck und Export bleibt der Platz des Players leer.
+- **M** schaltet alle Töne stumm und wieder an; solange stumm, steht oben rechts ein
+  durchgestrichener Lautsprecher.
 
 ## Effekte-Module: `<deck fx>`
 
@@ -1078,6 +1116,8 @@ python export.py --scale 2       PPTX-Bilder in 3840 × 2160 statt 1920 × 1080
 | T | Theme wechseln |
 | F | Vollbild an/aus (F11 geht auch) |
 | B oder . | Bild aus (leere Fläche), nochmal: wieder an |
+| P | Player auf dieser Folie: Start/Pause |
+| M | alle Töne stumm, nochmal: wieder an |
 | Esc | Tastatur aus einer Demo oder einem Filterfeld zurückholen |
 | H oder ? | Tastenhilfe |
 
@@ -1087,7 +1127,8 @@ fahren über die Fläche.
 
 ## Für Skripte und Demos: `window.alexplain`
 
-`alexplain.index`, `.total`, `.theme`, `.go(i)`, `.next()`, `.prev()`, `.setTheme(name)`.
+`alexplain.index`, `.total`, `.theme`, `.go(i)`, `.next()`, `.prev()`, `.setTheme(name)`,
+`.sounds` (Liste `{src, slide, paused, volume, muted}` aller Töne und Player).
 Bei jedem Folienwechsel feuert `document` das Ereignis `alexplain:slide` mit
 `detail = {index, slide}`. `alexplain.ready` ist ein Promise, das erfüllt ist, wenn Schriften,
 Daten und Bilder geladen sind.

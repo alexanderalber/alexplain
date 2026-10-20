@@ -42,6 +42,7 @@ function tinyWav(n = 800) {
 // --- static server ---------------------------------------------------------
 const server = createServer(async (req, res) => {
   if (req.url.split('?')[0] === '/tests/fixtures/fx/ton.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(tinyWav()); return; }
+  if (req.url.split('?')[0] === '/tests/fixtures/player/lang.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(tinyWav(8000 * 20)); return; }
   const path = join(REPO, decodeURIComponent(new URL(req.url, 'http://x').pathname));
   try {
     const body = await readFile(path);
@@ -961,6 +962,59 @@ try {
   check('?print dark: Bilder angeglichen', await js(`[...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
   await js(`window.alexplain.printOnly(${await idx('vergleich')})`); await sleep(100);
   await shot('print-rundgang-vergleich-dark');
+
+  // <player> and sound-volume/sound-leave (tests/fixtures/player), real
+  // playback: clicks and key presses count as the user's gesture.
+  {
+    await openUrl(`${base}/tests/fixtures/player/index.html`);
+    const st = () => js('JSON.stringify(window.alexplain.sounds)').then(JSON.parse);
+    const pl = i => st().then(s => s.filter(t => t.slide === i)[0]);
+    const center = sel => js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    const until = async (fn, ms = 2500) => { for (let t = 0; t < ms && !(await fn()); t += 100) await sleep(100); return fn(); };
+    check('player: aufgebaut, Zeit und Lautstärke', await until(() => js(`(() => { const p = document.querySelector('slide#duck player');
+      return p.querySelector('.ax-player-label').textContent === 'Leiser weiter' && p.querySelector('.ax-volume').value === '80'
+        && p.querySelector('.ax-player-time').textContent === '0:00 / 0:20'; })()`)));
+    await click(...await center('slide#duck .ax-play'));
+    check('player: Klick spielt, Knopf ohne Fokus', await until(async () => !(await pl(0)).paused)
+      && await js(`document.querySelector('slide#duck player').classList.contains('ax-playing') && !document.activeElement.closest('player')`), JSON.stringify(await pl(0)));
+    check('player: volume="0.8"', (await pl(0)).volume === 0.8, JSON.stringify(await pl(0)));
+    await shot('player-spielt');
+    await key('ArrowRight'); await settle();
+    check('player: leave="duck" wird leiser', await until(async () => (await pl(0)).volume === 0.2) && !(await pl(0)).paused, JSON.stringify(await pl(0)));
+    await key('ArrowLeft'); await settle();
+    check('player: zurück auf der Folie wieder laut', await until(async () => (await pl(0)).volume === 0.8), JSON.stringify(await pl(0)));
+    await click(...await center('slide#duck .ax-play'));
+    check('player: zweiter Klick hält an', await until(async () => (await pl(0)).paused));
+    await key('ArrowRight'); await settle();
+    await key('p');
+    check('player: P spielt den Player der Folie', await until(async () => !(await pl(1)).paused), JSON.stringify(await pl(1)));
+    await key('ArrowRight'); await settle();
+    check('player: leave="stop" (Standard) blendet aus und hält an', await until(async () => (await pl(1)).paused), JSON.stringify(await pl(1)));
+    await key('p');
+    await until(async () => !(await pl(2)).paused);
+    await key('ArrowRight'); await settle();
+    await sleep(1000);
+    const keep = await pl(2), ton = await pl(3);
+    check('player: leave="keep" läuft laut weiter', !keep.paused && keep.volume === 0.6, JSON.stringify(keep));
+    check('sound: sound-volume="50%"', !ton.paused && ton.volume === 0.5, JSON.stringify(ton));
+    await key('m');
+    check('M: alles stumm, Zeichen im HUD', (await st()).every(t => t.muted) && await js(`document.documentElement.classList.contains('ax-muted')
+      && getComputedStyle(document.querySelector('.ax-stage > .ax-hud'), '::after').content !== 'none'`));
+    await key('m');
+    check('M: wieder an', (await st()).every(t => !t.muted));
+    await key('ArrowRight'); await settle();
+    check('sound: sound-leave="stop" hält an', await until(async () => (await pl(3)).paused), JSON.stringify(await pl(3)));
+    await key('Home'); await settle();
+    // Slider and bar: set the volume, jump to the middle.
+    await js(`(() => { const v = document.querySelector('slide#duck .ax-volume'); v.value = '30'; v.dispatchEvent(new Event('input')); v.dispatchEvent(new Event('change')); })()`);
+    check('player: Regler setzt Lautstärke, gibt Tastatur zurück', (await pl(0)).volume === 0.3 && await js(`document.activeElement === document.body`), JSON.stringify(await pl(0)));
+    await click(...await center('slide#duck .ax-player-bar'));
+    const t = await js(`document.querySelector('slide#duck audio').currentTime`);
+    check('player: Klick auf den Balken springt', Math.abs(t - 10) < 1, String(t));
+    await shot('player-regler');
+    await openUrl(`${base}/tests/fixtures/player/index.html?print`);
+    check('player: im Druck unsichtbar, kein Ton', await js(`getComputedStyle(document.querySelector('player')).visibility === 'hidden'`) && (await st()).length === 0);
+  }
 
   // <deck fx>: effect modules and their hooks, with a test module
   // (tests/fixtures/fx/probe.js); <slide sound> with play() mocked.

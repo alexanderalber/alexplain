@@ -8,7 +8,7 @@ const GLOBAL = new Set(['id', 'class', 'style', 'title', 'lang', 'hidden', 'morp
 // Tag -> attributes the engine reads. Keep in step with engine/REFERENCE.md.
 export const TAGS = {
   deck: ['theme', 'themes', 'font', 'sans', 'sans-src', 'footer', 'progress', 'speed', 'gap', 'parallax', 'fx', 'texture-params'],
-  slide: ['bare', 'layout', 'transition', 'texture', 'sound'],
+  slide: ['bare', 'layout', 'transition', 'texture', 'sound', 'sound-volume', 'sound-leave'],
   backdrop: ['layer'],
   demo: ['src', 'still', 'keys'],
   data: ['src', 'key'],
@@ -28,6 +28,7 @@ export const TAGS = {
   upset: ['data', 'sets', 'value', 'where', 'highlight', 'values', 'sort', 'duration'],
   radar: ['data', 'label', 'of', 'range', 'where', 'highlight'],
   histogram: ['data', 'x', 'bins', 'range', 'where', 'values', 'x-label', 'y-label'],
+  player: ['src', 'volume', 'leave'],
 };
 
 // "tag attr" -> allowed values, for attributes with a fixed set of values.
@@ -36,6 +37,8 @@ const VALUES = {
   'deck font': ['serif'],
   'slide layout': ['full', 'split'],
   'slide transition': ['travel', 'stay', 'cut'],
+  'slide sound-leave': ['keep', 'duck', 'stop'],
+  'player leave': ['keep', 'duck', 'stop'],
   'box shape': ['rect', 'round', 'circle', 'none'],
   'arrow route': ['straight', 'hv', 'vh'],
   'arrow head': ['end', 'both', 'none'],

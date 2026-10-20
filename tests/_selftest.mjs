@@ -17,6 +17,7 @@ import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, make
 import { checkAttrs, closest, extendTags, TAGS } from '../engine/core/check.js';
 import { parseFontSources } from '../engine/core/font.js';
 import { parseSceneParams } from '../engine/core/scene.js';
+import { LEAVE, DUCK, leaveGain, parseVolume, formatTime } from '../engine/core/sound.js';
 import { spread, bandwidth, boxesForGauss, densityGrid, densityLine, contourSegments } from '../engine/core/density.js';
 import { splitList, splitColumns, parseErr, parseValues, textOn, contrast, arcPath, sectorBounds, nearAngle, formatPercent,
          fillCenter, polar, TAU } from '../engine/core/chart.js';
@@ -1769,6 +1770,25 @@ test('checkAttrs: radar and histogram; halloween attributes only after extendTag
   assert.deepEqual(checkAttrs('histogram', [['data', 'd'], ['x', 'g'], ['bins', '12'], ['where', 'a > 1'], ['values', ''], ['x-label', 'G']]), []);
   assert.match(checkAttrs('histogram', [['bin', '12']])[0], /gemeint: bins/);
   assert.match(checkAttrs('deck', [['cobwebs', '']])[0], /unbekanntes Attribut cobwebs/);
+});
+
+test('sound: leave gain, volume, time', () => {
+  assert.deepEqual(LEAVE.map(l => leaveGain(l, false)), [1, DUCK, 0]);
+  assert.deepEqual(LEAVE.map(l => leaveGain(l, true)), [1, 1, 1]);
+  assert.equal(parseVolume('0.8'), 0.8);
+  assert.equal(parseVolume('80%'), 0.8);
+  assert.equal(parseVolume(' .5 '), 0.5);
+  assert.equal(parseVolume('150%'), 1);
+  assert.equal(parseVolume('laut'), null);
+  assert.equal(parseVolume(''), null);
+  assert.equal(formatTime(0), '0:00');
+  assert.equal(formatTime(83.9), '1:23');
+  assert.equal(formatTime(3723), '1:02:03');
+  assert.equal(formatTime(NaN), '–:––');
+  assert.deepEqual(checkAttrs('player', [['src', 'a.mp3'], ['volume', '0.5'], ['leave', 'duck']]), []);
+  assert.match(checkAttrs('player', [['leave', 'fade']])[0], /erlaubt sind keep, duck, stop/);
+  assert.match(checkAttrs('player', [['volum', '1']])[0], /gemeint: volume/);
+  assert.deepEqual(checkAttrs('slide', [['sound', 'a.mp3'], ['sound-volume', '50%'], ['sound-leave', 'stop']]), []);
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }

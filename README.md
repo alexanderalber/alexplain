@@ -28,7 +28,7 @@ A full-screen browser does neither the one nor needs the other.
   for formulas.
 - **Live demos** (`<demo>`): any HTML page inside a slide, with clear rules for when
   keystrokes belong to the demo and when to the talk.
-- **Extras**: per-slide sound, effect modules (`<deck fx="...">`), PDF and PPTX export,
+- **Extras**: per-slide sound and a `<player>` with play/pause and volume, effect modules (`<deck fx="...">`), PDF and PPTX export,
   import of existing PowerPoint files.
 
 ## New talk

@@ -60,6 +60,10 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   `#milchtafel`, `#glas-vier`, `#glas-formen` mit vier Tafeln.
 - 0.22.1 fertig: `.smoke`/`.milk` deutlich durchsichtiger (40 %/65 % Tönung), dafür stärkerer Weichzeichner
   und `brightness()` im `backdrop-filter`; Deckung pro Tafel per `style="--ax-smoke: 30%"`.
+- 0.23.0 fertig: `<player>` (Start/Pause, Zeit, Balken zum Springen, Lautstärkeregler; Datei als Blob geladen,
+  damit Springen auch ohne Range-Requests geht), `leave="keep|duck|stop"` (Player-Standard `stop`) und
+  `<slide sound-volume sound-leave>` (Standard `keep`), Tasten P (Player der Folie) und M (alles stumm).
+  Logik in `core/sound.js`, Prüfdeck `tests/fixtures/player/`.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 
@@ -90,5 +94,5 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   `examples/pptx/quelle.pptx` von Hand und übernimmt sie nach `examples/pptx/pptx-quelle.html`;
   beides danach mit committen. Bilder zum Ansehen: `python engine/export.py examples/pptx --pptx --page pptx-quelle.html`.
 - `node tests/browser_check.mjs`: startet eigenen Static-Server und Headless-Chrome/Edge per
-  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Pfad-Morph, Streudiagramme, Balken und Torten, Diagramme, Tabellen, Matrix und Sankey, Venn und UpSet, Druckansicht, Konsolenfehler; Screenshots nach
+  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Pfad-Morph, Streudiagramme, Balken und Torten, Diagramme, Tabellen, Matrix und Sankey, Venn und UpSet, Player und Ton, Druckansicht, Konsolenfehler; Screenshots nach
   `tests/_shots/` (gitignored). Screenshots nach Layout-Änderungen ansehen.
