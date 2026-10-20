@@ -53,6 +53,11 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - 0.21.0 fertig: Szene der Textur pro Vortrag per `<deck texture-params>` (`core/scene.js`), Raster
   drehbar (`angle`); Standard jetzt schräge gewölbte Felder ohne Kreise. Eigene Szenen und Farbrampen
   gehören in den Vortrag, nicht als Standard oder Beispiel ins Repo.
+- 0.22.0 fertig: Glas 3, zwei Banner-Tafeln neben `.glass`/`.frost`: `.smoke` (dunkel, fast klar, starker
+  Weichzeichner, dünne helle Kante) und `.milk` (fast weiß), themenunabhängig (Variablen `--ax-smoke-*`/`--ax-milk-*`
+  in `:root`), `.accent` darauf per relativer Farbe aufgehellt bzw. abgedunkelt. Morph zwischen allen vier
+  Klassen fließend (`mixLayers` in `core/morph.js` für Schatten, Verlauf, Filter, Radius). Rundgang: `#rauchglas`,
+  `#milchtafel`, `#glas-vier`, `#glas-formen` mit vier Tafeln.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

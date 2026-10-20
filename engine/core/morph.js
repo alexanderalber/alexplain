@@ -65,7 +65,47 @@ export function mixNumbers(a, b, t) {
   return a.replace(num, () => { const v = lerp(Number(na[k]), Number(nb[k]), t); k++; return String(Math.round(v * 1000) / 1000); });
 }
 
-export const lerpRect = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t) });
+// Blend two computed values made of comma-separated layers, such as box
+// shadows ("rgba(0, 0, 0, 0.3) 0px 3px 8px -3px, ...") or background images
+// (gradients and url()s). Layer by layer: colours blend like mixColor
+// (rgb() and rgba() count as the same shape), the numbers between them like
+// mixNumbers. A layer whose shape differs, or that holds a url() that
+// changes, switches over halfway; so does the whole value when the number of
+// layers differs. So the panels .glass, .frost, .smoke and .milk morph into
+// each other: shadow, sheen, blur and radius glide, only the grain switches.
+const COLOR = /(?:rgba?|color)\([^()]*\)/g;
+function splitTop(s) {
+  const out = []; let depth = 0, from = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    else if (ch === ',' && depth === 0) { out.push(s.slice(from, i).trim()); from = i + 1; }
+  }
+  out.push(s.slice(from).trim());
+  return out;
+}
+function mixLayer(a, b, t) {
+  if (a === b) return a;
+  const snap = t < 0.5 ? a : b;
+  if (/url\(/.test(a + b)) return snap;
+  const ca = a.match(COLOR) || [], cb = b.match(COLOR) || [];
+  const ka = a.replace(COLOR, '§'), kb = b.replace(COLOR, '§');
+  if (ca.length !== cb.length || ca.some((c, i) => !parseColor(c) || !parseColor(cb[i]))) return snap;
+  const num = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
+  if (ka.replace(num, '#') !== kb.replace(num, '#')) return snap;
+  let k = 0;
+  return mixNumbers(ka, kb, t).replace(/§/g, () => { const c = mixColor(ca[k], cb[k], t); k++; return c; });
+}
+export function mixLayers(a, b, t) {
+  a = String(a); b = String(b);
+  if (a === b) return a;
+  const la = splitTop(a), lb = splitTop(b);
+  if (la.length !== lb.length) return t < 0.5 ? a : b;
+  return la.map((x, i) => mixLayer(x, lb[i], t)).join(', ');
+}
+
+export const lerpRect =(a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t) });
 
 // How far the camera has come on its way from pose a to pose b, 0..1. Taken
 // from the pose itself rather than from a clock, so a morph stays in step

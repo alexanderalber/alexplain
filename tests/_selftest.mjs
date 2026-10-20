@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, widenRange,
          parseParallax, parseLayer, tileSpan } from '../engine/core/nav.js';
 import { Camera, animate, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
-import { transitionKind, matchPairs, parseColor, mixColor, mixNumbers, mixPaint, lerpRect, progressAlong } from '../engine/core/morph.js';
+import { transitionKind, matchPairs, parseColor, mixColor, mixNumbers, mixLayers, mixPaint, lerpRect, progressAlong } from '../engine/core/morph.js';
 import { parsePath, arcCurves, ellipseShape, rectShape, polyShape, transformShape, pathData, refine, alignShapes,
          makeShapeBlend, curveCount, curvesFor } from '../engine/core/path.js';
 import { COLORMAPS, colormap, sampleColormap, colormapFromHex } from '../engine/core/colormaps.js';
@@ -210,6 +210,25 @@ test('mixNumbers: filters with the same shape blend, others switch halfway', () 
   assert.equal(mixNumbers('none', 'blur(30px)', 0.4), 'none');
   assert.equal(mixNumbers('none', 'blur(30px)', 0.6), 'blur(30px)');
   assert.equal(mixNumbers('none', 'none', 0.5), 'none');
+});
+
+test('mixLayers: shadows, gradients, radius blend layer by layer', () => {
+  const a = 'rgba(255, 255, 255, 0.4) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.4) 0px 30px 70px -20px';
+  const b = 'rgba(0, 0, 0, 0) 0px 1px 0px 0px inset, rgb(0, 0, 0) 0px 10px 30px -10px';
+  assert.equal(mixLayers(a, b, 0.5), 'rgba(255, 255, 255, 0.2) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.7) 0px 20px 50px -15px');
+  assert.equal(mixLayers('24px', '12px', 0.25), '21px');
+  assert.equal(mixLayers('blur(12px) saturate(1.8)', 'blur(28px) saturate(1.2)', 0.5), 'blur(20px) saturate(1.5)');
+  // url layers that differ switch halfway, the gradient next to them still blends
+  const g1 = 'url("data:a"), linear-gradient(135deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0) 65%)';
+  const g2 = 'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0)), linear-gradient(95deg, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0) 65%)';
+  assert.equal(mixLayers(g1, g2, 0.25), 'url("data:a"), linear-gradient(125deg, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0) 65%)');
+  assert.ok(mixLayers(g1, g2, 0.75).startsWith('linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0)), linear-gradient(105deg'));
+  // the same url stays as it is (its digits are not touched)
+  assert.equal(mixLayers('url("a%3C.85"), linear-gradient(0deg, red, blue)', 'url("a%3C.85"), linear-gradient(0deg, red, blue)', 0.5), 'url("a%3C.85"), linear-gradient(0deg, red, blue)');
+  // different number of layers or shapes switch halfway
+  assert.equal(mixLayers('none', a, 0.4), 'none');
+  assert.equal(mixLayers('none', a, 0.6), a);
+  assert.equal(mixLayers('0px 1px 2px red', '0px 1px 2px 3px red', 0.4), '0px 1px 2px red');
 });
 
 test('lerpRect and progressAlong', () => {

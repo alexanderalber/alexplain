@@ -7,12 +7,14 @@
 // the old box to the new one, blending colours and opacity. The arithmetic
 // lives in core/morph.js.
 import { animate, lerp, easeInOutCubic } from './core/tween.js';
-import { matchPairs, mixColor, mixNumbers, lerpRect, progressAlong } from './core/morph.js';
+import { matchPairs, mixColor, mixLayers, lerpRect, progressAlong } from './core/morph.js';
 import { prepareScatterMorph } from './scatter.js';
 import { prepareDiagramMorph } from './diagram.js';
 import { prepareChartMorph, prepareDotsMorph, CHART_TAGS } from './chart.js';
 import { isShape, inSvg, prepareShapeMorph } from './shape.js';
 import { MIX, snapshot, makeClone } from './ghost.js';
+
+const LAYERED = ['backdropFilter', 'boxShadow', 'backgroundImage', 'borderRadius'];
 
 // Morphs between tags the engine does not know itself, registered by effect
 // modules (engine/fx/): registerMorph('radar', 'spiderweb', prepare). They are
@@ -156,7 +158,8 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
       const r = lerpRect(A, B, e);
       const style = { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' };
       for (const p of MIX) style[p] = mixColor(sa[p], sb[p], e);
-      style.backdropFilter = mixNumbers(sa.backdropFilter, sb.backdropFilter, e);   // glass to frost
+      // Glass panels into each other: blur, shadow, sheen and corners glide.
+      for (const p of LAYERED) style[p] = mixLayers(sa[p], sb[p], e);
       const op = lerp(sa.opacity, sb.opacity, e);
       clones.forEach((c, k) => {
         Object.assign(c.style, style);

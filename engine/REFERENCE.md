@@ -127,7 +127,8 @@ Die Klassen `glass` und `frost` machen aus einem beliebigen Element eine Glastaf
 dem Bild schwebt: Was dahinter liegt, wird unscharf und etwas farbiger, darüber liegt eine
 Tönung (oben links dichter, unten rechts durchsichtiger) mit feiner Körnung, dazu eine
 Lichtkante (oben hell, unten dunkler), ein weicher Schlagschatten und runde Ecken. Gedacht für
-Text über Vollbildern.
+Text über Vollbildern. Dazu kommen zwei schlichtere Banner-Tafeln, `smoke` (dunkel) und `milk`
+(hell), ohne Körnung und Lichtkante.
 
 ```html
 <slide layout="full">
@@ -138,22 +139,32 @@ Text über Vollbildern.
 </slide>
 ```
 
-| Klasse | Wirkung |
-|---|---|
-| `glass` | leicht: schwach unscharf, das Bild bleibt erkennbar |
-| `frost` | Milchglas: dichter getönt und deutlich unscharf, für längeren Text oder unruhige Bilder |
+| Klasse | Wirkung | Wann |
+|---|---|---|
+| `glass` | leicht: schwach unscharf, das Bild bleibt erkennbar; Farbe aus dem Theme | kurzer Text, das Bild soll mitspielen |
+| `frost` | Mattglas: dichter getönt und deutlich unscharf; Farbe aus dem Theme | längerer Text oder unruhige Bilder, im Look des Vortrags |
+| `smoke` | Rauchglas: dunkel und fast klar, stark unscharf, dünne helle Kante, kleine Ecken, kaum Schatten, keine Körnung; weiße Schrift | Banner-Titel über einem Foto, kräftig (`<b>`) gesetzt |
+| `milk` | Milchglas: fast weiß und kaum durchsichtig, unscharf, größere Ecken, weicher Schatten; dunkle Schrift | Textblock über einem Foto, auch mehrere Absätze; ein Akzent darauf trägt |
+
+`smoke` und `milk` folgen **nicht** dem Theme: Über einem Foto entscheidet das Foto, also
+sehen sie in grey, light und dark gleich aus. `glass` und `frost` wechseln mit T.
 
 - Auf `layout="full"` liegen alle anderen Kinder über dem Bild, mit `at` frei platziert oder
   ohne `at` in der Mitte. Ein `<h1>` bleibt der Titel oben links; `<h1><span class="glass">…</span></h1>`
   legt ihn auf Glas.
-- Tönung, Textfarben, Kante und Schatten kommen aus dem Theme und wechseln mit T. Die Tönung ist
-  so dicht, dass Text und auch `class="muted"` auf der Tafel über hellen und dunklen Bildstellen
-  mindestens 4,5 : 1 Kontrast haben (gemessen an den Beispielfolien in allen drei Themes).
-  Im Theme grey ist die Tafel deshalb dunkler als der Folienhintergrund (Rauchglas).
-- Glas morpht: Eine Tafel mit `morph` gleitet auf die nächste Folie, auch von `glass` zu
-  `frost` (die Unschärfe geht fließend über).
-- Im Export (PDF und PPTX) gibt es keine Unschärfe, dort ist die Tafel stattdessen dichter getönt;
-  Schatten, Verlauf, Körnung und Kante bleiben.
+- Bei `glass` und `frost` kommen Tönung, Textfarben, Kante und Schatten aus dem Theme und
+  wechseln mit T. Bei allen vier Klassen ist die Tönung so dicht, dass Text und auch
+  `class="muted"` auf der Tafel über hellen und dunklen Bildstellen mindestens 4,5 : 1 Kontrast
+  haben (gemessen an den Beispielfolien in allen drei Themes). Im Theme grey ist `glass` deshalb
+  dunkler als der Folienhintergrund.
+- `class="accent"` auf `smoke` wird heller, auf `milk` dunkler als die Akzentfarbe des Themes,
+  damit es lesbar bleibt. Für ein Akzent-Etikett auf `milk`:
+  `<small style="background: var(--ax-milk-accent); color: var(--ax-milk-tint); border-radius: 1em; padding: 0.15em 0.7em">…</small>`.
+- Glas morpht: Eine Tafel mit `morph` gleitet auf die nächste Folie, auch zwischen den vier
+  Klassen (etwa `glass` zu `frost` oder `smoke` zu `milk`): Tönung, Unschärfe, Kante, Ecken und
+  Schatten gehen fließend über, nur die Körnung springt in der Mitte.
+- Im Export (PDF und PPTX) gibt es keine Unschärfe, dort ist die Tafel stattdessen dichter getönt
+  (`smoke` und `milk` fast deckend); Schatten, Verlauf, Körnung und Kante bleiben.
 
 ## Parallax: `<backdrop>`
 
@@ -858,6 +869,7 @@ Nur diese Variablen benutzen:
 | `var(--ax-stroke)` | Standard-Linienstärke (4px) |
 | `--ax-glass`, `--ax-frost`, `--ax-glass-blur` | Tönung (Anteil von `--ax-glass-tint`) und Unschärfe von `.glass` und `.frost`, vom Theme gesetzt. Nicht selbst benutzen, die Klassen nehmen |
 | `--ax-glass-tint`, `--ax-glass-fg`, `--ax-glass-muted`, `--ax-glass-sheen`, `--ax-glass-edge`, `--ax-glass-hi`, `--ax-glass-lo`, `--ax-glass-shadow` | übriges Aussehen der Glastafeln (Tönungsfarbe, Text und gedämpfter Text auf Glas, Verlauf oben links, Rand, Lichtkante oben und unten, Schlagschatten), vom Theme gesetzt |
+| `--ax-smoke…`, `--ax-milk…` (`--ax-smoke`, `-tint`, `-blur`, `-fg`, `-muted`, `-sheen`, `-edge`, `-shadow`, `-accent`, ebenso für `milk`) | Aussehen von `.smoke` und `.milk`, in allen Themes gleich. `var(--ax-milk-accent)` und `var(--ax-milk-tint)` dürfen Folien auf einer `milk`-Tafel benutzen (Etikett), sonst die Klassen nehmen |
 | `--ax-series` | Farben der Serien in `<bars>`, der Segmente in `<pie>` und der Klassen in `<sankey>`, vom Theme gesetzt (Akzent, dunklerer Akzent, dann Grautöne). Liest die Engine, nicht selbst in Folien benutzen |
 
 Themes (T schaltet während des Vortrags um, Reihenfolge per `<deck themes="…">`; das neue

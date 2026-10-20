@@ -293,6 +293,28 @@ try {
   })()`);
   check('Glas: Kind ohne at liegt über dem Vollbild', titleGlass);
 
+  // Glass 3: .smoke and .milk do not follow the theme, and morph into each
+  // other with blur, corners and shadow gliding.
+  await js(`window.alexplain.go(${await idx('rauchglas')})`); await settle(); await sleep(150);
+  const banner = () => js(`(() => { const s = getComputedStyle(document.querySelector('slide#rauchglas .smoke')), m = getComputedStyle(document.querySelector('slide#milchtafel .milk'));
+    return [s.backdropFilter, s.borderRadius, s.backgroundColor, s.color, m.backdropFilter, m.borderRadius, m.backgroundColor, m.color].join(' | '); })()`);
+  const bannerGrey = await banner();
+  const theme0 = await js('document.documentElement.dataset.axTheme || ""');
+  await js(`document.documentElement.dataset.axTheme = 'light'`);
+  const bannerLight = await banner();
+  await js(`document.documentElement.dataset.axTheme = ${JSON.stringify(theme0)}`);
+  check('Glas 3: smoke und milk, unabhängig vom Theme', bannerGrey === bannerLight && /^blur\(28px\) saturate\(1\.2\) \| 12px \|.*\| blur\(24px\) saturate\(1\.4\) \| 20px \|/.test(bannerGrey), bannerGrey + ' / ' + bannerLight);
+  const accents = await js(`(() => { const a = document.querySelectorAll('slide#glas-formen .accent'); return [...a].map(e => getComputedStyle(e).color).join(' | '); })()`);
+  check('Glas 3: Akzent auf smoke heller, auf milk dunkler', (([a, b]) => a && b && a !== b)(accents.split(' | ')), accents);
+  await key('ArrowRight'); await sleep(450);
+  const bannerMid = await js(`(() => { const c = document.querySelector('.ax-morph > div');
+    return c ? [c.style.backdropFilter, c.style.borderRadius, c.style.boxShadow].join(' | ') : 'kein Klon'; })()`);
+  const bBlur = Number((/blur\(([\d.]+)px\)/.exec(bannerMid) || [])[1]), bRad = Number((/\| ([\d.]+)px \|/.exec(bannerMid) || [])[1]);
+  check('Glas-3-Morph: Unschärfe und Ecken gleiten', bBlur > 24 && bBlur < 28 && bRad > 12 && bRad < 20 && bannerMid.includes('inset'), bannerMid);
+  await shot('glas-banner-morph-mitte');
+  await settle(); await sleep(100);
+  await shot('glas-milchtafel');
+
   // Deep link.
   await open('rundgang', '#serif');
   check('Deep-Link #serif', (await js('document.querySelectorAll("slide")[window.alexplain.index].id')) === 'serif');
@@ -922,6 +944,7 @@ try {
   await openUrl(`${base}/examples/rundgang/index.html?print&theme=light`);
   check('?print light: Bilder angeglichen', await js(`[...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
   check('?print: Glas ohne Unschärfe, dichter getönt', await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glas .glass')); return cs.backdropFilter === 'none' && cs.backgroundColor.includes('srgb'); })()`));
+  check('?print: smoke und milk ohne Unschärfe', await js(`[...document.querySelectorAll('slide .smoke, slide .milk')].every(e => getComputedStyle(e).backdropFilter === 'none')`));
   // Texture slides get a printed texture, a picture texture keeps its <img>.
   const printed = () => js(`[...document.querySelectorAll('slide')].map(s => s.querySelector(':scope > .ax-print-texture') ? 1 : 0).join('')`);
   const textured = await js(`[...document.querySelectorAll('slide')].map(s => ['', 'red', 'black'].includes(s.getAttribute('texture')) ? 1 : 0).join('')`);
