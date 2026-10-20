@@ -143,8 +143,8 @@ Text über Vollbildern. Dazu kommen zwei schlichtere Banner-Tafeln, `smoke` (dun
 |---|---|---|
 | `glass` | leicht: schwach unscharf, das Bild bleibt erkennbar; Farbe aus dem Theme | kurzer Text, das Bild soll mitspielen |
 | `frost` | Mattglas: dichter getönt und deutlich unscharf; Farbe aus dem Theme | längerer Text oder unruhige Bilder, im Look des Vortrags |
-| `smoke` | Rauchglas: dunkel und fast klar, stark unscharf, dünne helle Kante, kleine Ecken, kaum Schatten, keine Körnung; weiße Schrift | Banner-Titel über einem Foto, kräftig (`<b>`) gesetzt |
-| `milk` | Milchglas: fast weiß und kaum durchsichtig, unscharf, größere Ecken, weicher Schatten; dunkle Schrift | Textblock über einem Foto, auch mehrere Absätze; ein Akzent darauf trägt |
+| `smoke` | Rauchglas: dunkel getönt und durchsichtig, sehr stark unscharf, dünne helle Kante, kleine Ecken, kaum Schatten, keine Körnung; weiße Schrift | Banner-Titel über einem Foto, kräftig (`<b>`) gesetzt |
+| `milk` | Milchglas: milchig weiß, das Foto scheint verschwommen durch, sehr unscharf, größere Ecken, weicher Schatten; dunkle Schrift | Textblock über einem Foto, auch mehrere Absätze; ein Akzent darauf trägt |
 
 `smoke` und `milk` folgen **nicht** dem Theme: Über einem Foto entscheidet das Foto, also
 sehen sie in grey, light und dark gleich aus. `glass` und `frost` wechseln mit T.
@@ -153,10 +153,17 @@ sehen sie in grey, light und dark gleich aus. `glass` und `frost` wechseln mit T
   ohne `at` in der Mitte. Ein `<h1>` bleibt der Titel oben links; `<h1><span class="glass">…</span></h1>`
   legt ihn auf Glas.
 - Bei `glass` und `frost` kommen Tönung, Textfarben, Kante und Schatten aus dem Theme und
-  wechseln mit T. Bei allen vier Klassen ist die Tönung so dicht, dass Text und auch
+  wechseln mit T. Bei `glass` und `frost` ist die Tönung so dicht, dass Text und auch
   `class="muted"` auf der Tafel über hellen und dunklen Bildstellen mindestens 4,5 : 1 Kontrast
   haben (gemessen an den Beispielfolien in allen drei Themes). Im Theme grey ist `glass` deshalb
   dunkler als der Folienhintergrund.
+- `smoke` und `milk` sind bewusst durchsichtiger (Tönung 40 % schwarz und 65 % weiß); lesbar
+  bleiben sie durch die starke Unschärfe, die dem Foto die Struktur nimmt, und durch klare
+  Schriftfarben (weiß auf `smoke`, fast schwarz auf `milk`). Die Deckung stellt man pro Tafel
+  ein, ohne Farbwerte: `<div class="smoke" style="--ax-smoke: 30%">` (durchsichtiger) oder
+  `<div class="milk" style="--ax-milk: 80%">` (dichter). Für alle Tafeln eines Vortrags dasselbe
+  in einem `<style>` im `<head>` nach `alexplain.css`: `:root { --ax-smoke: 50%; }`. Ebenso
+  `--ax-smoke-blur`/`--ax-milk-blur` (Unschärfe, Standard 40px und 36px).
 - `class="accent"` auf `smoke` wird heller, auf `milk` dunkler als die Akzentfarbe des Themes,
   damit es lesbar bleibt. Für ein Akzent-Etikett auf `milk`:
   `<small style="background: var(--ax-milk-accent); color: var(--ax-milk-tint); border-radius: 1em; padding: 0.15em 0.7em">…</small>`.
@@ -164,7 +171,7 @@ sehen sie in grey, light und dark gleich aus. `glass` und `frost` wechseln mit T
   Klassen (etwa `glass` zu `frost` oder `smoke` zu `milk`): Tönung, Unschärfe, Kante, Ecken und
   Schatten gehen fließend über, nur die Körnung springt in der Mitte.
 - Im Export (PDF und PPTX) gibt es keine Unschärfe, dort ist die Tafel stattdessen dichter getönt
-  (`smoke` und `milk` fast deckend); Schatten, Verlauf, Körnung und Kante bleiben.
+  (`smoke` 60 % plus die halbe Deckung, also 80 %, `milk` ebenso 92,5 %); Schatten, Verlauf, Körnung und Kante bleiben.
 
 ## Parallax: `<backdrop>`
 

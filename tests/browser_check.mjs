@@ -269,7 +269,7 @@ try {
     const cs = getComputedStyle(g);
     return [cs.backdropFilter, g.contains(hit), cs.backgroundColor].join(' | ');
   })()`);
-  check('Glas: Unschärfe, liegt über dem Vollbild', /^blur\(12px\) saturate\(1\.8\) \| true \|/.test(glass), glass);
+  check('Glas: Unschärfe, liegt über dem Vollbild', /^blur\(12px\) saturate\(1\.8\) brightness\(1\) \| true \|/.test(glass), glass);
   // Glass 2: grain and sheen as background images, light edge and drop shadow in one box-shadow,
   // all on the element itself (a morph clone copies them).
   const look = await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glas .glass'));
@@ -303,14 +303,17 @@ try {
   await js(`document.documentElement.dataset.axTheme = 'light'`);
   const bannerLight = await banner();
   await js(`document.documentElement.dataset.axTheme = ${JSON.stringify(theme0)}`);
-  check('Glas 3: smoke und milk, unabhängig vom Theme', bannerGrey === bannerLight && /^blur\(28px\) saturate\(1\.2\) \| 12px \|.*\| blur\(24px\) saturate\(1\.4\) \| 20px \|/.test(bannerGrey), bannerGrey + ' / ' + bannerLight);
+  check('Glas 3: smoke und milk, unabhängig vom Theme', bannerGrey === bannerLight && /^blur\(40px\) saturate\(1\.2\) brightness\(0\.85\) \| 12px \| color\(srgb 0 0 0 \/ 0\.4\) \|.*\| blur\(36px\) saturate\(1\.4\) brightness\(1\.1\) \| 20px \| color\(srgb 1 1 1 \/ 0\.65\) \|/.test(bannerGrey), bannerGrey + ' / ' + bannerLight);
   const accents = await js(`(() => { const a = document.querySelectorAll('slide#glas-formen .accent'); return [...a].map(e => getComputedStyle(e).color).join(' | '); })()`);
+  const ownTint = await js(`(() => { const e = document.querySelector('slide#rauchglas .smoke'); e.style.setProperty('--ax-smoke', '25%');
+    const c = getComputedStyle(e).backgroundColor; e.style.removeProperty('--ax-smoke'); return c; })()`);
+  check('Glas 3: Deckung pro Tafel per --ax-smoke', ownTint === 'color(srgb 0 0 0 / 0.25)', ownTint);
   check('Glas 3: Akzent auf smoke heller, auf milk dunkler', (([a, b]) => a && b && a !== b)(accents.split(' | ')), accents);
   await key('ArrowRight'); await sleep(450);
   const bannerMid = await js(`(() => { const c = document.querySelector('.ax-morph > div');
     return c ? [c.style.backdropFilter, c.style.borderRadius, c.style.boxShadow].join(' | ') : 'kein Klon'; })()`);
   const bBlur = Number((/blur\(([\d.]+)px\)/.exec(bannerMid) || [])[1]), bRad = Number((/\| ([\d.]+)px \|/.exec(bannerMid) || [])[1]);
-  check('Glas-3-Morph: Unschärfe und Ecken gleiten', bBlur > 24 && bBlur < 28 && bRad > 12 && bRad < 20 && bannerMid.includes('inset'), bannerMid);
+  check('Glas-3-Morph: Unschärfe und Ecken gleiten', bBlur > 36 && bBlur < 40 && bRad > 12 && bRad < 20 && bannerMid.includes('inset'), bannerMid);
   await shot('glas-banner-morph-mitte');
   await settle(); await sleep(100);
   await shot('glas-milchtafel');
@@ -945,6 +948,8 @@ try {
   check('?print light: Bilder angeglichen', await js(`[...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
   check('?print: Glas ohne Unschärfe, dichter getönt', await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glas .glass')); return cs.backdropFilter === 'none' && cs.backgroundColor.includes('srgb'); })()`));
   check('?print: smoke und milk ohne Unschärfe', await js(`[...document.querySelectorAll('slide .smoke, slide .milk')].every(e => getComputedStyle(e).backdropFilter === 'none')`));
+  const printTint = await js(`[getComputedStyle(document.querySelector('slide#rauchglas .smoke')).backgroundColor, getComputedStyle(document.querySelector('slide#milchtafel .milk')).backgroundColor].join(' | ')`);
+  check('?print: smoke und milk dichter (80 % und 92,5 %)', /[ ,]0\.8\) \|.*[ ,]0\.925\)$/.test(printTint), printTint);
   // Texture slides get a printed texture, a picture texture keeps its <img>.
   const printed = () => js(`[...document.querySelectorAll('slide')].map(s => s.querySelector(':scope > .ax-print-texture') ? 1 : 0).join('')`);
   const textured = await js(`[...document.querySelectorAll('slide')].map(s => ['', 'red', 'black'].includes(s.getAttribute('texture')) ? 1 : 0).join('')`);

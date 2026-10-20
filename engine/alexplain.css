@@ -271,7 +271,7 @@ slide[layout="full"] > :not(img, video, [class*="ax-print"]) { z-index: 1; }
   background-color: color-mix(in srgb, var(--ax-glass-tint) var(--ax-glass), transparent);
   background-image: var(--ax-glass-grain), linear-gradient(135deg, var(--ax-glass-sheen), transparent 65%);
   background-size: 180px 180px, auto;
-  backdrop-filter: blur(var(--ax-glass-blur)) saturate(1.8);
+  backdrop-filter: blur(var(--ax-glass-blur)) saturate(1.8) brightness(1);
   border: 1px solid var(--ax-glass-edge);
   box-shadow: inset 0 1px 0 var(--ax-glass-hi), inset 0 -1px 0 var(--ax-glass-lo),
     0 3px 8px -3px var(--ax-glass-shadow), 0 30px 70px -20px var(--ax-glass-shadow);
@@ -279,19 +279,23 @@ slide[layout="full"] > :not(img, video, [class*="ax-print"]) { z-index: 1; }
 }
 :is(slide, .ax-morph) .frost {
   background-color: color-mix(in srgb, var(--ax-glass-tint) var(--ax-frost), transparent);
-  backdrop-filter: blur(calc(2.5 * var(--ax-glass-blur))) saturate(1.6);
+  backdrop-filter: blur(calc(2.5 * var(--ax-glass-blur))) saturate(1.6) brightness(1);
 }
 :is(slide, .ax-morph) :is(.glass, .frost) .muted, :is(slide, .ax-morph) .muted:is(.glass, .frost) { color: var(--ax-glass-muted); }
 
 /* .smoke and .milk: the two banner panels. They do not follow the theme (over
    a photo the photo decides): .smoke is a dark, nearly clear pane with a
-   strong blur and a thin light edge, .milk an almost white card. No grain, no
-   light edge inside, a sheen and shadow of the same shape as on .glass, so
+   strong blur and a thin light edge, .milk a milky white card. The strong
+   blur takes the structure out of the picture, so a light tint stays
+   readable. No grain, no light edge inside, a sheen and shadow of the same shape as on .glass, so
    all four panels morph into each other. Colours from the --ax-smoke-* and
    --ax-milk-* variables, the same in every theme:
-     --ax-smoke, --ax-milk          share of the tint in the background
+     --ax-smoke, --ax-milk          share of the tint in the background; a
+                                    slide may set it on the panel itself,
+                                    style="--ax-smoke: 30%"
      --ax-smoke-tint, --ax-milk-tint   tint colour
      --ax-smoke-blur, --ax-milk-blur   blur of the picture behind
+     --ax-smoke-bright, --ax-milk-bright   picture behind darker / lighter
      --ax-smoke-fg, --ax-smoke-muted, --ax-milk-fg, --ax-milk-muted   text
      --ax-smoke-sheen, --ax-milk-sheen   denser tint at the left, very faint
      --ax-smoke-edge, --ax-milk-edge     the thin border
@@ -299,19 +303,21 @@ slide[layout="full"] > :not(img, video, [class*="ax-print"]) { z-index: 1; }
    .accent on them is the accent of the theme, made lighter (smoke) or darker
    (milk) where it would not stand out: --ax-smoke-accent, --ax-milk-accent. */
 :root {
-  --ax-smoke: 64%;
+  --ax-smoke: 40%;
   --ax-smoke-tint: #000000;
-  --ax-smoke-blur: 28px;
+  --ax-smoke-blur: 40px;
+  --ax-smoke-bright: .85;
   --ax-smoke-fg: #ffffff;
-  --ax-smoke-muted: #e8e8e8;
+  --ax-smoke-muted: #ededed;
   --ax-smoke-sheen: rgb(0 0 0 / .14);
   --ax-smoke-edge: rgb(255 255 255 / .55);
   --ax-smoke-shadow: rgb(0 0 0 / .22);
-  --ax-milk: 88%;
+  --ax-milk: 65%;
   --ax-milk-tint: #ffffff;
-  --ax-milk-blur: 24px;
-  --ax-milk-fg: #262626;
-  --ax-milk-muted: #4a4a4a;
+  --ax-milk-blur: 36px;
+  --ax-milk-bright: 1.1;
+  --ax-milk-fg: #1c1c1c;
+  --ax-milk-muted: #3a3a3a;
   --ax-milk-sheen: rgb(255 255 255 / .3);
   --ax-milk-edge: rgb(255 255 255 / .7);
   --ax-milk-shadow: rgb(0 0 0 / .28);
@@ -323,7 +329,7 @@ slide[layout="full"] > :not(img, video, [class*="ax-print"]) { z-index: 1; }
   background-color: color-mix(in srgb, var(--ax-smoke-tint) var(--ax-smoke), transparent);
   background-image: var(--ax-glass-clear), linear-gradient(90deg, var(--ax-smoke-sheen), transparent 65%);
   background-size: 180px 180px, auto;
-  backdrop-filter: blur(var(--ax-smoke-blur)) saturate(1.2);
+  backdrop-filter: blur(var(--ax-smoke-blur)) saturate(1.2) brightness(var(--ax-smoke-bright));
   border: 1px solid var(--ax-smoke-edge);
   box-shadow: inset 0 1px 0 transparent, inset 0 -1px 0 transparent,
     0 2px 6px -3px var(--ax-smoke-shadow), 0 20px 50px -24px var(--ax-smoke-shadow);
@@ -334,7 +340,7 @@ slide[layout="full"] > :not(img, video, [class*="ax-print"]) { z-index: 1; }
   background-color: color-mix(in srgb, var(--ax-milk-tint) var(--ax-milk), transparent);
   background-image: var(--ax-glass-clear), linear-gradient(135deg, var(--ax-milk-sheen), transparent 65%);
   background-size: 180px 180px, auto;
-  backdrop-filter: blur(var(--ax-milk-blur)) saturate(1.4);
+  backdrop-filter: blur(var(--ax-milk-blur)) saturate(1.4) brightness(var(--ax-milk-bright));
   border: 1px solid var(--ax-milk-edge);
   box-shadow: inset 0 1px 0 transparent, inset 0 -1px 0 transparent,
     0 2px 6px -3px transparent, 0 30px 70px -28px var(--ax-milk-shadow);
@@ -520,12 +526,13 @@ html.ax-print slide.ax-print-hidden { display: none; }
 html.ax-print scatter > canvas { display: none; }
 /* PDF printing drops backdrop-filter (the picture behind stays sharp), so on
    paper glass panels get a denser tint instead of the blur; sheen, grain,
-   edge and shadow stay. .smoke and .milk lose most of their see-through. */
+   edge and shadow stay. .smoke and .milk lose most of their see-through
+   (60 % plus half the screen tint, so a lighter panel prints lighter too). */
 html.ax-print :is(.glass, .frost, .smoke, .milk) { backdrop-filter: none; }
 html.ax-print .glass { background-color: color-mix(in srgb, var(--ax-glass-tint) var(--ax-frost), transparent); }
 html.ax-print .frost { background-color: color-mix(in srgb, var(--ax-glass-tint) calc((100% + var(--ax-frost)) / 2), transparent); }
-html.ax-print .smoke { background-color: color-mix(in srgb, var(--ax-smoke-tint) 84%, transparent); }
-html.ax-print .milk { background-color: color-mix(in srgb, var(--ax-milk-tint) 96%, transparent); }
+html.ax-print .smoke { background-color: color-mix(in srgb, var(--ax-smoke-tint) calc(60% + var(--ax-smoke) / 2), transparent); }
+html.ax-print .milk { background-color: color-mix(in srgb, var(--ax-milk-tint) calc(60% + var(--ax-milk) / 2), transparent); }
 /* Demos print their still picture where they have one, the live page otherwise. */
 html.ax-print demo > .ax-still { display: block; position: absolute; inset: 0; width: 100%; height: 100%;
   max-width: none; max-height: none; object-fit: contain; }

@@ -58,6 +58,8 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   in `:root`), `.accent` darauf per relativer Farbe aufgehellt bzw. abgedunkelt. Morph zwischen allen vier
   Klassen fließend (`mixLayers` in `core/morph.js` für Schatten, Verlauf, Filter, Radius). Rundgang: `#rauchglas`,
   `#milchtafel`, `#glas-vier`, `#glas-formen` mit vier Tafeln.
+- 0.22.1 fertig: `.smoke`/`.milk` deutlich durchsichtiger (40 %/65 % Tönung), dafür stärkerer Weichzeichner
+  und `brightness()` im `backdrop-filter`; Deckung pro Tafel per `style="--ax-smoke: 30%"`.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 
