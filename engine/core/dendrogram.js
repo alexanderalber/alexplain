@@ -74,7 +74,7 @@ export function parseNewick(text) {
   return root;
 }
 
-// spec: { orient: 'v' | 'h', cut: number | null, highlight: [leaf names],
+// spec: { orient: 'v' | 'up' | 'h', cut: number | null, highlight: [leaf names],
 //   yLabel: string | null }. box: { w, h }. opts: { fs, measure(text) -> px, locale }.
 // text: Newick text or a parsed tree. Throws on a broken tree.
 export function layoutDendrogram(text, spec, box, opts = {}) {
@@ -82,7 +82,7 @@ export function layoutDendrogram(text, spec, box, opts = {}) {
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const root = typeof text === 'string' ? parseNewick(text) : text;
   const problems = [];
-  const vertical = spec.orient !== 'h';
+  const vertical = spec.orient !== 'h', up = spec.orient === 'up';   // up: root at the bottom, names on top
 
   // Heights, leaf order (as written) and keys.
   const leaves = [], nodes = [], seen = new Map();
@@ -144,8 +144,9 @@ export function layoutDendrogram(text, spec, box, opts = {}) {
     const spacing0 = (box.w - left - gap) / n;
     rotated = labelW > spacing0 * 0.95;
     const right = rotated ? gap : Math.max(gap, labelW / 2 - spacing0 / 2 + gap * 0.5);
-    const bottom = gap * 0.6 + (rotated ? labelW : fs * 1.1) + fs * 0.4;
-    plot = { x: left, y: fs * 0.6, w: Math.max(10, box.w - left - right), h: Math.max(10, box.h - fs * 0.6 - bottom) };
+    const names = gap * 0.6 + (rotated ? labelW : fs * 1.1) + fs * 0.4;
+    const top = up ? names : fs * 0.6;
+    plot = { x: left, y: top, w: Math.max(10, box.w - left - right), h: Math.max(10, box.h - top - (up ? fs * 0.6 : names)) };
   } else {
     const left = Math.max(gap * 0.5, tickW / 2 + gap * 0.3);
     const right = gap * 0.6 + labelW + gap * 0.5;
@@ -156,7 +157,7 @@ export function layoutDendrogram(text, spec, box, opts = {}) {
   const spacing = (vertical ? plot.w : plot.h) / n;
   // Position of a node: leaf index u along the baseline, height h up (v) or to the left (h).
   const pos = (u, h) => (vertical
-    ? [plot.x + (u + 0.5) * spacing, plot.y + plot.h - plot.h * h / H]
+    ? [plot.x + (u + 0.5) * spacing, up ? plot.y + plot.h * h / H : plot.y + plot.h - plot.h * h / H]
     : [plot.x + plot.w - plot.w * h / H, plot.y + (u + 0.5) * spacing]);
   for (const nd of nodes) [nd.x, nd.y] = pos(nd.u, nd.h);
 
@@ -168,6 +169,7 @@ export function layoutDendrogram(text, spec, box, opts = {}) {
   const labels = leaves.map(l => {
     const hl = marked.has(l.key) || marked.has(l.name);
     const base = { key: l.key, text: l.name, color: hl ? 'accent' : anyHi ? 'muted' : 'fg' };
+    if (up) return { ...base, x: l.x, y: plot.y - gap * 0.6 - (rotated ? 0 : fs * 0.5), anchor: rotated ? 'start' : 'middle', rot: rotated ? -90 : 0 };
     if (vertical) return { ...base, x: l.x, y: plot.y + plot.h + gap * 0.6 + (rotated ? 0 : fs * 0.5), anchor: rotated ? 'end' : 'middle', rot: rotated ? -90 : 0 };
     return { ...base, x: plot.x + plot.w + gap * 0.6, y: l.y, anchor: 'start', rot: 0 };
   });
@@ -189,7 +191,7 @@ export function layoutDendrogram(text, spec, box, opts = {}) {
     ? { text: yTitle, x: fs * 0.75, y: plot.y + plot.h / 2, rot: -90 }
     : { text: yTitle, x: plot.x + plot.w / 2, y: box.h - fs * 0.45, rot: 0 }) : null;
 
-  return { kind: 'dendrogram', box: { ...box }, fs, locale, orient: vertical ? 'v' : 'h', plot, H, spacing, rotated,
+  return { kind: 'dendrogram', box: { ...box }, fs, locale, orient: up ? 'up' : vertical ? 'v' : 'h', plot, H, spacing, rotated,
     nodes: nodes.map(nd => ({ key: nd.key, name: nd.name, leaf: nd.leaf, x: nd.x, y: nd.y, h: nd.h, parent: nd.parent ? nd.parent.key : null,
       cluster: nd.cluster ?? null, hl: !!nd.hl })),
     edges, labels, ticks, axis, cut, cutLine, title, clusters, problems };

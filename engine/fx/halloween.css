@@ -17,7 +17,10 @@
   --axh-inscription: var(--ax-fg);
   --axh-bark: color-mix(in srgb, var(--ax-fg) 38%, var(--ax-bg));   /* the dead tree */
   --axh-bat: color-mix(in srgb, var(--ax-fg) 58%, var(--ax-bg));
-  --axh-bat-eye: var(--ax-accent);
+  --axh-bat-eye: #000;
+  --axh-moon: color-mix(in srgb, var(--ax-fg) 88%, var(--ax-bg));   /* behind the graveyard */
+  --axh-moon-line: var(--axh-moon);
+  --axh-silhouette: color-mix(in srgb, var(--ax-bg) 35%, black);   /* the bat in front of the moon */
   --axh-tag: var(--ax-fg);           /* leaf names at its tips */
   --axh-tag-hl: var(--ax-accent);
 }
@@ -25,6 +28,9 @@
 :root[data-ax-theme="light"], :root[data-ax-theme="light"] :is(slide, .ax-hud) {
   --axh-ghost: color-mix(in srgb, var(--ax-fg) 4%, var(--ax-bg));
   --axh-ghost-face: var(--ax-fg);
+  --axh-moon: color-mix(in srgb, var(--ax-fg) 8%, var(--ax-bg));   /* a pale moon with an outline */
+  --axh-moon-line: var(--ax-muted);
+  --axh-silhouette: var(--ax-fg);
 }
 
 /* Classes of the drawn parts: f- fill, s- stroke. */
@@ -48,6 +54,25 @@
 .axh-f-bat-eye { fill: var(--axh-bat-eye); }
 .axh-f-tag { fill: var(--axh-tag); }
 .axh-f-tag-hl { fill: var(--axh-tag-hl); }
+.axh-f-moon { fill: var(--axh-moon); }
+.axh-s-moon-line { stroke: var(--axh-moon-line); }
+
+/* The bat crossing the moon of a <graveyard>: once every 12 s, starting a
+   moment after the slide is reached (halloween.js restarts it then). The
+   path comes from --axh-x0/y0 to --axh-x1/y1 (set per graveyard). */
+.axh-flier { fill: var(--axh-silhouette); opacity: 0; animation: axh-fly 12s linear 1.2s infinite; }
+.axh-flier-bob { animation: axh-bob 0.9s ease-in-out infinite alternate; }
+.axh-flier-wing { animation: axh-flap 0.22s ease-in-out infinite alternate; transform-origin: 0 0; }
+@keyframes axh-fly {
+  0% { transform: translate(var(--axh-x0), var(--axh-y0)); opacity: 1; }
+  24% { transform: translate(var(--axh-x1), var(--axh-y1)); opacity: 1; }
+  24.1%, 100% { transform: translate(var(--axh-x1), var(--axh-y1)); opacity: 0; }
+}
+@keyframes axh-bob { from { transform: translateY(-6px); } to { transform: translateY(6px); } }
+@keyframes axh-flap { from { transform: scaleY(1); } to { transform: scaleY(-0.45); } }
+html.ax-print .axh-flier { animation: none; opacity: 1; transform: translate(var(--axh-xm), var(--axh-ym)); }
+html.ax-print :is(.axh-flier-bob, .axh-flier-wing) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .axh-flier { animation: none; opacity: 1; transform: translate(var(--axh-xm), var(--axh-ym)); } .axh-flier-bob, .axh-flier-wing { animation: none; } }
 
 /* <spiderweb>, <ghost>, <graveyard> and <deadtree> take the room they get, like charts;
    text in them has the size of chart text. */
@@ -125,20 +150,24 @@ ghost > .axh-svg { animation: axh-hover 3.2s ease-in-out infinite; }
 }
 
 /* <slide flashlight>: dark over everything but a round light at the mouse.
-   The registered properties let the light glide instead of jump. Under the
-   corner webs and ghosts (they glow in the dark), under B and the help. */
-@property --axh-x { syntax: '<length-percentage>'; inherits: false; initial-value: 50%; }
-@property --axh-y { syntax: '<length-percentage>'; inherits: false; initial-value: 50%; }
-.axh-flashlight { position: absolute; inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x)); pointer-events: none; z-index: 4;
-  background: var(--axh-dark); opacity: 0.97; transition: --axh-x 0.12s ease-out, --axh-y 0.12s ease-out;
-  --axh-mask: radial-gradient(circle var(--axh-r, 260px) at var(--axh-x) var(--axh-y), transparent 0, transparent 55%, #000 100%);
-  -webkit-mask-image: var(--axh-mask); mask-image: var(--axh-mask); }
+   A large square with a radial gradient (clear in the middle, dark outside)
+   that halloween.js moves with transform: no repaint, only compositing.
+   Under the corner webs and ghosts (they glow in the dark), under B and the help. */
+.axh-flashlight { position: absolute; inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x)); pointer-events: none; z-index: 4; overflow: hidden; }
+.axh-torch { position: absolute; left: 0; top: 0; width: var(--axh-s); height: var(--axh-s); will-change: transform; opacity: 0.97;
+  background: radial-gradient(circle var(--axh-r, 260px) at 50% 50%, transparent 0, transparent 55%, var(--axh-dark) 100%); }
+
+/* The bolt of a lightning: a jagged line over everything, with a glow. */
+.axh-bolt { position: absolute; inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x)); pointer-events: none; z-index: 7; overflow: visible; }
+.axh-bolt > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.axh-bolt path { fill: none; stroke: var(--axh-flash); stroke-linejoin: round; stroke-linecap: round;
+  filter: drop-shadow(0 0 6px var(--axh-flash)) drop-shadow(0 0 22px var(--axh-flash)); }
 
 /* Print and export: everything still. The corner webs are part of the look
    and are printed on every page (still). */
 html.ax-print ghost > .axh-svg, html.ax-print .axh-cobweb > svg,
 html.ax-print .axh-dangle-thread, html.ax-print .axh-dangle-spider, html.ax-print [flicker],
 html.ax-print datatable[data-axh-haunted] td { animation: none !important; }
-html.ax-print :is(.axh-flyby, .axh-flash, .axh-flashlight) { display: none; }
+html.ax-print :is(.axh-flyby, .axh-flash, .axh-bolt, .axh-flashlight) { display: none; }
 @media (prefers-reduced-motion: reduce) { datatable[data-axh-haunted] td { animation: none !important; } }
 .axh-print-cobwebs { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }

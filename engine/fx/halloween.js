@@ -11,7 +11,7 @@
 //   flicker (on any text element)   the text flickers like a failing lamp
 //   <datatable haunted="K7, K12">   these rows glitch now and then
 //   <slide flashlight="260">        the slide is dark, the mouse is a torch
-//   <graveyard stones seed cross grass>  tombstones; a <bars orient="h"> turns into it
+//   <graveyard stones seed cross grass moon bat>  tombstones under the moon; a <bars orient="h"> turns into it
 //   <deadtree seed bats labels leaves flip>  a dead tree with bats; a <dendrogram> turns into it
 // Static drawings use classes (colours from halloween.css, so a theme switch
 // needs no redraw); the morphs draw in rgb read from the same variables.
@@ -23,8 +23,8 @@ import { polar, formatValue } from '../core/chart.js';
 import { barRects, makeBarsBlend } from '../core/bars.js';
 import { dendrogramPoints, makeDendrogramBlend } from '../core/dendrogram.js';
 import { makeTwitch, webState, radarState, spiderwebPrims, spiderRest, spiderPrims, makeWebBlend, ghostShape, ghostBox, ghostPrims,
-         makeGhostBlend, flyby, webPrims, lightningPattern, flashAlpha, rng, graveState, gravePrims, makeGraveBlend,
-         treeFromPoints, randomTree, treeState, treePrims, makeTreeBlend } from './spooky.js';
+         makeGhostBlend, flyby, webPrims, lightningPattern, flashAlpha, boltLines, boltAlpha, rng, graveState, gravePrims, makeGraveBlend,
+         treeFromPoints, randomTree, treeState, treePrims, makeTreeBlend, flierPaths } from './spooky.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const CORNERS = ['tl', 'tr', 'bl', 'br'];
@@ -41,7 +41,8 @@ export function setup(a) {
 
   api.extendTags('spiderweb', ['spokes', 'rings', 'seed', 'spider', 'duration'], { spider: ['', 'on', 'off'] });
   api.extendTags('ghost', ['duration']);
-  api.extendTags('graveyard', ['stones', 'seed', 'cross', 'grass', 'duration'], { cross: ['', 'on', 'off'], grass: ['', 'on', 'off'] });
+  api.extendTags('graveyard', ['stones', 'seed', 'cross', 'grass', 'moon', 'bat', 'duration'],
+    { cross: ['', 'on', 'off'], grass: ['', 'on', 'off'], moon: ['', 'on', 'off'], bat: ['', 'on', 'off'] });
   api.extendTags('deadtree', ['seed', 'bats', 'labels', 'leaves', 'flip', 'duration'], { labels: ['', 'on', 'off'], flip: ['', 'on', 'off'] });
   api.extendTags('deck', ['cobwebs', 'ghost-key', 'lightning-key', 'lightning-sound']);
   api.extendTags('slide', ['ghost', 'lightning', 'flashlight']);
@@ -85,7 +86,7 @@ export function setup(a) {
     alive.show(d.slide);
     torch.show(d.slide);
     // A ghost in place starts hovering from its rest position.
-    for (const g of d.slide.querySelectorAll('ghost > .axh-svg')) restartHover(g);
+    for (const g of d.slide.querySelectorAll('ghost > .axh-svg, graveyard .axh-flier')) restartHover(g);
     if (api.printing || d.step !== 1 || d.jump) return;
     if (d.slide.hasAttribute('lightning')) lightning.flash(d.index);
     if (!d.slide.hasAttribute('ghost')) return;
@@ -97,7 +98,7 @@ export function setup(a) {
     alive.show(p.printing ? null : api.slides[api.index]);
     torch.show(p.printing ? null : api.slides[api.index]);
     if (!p.printing) return;
-    for (const f of api.hud.querySelectorAll('.axh-flyby, .axh-flash')) f.remove();
+    for (const f of api.hud.querySelectorAll('.axh-flyby, .axh-flash, .axh-bolt')) f.remove();
     if (cobwebs) api.slides.forEach((_, i) => p.add(i, cobwebs.printCopy()));
   });
 }
@@ -192,11 +193,18 @@ function setupLightning() {
   let count = 0;
   function flash(seed) {
     if (api.printing) return;
-    for (const f of api.hud.querySelectorAll('.axh-flash')) f.remove();
+    for (const f of api.hud.querySelectorAll('.axh-flash, .axh-bolt')) f.remove();
     const box = document.createElement('div');
     box.className = 'axh-flash';
-    api.hud.append(box);
-    const P = lightningPattern(seed * 17 + 3 + (count++) * 53);
+    const bolt = document.createElement('div');
+    bolt.className = 'axh-bolt';
+    bolt.append(document.createElementNS(SVGNS, 'svg'));
+    api.hud.append(box, bolt);
+    const n = seed * 17 + 3 + (count++) * 53;
+    const P = lightningPattern(n);
+    const w = bolt.offsetWidth, h = bolt.offsetHeight;
+    bolt.firstChild.innerHTML = boltLines(w, h, n).map((pts, i) =>
+      `<path d="M${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L')}" stroke-width="${i ? 3 : 6}"/>`).join('');
     if (audio && !audio.error) {
       audio.muted = document.documentElement.classList.contains('ax-muted');
       audio.currentTime = 0;
@@ -207,7 +215,8 @@ function setupLightning() {
       if (!box.isConnected) return;
       const ms = performance.now() - t0;
       box.style.setProperty('--axh-a', flashAlpha(P, ms).toFixed(3));
-      if (ms < P.end) requestAnimationFrame(frame); else box.remove();
+      bolt.style.opacity = boltAlpha(P, ms).toFixed(3);
+      if (ms < P.end) requestAnimationFrame(frame); else { box.remove(); bolt.remove(); }
     };
     frame();
     requestAnimationFrame(frame);
@@ -257,7 +266,8 @@ function setupHaunted() {
 // the mouse (start: the middle). div.axh-flashlight in the HUD with a radial
 // mask; never in print. Radius in slide pixels, 80 to 900.
 function setupFlashlight() {
-  let box = null, shown = null;
+  let box = null, torch = null, shown = null, raf = 0, size = 0;
+  const at = { x: 0, y: 0 }, goal = { x: 0, y: 0 };
   const radius = slide => {
     const v = slide.getAttribute('flashlight');
     if (v === '' || v === null) return 260;
@@ -265,16 +275,35 @@ function setupFlashlight() {
     if (!Number.isFinite(r)) { api.warn(`flashlight="${v}": Radius in Pixeln erwartet (80 bis 900)`, slide); return 260; }
     return Math.min(900, Math.max(80, r));
   };
+  // The light follows the mouse with a little lag, one step per frame; the
+  // loop stops when it has caught up.
+  const place = () => {
+    torch.style.transform = `translate3d(${(at.x - size / 2).toFixed(1)}px, ${(at.y - size / 2).toFixed(1)}px, 0)`;
+    box.dataset.axhX = at.x.toFixed(1);
+    box.dataset.axhY = at.y.toFixed(1);
+  };
+  const step = () => {
+    raf = 0;
+    if (!box) return;
+    at.x += (goal.x - at.x) * 0.5;
+    at.y += (goal.y - at.y) * 0.5;
+    if (Math.abs(goal.x - at.x) < 0.5 && Math.abs(goal.y - at.y) < 0.5) { at.x = goal.x; at.y = goal.y; }
+    place();
+    if (at.x !== goal.x || at.y !== goal.y) raf = requestAnimationFrame(step);
+  };
   const move = e => {
     if (!box) return;
     const r = box.getBoundingClientRect(), k = r.width / box.offsetWidth || 1;
-    box.style.setProperty('--axh-x', ((e.clientX - r.left) / k).toFixed(1) + 'px');
-    box.style.setProperty('--axh-y', ((e.clientY - r.top) / k).toFixed(1) + 'px');
+    goal.x = (e.clientX - r.left) / k;
+    goal.y = (e.clientY - r.top) / k;
+    if (!raf) raf = requestAnimationFrame(step);
   };
   function show(slide) {
     const on = slide && slide.hasAttribute('flashlight') && !api.printing;
     if (!on) {
-      if (box) { box.remove(); box = null; window.removeEventListener('pointermove', move); }
+      if (box) { box.remove(); box = torch = null; window.removeEventListener('pointermove', move); }
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
       shown = null;
       return;
     }
@@ -283,10 +312,19 @@ function setupFlashlight() {
     if (!box) {
       box = document.createElement('div');
       box.className = 'axh-flashlight';
+      torch = document.createElement('div');
+      torch.className = 'axh-torch';
+      box.append(torch);
       api.hud.append(box);
       window.addEventListener('pointermove', move);
+      // Big enough that its dark edge covers the screen wherever the light is.
+      size = 2 * Math.hypot(box.offsetWidth, box.offsetHeight) + 200;
+      torch.style.setProperty('--axh-s', size + 'px');
+      at.x = goal.x = box.offsetWidth / 2;
+      at.y = goal.y = box.offsetHeight / 2;
+      place();
     }
-    box.style.setProperty('--axh-r', radius(slide) + 'px');
+    torch.style.setProperty('--axh-r', radius(slide) + 'px');
   }
   for (const s of api.slides) if (s.hasAttribute('flashlight')) radius(s);   // warn once at the start
   return { show };
@@ -330,7 +368,7 @@ function inks(el) {
   };
   const out = { web: rgb('axh-web'), body: rgb('axh-spider'), eye: rgb('axh-eye'),
     ghost: { body: rgb('axh-ghost'), line: rgb('axh-ghost-line'), face: rgb('axh-ghost-face') },
-    grave: { stone: rgb('axh-stone'), line: rgb('axh-stone-line'), ground: rgb('axh-ground'), grass: rgb('axh-grass'), ink: rgb('axh-inscription') },
+    grave: { stone: rgb('axh-stone'), line: rgb('axh-stone-line'), ground: rgb('axh-ground'), grass: rgb('axh-grass'), ink: rgb('axh-inscription'), moon: rgb('axh-moon'), moonLine: rgb('axh-moon-line') },
     tree: { bark: rgb('axh-bark'), ground: rgb('axh-ground'), bat: rgb('axh-bat'), eye: rgb('axh-bat-eye'), tag: rgb('axh-tag'), tagHl: rgb('axh-tag-hl') } };
   probe.remove();
   return out;
@@ -338,7 +376,7 @@ function inks(el) {
 
 const NAMES = { web: 'thread', body: 'spider', eye: 'eye' };
 const GHOST_NAMES = { body: 'ghost', line: 'ghost-line', face: 'ghost-face' };
-const GRAVE_NAMES = { stone: 'stone', line: 'stone-line', ground: 'ground', grass: 'grass', ink: 'inscription' };
+const GRAVE_NAMES = { stone: 'stone', line: 'stone-line', ground: 'ground', grass: 'grass', ink: 'inscription', moon: 'moon', moonLine: 'moon-line' };
 const TREE_NAMES = { bark: 'bark', ground: 'ground', bat: 'bat', eye: 'bat-eye', tag: 'tag', tagHl: 'tag-hl' };
 
 // The chart (<radar>, <bars>) an effect tag morphs with: same morph name,
@@ -420,14 +458,24 @@ function graveOf(el, o = { x: 0, y: 0 }, font = null) {
   const { fs, measure } = font || fontOf(el.querySelector(':scope > .axh-svg'));
   const seed = Number(el.getAttribute('seed'));
   return graveState({ x: o.x, y: o.y, w, h }, items, { seed: Number.isFinite(seed) && seed ? seed : 1, fs, measure,
-    cross: el.getAttribute('cross') !== 'off', grass: el.getAttribute('grass') !== 'off' });
+    cross: el.getAttribute('cross') !== 'off', grass: el.getAttribute('grass') !== 'off', moon: el.getAttribute('moon') !== 'off' });
 }
 
 function drawGraveyard(el) {
   const svg = el.querySelector(':scope > .axh-svg');
   const S = graveOf(el);
   if (!S) return;
-  svg.innerHTML = classMarkup(gravePrims(S, GRAVE_NAMES), S.fs);
+  svg.innerHTML = classMarkup(gravePrims(S, GRAVE_NAMES), S.fs) + (S.moon && el.getAttribute('bat') !== 'off' ? flierMarkup(S.moon) : '');
+}
+
+// A bat flying across the moon now and then (halloween.css: axh-fly), a
+// silhouette; in print it hangs still in front of the moon.
+function flierMarkup(M) {
+  const f = flierPaths(M.r * 0.42), px = v => Math.round(v * 10) / 10 + 'px';
+  const style = `--axh-x0: ${px(M.cx - M.r * 4.2)}; --axh-y0: ${px(M.cy + M.r * 0.7)}; --axh-x1: ${px(M.cx + M.r * 4.2)}; --axh-y1: ${px(M.cy - M.r * 0.6)};` +
+    ` --axh-xm: ${px(M.cx - M.r * 0.2)}; --axh-ym: ${px(M.cy + M.r * 0.1)}`;
+  return `<g class="axh-flier" style="${style}"><g class="axh-flier-bob"><path class="axh-flier-wing" d="${f.left}"/>` +
+    `<path class="axh-flier-wing" d="${f.right}"/><path d="${f.body}"/></g></g>`;
 }
 
 // <bars orient="h"> -> <graveyard>.
@@ -444,7 +492,8 @@ function prepareGraveyard(a, b, A, B, overlay) {
   const names = L.names.map(nm => ({ t: 'text', key: nm.key, x: nm.x + oa.x, y: nm.y + oa.y, text: nm.text, anchor: nm.anchor, size: nm.size, rgb: nm.rgb, alpha: 1 }));
   const other = makeBarsBlend(L, L, oa, oa)(1).prims.filter(p => !(p.t === 'rect' && ids.has(p.id)) && !(p.t === 'text' && p.anchor === 'end' && nameSet.has(p.text)));
   const blend = makeGraveBlend(rects, names, other, S, inks(b).grave, L.fs, font.measure);
-  return standIn(a, b, A, B, overlay, blend);
+  // The bat waits for the morph to end.
+  return standIn(a, b, A, B, overlay, blend, () => { for (const f of b.querySelectorAll('.axh-flier')) restartHover(f); });
 }
 
 // --- <deadtree> --------------------------------------------------------------------
@@ -456,10 +505,12 @@ function treeOf(el, o = { x: 0, y: 0 }, font = null, L = partnerChart(el, 'dendr
   const w = el.offsetWidth, h = el.offsetHeight;
   if (!w || !h) return null;
   const num = n => { const v = Number(el.getAttribute(n)); return Number.isFinite(v) ? v : null; };
-  const seed = num('seed') || 1, flip = el.getAttribute('flip') !== 'off';
+  // It grows the way the dendrogram points: standing from orient="up" (or "h"), hanging from "v".
+  const f = el.getAttribute('flip');
+  const seed = num('seed') || 1, flip = f === 'off' ? false : f === 'on' || f === '' ? true : !(L && L.orient === 'v');
   const b = el.getAttribute('bats');
   const bats = b === null || b === '' ? null : b === 'off' ? 0 : Number.isFinite(Number(b)) ? Math.max(0, Number(b)) : null;
-  const T = L ? treeFromPoints(dendrogramPoints(L), { flip }) : randomTree(Math.min(30, Math.max(2, num('leaves') ?? 7)), seed);
+  const T = L ? treeFromPoints(dendrogramPoints(L)) : randomTree(Math.min(30, Math.max(2, num('leaves') ?? 7)), seed);
   const { fs, measure } = font || fontOf(el.querySelector(':scope > .axh-svg'));
   return treeState({ x: o.x, y: o.y, w, h }, T, { seed, flip, bats, labels: el.getAttribute('labels') !== 'off', fs, measure });
 }
@@ -482,8 +533,7 @@ function prepareTree(a, b, A, B, overlay) {
   const labels = L.labels.map(l => ({ t: 'text', key: l.key, x: l.x + oa.x, y: l.y + oa.y, text: l.text, anchor: l.anchor, rot: l.rot, size: 1, rgb: l.rgb, alpha: 1 }));
   const isLabel = p => labels.some(l => l.text === p.text && Math.abs(l.x - p.x) < 0.01 && Math.abs(l.y - p.y) < 0.01);
   const other = makeDendrogramBlend(L, L, oa, oa)(1).prims.filter(p => p.t !== 'path' && !(p.t === 'text' && isLabel(p)));
-  const pivot = { x: L.plot.x + L.plot.w / 2 + oa.x, y: L.plot.y + L.plot.h / 2 + oa.y };
-  const blend = makeTreeBlend(edges, labels, other, pivot, S, inks(b).tree, L.fs);
+  const blend = makeTreeBlend(edges, labels, other, S, inks(b).tree, L.fs);
   return standIn(a, b, A, B, overlay, blend);
 }
 

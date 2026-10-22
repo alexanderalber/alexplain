@@ -57,7 +57,7 @@ const VALUES = {
   'matrix norm': ['none', 'row', 'col', 'all'],
   'sankey color': ['class', 'correct'],
   'upset sort': ['desc', 'degree'],
-  'dendrogram orient': ['v', 'h'],
+  'dendrogram orient': ['v', 'up', 'h'],
   'lines fill': ['', 'on', 'off'],
   'lines legend': ['', 'on', 'off'],
   'lines reveal': ['', 'on', 'off'],

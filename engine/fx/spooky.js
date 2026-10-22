@@ -519,6 +519,49 @@ export function flashAlpha(P, ms) {
   return a;
 }
 
+// The bolt of a lightning in a box w x h: a jagged channel from above the top
+// edge down to 55 to 85 % of the height, with one or two side branches.
+// Returns [[x, y], ...] lines, the main one first.
+export function boltLines(w, h, seed = 1) {
+  const rand = rng(seed * 7 + 1);
+  const jag = (a, b, n, amp) => {
+    const nx = -(b[1] - a[1]), ny = b[0] - a[0], l = Math.hypot(nx, ny) || 1;
+    const pts = [a];
+    let off = 0;
+    for (let i = 1; i < n; i++) {
+      off = off * 0.4 + (rand() - 0.5) * amp * l;
+      const u = i / n;
+      pts.push([lerp(a[0], b[0], u) + nx / l * off, lerp(a[1], b[1], u) + ny / l * off]);
+    }
+    pts.push(b);
+    return pts;
+  };
+  const x0 = w * (0.2 + rand() * 0.6);
+  const end = [x0 + (rand() - 0.5) * w * 0.25, h * (0.55 + rand() * 0.3)];
+  const main = jag([x0, -h * 0.03], end, 26, 0.09);
+  const out = [main];
+  const k = 1 + Math.floor(rand() * 2);
+  for (let i = 0; i < k; i++) {
+    const from = main[6 + Math.floor(rand() * 12)];
+    const side = rand() < 0.5 ? -1 : 1, len = h * (0.12 + rand() * 0.15);
+    out.push(jag(from, [from[0] + side * len * 0.8, from[1] + len], 12, 0.12));
+  }
+  return out;
+}
+
+// How visible the bolt is at ms: fully on for 150 ms with each stroke (so that
+// a video call at a few frames per second still catches it), then fading.
+export function boltAlpha(P, ms) {
+  if (ms < 0 || ms >= P.end) return 0;
+  let a = 0;
+  for (const s of P.strokes) {
+    const u = ms - s.t0;
+    if (u < 0) continue;
+    a = Math.max(a, u < 150 ? 1 : Math.exp(-(u - 150) / 60));
+  }
+  return a;
+}
+
 // --- Graveyard: bars -> tombstones ---------------------------------------------------
 //
 // A stone stands on its foot (fx, fy) and leans by phi (radians, clockwise;
@@ -558,8 +601,9 @@ function crossPoints(W, H, g = 1) {
 // across the width on the ground line at 86 % of the height, height from the
 // value (at least a third of the tallest), slightly out of line and leaning
 // (from seed). The cross stands on the highlighted stone, else the tallest.
-// opts: { seed, cross, grass, fs, measure(text) -> px at fs }.
-export function graveState(box, items, { seed = 1, cross = true, grass = true, fs = 17, measure = t => String(t).length * fs * 0.56 } = {}) {
+// The moon (moon: true) stands top right behind the stones.
+// opts: { seed, cross, grass, moon, fs, measure(text) -> px at fs }.
+export function graveState(box, items, { seed = 1, cross = true, grass = true, moon = false, fs = 17, measure = t => String(t).length * fs * 0.56 } = {}) {
   const rand = rng(seed);
   const n = Math.max(1, items.length);
   const gy = box.y + box.h * 0.86, sink = Math.max(4, box.h * 0.012);
@@ -586,7 +630,8 @@ export function graveState(box, items, { seed = 1, cross = true, grass = true, f
     for (const s of stones) { at(s.fx - s.W / 2 - box.h * 0.012); at(s.fx + s.W / 2 + box.h * 0.012); }
     for (let i = 0; i < Math.round(box.w / 220); i++) at(box.x + rand() * box.w);
   }
-  return { box, gy, stones, chosen: cross ? chosen : -1, tufts, seed, fs };
+  const m = moon ? { cx: box.x + box.w * 0.84, cy: box.y + box.h * 0.2, r: Math.min(box.h * 0.13, box.w * 0.08) } : null;
+  return { box, gy, stones, chosen: cross ? chosen : -1, tufts, seed, fs, moon: m };
 }
 
 // The ground: a band from the ground line to the bottom, slightly wavy on top,
@@ -626,9 +671,27 @@ function tuftPrims(S, colors, grow = 1) {
 const stoneLine = (colors, k = 1) => ({ rgb: colors.line, w: 2.5 * k, alpha: k });
 const crossPrim = (s, colors, g = 1) => ({ t: 'path', d: polyPath(posed(crossPoints(s.W, s.H, g), s)), rgb: colors.stone, line: stoneLine(colors), alpha: 1 });
 
-// The still graveyard as primitives. colors: { stone, line, ground, grass, ink }.
+// The moon with a faint halo, risen by the share g (0: below its place, gone).
+function moonPrims(S, colors, g = 1) {
+  const M = S.moon;
+  if (!M || g <= 0.002) return [];
+  const cy = M.cy + (1 - g) * M.r * 0.8;
+  return [...[1.75, 1.5, 1.28, 1.12].map(k => ({ t: 'path', d: ellipsePath(M.cx, cy, M.r * k, M.r * k), rgb: colors.moon, alpha: 0.035 * g })),
+    { t: 'path', d: ellipsePath(M.cx, cy, M.r, M.r), rgb: colors.moon, line: { rgb: colors.moonLine, w: 2, alpha: 1 }, alpha: g }];
+}
+
+// A bat in flight, wings spread, centred on (0, 0), span 2s, as path data:
+// body and the two wings (the wings flap in halloween.css, about y = 0).
+export function flierPaths(s) {
+  const wing = [[0.08, -0.06], [0.3, -0.26], [0.62, -0.3], [1, -0.12], [0.82, 0], [0.68, -0.06], [0.54, 0.08], [0.38, 0], [0.22, 0.1], [0.08, 0.06]];
+  const path = pts => 'M' + pts.map(([u, v]) => P(u * s, v * s)).join('L') + 'Z';
+  return { body: ellipsePath(0, 0.02 * s, 0.1 * s, 0.17 * s) + path([[-0.08, -0.1], [-0.11, -0.28], [-0.02, -0.14], [0.02, -0.14], [0.11, -0.28], [0.08, -0.1]]),
+    left: path(wing.map(([u, v]) => [-u, v])), right: path(wing) };
+}
+
+// The still graveyard as primitives. colors: { stone, line, ground, grass, ink, moon, moonLine }.
 export function gravePrims(S, colors) {
-  const prims = [];
+  const prims = [...moonPrims(S, colors)];
   S.stones.forEach((s, i) => {
     prims.push({ t: 'path', d: polyPath(posed(tombstonePoints(s.W, s.H, 1), s)), rgb: colors.stone, line: stoneLine(colors), alpha: 1 });
     if (i === S.chosen) prims.push(crossPrim(s, colors));
@@ -653,13 +716,14 @@ export function gravePrims(S, colors) {
 //   0.5 to 0.8   rectangle -> tombstone
 //   0.7 to 0.9   grass grows, the values appear as "† value"
 //   0.8 to 1     the cross rises
+//   0.55 to 0.9  the moon rises behind the stones (when there is one)
 // A bar without a stone (none with its key) fades in place.
 export function makeGraveBlend(rects, names, other, S, colors, fs, measure = t => String(t).length * fs * 0.56) {
   const byKey = new Map(S.stones.map(s => [s.key, s]));
   const nameOf = new Map(names.map(nm => [nm.key, nm]));
   const n = rects.length;
   return t => {
-    const prims = [], texts = [];
+    const prims = [...moonPrims(S, colors, ease(phase(t, 0.55, 0.9)))], texts = [];
     const fade = 1 - ease(phase(t, 0, 0.2));
     if (fade > 0.002) for (const p of other) prims.push({ ...p, alpha: (p.alpha ?? 1) * fade });
     const col = ease(phase(t, 0.3, 0.7)), li = ease(phase(t, 0.45, 0.8)), round = ease(phase(t, 0.5, 0.8));
@@ -698,32 +762,20 @@ export function makeGraveBlend(rects, names, other, S, colors, fs, measure = t =
 
 // --- Dead tree --------------------------------------------------------------------
 //
-// A tree for <deadtree>: { nodes: [{ key, name, leaf, h, parent, s, hl }], H, turn }
+// A tree for <deadtree>: { nodes: [{ key, name, leaf, h, parent, s, hl }], H }
 // with h the height (0 at the leaves, H at the root, as in a dendrogram) and s
 // the place across the crown, -1 (left) to 1 (right). treeFromPoints makes it
 // from a dendrogram, randomTree from a seed.
 
 const BRANCH_N = 13;   // points per branch; an elbow of the dendrogram is sampled to as many
 
-// The turn that takes a dendrogram (root up for orient v, left for h) to the
-// tree: root down (flip, the tree stands) or up (it hangs from the ceiling).
-export function treeTurn(orient, flip = true) {
-  const d = orient === 'h' ? [-1, 0] : [0, -1], to = flip ? [0, 1] : [0, -1];
-  let a = Math.atan2(to[1], to[0]) - Math.atan2(d[1], d[0]);
-  while (a > Math.PI + 1e-9) a -= TAU;
-  while (a <= -Math.PI + 1e-9) a += TAU;
-  return a;
-}
-
-// From dendrogramPoints (core/dendrogram.js): s is where a node lands across
-// after the turn, so the morph does not cross branches.
-export function treeFromPoints(D, { flip = true } = {}) {
-  const a = treeTurn(D.orient, flip), c = Math.cos(a), sn = Math.sin(a);
-  const cx = D.plot.x + D.plot.w / 2, cy = D.plot.y + D.plot.h / 2;
-  const across = nd => (nd.x - cx) * c - (nd.y - cy) * sn;
+// From dendrogramPoints (core/dendrogram.js): s is where a node sits across
+// the dendrogram (x, or y on its side), so the morph does not cross branches.
+export function treeFromPoints(D) {
+  const across = D.orient === 'h' ? nd => nd.y : nd => nd.x;
   const xs = D.nodes.filter(nd => nd.leaf).map(across);
   const lo = Math.min(...xs), hi = Math.max(...xs), span = hi - lo || 1;
-  return { H: D.H, turn: a, nodes: D.nodes.map(nd => ({ key: nd.key, name: nd.name, leaf: nd.leaf, h: nd.h, parent: nd.parent,
+  return { H: D.H, nodes: D.nodes.map(nd => ({ key: nd.key, name: nd.name, leaf: nd.leaf, h: nd.h, parent: nd.parent,
     hl: !!nd.hl, s: 2 * (across(nd) - lo) / span - 1 })) };
 }
 
@@ -745,7 +797,7 @@ export function randomTree(n, seed = 1) {
   const root = list[0], nodes = [];
   const visit = nd => { nodes.push({ key: nd.key, name: nd.name, leaf: nd.leaf, h: nd.h, parent: nd.parent ?? null, s: nd.s, hl: false }); nd.kids.forEach(visit); };
   visit(root);
-  return { H: root.h, turn: 0, nodes };
+  return { H: root.h, nodes };
 }
 
 // A crooked branch from p0 to p1: a cubic bent to one side, with one kink, as
@@ -812,13 +864,13 @@ const BAT = [[0.04, 0.05], [0.17, 0.12], [0.27, 0.25], [0.31, 0.44], [0.27, 0.53
   [0.16, 1], [0.06, 0.9], [0, 0.92]];
 export function batPrims(b, colors, g = 1) {
   if (g <= 0.01) return [];
-  const s = b.s * g, at = ([u, v]) => [b.x + u * s, b.y + v * s];
+  const s = b.s * g, at = ([u, v]) => [b.x + u * s * 0.72, b.y + v * s];
   const half = BAT.slice(0, -1);
   const pts = [...half, BAT.at(-1), ...[...half].reverse().map(([u, v]) => [-u, v])].map(at);
   return [
     { t: 'line', x1: b.x, y1: b.y, x2: b.x, y2: b.y + 0.08 * s, rgb: colors.bat, w: Math.max(1.5, s * 0.05), alpha: 1 },
     { t: 'path', d: polyPath(pts), rgb: colors.bat, alpha: 1 },
-    { t: 'path', d: ellipsePath(b.x - 0.07 * s, b.y + 0.8 * s, 0.035 * s, 0.03 * s) + ellipsePath(b.x + 0.07 * s, b.y + 0.8 * s, 0.035 * s, 0.03 * s),
+    { t: 'path', d: ellipsePath(b.x - 0.05 * s, b.y + 0.8 * s, 0.03 * s, 0.028 * s) + ellipsePath(b.x + 0.05 * s, b.y + 0.8 * s, 0.03 * s, 0.028 * s),
       rgb: colors.eye, alpha: 1 },
   ];
 }
@@ -912,11 +964,26 @@ export function treeState(box, T, { seed = 1, flip = true, bats = null, labels =
       if (a1 > b0 - fs * 0.3 && b1 > a0 - fs * 0.3 && Math.abs(g.y - h.y) < lh - 1e-6) { g.y = h.y - (flip ? lh : -lh); j = -1; }
     }
   }
-  return { box, gy, seed, fs, flip, turn: T.turn ?? 0, fork, base, trunk, branches, joints, bats: batList, tags, maxDepth };
+  // Twigs: short dead shoots off the longer branches, for looks.
+  const twigs = [];
+  for (const b of branches) {
+    const len = Math.hypot(b.pts.at(-1)[0] - b.pts[0][0], b.pts.at(-1)[1] - b.pts[0][1]);
+    const n = Math.min(3, Math.floor(len / (box.h * 0.13)));
+    for (let i = 0; i < n; i++) {
+      const u = 0.3 + (i + rand()) / n * 0.5, at = Math.round(u * (b.pts.length - 1));
+      const p = b.pts[at], q = b.pts[Math.min(b.pts.length - 1, at + 1)], r0 = b.pts[Math.max(0, at - 1)];
+      const dir = Math.atan2(q[1] - r0[1], q[0] - r0[0]) + (i % 2 ? 1 : -1) * (0.45 + rand() * 0.35);
+      const l = Math.min(len * 0.34, box.h * 0.1) * (0.6 + rand() * 0.4);
+      twigs.push({ pts: branchPoints(p, [p[0] + Math.cos(dir) * l, p[1] + Math.sin(dir) * l], rand, 5, 0.25),
+        w0: Math.max(1.5, lerp(b.w0, b.w1, at / (b.pts.length - 1)) * 0.38), w1: 0.5 });
+    }
+  }
+  return { box, gy, seed, fs, flip, fork, twigs, base, trunk, branches, joints, bats: batList, tags, maxDepth };
 }
 
 const barkLine = colors => ({ rgb: colors.bark, w: 1.5, alpha: 1, cap: true });
 const branchPrim = (pts, w0, w1, rgb, line) => ({ t: 'path', d: polyPath(branchPolygon(pts, w0, w1)), rgb, line, alpha: 1 });
+const twigPrim = (w, colors, g = 1) => branchPrim(w.pts.map(p => [lerp(w.pts[0][0], p[0], g), lerp(w.pts[0][1], p[1], g)]), w.w0 * g, w.w1 * g, colors.bark, null);
 const jointPrim = (j, r, colors) => ({ t: 'path', d: ellipsePath(j.x, j.y, r, r), rgb: colors.bark, alpha: 1 });
 const tagPrim = (g, colors) => ({ t: 'text', x: g.x, y: g.y, text: g.text, anchor: g.anchor, size: g.size, rgb: g.hl ? colors.tagHl : colors.tag, alpha: 1 });
 
@@ -926,6 +993,7 @@ export function treePrims(S, colors) {
   if (S.flip) prims.push({ t: 'path', d: groundPath(S), rgb: colors.ground, alpha: 1 });
   prims.push(branchPrim(S.trunk.pts, S.trunk.w0, S.trunk.w1, colors.bark, barkLine(colors)));
   for (const b of S.branches) prims.push(branchPrim(b.pts, b.w0, b.w1, colors.bark, barkLine(colors)));
+  for (const w of S.twigs) prims.push(twigPrim(w, colors));
   for (const j of S.joints) prims.push(jointPrim(j, j.r, colors));
   for (const b of S.bats) prims.push(...batPrims(b, colors));
   for (const g of S.tags) prims.push(tagPrim(g, colors));
@@ -934,72 +1002,63 @@ export function treePrims(S, colors) {
 
 // edges: the dendrogram's edges in frame pixels ({ key, pts: elbow, rgb, w }),
 // labels: its leaf names as text primitives with key, other: the rest of its
-// frame (axis, ticks, cut line, title), pivot: the middle of its plot, S:
-// treeState, colors as for treePrims. Returns t => frame, t linear 0..1:
+// frame (axis, ticks, cut line, title), S: treeState, colors as for
+// treePrims. The tree grows the way the dendrogram points (orient up: it
+// stands; v: it hangs); there is no turn. Returns t => frame, t linear 0..1:
 //   0 to 0.2     axis, ticks and title fade
-//   0.04 to 0.42 the dendrogram shrinks onto the crown (to 0.24) and turns (from 0.12),
-//                root to the ground
-//   0.3 to 0.6   edge colours -> bark
-//   0.35 to 0.8  each edge bends into its branch and thickens, from the root out
-//   0.4 to 0.7   the ground grows; 0.45 to 0.75 the trunk grows from the fork
-//   0.5 to 0.8   the forks round off
-//   0.55 to 0.85 the names move to the tips (with labels="off" they fade early)
+//   0.05 to 0.3  the dendrogram stretches onto the crown
+//   0.25 to 0.55 edge colours -> bark
+//   0.25 to 0.75 each edge bends into its branch and thickens, from the root out
+//   0.35 to 0.65 the ground grows; 0.4 to 0.7 the trunk grows from the fork
+//   0.45 to 0.75 the forks round off
+//   0.5 to 0.8   the names move to the tips (with labels="off" they fade early)
+//   0.65 to 0.85 twigs sprout
 //   0.8 to 1     the bats appear, one after the other
-export function makeTreeBlend(edges, labels, other, pivot, S, colors, fs) {
+export function makeTreeBlend(edges, labels, other, S, colors, fs) {
   const byKey = new Map(S.branches.map(b => [b.key, b]));
   const tagOf = new Map(S.tags.map(g => [g.key, g]));
-  // Where the turned dendrogram goes: its box stretched onto the crown's.
+  // Where the dendrogram goes: its box stretched onto the crown's.
   const all = edges.flatMap(e => e.pts);
-  const c = Math.cos(S.turn), sn = Math.sin(S.turn);
-  const rx = all.map(([x, y]) => (x - pivot.x) * c - (y - pivot.y) * sn), ry = all.map(([x, y]) => (x - pivot.x) * sn + (y - pivot.y) * c);
+  const rx = all.map(p => p[0]), ry = all.map(p => p[1]);
   const crown = S.branches.flatMap(b => [b.pts[0], b.pts.at(-1)]);
   const cxs = crown.map(p => p[0]), cys = crown.map(p => p[1]);
   const span = v => Math.max(1, Math.max(...v) - Math.min(...v)), mid = v => (Math.max(...v) + Math.min(...v)) / 2;
   const fit = (a, b) => Math.min(3, Math.max(0.2, span(a) / span(b)));
   const sx = fit(cxs, rx), sy = fit(cys, ry);
-  const goal = { x: mid(cxs) - sx * mid(rx), y: mid(cys) - sy * mid(ry) };
-  // The stretch acts on the dendrogram before it turns (no shear on the way);
-  // turned by a quarter, its x becomes the crown's y.
-  const side = Math.abs(sn) > 0.5, fx = side ? sy : sx, fy = side ? sx : sy;
-  // It shrinks and moves a little ahead of the turn, so its corners stay on the slide.
-  const turn = (p, k, m = k) => {
-    const a = S.turn * k, ca = Math.cos(a), sa = Math.sin(a);
-    const z = 1 - 0.3 * Math.sin(Math.PI * k) * Math.abs(Math.sin(S.turn / 2));   // a little smaller mid-turn
-    const dx = (p[0] - pivot.x) * lerp(1, fx, m) * z, dy = (p[1] - pivot.y) * lerp(1, fy, m) * z;
-    return [lerp(pivot.x, goal.x, m) + dx * ca - dy * sa, lerp(pivot.y, goal.y, m) + dx * sa + dy * ca];
-  };
+  const fitted = (p, m) => [lerp(p[0], mid(cxs) + (p[0] - mid(rx)) * sx, m), lerp(p[1], mid(cys) + (p[1] - mid(ry)) * sy, m)];
   const sampled = new Map(edges.map(e => [e.key, samplePolyline(e.pts)]));
   return t => {
     const prims = [], texts = [];
     const fade = 1 - ease(phase(t, 0, 0.2));
     if (fade > 0.002) for (const p of other) prims.push({ ...p, alpha: (p.alpha ?? 1) * fade });
-    const k = ease(phase(t, 0.12, 0.42)), m = ease(phase(t, 0.04, 0.24)), col = ease(phase(t, 0.3, 0.6));
-    const g = ease(phase(t, 0.4, 0.7)), tr = ease(phase(t, 0.45, 0.75)), jo = ease(phase(t, 0.5, 0.8));
+    const m = ease(phase(t, 0.05, 0.3)), col = ease(phase(t, 0.25, 0.55));
+    const g = ease(phase(t, 0.35, 0.65)), tr = ease(phase(t, 0.4, 0.7)), jo = ease(phase(t, 0.45, 0.75)), tw = ease(phase(t, 0.65, 0.85));
     if (S.flip && g > 0.005) prims.push({ t: 'path', d: groundPath(S, g), rgb: colors.ground, alpha: 1 });
     if (tr > 0.005) {
       const pts = S.trunk.pts.map(p => [lerp(S.fork[0], p[0], tr), lerp(S.fork[1], p[1], tr)]);
       prims.push(branchPrim(pts, S.trunk.w0 * tr, S.trunk.w1 * tr, colors.bark, barkLine(colors)));
     }
     for (const e of edges) {
-      const b = byKey.get(e.key), from = sampled.get(e.key).map(p => turn(p, k, m));
+      const b = byKey.get(e.key), from = sampled.get(e.key).map(p => fitted(p, m));
       if (!b) {   // no branch for this edge: it fades
         if (fade > 0.002) prims.push({ ...branchPrim(from, 0, 0, e.rgb, { rgb: e.rgb, w: e.w, alpha: 1, cap: true }), alpha: fade });
         continue;
       }
       const d = b.depth / S.maxDepth * 0.12;
-      const p = ease(phase(t, 0.35 + d / 2, 0.68 + d));
+      const p = ease(phase(t, 0.25 + d / 2, 0.63 + d));
       const rgb = mixRgb(e.rgb, colors.bark, col);
       const pts = from.map((f, i) => [lerp(f[0], b.pts[i][0], p), lerp(f[1], b.pts[i][1], p)]);
       prims.push(branchPrim(pts, b.w0 * p, b.w1 * p, rgb, { rgb, w: lerp(e.w, 1.5, p), alpha: 1, cap: true }));
     }
+    if (tw > 0.005) for (const w of S.twigs) prims.push(twigPrim(w, colors, tw));
     if (jo > 0.005) for (const j of S.joints) prims.push(jointPrim(j, j.r * jo, colors));
     S.bats.forEach((bt, i) => {
       const t0 = 0.8 + (S.bats.length > 1 ? i / (S.bats.length - 1) * 0.08 : 0);
       prims.push(...batPrims(bt, colors, ease(phase(t, t0, t0 + 0.12))));
     });
-    const ql = ease(phase(t, 0.55, 0.85));
+    const ql = ease(phase(t, 0.5, 0.8));
     for (const l of labels) {
-      const [x, y] = turn([l.x, l.y], k, m), end = tagOf.get(l.key), rot = lerp(l.rot || 0, 0, k);
+      const [x, y] = fitted([l.x, l.y], m), end = tagOf.get(l.key), rot = lerp(l.rot || 0, 0, m);
       if (!end) {
         const a = 1 - ease(phase(t, 0.05, 0.3));
         if (a > 0.002) texts.push({ ...l, x, y, rot, alpha: a });

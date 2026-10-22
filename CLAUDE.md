@@ -82,6 +82,9 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - 0.30.0 fertig: `<graveyard>` im Halloween-Modul, Morph waagrechter `<bars>` → Grabsteine; Engine liefert `barRects` (`core/bars.js`).
 - 0.31.0 fertig: `<deadtree>` im Halloween-Modul (toter Baum mit Fledermäusen, `flip="off"` hängend), Morph `<dendrogram>` →
   Baum: dreht sich, Kanten werden Äste; Geometrie in `fx/spooky.js` aus `dendrogramPoints`.
+- 0.32.0 fertig: `<dendrogram orient="up">` (Wurzel unten); toter Baum ohne Drehung (wächst in Richtung des Dendrogramms),
+  Zweige, schlankere Fledermäuse; `<graveyard>` mit Mond und vorbeifliegender Fledermaus (`moon`, `bat`); Blitz mit
+  sichtbarem Strahl (`boltLines`); Taschenlampe per `transform` statt Maske (ruckelte).
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

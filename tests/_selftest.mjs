@@ -38,7 +38,7 @@ import { kdeBandwidth, kde, valueAt, clipX, readLines, layoutLines, resolveLines
          bandAlpha, DENSITY_STEPS } from '../engine/core/lines.js';
 import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeGhostBlend, ghostCore, makeWebBlend, spiderRest,
          spiderwebPrims, flyby, makeTwitch, lightningPattern, flashAlpha, graveState, gravePrims, makeGraveBlend, tombstonePoints, posed,
-         treeTurn, treeFromPoints, randomTree, samplePolyline, branchPolygon, treeState, treePrims, makeTreeBlend } from '../engine/fx/spooky.js';
+         treeFromPoints, boltLines, boltAlpha, randomTree, samplePolyline, branchPolygon, treeState, treePrims, makeTreeBlend } from '../engine/fx/spooky.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -1877,7 +1877,7 @@ test('checkAttrs: radar and histogram; halloween attributes only after extendTag
   assert.deepEqual(checkAttrs('histogram', [['data', 'd'], ['x', 'g'], ['bins', '12'], ['where', 'a > 1'], ['values', ''], ['x-label', 'G']]), []);
   assert.match(checkAttrs('histogram', [['bin', '12']])[0], /gemeint: bins/);
   assert.deepEqual(checkAttrs('dendrogram', [['orient', 'h'], ['cut', '0.5'], ['highlight', 'A, B'], ['y-label', 'Abstand'], ['morph', 'x']]), []);
-  assert.match(checkAttrs('dendrogram', [['orient', 'x']])[0], /erlaubt sind v, h/);
+  assert.match(checkAttrs('dendrogram', [['orient', 'x']])[0], /erlaubt sind v, up, h/);
   assert.match(checkAttrs('dendrogram', [['data', 'd']])[0], /unbekanntes Attribut data/);
   assert.match(checkAttrs('deck', [['cobwebs', '']])[0], /unbekanntes Attribut cobwebs/);
 });
@@ -1985,9 +1985,6 @@ test('graveyard: bars become stones; t=0 lies on the bars, t=1 is the still grav
 // --- Dead tree (0.31.0) -----------------------------------------------------------
 
 test('deadtree: the turn, sampled elbows, nameless trees', () => {
-  assert.ok(Math.abs(Math.abs(treeTurn('v')) - Math.PI) < 1e-9);
-  assert.equal(treeTurn('v', false), 0);
-  assert.ok(Math.abs(treeTurn('h') + Math.PI / 2) < 1e-9 && Math.abs(treeTurn('h', false) - Math.PI / 2) < 1e-9);
   const el = samplePolyline([[0, 0], [30, 0], [30, 100]], 13);
   assert.equal(el.length, 13);
   assert.ok(el.some(p => p[0] === 30 && p[1] === 0), 'corner kept');
@@ -2004,15 +2001,16 @@ test('deadtree: the turn, sampled elbows, nameless trees', () => {
 
 test('deadtree: a dendrogram turns into the tree; t=0 lies on its edges, t=1 is the still tree', () => {
   const text = '(((A:0.2,B:0.2):0.35,C:0.55):0.35,((D:0.15,E:0.15):0.25,F:0.4):0.5);';
-  const L = resolveDendrogram(layoutDendrogram(text, trSpec({ highlight: ['A'] }), TBOX, { fs: 31 }), R_THEME);
+  const L = resolveDendrogram(layoutDendrogram(text, trSpec({ orient: 'up', highlight: ['A'] }), TBOX, { fs: 31 }), R_THEME);
+  // orient="up": root at the bottom, names above the plot.
+  assert.ok(L.nodes.find(n => !n.parent).y > Math.max(...L.nodes.filter(n => n.leaf).map(n => n.y)));
+  assert.ok(L.labels.every(l => l.y < L.plot.y));
   const o = { x: 10, y: 20 };
   const D = dendrogramPoints(L, o);
   const T = treeFromPoints(D);
-  // Standing, the order across flips: A (left in the dendrogram) ends on the right.
+  // The order across stays: A (left in the dendrogram) on the left.
   const sOf = k => T.nodes.find(n => n.key === k).s;
-  assert.ok(sOf('A') > sOf('F'));
-  assert.ok(Math.abs(sOf('A') - 1) < 1e-9 && Math.abs(sOf('F') + 1) < 1e-9);
-  assert.ok(treeFromPoints(D, { flip: false }).nodes.find(n => n.key === 'A').s < 0);
+  assert.ok(Math.abs(sOf('A') + 1) < 1e-9 && Math.abs(sOf('F') - 1) < 1e-9);
   const colors = { bark: [120, 120, 120], ground: [40, 40, 40], bat: [160, 160, 160], eye: [255, 0, 0], tag: [255, 255, 255], tagHl: [0, 255, 200] };
   const S = treeState({ x: 1700, y: 0, w: 1600, h: 800 }, T, { seed: 2, fs: 31 });
   assert.equal(S.branches.length, D.edges.length);
@@ -2022,8 +2020,8 @@ test('deadtree: a dendrogram turns into the tree; t=0 lies on its edges, t=1 is 
   assert.ok(S.branches.every(b => b.pts.every(p => p[1] < S.gy)), 'the crown above the ground');
   const edges = L.edges.map(e => ({ key: e.key, pts: e.pts.map(([x, y]) => [x + o.x, y + o.y]), rgb: e.rgb, w: e.w }));
   const labels = L.labels.map(l => ({ t: 'text', key: l.key, x: l.x + o.x, y: l.y + o.y, text: l.text, anchor: l.anchor, rot: l.rot, size: 1, rgb: l.rgb, alpha: 1 }));
-  const pivot = { x: L.plot.x + L.plot.w / 2 + o.x, y: L.plot.y + L.plot.h / 2 + o.y };
-  const blend = makeTreeBlend(edges, labels, [], pivot, S, colors, 31);
+  const blend = makeTreeBlend(edges, labels, [], S, colors, 31);
+  assert.ok(S.twigs.length > 0, 'twigs');
   const f0 = blend(0);
   const paths = f0.prims.filter(p => p.t === 'path');
   assert.equal(paths.length, edges.length);
@@ -2039,9 +2037,29 @@ test('deadtree: a dendrogram turns into the tree; t=0 lies on its edges, t=1 is 
   const strip = f => JSON.stringify(f.prims.map(p => ({ ...p, rgb: p.rgb && p.rgb.map(Math.round), line: p.line && { ...p.line, rgb: p.line.rgb.map(Math.round) } })));
   assert.equal(strip(blend(1)), strip({ prims: treePrims(S, colors) }));
   // Hanging: no ground, the crown below the fork; bats="0" none, labels off no names.
-  const H = treeState({ x: 0, y: 0, w: 1600, h: 800 }, treeFromPoints(D, { flip: false }), { flip: false, bats: 0, labels: false });
+  const H = treeState({ x: 0, y: 0, w: 1600, h: 800 }, treeFromPoints(D), { flip: false, bats: 0, labels: false });
   assert.ok(H.branches.every(b => b.pts.at(-1)[1] > H.fork[1]) && !H.bats.length && !H.tags.length);
   assert.ok(!treePrims(H, colors).some(p => p.rgb === colors.ground));
+});
+
+test('lightning bolt and moon: jagged lines from the top, on during the first 150 ms; the moon rises in the morph', () => {
+  const L = boltLines(1920, 1080, 4);
+  assert.ok(L.length >= 2 && L.length <= 3);
+  assert.ok(L[0][0][1] < 0 && L[0].at(-1)[1] > 1080 * 0.5 && L[0].at(-1)[1] < 1080 * 0.9);
+  assert.deepEqual(boltLines(1920, 1080, 4), L);
+  const P = lightningPattern(3);
+  assert.equal(boltAlpha(P, 100), 1);
+  assert.equal(boltAlpha(P, P.end + 1), 0);
+  const colors = { stone: [90, 90, 90], line: [150, 150, 150], ground: [30, 30, 30], grass: [100, 100, 100], ink: [255, 255, 255], moon: [240, 240, 220], moonLine: [240, 240, 220] };
+  const items = [{ key: 'a', name: 'a', value: 2 }, { key: 'b', name: 'b', value: 1 }];
+  const S = graveState({ x: 0, y: 0, w: 1200, h: 600 }, items, { moon: true });
+  assert.ok(S.moon && S.moon.cx > 900 && S.moon.cy < 200);
+  assert.equal(gravePrims(S, colors)[4].rgb, colors.moon);
+  const R = items.map((it, i) => ({ key: it.key, value: it.value, foot: 100, end: 100 + it.value * 200, c0: 100 + i * 80, c1: 160 + i * 80, rgb: [200, 50, 50] }));
+  const blend = makeGraveBlend(R, [], [], S, colors, 17);
+  assert.ok(!blend(0).prims.some(p => p.rgb === colors.moon));
+  const strip = f => JSON.stringify(f.prims.map(p => ({ ...p, rgb: p.rgb && p.rgb.map(Math.round) })));
+  assert.equal(strip(blend(1)), strip({ prims: gravePrims(S, colors) }));
 });
 
 // --- <lines> (0.27.0) -------------------------------------------------------------

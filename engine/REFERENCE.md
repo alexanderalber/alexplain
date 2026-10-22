@@ -902,7 +902,7 @@ zusammenfinden und auf welcher Höhe (Abstand). Die Daten stehen nicht in `<data
 
 | Attribut | Wirkung |
 |---|---|
-| `orient="v"` | `v`: Wurzel oben, Blätter unten mit den Namen darunter (Standard). `h`: Wurzel links, Blätter rechts mit den Namen daneben |
+| `orient="v"` | `v`: Wurzel oben, Blätter unten mit den Namen darunter (Standard). `up`: Wurzel unten, Blätter oben mit den Namen darüber (wächst wie ein Baum). `h`: Wurzel links, Blätter rechts mit den Namen daneben |
 | `cut="0.6"` | gestrichelte Schnittlinie auf dieser Höhe; die Teilbäume darunter sind die Cluster und bekommen je eine Farbe aus `--ax-series` (von links nach rechts). Ohne `cut` ist der ganze Baum in `--ax-line` |
 | `highlight="Lolli, Brause"` | Blätter hervorheben: Name und der Weg bis zur Wurzel in der Akzentfarbe, die übrigen Namen gedämpft |
 | `y-label="Abstand"` | Titel der Höhenachse (bei `orient="h"` liegt sie unten). Standard: keiner |
@@ -924,7 +924,7 @@ zusammenfinden und auf welcher Höhe (Abstand). Die Daten stehen nicht in `<data
 - **Morph** `<dendrogram>` ↔ `<dendrogram>`: die Kanten gleiten mit ihren Blättern (eine Kante
   gehört zu der Menge der Blätter unter ihr). Kanten, die es nur auf einer Seite gibt, ziehen sich
   in ihren Elternknoten zurück und blenden aus. Namen, Schnittlinie und Achse gleiten mit; auch
-  zwischen `orient="v"` und `orient="h"`.
+  zwischen `orient="v"`, `up` und `h`.
 - Im Druck und Export als Vektor.
 - Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Dendrogramm“.
 
@@ -1126,7 +1126,7 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
   <slide><bars morph="rip" data="kuerbisse" label="ursache" value="anzahl" orient="h" values></bars></slide>
   <slide><graveyard morph="rip"></graveyard></slide>
 
-  <slide><dendrogram morph="sippe">((Vampir:0.2,Fledermaus:0.2):0.5,Werwolf:0.7);</dendrogram></slide>
+  <slide><dendrogram morph="sippe" orient="up">((Vampir:0.2,Fledermaus:0.2):0.5,Werwolf:0.7);</dendrogram></slide>
   <slide><deadtree morph="sippe"></deadtree></slide>
 </deck>
 ```
@@ -1141,17 +1141,19 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 | `<graveyard>` | ein Friedhof: Grabsteine auf einem Erdstreifen mit Grasbüscheln, leicht schief, auf dem höchsten (oder dem hervorgehobenen) ein Kreuz. Mit einem `<bars>` gleichen `morph`-Namens: ein Stein pro Balken in dessen Reihenfolge von links nach rechts, so hoch wie der Wert (der kleinste mindestens ein Drittel des höchsten), der Name als Inschrift, mit `values` am Balken darunter „† Wert“. Die Schrift wird kleiner, wenn der Name nicht passt |
 | `stones="5"` | ohne passendes `<bars>`: so viele namenlose Steine (Standard 5) |
 | `cross="off"`, `grass="off"` | ohne Kreuz, ohne Gras |
+| `moon="off"` | ohne Mond. Sonst steht rechts oben hinter den Steinen ein Vollmond mit schwachem Hof |
+| `bat="off"` | ohne Fledermaus. Sonst fliegt alle 12 Sekunden eine Fledermaus als Silhouette vor dem Mond vorbei (die erste kurz nach dem Ankommen); im Druck hängt sie still vor dem Mond |
 | `seed="2"` (an `<graveyard>`) | andere Schräglagen und Grasbüschel |
-| `<deadtree>` | ein toter Baum: krummer Stamm auf einem Erdstreifen, kahle Äste, an einigen hängen Fledermäuse mit Augen in Akzentfarbe. Mit einem `<dendrogram>` gleichen `morph`-Namens: ein Ast pro Kante, gleiche Verzweigung, die Wurzel ist die Gabel über dem Stamm, die Blattnamen stehen an den Spitzen (hervorgehobene in Akzentfarbe, dort hängt auch zuerst eine Fledermaus). Die Reihenfolge der Blätter ist danach gespiegelt (der Baum steht auf dem Kopf des Dendrogramms) |
+| `<deadtree>` | ein toter Baum: krummer Stamm auf einem Erdstreifen, kahle Äste mit kleinen Zweigen, an einigen hängen Fledermäuse. Mit einem `<dendrogram>` gleichen `morph`-Namens: ein Ast pro Kante, gleiche Verzweigung und Reihenfolge, die Wurzel ist die Gabel über dem Stamm, die Blattnamen stehen an den Spitzen (hervorgehobene in Akzentfarbe, dort hängt auch zuerst eine Fledermaus). Der Baum wächst in die Richtung des Dendrogramms: aus `orient="up"` (und `h`) steht er, aus `orient="v"` hängt er von der Decke. Für einen stehenden Baum also das Dendrogramm mit `orient="up"` zeichnen |
 | `leaves="7"` | ohne passendes `<dendrogram>`: so viele namenlose Zweige (Standard 7) |
 | `bats="2"`, `bats="off"` | Zahl der Fledermäuse. Standard: ein Drittel der Blätter, 1 bis 4; sie hängen lieber an flachen Zweigen |
 | `labels="off"` | ohne Blattnamen |
-| `flip="off"` | der Baum hängt von der Decke (Stamm von oben, Krone nach unten, kein Boden); die Blätter behalten dann ihre Reihenfolge |
+| `flip="off"`, `flip="on"` | der Baum hängt von der Decke (Stamm von oben, Krone nach unten, kein Boden) bzw. steht, egal wie das Dendrogramm liegt. Gegen dessen Richtung klappt der Morph die Äste um |
 | `seed="2"` (an `<deadtree>`) | andere Krümmungen, Spitzen, Fledermausplätze |
 | `duration="5000"` | (an `<spiderweb>`/`<ghost>`/`<graveyard>`/`<deadtree>` oder dem Diagramm davor) Dauer des Morphs in ms. Standard: dreimal `speed` |
 | `<deck cobwebs>` | Spinnennetze fest in den Bildschirmecken, über allem, schwingen leicht; in einem hängt eine kleine Spinne. Ohne Wert rechts oben und links unten, sonst die Ecken nennen: `cobwebs="tl tr"` (`tl tr bl br`) |
 | `<slide ghost="2">` | kommt man mit einem Schritt vorwärts auf die Folie, fliegen so viele halbtransparente Gespenster in Wellenbahnen quer über den Bildschirm (etwa 2 bis 3 s, vor allem anderen). Rückwärts, bei Sprüngen und im Druck nicht. Nur auf Folien, die es haben, nie zufällig. Ton dazu mit `sound` (eigene Datei) |
-| `<slide lightning>` | kommt man mit einem Schritt vorwärts auf die Folie, blitzt es: zwei bis drei Stöße in etwa 0,75 s über dem ganzen Bildschirm, hell auf `dark`/`grey`, dunkel und schwächer auf `light`. Wie `ghost` nicht rückwärts, nicht bei Sprüngen, nie im Druck; mit `ghost` kombinierbar. Mit `lightning-sound` donnert es dazu |
+| `<slide lightning>` | kommt man mit einem Schritt vorwärts auf die Folie, blitzt es: ein gezackter Blitzstrahl mit Verästelungen fährt von oben ins Bild, dazu zwei bis drei Lichtstöße in etwa 0,75 s über dem ganzen Bildschirm, hell auf `dark`/`grey`, dunkel und schwächer auf `light`. Wie `ghost` nicht rückwärts, nicht bei Sprüngen, nie im Druck; mit `ghost` kombinierbar. Mit `lightning-sound` donnert es dazu |
 | `<deck ghost-key="g">`, `ghost-key="g 3"` | **Geheimtaste:** die Taste schickt jederzeit Gespenster vorbei (ohne Zahl zwei), wie `<slide ghost>` |
 | `<deck lightning-key="l">` | **Geheimtaste:** die Taste lässt es jederzeit blitzen, wie `<slide lightning>` |
 | `<deck lightning-sound="assets/donner.mp3">` | Ton zu jedem Blitz (Taste und `<slide lightning>`), von Anfang an; M schaltet ihn mit stumm. Fehlt die Datei, gibt es eine Warnung, der Blitz kommt trotzdem |
@@ -1178,12 +1180,12 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
   Balken richtet sich um sein Fußende auf und gleitet an seinen Platz, einer nach dem anderen,
   und wird zum Grabstein (oben rund, in Steinfarbe). Der Boden wächst von der Mitte, die Namen
   wandern auf die Steine und neigen sich mit, Gras wächst, die Werte erscheinen als „† Wert“,
-  zuletzt steigt das Kreuz auf. Rückwärts genauso rückwärts.
-- **`<dendrogram>` → `<deadtree>`** (gleicher `morph`-Name, `orient` beliebig): Achse, Werte,
-  Schnittlinie und Titel blenden aus. Das Dendrogramm schrumpft auf die Größe der Krone und
-  dreht sich, bis die Wurzel unten ist (mit `flip="off"` oben). Dann krümmt sich jede Kante zu
-  ihrem Ast und wird dicker, von der Wurzel nach außen; die Farben werden zu Rinde, der Boden
-  und der Stamm wachsen, die Namen wandern an die Spitzen, zuletzt erscheinen die Fledermäuse.
+  zuletzt steigt das Kreuz auf; dahinter geht der Mond auf. Rückwärts genauso rückwärts.
+- **`<dendrogram>` → `<deadtree>`** (gleicher `morph`-Name): Achse, Werte, Schnittlinie und
+  Titel blenden aus. Das Dendrogramm streckt sich auf die Größe der Krone (ohne Drehung). Dann
+  krümmt sich jede Kante zu ihrem Ast und wird dicker, von der Wurzel nach außen; die Farben
+  werden zu Rinde, der Boden und der Stamm wachsen, die Namen wandern an die Spitzen, kleine
+  Zweige sprießen, zuletzt erscheinen die Fledermäuse.
   Rückwärts genauso rückwärts.
 - Farben aus dem Theme: Fäden `--ax-muted`, Spinne `--ax-fg`, Gespenst `--ax-fg` mit Augen in
   `--ax-bg` (im Theme light hell mit schwarzem Umriss und schwarzen Augen). Auf Texturfolien

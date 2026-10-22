@@ -199,14 +199,14 @@ Kerze,3
 
   <slide id="monster-baum">
     <h1 morph="titel">Welche Monster sich ähneln</h1>
-    <dendrogram morph="monster" y-label="Abstand" cut="0.5" highlight="Vampir">
+    <dendrogram morph="monster" orient="up" y-label="Abstand" cut="0.5" highlight="Vampir">
       (((Vampir:0.2,Fledermaus:0.2):0.35,Werwolf:0.55):0.35,
        ((Zombie:0.15,Mumie:0.15):0.25,Skelett:0.4):0.5,
        (Hexe:0.3,Gespenst:0.3):0.6);
     </dendrogram>
   </slide>
 
-  <!-- Gleicher morph-Name: das Dendrogramm dreht sich um und wird ein toter Baum,
+  <!-- Gleicher morph-Name: das Dendrogramm (orient="up", Wurzel unten) wird ein toter Baum,
        die Namen hängen an den Spitzen, Fledermäuse am Ast (bats="off" ohne). -->
   <slide id="toter-baum">
     <h1 morph="titel">Der Stammbaum der Monster</h1>

@@ -24,7 +24,7 @@ export const DENDROGRAM = {
     }
     return {
       spec: {
-        orient: a('orient') === 'h' ? 'h' : 'v', cut, highlight: parseList(a('highlight')),
+        orient: ['h', 'up'].includes(a('orient')) ? a('orient') : 'v', cut, highlight: parseList(a('highlight')),
         yLabel: el.hasAttribute('y-label') ? a('y-label') : null,
       },
       problems,
