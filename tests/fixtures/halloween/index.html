@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>alexplain · Halloween-Prüfdeck</title>
+  <!-- Für tests/browser_check.mjs: Donner als Ton (donner.wav liefert der Testserver), Tasten mit Anzahl,
+       Fehlerfälle. examples/halloween/ bleibt warnungsfrei. -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<deck fx="halloween" ghost-key="g 3" lightning-key="l" lightning-sound="donner.wav">
+  <slide id="a"><h2 flicker>Eins</h2></slide>
+  <slide id="b" lightning ghost><h2>Zwei</h2></slide>
+  <slide id="c"><h2>Drei</h2></slide>
+</deck>
+</body>
+</html>

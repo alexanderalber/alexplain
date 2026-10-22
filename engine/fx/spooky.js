@@ -487,3 +487,34 @@ export function makeTwitch(n, { intensity = 1, seed = 1, gap = [1000, 3000], dur
     },
   };
 }
+
+// --- Lightning ------------------------------------------------------------------
+//
+// Used by halloween.js for <deck lightning-key> and <slide lightning>. Two or
+// three strokes in about 750 ms, each with a sharp rise and an exponential
+// fade; the first is the brightest. flashAlpha(P, ms) is the brightness 0..1 at
+// ms after the start, 0 from P.end on.
+export function lightningPattern(seed = 1) {
+  const rand = rng(seed);
+  const n = 2 + Math.floor(rand() * 2);
+  const strokes = [];
+  let t = 0;
+  for (let i = 0; i < n; i++) {
+    const tau = 40 + rand() * 50;
+    strokes.push({ t0: t, rise: 12 + rand() * 10, tau, peak: i === 0 ? 1 : 0.5 + rand() * 0.4 });
+    t += 110 + rand() * 120;
+  }
+  const end = Math.min(800, Math.max(...strokes.map(s => s.t0 + s.rise + 5 * s.tau)));
+  return { strokes, end };
+}
+
+export function flashAlpha(P, ms) {
+  if (ms < 0 || ms >= P.end) return 0;
+  let a = 0;
+  for (const s of P.strokes) {
+    const u = ms - s.t0;
+    if (u < 0) continue;
+    a = Math.max(a, u < s.rise ? s.peak * u / s.rise : s.peak * Math.exp(-(u - s.rise) / s.tau));
+  }
+  return a;
+}

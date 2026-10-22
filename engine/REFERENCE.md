@@ -75,6 +75,7 @@ Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
 | `texture-params="cell 600, angle 0.45"` | eigene Szene der Textur für diesen Vortrag (siehe Textur) | keine |
 | `fx="name"` | lädt ein Effekte-Modul aus `engine/fx/` (siehe Effekte-Module) | keins |
 | `cobwebs` | nur mit `fx="halloween"`: Spinnennetze in den Bildschirmecken (siehe Effekte-Module) | keine |
+| `ghost-key="g"`, `lightning-key="l"`, `lightning-sound="…"` | nur mit `fx="halloween"`: Geheimtasten für Gespenster und Blitz, Donner dazu (siehe Effekte-Module) | keine |
 
 ## `<slide>`: Attribute und Layouts
 
@@ -96,6 +97,7 @@ Bildschirmrand.
 | `sound-volume="0.5"` | Lautstärke dieses Tons, 0 bis 1 oder Prozent (siehe Ton) |
 | `sound-leave="stop"` | was der Ton tut, wenn man die Folie verlässt: `keep`, `duck`, `stop` (siehe Ton) |
 | `ghost="2"` | nur mit `fx="halloween"`: beim Ankommen fliegen Gespenster vorbei (siehe Effekte-Module) |
+| `lightning` | nur mit `fx="halloween"`: beim Ankommen blitzt es (siehe Effekte-Module) |
 
 **Standard-Layout:** Alle Kinder stehen zentriert untereinander (horizontal und vertikal).
 
@@ -1110,7 +1112,7 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 ### `fx="halloween"`: Spinnen und Gespenster
 
 ```html
-<deck fx="halloween" cobwebs>
+<deck fx="halloween" cobwebs ghost-key="g" lightning-key="l" lightning-sound="assets/donner.mp3">
   <slide><radar morph="tier" data="haustiere" range="0 10" highlight="Spinne"></radar></slide>
   <slide><spiderweb morph="tier"></spiderweb></slide>
 
@@ -1118,6 +1120,7 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
   <slide><ghost morph="buh"></ghost></slide>
 
   <slide ghost="2" sound="assets/buh.mp3"><h2>Buh!</h2></slide>
+  <slide lightning><h2 flicker>Gewitter</h2></slide>
 </deck>
 ```
 
@@ -1131,6 +1134,11 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 | `duration="5000"` | (an `<spiderweb>`/`<ghost>` oder dem Diagramm davor) Dauer des Morphs in ms. Standard: dreimal `speed` |
 | `<deck cobwebs>` | Spinnennetze fest in den Bildschirmecken, über allem, schwingen leicht; in einem hängt eine kleine Spinne. Ohne Wert rechts oben und links unten, sonst die Ecken nennen: `cobwebs="tl tr"` (`tl tr bl br`) |
 | `<slide ghost="2">` | kommt man mit einem Schritt vorwärts auf die Folie, fliegen so viele halbtransparente Gespenster in Wellenbahnen quer über den Bildschirm (etwa 2 bis 3 s, vor allem anderen). Rückwärts, bei Sprüngen und im Druck nicht. Nur auf Folien, die es haben, nie zufällig. Ton dazu mit `sound` (eigene Datei) |
+| `<slide lightning>` | kommt man mit einem Schritt vorwärts auf die Folie, blitzt es: zwei bis drei Stöße in etwa 0,75 s über dem ganzen Bildschirm, hell auf `dark`/`grey`, dunkel und schwächer auf `light`. Wie `ghost` nicht rückwärts, nicht bei Sprüngen, nie im Druck; mit `ghost` kombinierbar. Mit `lightning-sound` donnert es dazu |
+| `<deck ghost-key="g">`, `ghost-key="g 3"` | **Geheimtaste:** die Taste schickt jederzeit Gespenster vorbei (ohne Zahl zwei), wie `<slide ghost>` |
+| `<deck lightning-key="l">` | **Geheimtaste:** die Taste lässt es jederzeit blitzen, wie `<slide lightning>` |
+| `<deck lightning-sound="assets/donner.mp3">` | Ton zu jedem Blitz (Taste und `<slide lightning>`), von Anfang an; M schaltet ihn mit stumm. Fehlt die Datei, gibt es eine Warnung, der Blitz kommt trotzdem |
+| `flicker` | an jedem Textelement (`<h1 flicker>`, `<p flicker>`, `<box flicker>`): der Text flackert wie eine kaputte Lampe, unregelmäßige kurze Einbrüche mit leichtem Schein. Mehrere Elemente flackern nicht im Gleichtakt. Nie im Druck, nicht bei „Bewegung reduzieren“ im System |
 | `<scatter alive>`, `alive="0.5"` | **lebende Punkte:** alle ein bis drei Sekunden zuckt ein zufälliger Punkt des Streudiagramms kurz, wie ein Insekt. Der Wert ist die Häufigkeit (`2` = doppelt so oft, 0.1 bis 3). Nur auf der aktuellen Folie, nie im Druck, nicht bei `mark="density"` |
 
 - **`<radar>` → `<spiderweb>`** (gleicher `morph`-Name): Namen, Ringwerte, Legende und die übrigen
@@ -1149,8 +1157,10 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 - Farben aus dem Theme: Fäden `--ax-muted`, Spinne `--ax-fg`, Gespenst `--ax-fg` mit Augen in
   `--ax-bg` (im Theme light hell mit schwarzem Umriss und schwarzen Augen). Auf Texturfolien
   gelten deren Farben.
+- Die Geheimtasten stehen in der H-Tastenhilfe (wer sie verstecken will, drückt H nicht vor
+  Publikum). Sie wirken auch in einer ruhenden Demo, siehe Tasten beim Vortrag.
 - **Druck und Export:** alles still. `<spiderweb>` und `<ghost>` stehen an ihrem Platz, kein
-  Vorbeiflug. Die Ecknetze stehen still auf jeder Seite, weil sie zum Aussehen gehören.
+  Vorbeiflug, kein Blitz, kein Flackern. Die Ecknetze stehen still auf jeder Seite, weil sie zum Aussehen gehören.
 - Beispiel: `examples/halloween/` im Framework-Repo.
 
 ## Live-Demos: `<demo>`

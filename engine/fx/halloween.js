@@ -6,6 +6,9 @@
 //   <ghost>                         a ghost; a <histogram> turns into it
 //   <deck cobwebs="tl tr bl br">    webs in the screen corners, above everything
 //   <slide ghost="2">               arriving with a step forward, ghosts fly by
+//   <slide lightning>               arriving with a step forward, lightning flashes
+//   <deck ghost-key="g" lightning-key="l" lightning-sound="...">  the same on a key
+//   flicker (on any text element)   the text flickers like a failing lamp
 // Static drawings use classes (colours from halloween.css, so a theme switch
 // needs no redraw); the morphs draw in rgb read from the same variables.
 import { parseColor } from '../core/morph.js';
@@ -14,7 +17,7 @@ import { radarGeometry, makeRadarBlend } from '../core/radar.js';
 import { histogramRects, makeHistogramBlend } from '../core/histogram.js';
 import { polar } from '../core/chart.js';
 import { makeTwitch, webState, radarState, spiderwebPrims, spiderRest, spiderPrims, makeWebBlend, ghostShape, ghostBox, ghostPrims,
-         makeGhostBlend, flyby, webPrims } from './spooky.js';
+         makeGhostBlend, flyby, webPrims, lightningPattern, flashAlpha, rng } from './spooky.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const CORNERS = ['tl', 'tr', 'bl', 'br'];
@@ -31,8 +34,9 @@ export function setup(a) {
 
   api.extendTags('spiderweb', ['spokes', 'rings', 'seed', 'spider', 'duration'], { spider: ['', 'on', 'off'] });
   api.extendTags('ghost', ['duration']);
-  api.extendTags('deck', ['cobwebs']);
-  api.extendTags('slide', ['ghost']);
+  api.extendTags('deck', ['cobwebs', 'ghost-key', 'lightning-key', 'lightning-sound']);
+  api.extendTags('slide', ['ghost', 'lightning']);
+  api.extendTags('box', ['flicker']);
   api.extendTags('scatter', ['alive']);
 
   const webs = [...api.deck.querySelectorAll('slide spiderweb')];
@@ -49,6 +53,9 @@ export function setup(a) {
 
   const cobwebs = setupCobwebs(cssReady);
   const alive = setupAlive();
+  const lightning = setupLightning();
+  setupGhostKey();
+  setupFlicker();
 
   api.registerMorph('radar', 'spiderweb', prepareWeb);
   api.registerMorph('histogram', 'ghost', prepareGhost);
@@ -57,7 +64,9 @@ export function setup(a) {
     alive.show(d.slide);
     // A ghost in place starts hovering from its rest position.
     for (const g of d.slide.querySelectorAll('ghost > .axh-svg')) restartHover(g);
-    if (api.printing || d.step !== 1 || d.jump || !d.slide.hasAttribute('ghost')) return;
+    if (api.printing || d.step !== 1 || d.jump) return;
+    if (d.slide.hasAttribute('lightning')) lightning.flash(d.index);
+    if (!d.slide.hasAttribute('ghost')) return;
     const n = Number(d.slide.getAttribute('ghost') || 1);
     if (!Number.isFinite(n) || n < 1) { api.warn(`ghost="${d.slide.getAttribute('ghost')}": Anzahl von 1 bis 12 erwartet`, d.slide); return; }
     flyBy(Math.min(12, Math.round(n)), d.index);
@@ -65,7 +74,7 @@ export function setup(a) {
   api.on('print', p => {
     alive.show(p.printing ? null : api.slides[api.index]);
     if (!p.printing) return;
-    for (const f of api.hud.querySelectorAll('.axh-flyby')) f.remove();
+    for (const f of api.hud.querySelectorAll('.axh-flyby, .axh-flash')) f.remove();
     if (cobwebs) api.slides.forEach((_, i) => p.add(i, cobwebs.printCopy()));
   });
 }
@@ -132,6 +141,71 @@ function setupAlive() {
   const show = slide => { shown = slide; for (const it of items) set(it, it.el.closest('slide') === slide); };
   if (items.length) document.addEventListener('visibilitychange', () => show(shown));
   return { show };
+}
+
+// --- Secret keys, lightning, flicker -------------------------------------------------
+
+// <deck ghost-key="g 3">: the key sends ghosts flying by (3 of them, default 2).
+function setupGhostKey() {
+  const v = api.deck.getAttribute('ghost-key');
+  if (v === null) return;
+  const [k, num] = v.trim().split(/\s+/);
+  const n = num === undefined ? 2 : Number(num);
+  if (!k || !Number.isFinite(n) || n < 1) { api.warn(`<deck ghost-key="${v}">: Taste und optional Anzahl erwartet, z. B. "g" oder "g 3"`, api.deck); return; }
+  api.key(k, d => flyBy(Math.min(12, Math.round(n)), d.index), 'Gespenster fliegen vorbei');
+}
+
+// <deck lightning-key="l" lightning-sound="...">, <slide lightning>: a flash over
+// everything (div.axh-flash in the HUD, brightness from lightningPattern), with
+// the sound if there is one. Never in print.
+function setupLightning() {
+  const src = api.deck.getAttribute('lightning-sound');
+  let audio = null;
+  if (src) {
+    audio = new Audio(src);
+    audio.preload = 'auto';
+    audio.addEventListener('error', () => api.warn(`lightning-sound="${src}": Datei nicht gefunden oder nicht abspielbar`, api.deck), { once: true });
+  }
+  let count = 0;
+  function flash(seed) {
+    if (api.printing) return;
+    for (const f of api.hud.querySelectorAll('.axh-flash')) f.remove();
+    const box = document.createElement('div');
+    box.className = 'axh-flash';
+    api.hud.append(box);
+    const P = lightningPattern(seed * 17 + 3 + (count++) * 53);
+    if (audio && !audio.error) {
+      audio.muted = document.documentElement.classList.contains('ax-muted');
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+    }
+    const t0 = performance.now();
+    const frame = () => {
+      if (!box.isConnected) return;
+      const ms = performance.now() - t0;
+      box.style.setProperty('--axh-a', flashAlpha(P, ms).toFixed(3));
+      if (ms < P.end) requestAnimationFrame(frame); else box.remove();
+    };
+    frame();
+    requestAnimationFrame(frame);
+  }
+  const k = api.deck.getAttribute('lightning-key');
+  if (k !== null) {
+    if (!k.trim()) api.warn('<deck lightning-key>: Taste fehlt, z. B. lightning-key="l"', api.deck);
+    else api.key(k, d => flash(d.index), 'Blitz');
+  }
+  return { flash };
+}
+
+// flicker on any text element: CSS keyframes in halloween.css, each element
+// with its own seeded length and offset so they do not flicker in step.
+function setupFlicker() {
+  const rand = rng(13);
+  for (const el of api.deck.querySelectorAll('[flicker]')) {
+    const dur = 4.5 + rand() * 3.5;
+    el.style.setProperty('--axh-flicker-dur', dur.toFixed(2) + 's');
+    el.style.setProperty('--axh-flicker-delay', (-rand() * dur).toFixed(2) + 's');
+  }
 }
 
 // --- Drawing --------------------------------------------------------------------

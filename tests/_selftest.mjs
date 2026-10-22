@@ -37,7 +37,7 @@ import { parseNewick, layoutDendrogram, resolveDendrogram, makeDendrogramBlend, 
 import { kdeBandwidth, kde, valueAt, clipX, readLines, layoutLines, resolveLines, makeLinesBlend, makeFallBlend, fallTargets,
          bandAlpha, DENSITY_STEPS } from '../engine/core/lines.js';
 import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeGhostBlend, ghostCore, makeWebBlend, spiderRest,
-         spiderwebPrims, flyby, makeTwitch } from '../engine/fx/spooky.js';
+         spiderwebPrims, flyby, makeTwitch, lightningPattern, flashAlpha } from '../engine/fx/spooky.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -1918,6 +1918,31 @@ test('scatter alive: twitch schedule', () => {
   assert.ok(makeTwitch(10, { seed: 3, intensity: 2 }).nextAt(0) <= 1500);
   assert.equal(makeTwitch(0).nextAt(0), Infinity);
   assert.deepEqual(makeTwitch(0).at(5000), []);
+});
+
+// --- Lightning (0.28.0) -----------------------------------------------------------
+
+test('lightning: two or three strokes, the first the brightest, dark again within 800 ms', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const P = lightningPattern(seed);
+    assert.ok(P.strokes.length >= 2 && P.strokes.length <= 3, String(P.strokes.length));
+    assert.ok(P.end > 400 && P.end <= 800, String(P.end));
+    assert.equal(flashAlpha(P, 0), 0);
+    assert.equal(flashAlpha(P, P.end), 0);
+    assert.equal(flashAlpha(P, -5), 0);
+    const s0 = P.strokes[0];
+    assert.ok(Math.abs(flashAlpha(P, s0.rise) - 1) < 1e-9);
+    // Every later stroke lights up again after the first has faded a bit.
+    for (const s of P.strokes.slice(1)) {
+      assert.ok(s.peak < 1);
+      assert.ok(flashAlpha(P, s.t0 + s.rise) > flashAlpha(P, s.t0) + 0.2, `seed ${seed}`);
+    }
+    let max = 0;
+    for (let ms = 0; ms < P.end; ms += 5) max = Math.max(max, flashAlpha(P, ms));
+    assert.ok(max <= 1 + 1e-9);
+  }
+  assert.deepEqual(lightningPattern(4), lightningPattern(4));
+  assert.notDeepEqual(lightningPattern(4), lightningPattern(5));
 });
 
 // --- <lines> (0.27.0) -------------------------------------------------------------

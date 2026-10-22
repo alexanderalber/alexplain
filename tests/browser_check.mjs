@@ -42,6 +42,7 @@ function tinyWav(n = 800) {
 // --- static server ---------------------------------------------------------
 const server = createServer(async (req, res) => {
   if (req.url.split('?')[0] === '/tests/fixtures/fx/ton.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(tinyWav()); return; }
+  if (req.url.split('?')[0] === '/tests/fixtures/halloween/donner.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(tinyWav()); return; }
   if (req.url.split('?')[0] === '/tests/fixtures/player/lang.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(tinyWav(8000 * 20)); return; }
   const path = join(REPO, decodeURIComponent(new URL(req.url, 'http://x').pathname));
   try {
@@ -1246,6 +1247,25 @@ try {
     check('scatter alive: ein Punkt zuckt innerhalb weniger Sekunden', moved);
     await hgo('ende');
     check('scatter alive: aus nach dem Verlassen', await js(`!document.querySelector('slide#keller scatter').dataset.axAlive`));
+    // Secret keys: G sends ghosts, L flashes; both in the help. <slide lightning>, flicker.
+    const flashOn = `(() => { const f = document.querySelector('.ax-stage > .ax-hud > .axh-flash'); return !!f && Number(getComputedStyle(f).opacity) > 0.05; })()`;
+    const waitFlash = async () => { for (let i = 0; i < 20 && !(await js(flashOn)); i++) await sleep(15); return js(flashOn); };
+    check('halloween: G und L stehen in der Tastenhilfe', await js(`(() => { const t = [...document.querySelectorAll('.ax-help tr')].map(r => r.textContent);
+      return t.includes('GGespenster fliegen vorbei') && t.includes('LBlitz'); })()`));
+    await key('g'); await sleep(600);
+    check('halloween: Taste G, zwei Gespenster fliegen vorbei', await js(`document.querySelectorAll('.ax-hud > .axh-flyby > svg').length === 2`));
+    await key('l');
+    check('halloween: Taste L blitzt', await waitFlash());
+    await shot('halloween-blitz');
+    for (let i = 0; i < 40 && await js(`!!document.querySelector('.axh-flash')`); i++) await sleep(50);
+    check('halloween: Blitz nach höchstens zwei Sekunden weg', await js(`!document.querySelector('.axh-flash')`));
+    for (let i = 0; i < 80 && await js(`!!document.querySelector('.axh-flyby')`); i++) await sleep(50);
+    await hgo('buh'); await js('window.alexplain.next()');
+    check('halloween: <slide lightning> blitzt beim Schritt vorwärts', await waitFlash());
+    check('halloween: flicker flackert', await js(`getComputedStyle(document.querySelector('slide#gewitter h2')).animationName === 'axh-flicker'`));
+    await settle(); await sleep(900);
+    await hgo('titel'); await hgo('gewitter');
+    check('halloween: Sprung auf die Blitzfolie ohne Blitz', await js(`!document.querySelector('.axh-flash')`));
     await themeTo('light'); await sleep(100);
     await hgo('netz'); await shot('halloween-netz-light');
     await hgo('gespenst'); await shot('halloween-gespenst-light');
@@ -1255,6 +1275,9 @@ try {
         && getComputedStyle(document.querySelector('.axh-print-cobwebs svg')).animationName === 'none'
         && getComputedStyle(document.querySelector('ghost > svg')).animationName === 'none'
         && document.querySelectorAll('spiderweb svg line').length === 7 && !document.querySelector('.axh-flyby')`));
+    await key('l'); await key('g'); await sleep(100);
+    check('halloween ?print: Tasten still, kein Blitz, flicker steht', await js(`!document.querySelector('.axh-flash, .axh-flyby')
+      && getComputedStyle(document.querySelector('slide#gewitter h2')).animationName === 'none'`));
     check('scatter alive: im Druck still', await js(`!document.querySelector('slide#keller scatter').dataset.axAlive && document.querySelectorAll('slide#keller svg circle').length >= 72`));
     await js(`window.alexplain.printOnly(${await hidx('netz')})`); await sleep(100);
     await shot('print-halloween-netz');
@@ -1266,6 +1289,23 @@ try {
       ['unbekanntes Tag <spiderweb>', 'unbekanntes Tag <ghost>', 'unbekanntes Attribut cobwebs', 'unbekanntes Attribut ghost'].every(w => off.some(o => o.includes(w)))
       && await js(`!performance.getEntriesByType('resource').some(r => r.name.includes('halloween')) && !document.querySelector('.axh-cobweb')`), off.join('\n  '));
     warnings.splice(warnFrom);
+    // tests/fixtures/halloween: thunder with the flash, muted with M, ghost-key with a count.
+    await openUrl(`${base}/tests/fixtures/halloween/index.html`);
+    await js(`HTMLMediaElement.prototype.play = function () { (window.__thunder ||= []).push(this.src.split('/').pop() + (this.muted ? ' stumm' : '')); return Promise.resolve(); }`);
+    const thunder = () => js('JSON.stringify(window.__thunder || [])');
+    await key('l'); await sleep(50);
+    check('halloween: Blitz mit Donner', (await thunder()) === '["donner.wav"]', await thunder());
+    await key('m'); await sleep(900); await key('l'); await sleep(50);
+    check('halloween: Donner stumm nach M', (await thunder()) === '["donner.wav","donner.wav stumm"]', await thunder());
+    await key('m');
+    await key('g'); await sleep(600);
+    check('halloween: ghost-key="g 3" schickt drei Gespenster', await js(`document.querySelectorAll('.axh-flyby > svg').length === 3`));
+    for (let i = 0; i < 80 && await js(`!!document.querySelector('.axh-flyby, .axh-flash')`); i++) await sleep(50);
+    await js('window.alexplain.next()'); await sleep(200);
+    check('halloween: <slide lightning ghost> blitzt mit Donner und schickt ein Gespenst', (await thunder()).endsWith(',"donner.wav"]')
+      && await js(`document.querySelectorAll('.axh-flyby > svg').length === 1`), await thunder());
+    await settle();
+    check('halloween: Prüfdeck ohne Warnungen', warnings.length === warnFrom, warnings.slice(warnFrom).join('\n  '));
   }
 
   // <deck sans-src>: font files from the deck folder replace Inter.

@@ -75,6 +75,8 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   Spaltenpaaren, Kerndichte per `density=` mit `fill`, `reveal` wächst beim Ankommen) in `core/lines.js`, Spec
   `engine/lines.js`; Morph `<lines>` ↔ `<lines>` nach Serien, `<scatter>` → `<lines>`: Punkte fallen auf die Kurven
   (`makeFallBlend`, `prepareFallMorph` in `chart.js`).
+- 0.28.0 fertig: Halloween-Geheimtasten `<deck ghost-key lightning-key lightning-sound>`, `<slide lightning>` (Blitz
+  über allem, `lightningPattern` in `fx/spooky.js`), `flicker` an jedem Textelement; Prüfdeck `tests/fixtures/halloween/`.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

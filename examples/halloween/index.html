@@ -9,8 +9,10 @@
   <script type="module" src="../../engine/alexplain.js"></script>
 </head>
 <body>
-<!-- fx="halloween" lädt engine/fx/halloween.js: <spiderweb>, <ghost>, cobwebs, <slide ghost>. -->
-<deck fx="halloween" cobwebs footer="alexplain · Halloween | {n} / {total}" progress>
+<!-- fx="halloween" lädt engine/fx/halloween.js: <spiderweb>, <ghost>, cobwebs, <slide ghost>.
+     Geheimtasten: G schickt Gespenster vorbei, L lässt es blitzen (stehen in der H-Hilfe).
+     Mit Donner: lightning-sound="assets/donner.mp3" dazuschreiben (eigene Datei mitbringen). -->
+<deck fx="halloween" cobwebs ghost-key="g" lightning-key="l" footer="alexplain · Halloween | {n} / {total}" progress>
 
   <!-- Radar: eine Zeile pro Polygon, eine Spalte pro Achse (Noten 0 bis 10). -->
   <data id="haustiere" key="tier">
@@ -135,7 +137,12 @@ Käfer,16.0,0.22
     <h2>Buh!</h2>
   </slide>
 
-  <!-- alive: ab und zu zuckt ein Punkt, wie ein Insekt (Engine-Funktion, kein Halloween-Modul). -->
+  <!-- lightning: beim Ankommen per Schritt vorwärts blitzt es. flicker geht an jedem Textelement. -->
+  <slide id="gewitter" lightning>
+    <h2 flicker>Gewitter über dem Keller</h2>
+  </slide>
+
+  <!-- alive: ab und zu zuckt ein Punkt, wie ein Insekt. -->
   <slide id="keller">
     <h1 morph="titel">Was im Keller krabbelt</h1>
     <scatter data="keller" x="groesse_mm" y="tempo_cm_s" color="art" x-label="Größe in mm" y-label="Tempo in cm/s" color-label="" alive></scatter>
