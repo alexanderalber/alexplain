@@ -181,6 +181,18 @@ export function resolveBars(L, theme) {
   return L;
 }
 
+// The bars of a horizontal <bars value=...> in frame pixels, for effect
+// modules (the graveyard): { key, value, foot, end, c0, c1, rgb, hl } with foot
+// at 0 on the value axis, end at the value, c0..c1 across. null for other
+// kinds of bars (vertical, stacked, grouped).
+export function barRects(L, o = { x: 0, y: 0 }) {
+  if (L.orient !== 'h' || L.mode !== 'value') return null;
+  const { domain: [d0, d1], p0, p1 } = L.axis;
+  const pos = v => p0 + (v - d0) / (d1 - d0) * (p1 - p0) + o.x;
+  const zero = Math.min(Math.max(0, d0), d1);
+  return L.bars.map(b => ({ key: b.row, value: b.value, foot: pos(zero), end: pos(b.v1), c0: b.c0 + o.y, c1: b.c1 + o.y, rgb: b.rgb, hl: b.big > 1 }));
+}
+
 // Bars A and B can morph when they share type and direction.
 export const barsMorphable = (A, B) => A.mode === B.mode && A.orient === B.orient;
 

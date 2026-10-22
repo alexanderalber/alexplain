@@ -518,3 +518,180 @@ export function flashAlpha(P, ms) {
   }
   return a;
 }
+
+// --- Graveyard: bars -> tombstones ---------------------------------------------------
+//
+// A stone stands on its foot (fx, fy) and leans by phi (radians, clockwise;
+// 0 = upright, PI/2 = lying to the right like a horizontal bar). Its outline
+// in local coordinates (foot at 0,0, up is -y): left side up, top, right side
+// down. round 0 is a rectangle W x H, 1 a rounded tombstone; both have the
+// same points, so the one lerps into the other.
+const STONE_SIDE = 10, STONE_TOP = 24;
+export function tombstonePoints(W, H, round = 1) {
+  const a = Math.min(W / 2, H * 0.45) * round;   // height of the arch
+  const pts = [];
+  for (let i = 0; i <= STONE_SIDE; i++) pts.push([-W / 2, -(H - a) * i / STONE_SIDE]);
+  for (let i = 1; i < STONE_TOP; i++) {
+    const th = Math.PI * (1 - i / STONE_TOP);
+    pts.push([W / 2 * Math.cos(th), -(H - a) - a * Math.sin(th)]);
+  }
+  for (let i = 0; i <= STONE_SIDE; i++) pts.push([W / 2, -(H - a) * (1 - i / STONE_SIDE)]);
+  return pts;
+}
+// Local points placed at a pose { fx, fy, phi }.
+export const posed = (pts, { fx, fy, phi }) => {
+  const c = Math.cos(phi), s = Math.sin(phi);
+  return pts.map(([x, y]) => [fx + x * c - y * s, fy + x * s + y * c]);
+};
+const polyPath = pts => 'M' + pts.map(p => P(...p)).join('L') + 'Z';
+
+// A cross standing on the top of a stone of width W and height H (local),
+// grown to the share g of its height.
+function crossPoints(W, H, g = 1) {
+  const t = W * 0.075, top = -W * 0.55, bar = -W * 0.36, arm = W * 0.22;
+  return [[-t, 2], [-t, bar + t], [-arm, bar + t], [-arm, bar - t], [-t, bar - t], [-t, top],
+          [t, top], [t, bar - t], [arm, bar - t], [arm, bar + t], [t, bar + t], [t, 2]].map(([x, y]) => [x, -H + y * g]);
+}
+
+// The graveyard for a box { x, y, w, h }. items: [{ key, name, label, value, hl }]
+// (name: inscription, label: the value as text or null). Stones stand evenly
+// across the width on the ground line at 86 % of the height, height from the
+// value (at least a third of the tallest), slightly out of line and leaning
+// (from seed). The cross stands on the highlighted stone, else the tallest.
+// opts: { seed, cross, grass, fs, measure(text) -> px at fs }.
+export function graveState(box, items, { seed = 1, cross = true, grass = true, fs = 17, measure = t => String(t).length * fs * 0.56 } = {}) {
+  const rand = rng(seed);
+  const n = Math.max(1, items.length);
+  const gy = box.y + box.h * 0.86, sink = Math.max(4, box.h * 0.012);
+  const slot = box.w * 0.9 / n;
+  const W = Math.min(slot * 0.7, box.h * 0.32);
+  const Hmax = box.h * 0.62;
+  const vmax = Math.max(1e-9, ...items.map(it => Math.abs(it.value)));
+  const stones = items.map((it, i) => {
+    const H = Math.max(W * 0.9, Hmax * (0.34 + 0.66 * Math.abs(it.value) / vmax));
+    const fx = box.x + box.w * 0.05 + (i + 0.5) * slot + (rand() - 0.5) * slot * 0.14;
+    const phi = (rand() - 0.5) * 0.12;
+    const tw = Math.max(1, measure(it.name));
+    const size = Math.min(0.9, Math.max(0.38, W * 0.8 / tw));
+    return { key: it.key, name: it.name, label: it.label ?? null, hl: !!it.hl, fx, fy: gy + sink, phi, W, H, size };
+  });
+  let chosen = stones.findIndex(s => s.hl);
+  if (chosen < 0 && stones.length) chosen = stones.reduce((b, s, i) => (s.H > stones[b].H ? i : b), 0);
+  const tufts = [];
+  if (grass) {
+    const at = x => {
+      const k = 3 + Math.floor(rand() * 2), len = box.h * (0.025 + rand() * 0.02);
+      tufts.push({ x, y: gy + 2, blades: Array.from({ length: k }, (_, j) => ({ dx: (j - (k - 1) / 2) * len * 0.35 + (rand() - 0.5) * len * 0.2, len: len * (0.7 + rand() * 0.5) })) });
+    };
+    for (const s of stones) { at(s.fx - s.W / 2 - box.h * 0.012); at(s.fx + s.W / 2 + box.h * 0.012); }
+    for (let i = 0; i < Math.round(box.w / 220); i++) at(box.x + rand() * box.w);
+  }
+  return { box, gy, stones, chosen: cross ? chosen : -1, tufts, seed, fs };
+}
+
+// The ground: a band from the ground line to the bottom, slightly wavy on top,
+// grown from the middle to the share g of the width.
+function groundPath(S, g = 1) {
+  const { box, gy } = S, cx = box.x + box.w / 2, half = box.w * 0.53 * g;
+  const pts = [];
+  for (let i = 0; i <= 40; i++) {
+    const x = cx - half + 2 * half * i / 40;
+    pts.push([x, gy + Math.sin(x / box.w * 9 + S.seed) * box.h * 0.006]);
+  }
+  pts.push([cx + half, box.y + box.h], [cx - half, box.y + box.h]);
+  return polyPath(pts);
+}
+
+// Inscription of a stone: the name, below it "† value" (when there is one).
+function graveText(s, fs, colors, alpha) {
+  const deg = s.phi * 180 / Math.PI;
+  const [[x, y]] = posed([[0, -s.H * 0.52]], s);
+  const out = [{ t: 'text', x, y, text: s.name, anchor: 'middle', size: s.size, rgb: colors.ink, alpha, rot: deg }];
+  if (s.label !== null) {
+    const [[vx, vy]] = posed([[0, -s.H * 0.52 + fs * s.size * 1.25]], s);
+    out.push({ t: 'text', x: vx, y: vy, text: '† ' + s.label, anchor: 'middle', size: s.size * 0.8, rgb: colors.ink, alpha: alpha * 0.85, rot: deg });
+  }
+  return out;
+}
+
+function tuftPrims(S, colors, grow = 1) {
+  const out = [];
+  if (grow <= 0.01) return out;
+  for (const t of S.tufts) for (const b of t.blades) {
+    out.push({ t: 'line', x1: t.x, y1: t.y, x2: t.x + b.dx * grow, y2: t.y - b.len * grow, rgb: colors.grass, w: 2, alpha: 1 });
+  }
+  return out;
+}
+
+const stoneLine = (colors, k = 1) => ({ rgb: colors.line, w: 2.5 * k, alpha: k });
+const crossPrim = (s, colors, g = 1) => ({ t: 'path', d: polyPath(posed(crossPoints(s.W, s.H, g), s)), rgb: colors.stone, line: stoneLine(colors), alpha: 1 });
+
+// The still graveyard as primitives. colors: { stone, line, ground, grass, ink }.
+export function gravePrims(S, colors) {
+  const prims = [];
+  S.stones.forEach((s, i) => {
+    prims.push({ t: 'path', d: polyPath(posed(tombstonePoints(s.W, s.H, 1), s)), rgb: colors.stone, line: stoneLine(colors), alpha: 1 });
+    if (i === S.chosen) prims.push(crossPrim(s, colors));
+  });
+  prims.push({ t: 'path', d: groundPath(S), rgb: colors.ground, alpha: 1 });
+  prims.push(...tuftPrims(S, colors));
+  for (const s of S.stones) prims.push(...graveText(s, S.fs, colors, 1));
+  return prims;
+}
+
+// rects: the bars ({ key, foot, end, c0, c1, rgb }: foot and end on the value
+// axis, c0..c1 across, frame pixels; from barRects in core/bars.js), names:
+// their names as text primitives with key, other: the rest of the bar frame,
+// S: graveState, colors as for gravePrims, measure as for graveState.
+// Returns t => frame, t the linear time 0..1:
+//   0 to 0.2     axes, ticks and values fade
+//   0.1 to 0.55  each bar swings up around its foot and glides to its place
+//                (one after the other), taking the stone's size
+//   0.3 to 0.7   bar colour -> stone colour; 0.45 to 0.8 the outline appears
+//   0.35 to 0.7  the ground grows from the middle
+//   0.45 to 0.85 the names move onto the stones and lean with them
+//   0.5 to 0.8   rectangle -> tombstone
+//   0.7 to 0.9   grass grows, the values appear as "† value"
+//   0.8 to 1     the cross rises
+// A bar without a stone (none with its key) fades in place.
+export function makeGraveBlend(rects, names, other, S, colors, fs, measure = t => String(t).length * fs * 0.56) {
+  const byKey = new Map(S.stones.map(s => [s.key, s]));
+  const nameOf = new Map(names.map(nm => [nm.key, nm]));
+  const n = rects.length;
+  return t => {
+    const prims = [], texts = [];
+    const fade = 1 - ease(phase(t, 0, 0.2));
+    if (fade > 0.002) for (const p of other) prims.push({ ...p, alpha: (p.alpha ?? 1) * fade });
+    const col = ease(phase(t, 0.3, 0.7)), li = ease(phase(t, 0.45, 0.8)), round = ease(phase(t, 0.5, 0.8));
+    const q = ease(phase(t, 0.45, 0.85)), v = ease(phase(t, 0.7, 0.9)), c = ease(phase(t, 0.8, 1));
+    rects.forEach((r, i) => {
+      const s = byKey.get(r.key);
+      const nm = nameOf.get(r.key);
+      if (!s) {
+        if (fade > 0.002) prims.push({ t: 'rect', x: Math.min(r.foot, r.end), y: r.c0, w: Math.abs(r.end - r.foot), h: r.c1 - r.c0, rgb: r.rgb, alpha: fade });
+        if (nm && fade > 0.002) texts.push({ ...nm, alpha: (nm.alpha ?? 1) * fade });
+        return;
+      }
+      const d = n > 1 ? i / (n - 1) * 0.12 : 0;
+      const p = ease(phase(t, 0.1 + d, 0.43 + d));
+      const from = { fx: r.foot, fy: (r.c0 + r.c1) / 2, phi: r.end >= r.foot ? Math.PI / 2 : -Math.PI / 2 };
+      const pose = { fx: lerp(from.fx, s.fx, p), fy: lerp(from.fy, s.fy, p), phi: lerp(from.phi, s.phi, p) };
+      const W = lerp(r.c1 - r.c0, s.W, p), H = lerp(Math.abs(r.end - r.foot), s.H, p);
+      prims.push({ t: 'path', d: polyPath(posed(tombstonePoints(W, H, round), pose)), rgb: mixRgb(r.rgb, colors.stone, col),
+        line: li > 0.01 ? stoneLine(colors, li) : null, alpha: 1 });
+      if (S.stones[S.chosen] === s && c > 0.01) prims.push(crossPrim(s, colors, c));
+      if (nm) {
+        const sz = nm.size || 1, tw = measure(nm.text) * sz;
+        const mid = nm.anchor === 'end' ? nm.x - tw / 2 : nm.anchor === 'start' ? nm.x + tw / 2 : nm.x;
+        const [end] = graveText(s, fs, colors, 1);
+        texts.push({ t: 'text', x: lerp(mid, end.x, q), y: lerp(nm.y, end.y, q), text: s.name, anchor: 'middle', size: lerp(sz, s.size, q),
+          rgb: mixRgb(nm.rgb, colors.ink, q), alpha: 1, rot: end.rot * q });
+      }
+      if (v > 0.01) texts.push(...graveText(s, fs, colors, v).slice(nm ? 1 : 0));
+    });
+    const g = ease(phase(t, 0.35, 0.7));
+    if (g > 0.005) prims.push({ t: 'path', d: groundPath(S, g), rgb: colors.ground, alpha: 1 });
+    prims.push(...tuftPrims(S, colors, ease(phase(t, 0.7, 0.9))));
+    return { fs, prims: [...prims, ...texts] };
+  };
+}

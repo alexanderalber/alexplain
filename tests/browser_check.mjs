@@ -1205,7 +1205,10 @@ try {
       && document.querySelectorAll('.axh-cobweb .axh-dangle-spider').length === 1`));
     check('halloween: Farben aus den Theme-Variablen', await js(`(() => { const s = document.querySelector('spiderweb svg line'), p = document.createElement('span');
       p.style.color = 'var(--ax-muted)'; document.querySelector('slide#netz').append(p); const ok = getComputedStyle(s).stroke === getComputedStyle(p).color; p.remove(); return ok; })()`));
-    for (const [from, to, sel] of [['sieger', 'netz', 'radar'], ['lautstaerke', 'gespenst', 'histogram']]) {
+    check('halloween: Friedhof mit fünf Grabsteinen, Kreuz, Inschriften aus den Balken', await js(`(() => { const g = document.querySelector('slide#friedhof graveyard svg');
+      const t = [...g.querySelectorAll('text')].map(e => e.textContent);
+      return g.querySelectorAll('path.axh-f-stone').length === 6 && t.includes('Schimmel') && t.includes('† 14') && t.length === 10 && !!g.querySelector('.axh-s-grass'); })()`));
+    for (const [from, to, sel] of [['sieger', 'netz', 'radar'], ['lautstaerke', 'gespenst', 'histogram'], ['kuerbis-balken', 'friedhof', 'bars']]) {
       await hgo(from);
       const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
       const start = await js(`(() => { window.alexplain.next(); return ${solid('.axh-morph')} + ' | ' + ${textsOf('.axh-morph')}; })()`);
@@ -1218,7 +1221,7 @@ try {
       check(`halloween: Morph ${from} → ${to}: dauert länger als speed`, await js(`window.alexplain.moving && document.querySelectorAll('.axh-morph').length === 1`));
       for (let i = 0; i < 120 && await js('window.alexplain.moving'); i++) await sleep(50);
       check(`halloween: Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.axh-morph').length === 0
-        && [...document.querySelectorAll('${sel}, spiderweb, ghost')].every(e => e.style.visibility === '')`));
+        && [...document.querySelectorAll('${sel}, spiderweb, ghost, graveyard')].every(e => e.style.visibility === '')`));
       await shot(`halloween-${to}`);
     }
     check('halloween: Gespenst schwebt im Stand', await js(`getComputedStyle(document.querySelector('ghost > svg')).animationName === 'axh-hover'`));
@@ -1299,6 +1302,7 @@ try {
     await key('l'); await key('g'); await sleep(100);
     check('halloween ?print: Tasten still, kein Blitz, flicker steht', await js(`!document.querySelector('.axh-flash, .axh-flyby')
       && getComputedStyle(document.querySelector('slide#gewitter h2')).animationName === 'none'`));
+    check('halloween ?print: Friedhof gezeichnet', await js(`document.querySelectorAll('slide#friedhof graveyard svg path.axh-f-stone').length === 6`));
     check('halloween ?print: kein Spuk, keine Taschenlampe', await js(`!document.querySelector('.axh-flashlight')
       && getComputedStyle(document.querySelector('slide#gaeste tr[data-key="Hugo"] > td')).animationName === 'none'`));
     check('scatter alive: im Druck still', await js(`!document.querySelector('slide#keller scatter').dataset.axAlive && document.querySelectorAll('slide#keller svg circle').length >= 72`));

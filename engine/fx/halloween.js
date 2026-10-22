@@ -11,15 +11,17 @@
 //   flicker (on any text element)   the text flickers like a failing lamp
 //   <datatable haunted="K7, K12">   these rows glitch now and then
 //   <slide flashlight="260">        the slide is dark, the mouse is a torch
+//   <graveyard stones seed cross grass>  tombstones; a <bars orient="h"> turns into it
 // Static drawings use classes (colours from halloween.css, so a theme switch
 // needs no redraw); the morphs draw in rgb read from the same variables.
 import { parseColor } from '../core/morph.js';
 import { unease } from '../core/join.js';
 import { radarGeometry, makeRadarBlend } from '../core/radar.js';
 import { histogramRects, makeHistogramBlend } from '../core/histogram.js';
-import { polar } from '../core/chart.js';
+import { polar, formatValue } from '../core/chart.js';
+import { barRects, makeBarsBlend } from '../core/bars.js';
 import { makeTwitch, webState, radarState, spiderwebPrims, spiderRest, spiderPrims, makeWebBlend, ghostShape, ghostBox, ghostPrims,
-         makeGhostBlend, flyby, webPrims, lightningPattern, flashAlpha, rng } from './spooky.js';
+         makeGhostBlend, flyby, webPrims, lightningPattern, flashAlpha, rng, graveState, gravePrims, makeGraveBlend } from './spooky.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const CORNERS = ['tl', 'tr', 'bl', 'br'];
@@ -36,6 +38,7 @@ export function setup(a) {
 
   api.extendTags('spiderweb', ['spokes', 'rings', 'seed', 'spider', 'duration'], { spider: ['', 'on', 'off'] });
   api.extendTags('ghost', ['duration']);
+  api.extendTags('graveyard', ['stones', 'seed', 'cross', 'grass', 'duration'], { cross: ['', 'on', 'off'], grass: ['', 'on', 'off'] });
   api.extendTags('deck', ['cobwebs', 'ghost-key', 'lightning-key', 'lightning-sound']);
   api.extendTags('slide', ['ghost', 'lightning', 'flashlight']);
   api.extendTags('box', ['flicker']);
@@ -44,13 +47,14 @@ export function setup(a) {
 
   const webs = [...api.deck.querySelectorAll('slide spiderweb')];
   const ghosts = [...api.deck.querySelectorAll('slide ghost')];
-  for (const el of [...webs, ...ghosts]) {
+  const graves = [...api.deck.querySelectorAll('slide graveyard')];
+  for (const el of [...webs, ...ghosts, ...graves]) {
     const svg = document.createElementNS(SVGNS, 'svg');
     svg.setAttribute('class', 'axh-svg');
     el.append(svg);
   }
-  const drawAll = () => { for (const el of webs) drawWeb(el); for (const el of ghosts) drawGhost(el); };
-  // Webs ask their radar for the number of spokes, so they wait for the charts.
+  const drawAll = () => { for (const el of webs) drawWeb(el); for (const el of ghosts) drawGhost(el); for (const el of graves) drawGraveyard(el); };
+  // Webs and graveyards ask their chart (spokes, names), so they wait for the charts.
   api.waitFor(Promise.all([cssReady, api.charts]).then(drawAll));
   api.on('fit', drawAll);
 
@@ -64,6 +68,7 @@ export function setup(a) {
 
   api.registerMorph('radar', 'spiderweb', prepareWeb);
   api.registerMorph('histogram', 'ghost', prepareGhost);
+  api.registerMorph('bars', 'graveyard', prepareGraveyard);
 
   api.on('slide', d => {
     alive.show(d.slide);
@@ -280,8 +285,10 @@ function setupFlashlight() {
 
 const q = v => Math.round(v * 10) / 10;
 // Primitives with class names in place of colours (rgb is a name from
-// halloween.css: thread, spider, eye, ghost, ghost-line, ghost-face).
-function classMarkup(prims) {
+// halloween.css: thread, spider, eye, ghost, ghost-line, ghost-face, stone, ...).
+// Text needs the font size fs in px (size is relative to it, as in the charts).
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function classMarkup(prims, fs = 17) {
   const out = [];
   for (const p of prims) {
     const op = p.alpha < 0.999 ? ` opacity="${Math.round(p.alpha * 1000) / 1000}"` : '';
@@ -292,6 +299,10 @@ function classMarkup(prims) {
       const cls = [fill ? `axh-f-${p.rgb}` : '', ln ? `axh-s-${ln.rgb}` : ''].filter(Boolean).join(' ');
       const stroke = ln ? ` stroke-width="${q(ln.w)}" stroke-linejoin="round"${ln.cap ? ' stroke-linecap="round"' : ''}` : '';
       out.push(`<path d="${p.d}" class="${cls}"${fill ? '' : ' fill="none"'}${stroke}${op}/>`);
+    } else if (p.t === 'text') {
+      const rot = p.rot ? ` transform="rotate(${q(p.rot)} ${q(p.x)} ${q(p.y)})"` : '';
+      out.push(`<text x="${q(p.x)}" y="${q(p.y)}" font-size="${q(fs * (p.size || 1))}" text-anchor="${p.anchor || 'start'}" dominant-baseline="central"` +
+        ` class="axh-f-${p.rgb}"${rot}${op}>${esc(p.text)}</text>`);
     }
   }
   return out.join('');
@@ -307,20 +318,24 @@ function inks(el) {
     return c ? c.slice(0, 3) : [128, 128, 128];
   };
   const out = { web: rgb('axh-web'), body: rgb('axh-spider'), eye: rgb('axh-eye'),
-    ghost: { body: rgb('axh-ghost'), line: rgb('axh-ghost-line'), face: rgb('axh-ghost-face') } };
+    ghost: { body: rgb('axh-ghost'), line: rgb('axh-ghost-line'), face: rgb('axh-ghost-face') },
+    grave: { stone: rgb('axh-stone'), line: rgb('axh-stone-line'), ground: rgb('axh-ground'), grass: rgb('axh-grass'), ink: rgb('axh-inscription') } };
   probe.remove();
   return out;
 }
 
 const NAMES = { web: 'thread', body: 'spider', eye: 'eye' };
 const GHOST_NAMES = { body: 'ghost', line: 'ghost-line', face: 'ghost-face' };
+const GRAVE_NAMES = { stone: 'stone', line: 'stone-line', ground: 'ground', grass: 'grass', ink: 'inscription' };
 
-// The <radar> a web morphs with: same morph name, nearest slide first.
-function partnerRadar(el) {
+// The chart (<radar>, <bars>) an effect tag morphs with: same morph name,
+// nearest slide first.
+const partnerRadar = el => partnerChart(el, 'radar');
+function partnerChart(el, tag) {
   const name = el.getAttribute('morph');
   if (!name) return null;
   const at = api.slides.indexOf(el.closest('slide'));
-  const list = [...api.deck.querySelectorAll('slide radar[morph]')].filter(r => r.getAttribute('morph') === name)
+  const list = [...api.deck.querySelectorAll(`slide ${tag}[morph]`)].filter(r => r.getAttribute('morph') === name)
     .sort((r1, r2) => Math.abs(api.slides.indexOf(r1.closest('slide')) - at) - Math.abs(api.slides.indexOf(r2.closest('slide')) - at));
   for (const r of list) { const L = api.chart(r); if (L) return L; }
   return null;
@@ -356,6 +371,67 @@ function drawGhost(el) {
   const G = ghostOf(el);
   if (!G) return;
   el.querySelector(':scope > .axh-svg').innerHTML = classMarkup(ghostPrims(G, GHOST_NAMES));
+}
+
+// --- <graveyard> -------------------------------------------------------------------
+//
+// The stones come from the <bars orient="h" value=...> with the same morph
+// name (one per bar, its name as inscription, its value as "† value" when the
+// bars show values); without one, stones="5" plain stones.
+
+const fontOf = svg => {
+  const cs = getComputedStyle(svg), fs = parseFloat(cs.fontSize) || 17;
+  const ctx = (fontOf.ctx ??= document.createElement('canvas').getContext('2d'));
+  const font = `${fs}px ${cs.fontFamily}`;
+  return { fs, measure: t => { ctx.font = font; return ctx.measureText(String(t)).width; } };
+};
+
+function graveItems(el, L) {
+  if (L) {
+    if (!barRects(L)) { api.warn('<graveyard>: Grabsteine nur aus waagrechten Balken mit value= (orient="h")', el); return null; }
+    const names = new Map(L.names.map(nm => [nm.key, nm.text]));
+    return L.bars.map(b => ({ key: b.row, name: names.get(b.row) ?? b.row, value: b.value, hl: b.big > 1,
+      label: L.digits === null ? null : formatValue(b.value, L.digits, L.locale) }));
+  }
+  const v = Number(el.getAttribute('stones') || 5);
+  const n = Number.isFinite(v) ? Math.min(30, Math.max(1, Math.round(v))) : 5;
+  const rand = rng(Number(el.getAttribute('seed')) || 1);
+  return Array.from({ length: n }, (_, i) => ({ key: '#' + i, name: '', value: 0.4 + rand() * 0.6, hl: false, label: null }));
+}
+
+function graveOf(el, o = { x: 0, y: 0 }, font = null) {
+  const w = el.offsetWidth, h = el.offsetHeight;
+  if (!w || !h) return null;
+  const items = graveItems(el, partnerChart(el, 'bars'));
+  if (!items) return null;
+  const { fs, measure } = font || fontOf(el.querySelector(':scope > .axh-svg'));
+  const seed = Number(el.getAttribute('seed'));
+  return graveState({ x: o.x, y: o.y, w, h }, items, { seed: Number.isFinite(seed) && seed ? seed : 1, fs, measure,
+    cross: el.getAttribute('cross') !== 'off', grass: el.getAttribute('grass') !== 'off' });
+}
+
+function drawGraveyard(el) {
+  const svg = el.querySelector(':scope > .axh-svg');
+  const S = graveOf(el);
+  if (!S) return;
+  svg.innerHTML = classMarkup(gravePrims(S, GRAVE_NAMES), S.fs);
+}
+
+// <bars orient="h"> -> <graveyard>.
+function prepareGraveyard(a, b, A, B, overlay) {
+  const L = api.chart(a);
+  if (!L) return null;
+  const [oa, ob] = offsets(A, B);
+  const rects = barRects(L, oa);
+  if (!rects) return null;
+  const font = { fs: L.fs, measure: fontOf(a.querySelector('svg.ax-chart') || a).measure };
+  const S = graveOf(b, ob, font);
+  if (!S) return null;
+  const ids = new Set(L.bars.map(x => x.id)), nameSet = new Set(L.names.map(nm => nm.text));
+  const names = L.names.map(nm => ({ t: 'text', key: nm.key, x: nm.x + oa.x, y: nm.y + oa.y, text: nm.text, anchor: nm.anchor, size: nm.size, rgb: nm.rgb, alpha: 1 }));
+  const other = makeBarsBlend(L, L, oa, oa)(1).prims.filter(p => !(p.t === 'rect' && ids.has(p.id)) && !(p.t === 'text' && p.anchor === 'end' && nameSet.has(p.text)));
+  const blend = makeGraveBlend(rects, names, other, S, inks(b).grave, L.fs, font.measure);
+  return standIn(a, b, A, B, overlay, blend);
 }
 
 function restartHover(svg) {

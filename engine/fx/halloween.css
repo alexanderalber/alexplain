@@ -10,6 +10,11 @@
   --axh-ghost: var(--ax-fg);         /* body of a ghost */
   --axh-ghost-line: var(--ax-fg);    /* its outline (same as the body: none to see) */
   --axh-ghost-face: var(--ax-bg);    /* eyes and mouth */
+  --axh-stone: color-mix(in srgb, var(--ax-fg) 22%, var(--ax-bg));   /* tombstones */
+  --axh-stone-line: var(--ax-muted);
+  --axh-ground: color-mix(in srgb, var(--ax-fg) 9%, var(--ax-bg));
+  --axh-grass: var(--ax-muted);
+  --axh-inscription: var(--ax-fg);
 }
 /* On white a white ghost needs an outline, and dark eyes. */
 :root[data-ax-theme="light"], :root[data-ax-theme="light"] :is(slide, .ax-hud) {
@@ -26,11 +31,17 @@
 .axh-f-ghost { fill: var(--axh-ghost); }
 .axh-s-ghost-line { stroke: var(--axh-ghost-line); }
 .axh-f-ghost-face { fill: var(--axh-ghost-face); }
+.axh-f-stone { fill: var(--axh-stone); }
+.axh-s-stone-line { stroke: var(--axh-stone-line); }
+.axh-f-ground { fill: var(--axh-ground); }
+.axh-s-grass { stroke: var(--axh-grass); }
+.axh-f-inscription { fill: var(--axh-inscription); }
 
-/* <spiderweb> and <ghost> take the room they get, like charts. */
-:is(spiderweb, ghost) { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0; }
-slide[layout="split"] > :is(spiderweb, ghost) { justify-self: stretch; align-self: stretch; }
-.axh-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+/* <spiderweb>, <ghost> and <graveyard> take the room they get, like charts;
+   text in them has the size of chart text. */
+:is(spiderweb, ghost, graveyard) { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0; }
+slide[layout="split"] > :is(spiderweb, ghost, graveyard) { justify-self: stretch; align-self: stretch; }
+.axh-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; font-size: 0.55em; }
 
 /* A ghost in its place hovers gently. halloween.js restarts the animation when
    the slide is reached, so it starts where a morph ends. */

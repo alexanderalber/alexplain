@@ -115,6 +115,16 @@ Ida,Katze,19,19:15
 Jonas,Werwolf,12,19:27
   </data>
 
+  <!-- Balken: woran die Kürbisse vom letzten Jahr eingegangen sind. -->
+  <data id="kuerbisse" key="ursache">
+ursache,kuerbisse
+Schimmel,14
+Frost,9
+Eichhörnchen,7
+Schnitzunfall,5
+Kerze,3
+  </data>
+
   <slide id="titel" bare texture>
     <h2>Halloween</h2>
     <p class="muted">Spinnen, Gespenster und ein paar Daten</p>
@@ -174,6 +184,17 @@ Jonas,Werwolf,12,19:27
   <slide id="dachboden" flashlight="300">
     <h1 morph="titel">Wer wohnt auf dem Dachboden?</h1>
     <scatter data="keller" x="groesse_mm" y="tempo_cm_s" color="art" x-label="Größe in mm" y-label="Tempo in cm/s" color-label=""></scatter>
+  </slide>
+
+  <slide id="kuerbis-balken">
+    <h1 morph="titel">Woran die Kürbisse eingingen</h1>
+    <bars morph="kuerbis" data="kuerbisse" label="ursache" value="kuerbisse" orient="h" values x-label="Kürbisse"></bars>
+  </slide>
+
+  <!-- Gleicher morph-Name: die Balken werden zu Grabsteinen, die Namen zu Inschriften. -->
+  <slide id="friedhof">
+    <h1 morph="titel">Ruhet in Frieden</h1>
+    <graveyard morph="kuerbis"></graveyard>
   </slide>
 
   <slide id="ende" bare texture>

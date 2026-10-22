@@ -21,7 +21,7 @@ import { LEAVE, DUCK, leaveGain, parseVolume, formatTime } from '../engine/core/
 import { spread, bandwidth, boxesForGauss, densityGrid, densityLine, contourSegments } from '../engine/core/density.js';
 import { splitList, splitColumns, parseErr, parseValues, textOn, contrast, arcPath, sectorBounds, nearAngle, formatPercent,
          fillCenter, polar, TAU } from '../engine/core/chart.js';
-import { layoutBars, resolveBars, makeBarsBlend, barsMorphable } from '../engine/core/bars.js';
+import { layoutBars, resolveBars, makeBarsBlend, barsMorphable, barRects } from '../engine/core/bars.js';
 import { layoutPie, resolvePie, makePieBlend, unionKeys, fitPie } from '../engine/core/pie.js';
 import { stripPoint, stripPath, rectPath, unrollPairs, makeUnrollBlend } from '../engine/core/unroll.js';
 import { pieSpots, makeDotsBlend } from '../engine/core/dots.js';
@@ -37,7 +37,7 @@ import { parseNewick, layoutDendrogram, resolveDendrogram, makeDendrogramBlend, 
 import { kdeBandwidth, kde, valueAt, clipX, readLines, layoutLines, resolveLines, makeLinesBlend, makeFallBlend, fallTargets,
          bandAlpha, DENSITY_STEPS } from '../engine/core/lines.js';
 import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeGhostBlend, ghostCore, makeWebBlend, spiderRest,
-         spiderwebPrims, flyby, makeTwitch, lightningPattern, flashAlpha } from '../engine/fx/spooky.js';
+         spiderwebPrims, flyby, makeTwitch, lightningPattern, flashAlpha, graveState, gravePrims, makeGraveBlend, tombstonePoints, posed } from '../engine/fx/spooky.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -1943,6 +1943,42 @@ test('lightning: two or three strokes, the first the brightest, dark again withi
   }
   assert.deepEqual(lightningPattern(4), lightningPattern(4));
   assert.notDeepEqual(lightningPattern(4), lightningPattern(5));
+});
+
+// --- Graveyard (0.30.0) ------------------------------------------------------------
+
+test('graveyard: bars become stones; t=0 lies on the bars, t=1 is the still graveyard', () => {
+  const rows = [['Schimmel', 14], ['Frost', 9], ['Kerze', 3]];
+  const table = { columns: ['ursache', 'n'], types: { ursache: 'text', n: 'number' }, key: 'ursache', rows: rows.map(([u, n]) => ({ ursache: u, n })) };
+  const L = layoutBars(table, { label: 'ursache', mode: 'value', series: ['n'], orient: 'h', values: 'auto' }, { w: 1200, h: 600 });
+  for (const b of L.bars) b.rgb = [200, 50, 50];
+  assert.equal(barRects({ ...L, orient: 'v' }), null);
+  const o = { x: 10, y: 20 };
+  const R = barRects(L, o);
+  assert.equal(R.length, 3);
+  assert.ok(R.every(r => r.end > r.foot && Math.abs(r.foot - (L.axis.p0 + o.x)) < 1e-9));
+  const colors = { stone: [90, 90, 90], line: [150, 150, 150], ground: [30, 30, 30], grass: [100, 100, 100], ink: [255, 255, 255] };
+  const S = graveState({ x: 1300, y: 0, w: 1200, h: 600 }, R.map(r => ({ key: r.key, name: r.key, value: r.value, label: String(r.value) })), { seed: 2 });
+  // Taller value, taller stone; the cross on the tallest; stones stand on the ground line.
+  assert.ok(S.stones[0].H > S.stones[1].H && S.stones[1].H > S.stones[2].H);
+  assert.ok(S.stones[2].H >= S.stones[0].H * 0.34 - 1e-9);
+  assert.equal(S.chosen, 0);
+  assert.ok(S.stones.every(st => st.fy > S.gy && Math.abs(st.phi) < 0.07));
+  const blend = makeGraveBlend(R, [], [], S, colors, 17);
+  const start = blend(0).prims.filter(p => p.t === 'path');
+  R.forEach((r, i) => {
+    const xs = [...start[i].d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])]);
+    const near = (a, b) => Math.abs(a - b) < 0.02;
+    assert.ok(near(Math.min(...xs.map(p => p[0])), r.foot) && near(Math.max(...xs.map(p => p[0])), r.end), `bar ${i} x`);
+    assert.ok(near(Math.min(...xs.map(p => p[1])), r.c0) && near(Math.max(...xs.map(p => p[1])), r.c1), `bar ${i} y`);
+  });
+  const strip = f => JSON.stringify(f.prims.map(p => ({ ...p, rgb: p.rgb && p.rgb.map(Math.round) })));
+  assert.equal(strip(blend(1)), strip({ prims: gravePrims(S, colors) }));
+  // Rectangle and tombstone share their points; a stone keeps its foot.
+  assert.equal(tombstonePoints(40, 100, 0).length, tombstonePoints(40, 100, 1).length);
+  assert.deepEqual(posed([[0, 0]], { fx: 5, fy: 7, phi: 1 }), [[5, 7]]);
+  assert.deepEqual(graveState({ x: 0, y: 0, w: 600, h: 300 }, R.map(r => ({ key: r.key, name: r.key, value: r.value })), { seed: 2 }).stones.map(st => st.key),
+    ['Schimmel', 'Frost', 'Kerze']);
 });
 
 // --- <lines> (0.27.0) -------------------------------------------------------------

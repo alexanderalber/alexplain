@@ -252,7 +252,7 @@ dabei Größe, Farbe, Hintergrund, Rahmenfarbe und Deckkraft fließend. Alles an
 - Ist der Inhalt gleich (etwa derselbe Titel), bleibt er ruhig stehen oder gleitet. Ist er
   verschieden, blendet der alte Inhalt in den neuen über, während die Box gleitet.
 - Sprünge über mehr als eine Folie sind immer harte Schnitte, auch mit Morph.
-- Manche Morphs dauern länger als `speed` (`<join>` zwischen Stufen, `<matrix>` ↔ `<sankey>`, `<venn>` ↔ `<upset>`, `<radar>` → `<spiderweb>`, `<histogram>` → `<ghost>`).
+- Manche Morphs dauern länger als `speed` (`<join>` zwischen Stufen, `<matrix>` ↔ `<sankey>`, `<venn>` ↔ `<upset>`, `<radar>` → `<spiderweb>`, `<histogram>` → `<ghost>`, `<bars>` → `<graveyard>`).
   Bei `stay` bleibt der Rest im gewohnten Tempo: Die Folien blenden in den ersten `speed` ms über,
   einfache Paare (etwa ein Titel mit neuem Text) ebenso. Nur die Grafik nimmt sich ihre Zeit. Bei
   `travel` fährt die Kamera so lange wie der längste Morph.
@@ -1122,6 +1122,9 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 
   <slide ghost="2" sound="assets/buh.mp3"><h2>Buh!</h2></slide>
   <slide lightning><h2 flicker>Gewitter</h2></slide>
+
+  <slide><bars morph="rip" data="kuerbisse" label="ursache" value="anzahl" orient="h" values></bars></slide>
+  <slide><graveyard morph="rip"></graveyard></slide>
 </deck>
 ```
 
@@ -1132,7 +1135,11 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 | `seed="2"` | anderes Zufallsmuster (Standard 1; gleich bleibt gleich, auch im Druck) |
 | `spider="off"` | ohne Spinne |
 | `<ghost>` | ein Comic-Gespenst (Kopf wie der Scheitel einer Normalverteilung, Ärmchen, Wellensaum), schwebt im Stand sanft auf und ab |
-| `duration="5000"` | (an `<spiderweb>`/`<ghost>` oder dem Diagramm davor) Dauer des Morphs in ms. Standard: dreimal `speed` |
+| `<graveyard>` | ein Friedhof: Grabsteine auf einem Erdstreifen mit Grasbüscheln, leicht schief, auf dem höchsten (oder dem hervorgehobenen) ein Kreuz. Mit einem `<bars>` gleichen `morph`-Namens: ein Stein pro Balken in dessen Reihenfolge von links nach rechts, so hoch wie der Wert (der kleinste mindestens ein Drittel des höchsten), der Name als Inschrift, mit `values` am Balken darunter „† Wert“. Die Schrift wird kleiner, wenn der Name nicht passt |
+| `stones="5"` | ohne passendes `<bars>`: so viele namenlose Steine (Standard 5) |
+| `cross="off"`, `grass="off"` | ohne Kreuz, ohne Gras |
+| `seed="2"` (an `<graveyard>`) | andere Schräglagen und Grasbüschel |
+| `duration="5000"` | (an `<spiderweb>`/`<ghost>`/`<graveyard>` oder dem Diagramm davor) Dauer des Morphs in ms. Standard: dreimal `speed` |
 | `<deck cobwebs>` | Spinnennetze fest in den Bildschirmecken, über allem, schwingen leicht; in einem hängt eine kleine Spinne. Ohne Wert rechts oben und links unten, sonst die Ecken nennen: `cobwebs="tl tr"` (`tl tr bl br`) |
 | `<slide ghost="2">` | kommt man mit einem Schritt vorwärts auf die Folie, fliegen so viele halbtransparente Gespenster in Wellenbahnen quer über den Bildschirm (etwa 2 bis 3 s, vor allem anderen). Rückwärts, bei Sprüngen und im Druck nicht. Nur auf Folien, die es haben, nie zufällig. Ton dazu mit `sound` (eigene Datei) |
 | `<slide lightning>` | kommt man mit einem Schritt vorwärts auf die Folie, blitzt es: zwei bis drei Stöße in etwa 0,75 s über dem ganzen Bildschirm, hell auf `dark`/`grey`, dunkel und schwächer auf `light`. Wie `ghost` nicht rückwärts, nicht bei Sprüngen, nie im Druck; mit `ghost` kombinierbar. Mit `lightning-sound` donnert es dazu |
@@ -1157,6 +1164,12 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
   das Gespenst hüpft einmal. Als Mitte gelten die Säulen, deren Mitte höchstens 1,5 Standardabweichungen vom
   Mittelwert entfernt liegt (mindestens drei um die höchste Säule). Am schönsten mit ungefähr
   normalverteilten Daten. Rückwärts genauso rückwärts.
+- **`<bars>` → `<graveyard>`** (gleicher `morph`-Name; nur waagrechte Balken mit `value=`, also
+  `orient="h"` ohne `stack`/`group`, sonst Warnung): Achsen, Gitter und Zahlen blenden aus. Jeder
+  Balken richtet sich um sein Fußende auf und gleitet an seinen Platz, einer nach dem anderen,
+  und wird zum Grabstein (oben rund, in Steinfarbe). Der Boden wächst von der Mitte, die Namen
+  wandern auf die Steine und neigen sich mit, Gras wächst, die Werte erscheinen als „† Wert“,
+  zuletzt steigt das Kreuz auf. Rückwärts genauso rückwärts.
 - Farben aus dem Theme: Fäden `--ax-muted`, Spinne `--ax-fg`, Gespenst `--ax-fg` mit Augen in
   `--ax-bg` (im Theme light hell mit schwarzem Umriss und schwarzen Augen). Auf Texturfolien
   gelten deren Farben.
