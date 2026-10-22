@@ -8,7 +8,7 @@
 //   <slide lightning>               arriving with a step forward, lightning flashes
 //   <deck ghost-key="g" lightning-key="l" lightning-sound="...">  the same on a key
 //   flicker (on any text element)   the text flickers like a failing lamp
-//   <datatable haunted="K7, K12">   these rows glitch now and then
+//   <datatable haunted="Hugo, Greta">   these rows glitch now and then
 //   <slide flashlight="260">        the slide is dark, the mouse is a torch
 //   <graveyard stones seed cross grass moon bat>  tombstones under the moon; a <bars orient="h"> turns into it
 //   <deadtree seed bats labels leaves flip>  a dead tree with bats; a <dendrogram> turns into it
@@ -235,7 +235,7 @@ function setupFlicker() {
   }
 }
 
-// <datatable haunted="K7, K12">: rows with these keys (data-key, see table.js)
+// <datatable haunted="Hugo, Greta">: rows with these keys (data-key, see table.js)
 // glitch now and then. One CSS rule per key, so a row stays haunted when the
 // table sorts or filters and draws its rows anew. Keys that are not (yet) in
 // the data do nothing, without a warning (data may come later).
@@ -245,7 +245,7 @@ function setupHaunted() {
   [...api.deck.querySelectorAll('slide datatable[haunted]')].forEach((el, i) => {
     el.dataset.axhHaunted = String(i + 1);
     const keys = (el.getAttribute('haunted') || '').split(',').map(k => k.trim()).filter(Boolean);
-    if (!keys.length) api.warn('haunted: Schlüssel der Zeilen erwartet, z. B. haunted="K7, K12"', el);
+    if (!keys.length) api.warn('haunted: Schlüssel der Zeilen erwartet, z. B. haunted="Hugo, Greta"', el);
     for (const k of keys) {
       const dur = 7 + rand() * 4;
       rules.push(`datatable[data-axh-haunted="${i + 1}"] tr[data-key=${quote(k)}] > td { animation: axh-haunt ${dur.toFixed(2)}s steps(1, end) ${(-rand() * dur).toFixed(2)}s infinite; }`);

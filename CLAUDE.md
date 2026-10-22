@@ -38,15 +38,15 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - 0.16.0 fertig: `<join>` (Tabellen verbinden in drei Stufen `sources`/`joined`/`wide`, Morph mit Fan-out
   und Fan-in, Schlüssel in `--ax-accent-2`) in `core/join.js`; Morph-Stellvertreter dürfen eine
   eigene Dauer verlangen (`duration`, `startTransition`).
-- Halloween-Plan Session 1 bis 3 fertig: Glas und Ton (0.15.0), `<join>` (0.16.0), `<matrix>` und `<sankey>`
+- Halloween-Modul, Schritt 1 bis 3: Glas und Ton (0.15.0), `<join>` (0.16.0), `<matrix>` und `<sankey>`
   mit Morph Zelle → Band (0.17.0, `core/matrix.js`, `core/sankey.js`).
-- Halloween-Plan Session 4 fertig: Korrekturen Hash-Sprung und Titel bei langen Morphs (0.17.1), `<venn>` und
+- Halloween-Modul, Schritt 4: Korrekturen Hash-Sprung und Titel bei langen Morphs (0.17.1), `<venn>` und
   `<upset>` mit Morph Region → Balken (0.18.0, `core/venn.js`, `core/upset.js`).
-- Halloween-Plan Session 5 fertig: `color="correct"` nur mit Diagonale (0.18.1); `<radar>` und `<histogram>`
+- Halloween-Modul, Schritt 5: `color="correct"` nur mit Diagonale (0.18.1); `<radar>` und `<histogram>`
   im Kern (0.19.0, `core/radar.js`, `core/histogram.js`, DOM in `engine/radar.js`); Modul `engine/fx/halloween.js`
   (+ `.css`, Geometrie DOM-frei in `engine/fx/spooky.js`): `<spiderweb>`, `<ghost>`, `<deck cobwebs>`,
   `<slide ghost>`, Morphs Radar → Netz und Histogramm → Gespenst. Beispiel `examples/halloween/`.
-- Session 6 fertig: Histogramm → Gespenst neu (0.19.1, Mitte wird glatt, dann Gespenst, `ghostCore` in
+- Halloween-Modul, Schritt 6: Histogramm → Gespenst neu (0.19.1, Mitte wird glatt, dann Gespenst, `ghostCore` in
   `engine/fx/spooky.js`); Glas 2 (0.20.0): dichtere Tönung mit eigener Tönungs- und Textfarbe, Verlauf,
   Körnung (feTurbulence als data-URL), Lichtkante und Schlagschatten, alles auf dem Element selbst
   (Variablen `--ax-glass-*` in allen drei Themes), Beispielfolie `#glas-formen` im Rundgang.

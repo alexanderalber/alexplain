@@ -418,7 +418,7 @@ export function boltLines(w, h, seed = 1) {
 }
 
 // How visible the bolt is at ms: fully on for 150 ms with each stroke (so that
-// a video call at a few frames per second still catches it), then fading.
+// a screen share at a few frames per second still catches it), then fading.
 export function boltAlpha(P, ms) {
   if (ms < 0 || ms >= P.end) return 0;
   let a = 0;
