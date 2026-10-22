@@ -9,6 +9,8 @@
 //   <slide lightning>               arriving with a step forward, lightning flashes
 //   <deck ghost-key="g" lightning-key="l" lightning-sound="...">  the same on a key
 //   flicker (on any text element)   the text flickers like a failing lamp
+//   <datatable haunted="K7, K12">   these rows glitch now and then
+//   <slide flashlight="260">        the slide is dark, the mouse is a torch
 // Static drawings use classes (colours from halloween.css, so a theme switch
 // needs no redraw); the morphs draw in rgb read from the same variables.
 import { parseColor } from '../core/morph.js';
@@ -35,8 +37,9 @@ export function setup(a) {
   api.extendTags('spiderweb', ['spokes', 'rings', 'seed', 'spider', 'duration'], { spider: ['', 'on', 'off'] });
   api.extendTags('ghost', ['duration']);
   api.extendTags('deck', ['cobwebs', 'ghost-key', 'lightning-key', 'lightning-sound']);
-  api.extendTags('slide', ['ghost', 'lightning']);
+  api.extendTags('slide', ['ghost', 'lightning', 'flashlight']);
   api.extendTags('box', ['flicker']);
+  api.extendTags('datatable', ['haunted']);
   api.extendTags('scatter', ['alive']);
 
   const webs = [...api.deck.querySelectorAll('slide spiderweb')];
@@ -56,12 +59,15 @@ export function setup(a) {
   const lightning = setupLightning();
   setupGhostKey();
   setupFlicker();
+  setupHaunted();
+  const torch = setupFlashlight();
 
   api.registerMorph('radar', 'spiderweb', prepareWeb);
   api.registerMorph('histogram', 'ghost', prepareGhost);
 
   api.on('slide', d => {
     alive.show(d.slide);
+    torch.show(d.slide);
     // A ghost in place starts hovering from its rest position.
     for (const g of d.slide.querySelectorAll('ghost > .axh-svg')) restartHover(g);
     if (api.printing || d.step !== 1 || d.jump) return;
@@ -73,6 +79,7 @@ export function setup(a) {
   });
   api.on('print', p => {
     alive.show(p.printing ? null : api.slides[api.index]);
+    torch.show(p.printing ? null : api.slides[api.index]);
     if (!p.printing) return;
     for (const f of api.hud.querySelectorAll('.axh-flyby, .axh-flash')) f.remove();
     if (cobwebs) api.slides.forEach((_, i) => p.add(i, cobwebs.printCopy()));
@@ -206,6 +213,67 @@ function setupFlicker() {
     el.style.setProperty('--axh-flicker-dur', dur.toFixed(2) + 's');
     el.style.setProperty('--axh-flicker-delay', (-rand() * dur).toFixed(2) + 's');
   }
+}
+
+// <datatable haunted="K7, K12">: rows with these keys (data-key, see table.js)
+// glitch now and then. One CSS rule per key, so a row stays haunted when the
+// table sorts or filters and draws its rows anew. Keys that are not (yet) in
+// the data do nothing, without a warning (data may come later).
+function setupHaunted() {
+  const rand = rng(29), rules = [];
+  const quote = v => '"' + String(v).replace(/["\\]/g, '\\$&') + '"';
+  [...api.deck.querySelectorAll('slide datatable[haunted]')].forEach((el, i) => {
+    el.dataset.axhHaunted = String(i + 1);
+    const keys = (el.getAttribute('haunted') || '').split(',').map(k => k.trim()).filter(Boolean);
+    if (!keys.length) api.warn('haunted: Schlüssel der Zeilen erwartet, z. B. haunted="K7, K12"', el);
+    for (const k of keys) {
+      const dur = 7 + rand() * 4;
+      rules.push(`datatable[data-axh-haunted="${i + 1}"] tr[data-key=${quote(k)}] > td { animation: axh-haunt ${dur.toFixed(2)}s steps(1, end) ${(-rand() * dur).toFixed(2)}s infinite; }`);
+    }
+  });
+  if (!rules.length) return;
+  const style = document.createElement('style');
+  style.textContent = rules.join('\n');
+  document.head.append(style);
+}
+
+// <slide flashlight="260">: the slide lies in the dark, a round light follows
+// the mouse (start: the middle). div.axh-flashlight in the HUD with a radial
+// mask; never in print. Radius in slide pixels, 80 to 900.
+function setupFlashlight() {
+  let box = null, shown = null;
+  const radius = slide => {
+    const v = slide.getAttribute('flashlight');
+    if (v === '' || v === null) return 260;
+    const r = Number(v);
+    if (!Number.isFinite(r)) { api.warn(`flashlight="${v}": Radius in Pixeln erwartet (80 bis 900)`, slide); return 260; }
+    return Math.min(900, Math.max(80, r));
+  };
+  const move = e => {
+    if (!box) return;
+    const r = box.getBoundingClientRect(), k = r.width / box.offsetWidth || 1;
+    box.style.setProperty('--axh-x', ((e.clientX - r.left) / k).toFixed(1) + 'px');
+    box.style.setProperty('--axh-y', ((e.clientY - r.top) / k).toFixed(1) + 'px');
+  };
+  function show(slide) {
+    const on = slide && slide.hasAttribute('flashlight') && !api.printing;
+    if (!on) {
+      if (box) { box.remove(); box = null; window.removeEventListener('pointermove', move); }
+      shown = null;
+      return;
+    }
+    if (slide === shown) return;
+    shown = slide;
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'axh-flashlight';
+      api.hud.append(box);
+      window.addEventListener('pointermove', move);
+    }
+    box.style.setProperty('--axh-r', radius(slide) + 'px');
+  }
+  for (const s of api.slides) if (s.hasAttribute('flashlight')) radius(s);   // warn once at the start
+  return { show };
 }
 
 // --- Drawing --------------------------------------------------------------------

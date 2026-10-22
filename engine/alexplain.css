@@ -595,13 +595,13 @@ html.ax-print demo:has(> .ax-still) > iframe { display: none; }
 }
 .ax-goto.ax-on { display: block; }
 
-.ax-blank { position: absolute; inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x)); background: var(--ax-bg); display: none; pointer-events: auto; }
+.ax-blank { position: absolute; inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x)); background: var(--ax-bg); display: none; pointer-events: auto; z-index: 8; }
 .ax-blank.ax-on { display: block; }
 
 .ax-help {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   background: var(--ax-bg); border: var(--ax-stroke) solid var(--ax-line);
-  padding: 40px 60px; font-size: 0.5em; display: none; pointer-events: auto;
+  padding: 40px 60px; font-size: 0.5em; display: none; pointer-events: auto; z-index: 8;
 }
 .ax-help.ax-on { display: block; }
 .ax-help table { border-collapse: collapse; }

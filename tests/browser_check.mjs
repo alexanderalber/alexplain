@@ -1266,6 +1266,27 @@ try {
     await settle(); await sleep(900);
     await hgo('titel'); await hgo('gewitter');
     check('halloween: Sprung auf die Blitzfolie ohne Blitz', await js(`!document.querySelector('.axh-flash')`));
+    // <datatable haunted>: the row keeps its glitch after sorting; flashlight follows the mouse.
+    await hgo('gaeste');
+    const haunt = `getComputedStyle(document.querySelector('slide#gaeste tr[data-key="Hugo"] > td')).animationName`;
+    check('halloween: haunted-Zeile spukt', await js(haunt) === 'axh-haunt' && await js(`getComputedStyle(document.querySelector('slide#gaeste tr[data-key="Anna"] > td')).animationName`) === 'none');
+    await js(`document.querySelector('slide#gaeste th').click()`); await sleep(100);
+    check('halloween: haunted nach dem Umsortieren noch da', await js(haunt) === 'axh-haunt' && await js(`document.querySelector('slide#gaeste tbody tr').dataset.key`) !== 'Ella');
+    check('halloween: keine Taschenlampe auf anderen Folien', await js(`!document.querySelector('.axh-flashlight')`));
+    await hgo('dachboden');
+    const torch = `(() => { const t = document.querySelector('.ax-stage > .ax-hud > .axh-flashlight'); if (!t) return null; const c = getComputedStyle(t);
+      return { x: c.getPropertyValue('--axh-x').trim(), r: t.style.getPropertyValue('--axh-r'), mask: c.maskImage.startsWith('radial-gradient'), z: c.zIndex }; })()`;
+    let tl = await js(torch);
+    check('halloween: Taschenlampe mit Maske, Radius aus dem Attribut', tl?.mask && tl.r === '300px' && tl.z === '4', JSON.stringify(tl));
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 400, y: 300 }); await sleep(300);
+    tl = await js(torch);
+    check('halloween: Taschenlampe folgt der Maus', Math.abs(parseFloat(tl.x) - (400 + await js(`parseFloat(getComputedStyle(document.querySelector('.ax-hud')).getPropertyValue('--ax-bleed-x')) || 0`))) < 2, JSON.stringify(tl));
+    await shot('halloween-taschenlampe');
+    await key('b'); await sleep(50);
+    check('halloween: B liegt über der Taschenlampe', await js(`Number(getComputedStyle(document.querySelector('.ax-blank')).zIndex) > 4`));
+    await key('b');
+    await hgo('ende');
+    check('halloween: Taschenlampe weg nach dem Verlassen', await js(`!document.querySelector('.axh-flashlight')`));
     await themeTo('light'); await sleep(100);
     await hgo('netz'); await shot('halloween-netz-light');
     await hgo('gespenst'); await shot('halloween-gespenst-light');
@@ -1278,6 +1299,8 @@ try {
     await key('l'); await key('g'); await sleep(100);
     check('halloween ?print: Tasten still, kein Blitz, flicker steht', await js(`!document.querySelector('.axh-flash, .axh-flyby')
       && getComputedStyle(document.querySelector('slide#gewitter h2')).animationName === 'none'`));
+    check('halloween ?print: kein Spuk, keine Taschenlampe', await js(`!document.querySelector('.axh-flashlight')
+      && getComputedStyle(document.querySelector('slide#gaeste tr[data-key="Hugo"] > td')).animationName === 'none'`));
     check('scatter alive: im Druck still', await js(`!document.querySelector('slide#keller scatter').dataset.axAlive && document.querySelectorAll('slide#keller svg circle').length >= 72`));
     await js(`window.alexplain.printOnly(${await hidx('netz')})`); await sleep(100);
     await shot('print-halloween-netz');

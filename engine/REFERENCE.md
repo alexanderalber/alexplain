@@ -98,6 +98,7 @@ Bildschirmrand.
 | `sound-leave="stop"` | was der Ton tut, wenn man die Folie verlässt: `keep`, `duck`, `stop` (siehe Ton) |
 | `ghost="2"` | nur mit `fx="halloween"`: beim Ankommen fliegen Gespenster vorbei (siehe Effekte-Module) |
 | `lightning` | nur mit `fx="halloween"`: beim Ankommen blitzt es (siehe Effekte-Module) |
+| `flashlight`, `flashlight="320"` | nur mit `fx="halloween"`: Folie im Dunkeln, die Maus ist eine Taschenlampe (siehe Effekte-Module) |
 
 **Standard-Layout:** Alle Kinder stehen zentriert untereinander (horizontal und vertikal).
 
@@ -1139,6 +1140,8 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 | `<deck lightning-key="l">` | **Geheimtaste:** die Taste lässt es jederzeit blitzen, wie `<slide lightning>` |
 | `<deck lightning-sound="assets/donner.mp3">` | Ton zu jedem Blitz (Taste und `<slide lightning>`), von Anfang an; M schaltet ihn mit stumm. Fehlt die Datei, gibt es eine Warnung, der Blitz kommt trotzdem |
 | `flicker` | an jedem Textelement (`<h1 flicker>`, `<p flicker>`, `<box flicker>`): der Text flackert wie eine kaputte Lampe, unregelmäßige kurze Einbrüche mit leichtem Schein. Mehrere Elemente flackern nicht im Gleichtakt. Nie im Druck, nicht bei „Bewegung reduzieren“ im System |
+| `<datatable haunted="Hugo, K12">` | **spukende Zeilen:** die Zeilen mit diesen Werten der `key`-Spalte zucken alle 7 bis 11 Sekunden kurz (Versatz, Schräglage, Akzentfarbe, gesperrte Buchstaben, kurz fast weg). Bleibt beim Sortieren und Filtern an der Zeile. Ein Schlüssel, den es nicht gibt, tut nichts (ohne Warnung) |
+| `<slide flashlight>`, `flashlight="320"` | **Taschenlampe:** die Folie liegt im Dunkeln, ein runder Lichtkegel folgt der Maus (Start: Mitte). Der Wert ist der Radius in Pixeln (80 bis 900, Standard 260). Ecknetze und Gespenster bleiben darüber sichtbar, B und H decken alles ab. Nie im Druck |
 | `<scatter alive>`, `alive="0.5"` | **lebende Punkte:** alle ein bis drei Sekunden zuckt ein zufälliger Punkt des Streudiagramms kurz, wie ein Insekt. Der Wert ist die Häufigkeit (`2` = doppelt so oft, 0.1 bis 3). Nur auf der aktuellen Folie, nie im Druck, nicht bei `mark="density"` |
 
 - **`<radar>` → `<spiderweb>`** (gleicher `morph`-Name): Namen, Ringwerte, Legende und die übrigen
@@ -1160,7 +1163,7 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 - Die Geheimtasten stehen in der H-Tastenhilfe (wer sie verstecken will, drückt H nicht vor
   Publikum). Sie wirken auch in einer ruhenden Demo, siehe Tasten beim Vortrag.
 - **Druck und Export:** alles still. `<spiderweb>` und `<ghost>` stehen an ihrem Platz, kein
-  Vorbeiflug, kein Blitz, kein Flackern. Die Ecknetze stehen still auf jeder Seite, weil sie zum Aussehen gehören.
+  Vorbeiflug, kein Blitz, kein Flackern, kein Spuk, keine Taschenlampe. Die Ecknetze stehen still auf jeder Seite, weil sie zum Aussehen gehören.
 - Beispiel: `examples/halloween/` im Framework-Repo.
 
 ## Live-Demos: `<demo>`

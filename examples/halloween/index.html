@@ -100,6 +100,21 @@ Käfer,11.3,1.69
 Käfer,16.0,0.22
   </data>
 
+  <!-- Tabelle: die Gäste der Party (key = gast, für haunted). -->
+  <data id="gaeste" key="gast">
+gast,kostuem,suessigkeiten,ankunft
+Anna,Hexe,14,19:05
+Ben,Vampir,9,19:20
+Carla,Kürbis,21,19:12
+Dario,Mumie,6,19:41
+Ella,Skelett,17,19:03
+Finn,Fledermaus,11,19:33
+Greta,Zombie,8,19:58
+Hugo,Gespenst,0,00:00
+Ida,Katze,19,19:15
+Jonas,Werwolf,12,19:27
+  </data>
+
   <slide id="titel" bare texture>
     <h2>Halloween</h2>
     <p class="muted">Spinnen, Gespenster und ein paar Daten</p>
@@ -146,6 +161,19 @@ Käfer,16.0,0.22
   <slide id="keller">
     <h1 morph="titel">Was im Keller krabbelt</h1>
     <scatter data="keller" x="groesse_mm" y="tempo_cm_s" color="art" x-label="Größe in mm" y-label="Tempo in cm/s" color-label="" alive></scatter>
+  </slide>
+
+  <!-- haunted: diese Zeilen (Werte der key-Spalte) spuken ab und zu; auch nach dem Umsortieren. -->
+  <slide id="gaeste">
+    <h1 morph="titel">Wer war auf der Party?</h1>
+    <datatable data="gaeste" sort="ankunft" haunted="Hugo"
+      columns="gast = Gast, kostuem = Kostüm, suessigkeiten = Süßigkeiten, ankunft = Ankunft"></datatable>
+  </slide>
+
+  <!-- flashlight: die Folie liegt im Dunkeln, die Maus ist die Taschenlampe (Radius in Pixeln). -->
+  <slide id="dachboden" flashlight="300">
+    <h1 morph="titel">Wer wohnt auf dem Dachboden?</h1>
+    <scatter data="keller" x="groesse_mm" y="tempo_cm_s" color="art" x-label="Größe in mm" y-label="Tempo in cm/s" color-label=""></scatter>
   </slide>
 
   <slide id="ende" bare texture>
