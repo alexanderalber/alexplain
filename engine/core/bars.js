@@ -139,10 +139,15 @@ export function layoutBars(table, spec, box, opts = {}) {
       series.forEach((col, s) => add(col, s, 0, num(r.row, col), c0 + s * (sub + g), c0 + s * (sub + g) + sub));
     }
     const at = h ? { x: plot.x - gap, y: c, anchor: 'end' } : { x: c, y: plot.y + plot.h + gap + fs * 0.6 * (hl ? BIG : 1), anchor: 'middle' };
-    names.push({ key: r.key, text: r.name, ...at, size: hl ? BIG : 1, color: !anyHi ? 'fg' : hl ? 'accent' : 'muted' });
+    names.push({ key: r.key, i, text: r.name, ...at, size: hl ? BIG : 1, color: !anyHi ? 'fg' : hl ? 'accent' : 'muted' });
   });
+  // Crowded names (many bars, years as categories): only every m-th one is
+  // shown, highlighted ones always, like the edge labels of a histogram.
+  const nameSpan = h ? fs * 1.15 : Math.max(0, ...names.map(r => measure(r.text) * r.size)) + gap;
+  const every = Math.max(1, Math.ceil(nameSpan / band));
+  const kept = every === 1 ? names : names.filter(r => r.i % every === 0 || r.size > 1);
 
-  return { box: { ...box }, fs, mode, orient: h ? 'h' : 'v', plot, axis, bars, errs, names, legend, sw, digits, ends, locale };
+  return { box: { ...box }, fs, mode, orient: h ? 'h' : 'v', plot, axis, bars, errs, names: kept, legend, sw, digits, ends, locale };
 }
 
 // sort: "none", "desc" / "asc" (by value, total or first series), or a column

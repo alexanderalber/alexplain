@@ -8,8 +8,10 @@ Was hier nicht steht, gibt es nicht. Erfinde keine Tags oder Attribute.
 
 - **Eine Aussage pro Folie.** Lieber drei Folien als eine volle. Viele Folien sind normal.
 - **Kein Fließtext.** Höchstens ein Satz, oder eine kurze Liste mit bis zu drei Punkten.
-- **Eine Schrift, eine Größe.** Keine eigenen `font-size`-Angaben. Ausnahme: `<small>` für
-  Quellenangaben.
+- **Eine Schrift, eine Größe.** Keine eigenen `font-size`-Angaben an HTML-Text. Ausnahme:
+  `<small>` für Quellenangaben. In Inline-SVG ist `font-size` dagegen nötig und erlaubt: Es
+  zählt in viewBox-Einheiten und skaliert mit der Grafik. Faustregel: Folienschrift entspricht
+  etwa 1/35 der viewBox-Höhe (bei `viewBox="0 0 1920 1080"` also `font-size="31"`).
 - **So wenig Farbe wie möglich.** Farben nur über die Variablen unten, niemals
   als Hex-Wert in der Folie. Die Akzentfarbe (`.accent`) sparsam einsetzen, höchstens für eine
   Sache pro Folie.
@@ -421,7 +423,7 @@ wichtig"` findet also die Spalte `sehr wichtig`. Mit Kommas ist es eindeutig.
 | `values="off"` | Zahlen an den Balken ausblenden; `values="1"` zeigt eine Nachkommastelle. Standard: so viele Stellen, wie die Daten haben |
 | `err="lo hi"` | Fehlerbalken: Spaltenpaar unten/oben. Bei `group` ein Paar pro Serie, durch Komma getrennt (`err="heute_lo heute_hi, ziel_lo ziel_hi"`). Nicht bei `stack`. |
 | `range="0 100"` | fester Wertebereich statt automatisch (die Achse beginnt immer bei 0) |
-| `x-label="Befragte"` | Titel der Werteachse. Standard bei `value` der Spaltenname, sonst keiner; `x-label=""` blendet ihn aus |
+| `value-label="Befragte"` | Titel der Werteachse (waagrecht unten, bei `orient="v"` links). Standard bei `value` der Spaltenname, sonst keiner; `value-label=""` blendet ihn aus. `x-label` ist der alte Name und geht weiterhin |
 | `orient="v"` | senkrechte Balken, Namen darunter |
 | `legend="off"` | Legende bei `stack`/`group` ausblenden |
 | `morph="name"` | Morph mit dem Diagramm gleichen Namens auf der Nachbarfolie |
@@ -446,8 +448,13 @@ wichtig"` findet also die Spalte `sehr wichtig`. Mit Kommas ist es eindeutig.
 
 - **Farben:** Serie bzw. Kategorie i bekommt Farbe i aus `--ax-series` (Akzent, dunklerer
   Akzent, dann Grautöne). Die Farbe hängt an der Spalte bzw. Kategorie, nicht an der Position.
-  Ein Segment behält sie also beim Sortieren und Filtern. Mehr als 5 Serien: Warnung, die Farben
-  wiederholen sich. Mehr als 6 Segmente in einer Torte: Warnung (dann lieber Balken).
+  Ein Segment behält sie also beim Sortieren und Filtern. Mehr als 5 Serien sind erlaubt, geben
+  aber eine Warnung: ab der sechsten wiederholen sich die Farben. Mehr als 6 Segmente in einer
+  Torte: Warnung (dann lieber Balken).
+- **Negative Werte** gehen bei `value` und `group`: der Balken wächst von 0 nach links (bzw.
+  unten), die Zahl steht an seinem Ende. Bei `stack` zählen nur Werte über 0.
+- **Viele Balken:** passen die Namen nicht mehr nebeneinander (etwa 40 Jahre unter senkrechten
+  Balken), steht nur jeder zweite, dritte usw. da; hervorgehobene immer.
 - **Morph:** Zwei `<bars>` bzw. zwei `<pie>` mit demselben `morph` und denselben `data` morphen
   Balken für Balken bzw. Segment für Segment. Werte, Reihenfolge, Hervorhebung, Achse (die
   Ticks gleiten mit der Skala) und Filter gehen fließend über; Zahlen zählen mit. Neue Balken
@@ -916,7 +923,8 @@ zusammenfinden und auf welcher Höhe (Abstand). Die Daten stehen nicht in `<data
   mit der Zeichenposition gemeldet.
 - **Höhen:** alle Blätter stehen auf der Grundlinie (Höhe 0); ein Knoten sitzt auf der Höhe
   seines längsten Wegs nach unten. Bei einem Baum aus einer Clusterung sind alle Wege gleich
-  lang; sind sie es nicht, gibt es eine Warnung, gezeichnet wird trotzdem.
+  lang; sind sie es nicht (mehr als ein Promille der Knotenhöhe, Rundung auf zwei oder drei
+  Stellen stört also nicht), gibt es eine Warnung, gezeichnet wird trotzdem.
 - Aus `scipy` kommt der Text so: `to_tree(linkage)` rekursiv ausgeben, für jeden Knoten
   `(kind1,kind2):länge` mit `länge = dist(eltern) - dist(knoten)`, Blätter als `name:dist(eltern)`.
 - Namen unter den Blättern stehen aufrecht, solange sie zwischen die Blätter passen, sonst um
@@ -1222,6 +1230,7 @@ python export.py                 PDF und PPTX nach export/ (Run-Button geht auch
 python export.py --pdf           nur PDF
 python export.py --theme light   in einem anderen Theme, etwa hell zum Ausdrucken
 python export.py --scale 2       PPTX-Bilder in 3840 × 2160 statt 1920 × 1080
+python export.py --log --json    Meldungen zusätzlich nach export/<vortrag>.log und .json
 ```
 
 - Braucht Chrome oder Edge (läuft unsichtbar im Hintergrund), sonst nichts.
@@ -1236,7 +1245,10 @@ python export.py --scale 2       PPTX-Bilder in 3840 × 2160 statt 1920 × 1080
 - **Meldungen:** Am Ende nennt `export.py` Fehler und Warnungen aus dem Vortrag, mit
   Foliennummer: unbekannte Tags, unbekannte oder falsch geschriebene Attribute an den
   alexplain-Tags, ungültige Werte (`layout="splt"`), Pfeile zu Kästen, die es nicht gibt,
-  fehlende Datenspalten. Dieselben Meldungen stehen in der Browser-Konsole.
+  fehlende Datenspalten. Dieselben Meldungen stehen in der Browser-Konsole. `--log` schreibt sie
+  eine pro Zeile in eine Datei (ohne Umbrüche des Terminals), `--json` dazu Titel, Folienzahl
+  und Ausgabepfade als JSON; beides wahlweise mit eigenem Dateinamen (`--log meldungen.txt`).
+  Die Ausgabe ist immer UTF-8, auch in PowerShell.
 - **Folien ansehen ohne Browser** (etwa als KI-Assistent): `python export.py --pptx` schreibt
   jede Folie als `export/png/001.png` usw. und dauert nur Sekunden. Übergänge und Morph zeigt
   das nicht, nur den Zustand jeder Folie.

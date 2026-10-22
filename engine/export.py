@@ -307,7 +307,7 @@ def write_pptx(path, pngs, title):
 
 # --- Ablauf -------------------------------------------------------------------------
 
-def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html"):
+def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html", log=None, json_out=None):
     deck = deck.resolve()
     if not (deck / page).exists():
         raise SystemExit(f"Abbruch: {deck} enthält keine {page}.")
@@ -315,6 +315,9 @@ def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html"):
     out.mkdir(exist_ok=True)
     # Eine andere Seite als index.html (etwa ein PowerPoint-Import) bekommt eigene Namen.
     name = deck.name if page == "index.html" else pathlib.Path(page).stem
+    # --log / --json without a file name: next to the output.
+    log = out / f"{name}.log" if log is True else pathlib.Path(log) if log else None
+    json_out = out / f"{name}.json" if json_out is True else pathlib.Path(json_out) if json_out else None
     server, url = start_server(deck, page)
     url += "?print" + (f"&theme={theme}" if theme else "")
     profile = tempfile.mkdtemp(prefix="alexplain-export-")
@@ -356,10 +359,23 @@ def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html"):
             target = out / f"{name}.pptx"
             write_pptx(target, pngs, title)
             print(f"  PPTX: {target}  (Bilder in {pngdir})")
-        for e in dict.fromkeys(cdp.errors):
+        errors, warnings = list(dict.fromkeys(cdp.errors)), list(dict.fromkeys(cdp.warnings))
+        for e in errors:
             print("  Fehler im Vortrag:", e, file=sys.stderr)
-        for w in dict.fromkeys(cdp.warnings):
+        for w in warnings:
             print("  Warnung:", w, file=sys.stderr)
+        # Machine-readable report next to the output: one line per message in
+        # the log (no wrapping, no colours), everything as JSON. For sessions
+        # that read the result instead of watching the terminal.
+        report = {"deck": str(deck), "title": title, "slides": total, "pdf": str(out / f"{name}.pdf") if pdf else None,
+                  "pptx": str(out / f"{name}.pptx") if pptx else None, "errors": errors, "warnings": warnings}
+        if log:
+            lines = [f"{name}: {total} Folien"] + [f"Fehler: {e}" for e in errors] + [f"Warnung: {w}" for w in warnings]
+            log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            print(f"  Log:  {log}")
+        if json_out:
+            json_out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            print(f"  JSON: {json_out}")
     finally:
         proc.kill()
         proc.wait()
@@ -368,12 +384,12 @@ def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html"):
 
 
 def main():
-    # Piped output (an editor task, an agent's shell) gets UTF-8 instead of the
-    # Windows ANSI code page, so umlauts survive; line buffering keeps messages
-    # and progress in order.
+    # UTF-8 on both streams, also in a terminal: PowerShell 5 reads a native
+    # program's output as UTF-8 by default, while Python would write the ANSI
+    # code page and mangle umlauts. Line buffering keeps messages and progress
+    # in order when the output is piped (an editor task, an agent's shell).
     for stream in (sys.stdout, sys.stderr):
-        if not stream.isatty():
-            stream.reconfigure(encoding="utf-8", line_buffering=True)
+        stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     ap = argparse.ArgumentParser(description="alexplain-Vortrag als PDF und PPTX exportieren")
     ap.add_argument("deck", nargs="?", type=pathlib.Path, default=None, help="Vortragsordner (Standard: der eigene)")
     ap.add_argument("--pdf", action="store_true", help="nur PDF")
@@ -381,9 +397,12 @@ def main():
     ap.add_argument("--theme", choices=["grey", "dark", "light"], help="Theme für den Export (Standard: das des Vortrags)")
     ap.add_argument("--scale", type=float, default=1.0, help="Bildgröße für PPTX: 1 = 1920×1080, 2 = 3840×2160")
     ap.add_argument("--page", default="index.html", help="andere Seite im Vortragsordner, etwa pptx-quelle.html (Bilder nach export/pptx-quelle-png/)")
+    ap.add_argument("--log", nargs="?", const=True, metavar="DATEI", help="Meldungen zusätzlich als Textdatei, eine pro Zeile (ohne Namen: export/<vortrag>.log)")
+    ap.add_argument("--json", nargs="?", const=True, metavar="DATEI", help="Ergebnis und Meldungen als JSON (ohne Namen: export/<vortrag>.json)")
     a = ap.parse_args()
     both = not a.pdf and not a.pptx
-    export(a.deck or default_deck(), pdf=a.pdf or both, pptx=a.pptx or both, theme=a.theme, scale=a.scale, page=a.page)
+    export(a.deck or default_deck(), pdf=a.pdf or both, pptx=a.pptx or both, theme=a.theme, scale=a.scale, page=a.page,
+           log=a.log, json_out=a.json)
 
 
 if __name__ == "__main__":

@@ -1067,6 +1067,20 @@ test('layoutBars: stacked segments sum up, grouped bars outline the second serie
   assert.equal(f.prims.filter(p => p.t === 'line' && p.w === 2.5).length, 9, 'three error bars with two caps each');
 });
 
+test('layoutBars: negative values grow from 0, crowded names are thinned, highlighted ones stay', () => {
+  const N = tableFromCSV(['k,v', 'a,3', 'b,-2'].join('\n'));
+  const L = layoutBars(N, bspec({ label: 'k', series: ['v'] }), BOX);
+  assert.deepEqual(L.axis.domain, [-2, 3]);
+  assert.deepEqual(L.bars.map(b => [b.v0, b.v1]), [[0, 3], [0, -2]]);
+  const years = tableFromCSV(['k,v', ...Array.from({ length: 40 }, (_, i) => `${1980 + i},${i}`)].join('\n'));
+  const V = layoutBars(years, bspec({ label: 'k', series: ['v'], orient: 'v', sort: 'none', highlight: ['1981'] }), BOX);
+  assert.ok(V.names.length < 40 && V.names.length > 5, 'thinned: ' + V.names.length);
+  assert.ok(V.names.some(n => n.text === '1981'), 'highlighted name kept');
+  assert.equal(V.names[0].text, '1980');
+  const few = layoutBars(W, bspec({ orient: 'v' }), BOX);
+  assert.equal(few.names.length, 5, 'nothing thinned with five bars');
+});
+
 test('makeBarsBlend: ends match the still charts, values count, the scale moves', () => {
   const A = resolveBars(layoutBars(W, bspec(), BOX), THEME);
   const B = resolveBars(layoutBars(W, bspec({ series: ['2020'], where: parseWhere('2020 > 0'), highlight: ['Rad'] }), BOX), THEME);
@@ -1734,6 +1748,9 @@ test('layoutDendrogram: leaves on the baseline, heights from the longest way, ke
   const U = trLay('((A:1,B:2):1,C:2);');
   assert.equal(U.H, 3);
   assert.match(U.problems[0], /ungleich lang/);
+  // Rounded lengths (a tenth of a percent off) are still "equal".
+  assert.deepEqual(trLay('((A:0.333,B:0.333):0.667,C:1.0);').problems, []);
+  assert.deepEqual(trLay('((A:0.333,B:0.334):0.667,C:1.001);').problems, []);
   assert.throws(() => layoutDendrogram('(A:0,B:0);', trSpec(), TBOX), /Astlängen sind 0/);
 });
 

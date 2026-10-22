@@ -86,7 +86,7 @@ export function layoutDendrogram(text, spec, box, opts = {}) {
 
   // Heights, leaf order (as written) and keys.
   const leaves = [], nodes = [], seen = new Map();
-  let uneven = false;
+  let unevenBy = 0;
   const visit = (n, parent) => {
     const it = { name: n.name, length: n.length, parent, children: [], leaf: !n.children.length, h: 0 };
     nodes.push(it);
@@ -101,7 +101,7 @@ export function layoutDendrogram(text, spec, box, opts = {}) {
       for (const c of n.children) it.children.push(visit(c, it));
       const tops = it.children.map(c => c.h + c.length);
       it.h = Math.max(...tops);
-      if (Math.max(...tops) - Math.min(...tops) > 1e-6 * Math.max(1, it.h)) uneven = true;
+      unevenBy = Math.max(unevenBy, Math.max(...tops) - Math.min(...tops));
       it.u = it.children.reduce((s, c) => s + c.u, 0) / it.children.length;
       it.below = it.children.flatMap(c => c.below);
       it.key = [...it.below].sort().join('\u0001');
@@ -112,6 +112,9 @@ export function layoutDendrogram(text, spec, box, opts = {}) {
   if (leaves.length < 2) throw new Error('ein Baum braucht mindestens zwei Blätter');
   const H = top.h;
   if (!(H > 0)) throw new Error('alle Astlängen sind 0; ein Baum braucht Längen wie A:0.5');
+  // Rounded input (two or three decimals) is the normal case: a tenth of a
+  // percent of the tree height still counts as equal.
+  const uneven = unevenBy > 1e-3 * H;
   if (uneven) problems.push('die Äste sind ungleich lang: die Blätter stehen trotzdem alle unten, jeder Knoten auf der Höhe seines längsten Wegs');
 
   // Clusters below the cut, in leaf order, coloured from --ax-series.

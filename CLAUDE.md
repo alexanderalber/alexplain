@@ -87,6 +87,9 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   sichtbarem Strahl (`boltLines`); Taschenlampe per `transform` statt Maske (ruckelte).
 - 0.33.0 fertig: `<ghost>` und der Morph `<histogram>` → Gespenst entfernt (Nutzer: Konzept überzeugt nicht). Der
   Gespenster-Vorbeiflug (`<slide ghost>`, `ghost-key`) bleibt.
+- 0.34.0 fertig: Dendrogramm-Warnung toleranter (ein Promille), `<bars value-label>`
+  (Alias zu `x-label`), Namen bei vielen Balken ausgedünnt, `export.py --log`/`--json` und immer UTF-8, Doku zu
+  negativen Balken, Serien-Warnung und `font-size` in SVG.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

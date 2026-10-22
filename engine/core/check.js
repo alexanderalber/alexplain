@@ -15,7 +15,7 @@ export const TAGS = {
   scatter: ['data', 'x', 'y', 'color', 'cmap', 'size', 'r', 'x-label', 'y-label', 'color-label',
             'x-range', 'y-range', 'color-range', 'where', 'highlight', 'label', 'mark', 'bandwidth', 'shadow'],
   bars: ['data', 'label', 'value', 'stack', 'group', 'sort', 'where', 'highlight', 'values', 'err', 'range',
-         'x-label', 'orient', 'legend'],
+         'x-label', 'value-label', 'orient', 'legend'],
   pie: ['data', 'label', 'value', 'row', 'of', 'levels', 'focus', 'where', 'hole', 'start', 'sweep', 'highlight', 'turn', 'labels', 'center', 'zoom'],
   diagram: ['grid', 'show-grid'],
   box: ['name', 'shape', 'fill'],
