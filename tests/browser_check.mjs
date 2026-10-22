@@ -1208,7 +1208,12 @@ try {
     check('halloween: Friedhof mit fünf Grabsteinen, Kreuz, Inschriften aus den Balken', await js(`(() => { const g = document.querySelector('slide#friedhof graveyard svg');
       const t = [...g.querySelectorAll('text')].map(e => e.textContent);
       return g.querySelectorAll('path.axh-f-stone').length === 6 && t.includes('Schimmel') && t.includes('† 14') && t.length === 10 && !!g.querySelector('.axh-s-grass'); })()`));
-    for (const [from, to, sel] of [['sieger', 'netz', 'radar'], ['lautstaerke', 'gespenst', 'histogram'], ['kuerbis-balken', 'friedhof', 'bars']]) {
+    check('halloween: toter Baum mit Ästen, Namen an den Spitzen, Fledermäusen, Boden', await js(`(() => { const g = document.querySelector('slide#toter-baum deadtree svg');
+      const t = [...g.querySelectorAll('text')].map(e => e.textContent);
+      return g.querySelectorAll('path.axh-f-bark').length === 20 && t.length === 8 && t.includes('Vampir') && g.querySelectorAll('path.axh-f-bat').length >= 1
+        && !!g.querySelector('path.axh-f-ground') && g.querySelector('text.axh-f-tag-hl')?.textContent === 'Vampir'; })()`));
+    for (const [from, to, sel] of [['sieger', 'netz', 'radar'], ['lautstaerke', 'gespenst', 'histogram'], ['kuerbis-balken', 'friedhof', 'bars'],
+      ['monster-baum', 'toter-baum', 'dendrogram']]) {
       await hgo(from);
       const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
       const start = await js(`(() => { window.alexplain.next(); return ${solid('.axh-morph')} + ' | ' + ${textsOf('.axh-morph')}; })()`);
@@ -1221,7 +1226,7 @@ try {
       check(`halloween: Morph ${from} → ${to}: dauert länger als speed`, await js(`window.alexplain.moving && document.querySelectorAll('.axh-morph').length === 1`));
       for (let i = 0; i < 120 && await js('window.alexplain.moving'); i++) await sleep(50);
       check(`halloween: Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.axh-morph').length === 0
-        && [...document.querySelectorAll('${sel}, spiderweb, ghost, graveyard')].every(e => e.style.visibility === '')`));
+        && [...document.querySelectorAll('${sel}, spiderweb, ghost, graveyard, deadtree')].every(e => e.style.visibility === '')`));
       await shot(`halloween-${to}`);
     }
     check('halloween: Gespenst schwebt im Stand', await js(`getComputedStyle(document.querySelector('ghost > svg')).animationName === 'axh-hover'`));
@@ -1303,6 +1308,7 @@ try {
     check('halloween ?print: Tasten still, kein Blitz, flicker steht', await js(`!document.querySelector('.axh-flash, .axh-flyby')
       && getComputedStyle(document.querySelector('slide#gewitter h2')).animationName === 'none'`));
     check('halloween ?print: Friedhof gezeichnet', await js(`document.querySelectorAll('slide#friedhof graveyard svg path.axh-f-stone').length === 6`));
+    check('halloween ?print: toter Baum gezeichnet', await js(`document.querySelectorAll('slide#toter-baum deadtree svg path.axh-f-bark').length === 20`));
     check('halloween ?print: kein Spuk, keine Taschenlampe', await js(`!document.querySelector('.axh-flashlight')
       && getComputedStyle(document.querySelector('slide#gaeste tr[data-key="Hugo"] > td')).animationName === 'none'`));
     check('scatter alive: im Druck still', await js(`!document.querySelector('slide#keller scatter').dataset.axAlive && document.querySelectorAll('slide#keller svg circle').length >= 72`));
@@ -1332,6 +1338,16 @@ try {
     check('halloween: <slide lightning ghost> blitzt mit Donner und schickt ein Gespenst', (await thunder()).endsWith(',"donner.wav"]')
       && await js(`document.querySelectorAll('.axh-flyby > svg').length === 1`), await thunder());
     await settle();
+    // Dead trees: hanging from a dendrogram on its side, and one without a partner.
+    check('halloween: hängender Baum ohne Boden, zwei Fledermäuse; Baum ohne Partner mit sechs Zweigen, ohne Fledermäuse', await js(`(() => {
+      const e = document.querySelector('slide#e deadtree svg'), f = document.querySelector('slide#f deadtree svg');
+      return !e.querySelector('.axh-f-ground') && e.querySelectorAll('path.axh-f-bat').length === 2 && e.querySelectorAll('text').length === 5
+        && f.querySelectorAll('path.axh-f-bark').length === 1 + 10 + 5 && !f.querySelector('.axh-f-bat') && !f.querySelector('text'); })()`));
+    await js(`window.alexplain.go(3)`); await settle(); await sleep(100);
+    await js('window.alexplain.next()'); await sleep(200);
+    check('halloween: Morph liegendes Dendrogramm → hängender Baum', await js(`document.querySelectorAll('.axh-morph').length === 1`));
+    await settle();
+    await shot('halloween-baum-haengend');
     check('halloween: Prüfdeck ohne Warnungen', warnings.length === warnFrom, warnings.slice(warnFrom).join('\n  '));
   }
 

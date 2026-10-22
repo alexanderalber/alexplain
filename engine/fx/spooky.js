@@ -695,3 +695,295 @@ export function makeGraveBlend(rects, names, other, S, colors, fs, measure = t =
     return { fs, prims: [...prims, ...texts] };
   };
 }
+
+// --- Dead tree --------------------------------------------------------------------
+//
+// A tree for <deadtree>: { nodes: [{ key, name, leaf, h, parent, s, hl }], H, turn }
+// with h the height (0 at the leaves, H at the root, as in a dendrogram) and s
+// the place across the crown, -1 (left) to 1 (right). treeFromPoints makes it
+// from a dendrogram, randomTree from a seed.
+
+const BRANCH_N = 13;   // points per branch; an elbow of the dendrogram is sampled to as many
+
+// The turn that takes a dendrogram (root up for orient v, left for h) to the
+// tree: root down (flip, the tree stands) or up (it hangs from the ceiling).
+export function treeTurn(orient, flip = true) {
+  const d = orient === 'h' ? [-1, 0] : [0, -1], to = flip ? [0, 1] : [0, -1];
+  let a = Math.atan2(to[1], to[0]) - Math.atan2(d[1], d[0]);
+  while (a > Math.PI + 1e-9) a -= TAU;
+  while (a <= -Math.PI + 1e-9) a += TAU;
+  return a;
+}
+
+// From dendrogramPoints (core/dendrogram.js): s is where a node lands across
+// after the turn, so the morph does not cross branches.
+export function treeFromPoints(D, { flip = true } = {}) {
+  const a = treeTurn(D.orient, flip), c = Math.cos(a), sn = Math.sin(a);
+  const cx = D.plot.x + D.plot.w / 2, cy = D.plot.y + D.plot.h / 2;
+  const across = nd => (nd.x - cx) * c - (nd.y - cy) * sn;
+  const xs = D.nodes.filter(nd => nd.leaf).map(across);
+  const lo = Math.min(...xs), hi = Math.max(...xs), span = hi - lo || 1;
+  return { H: D.H, turn: a, nodes: D.nodes.map(nd => ({ key: nd.key, name: nd.name, leaf: nd.leaf, h: nd.h, parent: nd.parent,
+    hl: !!nd.hl, s: 2 * (across(nd) - lo) / span - 1 })) };
+}
+
+// A tree with n nameless leaves: neighbours join at random, one pair after
+// the other, a little higher each time.
+export function randomTree(n, seed = 1) {
+  const rand = rng(seed);
+  n = Math.max(2, Math.round(n));
+  const list = Array.from({ length: n }, (_, i) => ({ key: '#' + i, name: '', leaf: true, h: 0, kids: [], s: 2 * i / (n - 1) - 1 }));
+  let h = 0;
+  while (list.length > 1) {
+    const i = Math.floor(rand() * (list.length - 1));
+    h += 0.3 + rand() * 0.7;
+    const kids = [list[i], list[i + 1]];
+    const node = { key: kids.map(k => k.key).join('+'), name: '', leaf: false, h, kids, s: (kids[0].s + kids[1].s) / 2 };
+    for (const k of kids) k.parent = node.key;
+    list.splice(i, 2, node);
+  }
+  const root = list[0], nodes = [];
+  const visit = nd => { nodes.push({ key: nd.key, name: nd.name, leaf: nd.leaf, h: nd.h, parent: nd.parent ?? null, s: nd.s, hl: false }); nd.kids.forEach(visit); };
+  visit(root);
+  return { H: root.h, turn: 0, nodes };
+}
+
+// A crooked branch from p0 to p1: a cubic bent to one side, with one kink, as
+// n points (the ends exact).
+export function branchPoints(p0, p1, rand, n = BRANCH_N, bend = 0.16) {
+  const dx = p1[0] - p0[0], dy = p1[1] - p0[1], len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  const k1 = (rand() - 0.5) * 2 * bend * len, k2 = (rand() - 0.5) * 2 * bend * len;
+  const c1 = [p0[0] + dx / 3 + nx * k1, p0[1] + dy / 3 + ny * k1], c2 = [p0[0] + dx * 2 / 3 + nx * k2, p0[1] + dy * 2 / 3 + ny * k2];
+  const j = 3 + Math.floor(rand() * Math.max(1, n - 6)), kink = (rand() - 0.5) * 0.12 * len;
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const u = i / (n - 1), v = 1 - u;
+    const b = [v * v * v * p0[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * p1[0],
+               v * v * v * p0[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * p1[1]];
+    const w = i > 0 && i < n - 1 ? Math.max(0, 1 - Math.abs(i - j) / 2.5) : 0;
+    pts.push([b[0] + nx * kink * w, b[1] + ny * kink * w]);
+  }
+  return pts;
+}
+
+// A polyline (an elbow) as n points along it, every corner one of them, so
+// that it can turn into a branch point by point.
+export function samplePolyline(pts, n = BRANCH_N) {
+  const segs = [];
+  for (let i = 1; i < pts.length; i++) segs.push(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = segs.reduce((s, v) => s + v, 0);
+  if (!(total > 0)) return Array.from({ length: n }, () => [...pts[0]]);
+  // Points per segment by length, at least one for each that has a length.
+  let left = n - 1;
+  const counts = segs.map((l, i) => {
+    if (i === segs.length - 1) return left;
+    const rest = segs.slice(i + 1).filter(v => v > 0).length;
+    const k = Math.min(left - rest, Math.max(l > 0 ? 1 : 0, Math.round((n - 1) * l / total)));
+    left -= k;
+    return k;
+  });
+  const out = [[...pts[0]]];
+  counts.forEach((k, i) => {
+    for (let j = 1; j <= k; j++) out.push([lerp(pts[i][0], pts[i + 1][0], j / k), lerp(pts[i][1], pts[i + 1][1], j / k)]);
+  });
+  return out;
+}
+
+// A branch as a closed outline: widths from w0 at the start to w1 at the end.
+// With both 0 it runs along the line and back (then a stroke shows it).
+export function branchPolygon(pts, w0, w1) {
+  const n = pts.length, left = [], right = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    let dx = b[0] - a[0], dy = b[1] - a[1];
+    const l = Math.hypot(dx, dy) || 1;
+    dx /= l; dy /= l;
+    const hw = lerp(w0, w1, n > 1 ? i / (n - 1) : 0) / 2;
+    left.push([pts[i][0] - dy * hw, pts[i][1] + dx * hw]);
+    right.push([pts[i][0] + dy * hw, pts[i][1] - dx * hw]);
+  }
+  return [...left, ...right.reverse()];
+}
+
+// A bat hanging head down from (x, y), length s, grown to g: wings folded
+// round the body, two ears, two eyes.
+const BAT = [[0.04, 0.05], [0.17, 0.12], [0.27, 0.25], [0.31, 0.44], [0.27, 0.53], [0.29, 0.62], [0.21, 0.75], [0.13, 0.82],
+  [0.16, 1], [0.06, 0.9], [0, 0.92]];
+export function batPrims(b, colors, g = 1) {
+  if (g <= 0.01) return [];
+  const s = b.s * g, at = ([u, v]) => [b.x + u * s, b.y + v * s];
+  const half = BAT.slice(0, -1);
+  const pts = [...half, BAT.at(-1), ...[...half].reverse().map(([u, v]) => [-u, v])].map(at);
+  return [
+    { t: 'line', x1: b.x, y1: b.y, x2: b.x, y2: b.y + 0.08 * s, rgb: colors.bat, w: Math.max(1.5, s * 0.05), alpha: 1 },
+    { t: 'path', d: polyPath(pts), rgb: colors.bat, alpha: 1 },
+    { t: 'path', d: ellipsePath(b.x - 0.07 * s, b.y + 0.8 * s, 0.035 * s, 0.03 * s) + ellipsePath(b.x + 0.07 * s, b.y + 0.8 * s, 0.035 * s, 0.03 * s),
+      rgb: colors.eye, alpha: 1 },
+  ];
+}
+
+// The tree in a box { x, y, w, h }. T from treeFromPoints or randomTree.
+// Standing (flip, the default) the trunk rises from a strip of ground near the
+// bottom and the crown spreads above it; hanging, the trunk comes down from
+// the top edge and the crown hangs below. A node sits on an ellipse round the
+// fork, the further out the lower its height; leaves a little uneven (seed).
+// opts: { seed, flip, bats (number, or null: a third of the leaves, 1 to 4),
+//   labels (leaf names at the tips), fs }.
+export function treeState(box, T, { seed = 1, flip = true, bats = null, labels = true, fs = 17 } = {}) {
+  const rand = rng(seed);
+  const cx = box.x + box.w / 2, up = flip ? -1 : 1;
+  const gy = box.y + box.h * 0.9;
+  const fork = flip ? [cx, gy - box.h * 0.22] : [cx, box.y + box.h * 0.16];
+  const Rx = box.w * 0.4, Ry = box.h * 0.6;
+  const H = T.H > 0 ? T.H : 1;
+  const nodes = T.nodes.map(nd => ({ ...nd, n: 0, depth: 0 }));
+  const byKey = new Map(nodes.map(nd => [nd.key, nd]));
+  for (const nd of nodes) if (nd.leaf) for (let p = nd; p; p = byKey.get(p.parent)) p.n++;
+  for (const nd of nodes) {
+    const r = (1 - nd.h / H) ** 0.8 * (nd.leaf ? 1 - rand() * 0.12 : 1);
+    const th = nd.s * 1.15 + (nd.parent ? (rand() - 0.5) * 0.08 : 0);
+    nd.x = nd.parent ? cx + Rx * r * Math.sin(th) : fork[0];
+    nd.y = nd.parent ? fork[1] + up * Ry * r * Math.cos(th) : fork[1];
+    for (let p = byKey.get(nd.parent); p; p = byKey.get(p.parent)) nd.depth++;
+  }
+  const maxDepth = Math.max(1, ...nodes.map(nd => nd.depth));
+  const wk = Math.min(box.w, box.h) * 0.011, wTip = Math.max(2, fs * 0.12);
+  const width = nd => wTip + wk * Math.sqrt(nd.n);
+  const root = nodes.find(nd => !nd.parent);
+  const branches = nodes.filter(nd => nd.parent).map(nd => {
+    const p = byKey.get(nd.parent);
+    return { key: nd.key, leaf: nd.leaf, depth: nd.depth, pts: branchPoints([p.x, p.y], [nd.x, nd.y], rand),
+      w0: width(nd) * 1.1, w1: nd.leaf ? wTip * 0.5 : width(nd) * 0.85 };
+  });
+  const base = flip ? [cx, gy + Math.max(4, box.h * 0.012)] : [cx, box.y - box.h * 0.04];
+  const trunk = { pts: branchPoints(base, fork, rand, BRANCH_N, 0.05), w0: width(root) * 1.7, w1: width(root) * 1.15 };
+  const joints = nodes.filter(nd => !nd.leaf).map(nd => ({ key: nd.key, x: nd.x, y: nd.y, r: (nd.parent ? width(nd) * 0.85 : width(root) * 1.15) / 2 }));
+
+  // Bats: on the highlighted leaves first, then on the flattest twigs (a bat
+  // does not hang from one that points up), a little at random.
+  const leaves = branches.filter(b => b.leaf);
+  const steep = b => { const [p, e] = [b.pts[0], b.pts.at(-1)]; return Math.abs(e[1] - p[1]) / (Math.hypot(e[0] - p[0], e[1] - p[1]) || 1); };
+  const want = bats === null ? Math.min(4, Math.max(1, Math.round(leaves.length / 3))) : Math.max(0, Math.min(leaves.length, Math.round(bats)));
+  const order = leaves.map(b => ({ b, k: (byKey.get(b.key).hl ? -2 : 0) + (flip ? steep(b) : 0) + rand() * 0.4 })).sort((p, r) => p.k - r.k).map(p => p.b);
+  const bs = Math.max(fs * 1.2, Math.min(box.h * 0.11, box.w * 0.06));
+  const batAt = new Map();
+  const batList = order.slice(0, want).map(b => {
+    // Standing, a bat hangs below the outer part of its branch; hanging, below the tip.
+    const at = flip ? b.pts[Math.round((b.pts.length - 1) * 0.62)] : b.pts.at(-1);
+    const bat = { key: b.key, x: at[0], y: at[1] + (flip ? 2 : 0), s: bs };
+    batAt.set(b.key, bat);
+    return bat;
+  }).sort((p, r) => p.x - r.x);
+
+  // Names beyond the tips, along the direction of the branch (hanging, below the bat).
+  const tags = !labels ? [] : leaves.filter(b => byKey.get(b.key).name).map(b => {
+    const nd = byKey.get(b.key), e = b.pts.at(-1), f = b.pts.at(-3);
+    if (!flip && batAt.has(b.key)) return { key: b.key, text: nd.name, x: e[0], y: e[1] + bs * 1.05 + fs * 0.6, anchor: 'middle', hl: nd.hl, size: 0.8 };
+    let dx = e[0] - f[0], dy = e[1] - f[1];
+    const l = Math.hypot(dx, dy) || 1;
+    dx /= l; dy /= l;
+    const gap = fs * 0.5, anchor = dx > 0.55 ? 'start' : dx < -0.55 ? 'end' : 'middle';
+    return { key: b.key, text: nd.name, x: e[0] + dx * gap, y: e[1] + dy * gap + (anchor === 'middle' ? (dy < 0 ? -1 : 1) * fs * 0.45 : 0),
+      anchor, hl: nd.hl, size: 0.8 };
+  });
+  return { box, gy, seed, fs, flip, turn: T.turn ?? 0, fork, base, trunk, branches, joints, bats: batList, tags, maxDepth };
+}
+
+const barkLine = colors => ({ rgb: colors.bark, w: 1.5, alpha: 1, cap: true });
+const branchPrim = (pts, w0, w1, rgb, line) => ({ t: 'path', d: polyPath(branchPolygon(pts, w0, w1)), rgb, line, alpha: 1 });
+const jointPrim = (j, r, colors) => ({ t: 'path', d: ellipsePath(j.x, j.y, r, r), rgb: colors.bark, alpha: 1 });
+const tagPrim = (g, colors) => ({ t: 'text', x: g.x, y: g.y, text: g.text, anchor: g.anchor, size: g.size, rgb: g.hl ? colors.tagHl : colors.tag, alpha: 1 });
+
+// The still tree as primitives. colors: { bark, ground, bat, eye, tag, tagHl }.
+export function treePrims(S, colors) {
+  const prims = [];
+  if (S.flip) prims.push({ t: 'path', d: groundPath(S), rgb: colors.ground, alpha: 1 });
+  prims.push(branchPrim(S.trunk.pts, S.trunk.w0, S.trunk.w1, colors.bark, barkLine(colors)));
+  for (const b of S.branches) prims.push(branchPrim(b.pts, b.w0, b.w1, colors.bark, barkLine(colors)));
+  for (const j of S.joints) prims.push(jointPrim(j, j.r, colors));
+  for (const b of S.bats) prims.push(...batPrims(b, colors));
+  for (const g of S.tags) prims.push(tagPrim(g, colors));
+  return prims;
+}
+
+// edges: the dendrogram's edges in frame pixels ({ key, pts: elbow, rgb, w }),
+// labels: its leaf names as text primitives with key, other: the rest of its
+// frame (axis, ticks, cut line, title), pivot: the middle of its plot, S:
+// treeState, colors as for treePrims. Returns t => frame, t linear 0..1:
+//   0 to 0.2     axis, ticks and title fade
+//   0.04 to 0.42 the dendrogram shrinks onto the crown (to 0.24) and turns (from 0.12),
+//                root to the ground
+//   0.3 to 0.6   edge colours -> bark
+//   0.35 to 0.8  each edge bends into its branch and thickens, from the root out
+//   0.4 to 0.7   the ground grows; 0.45 to 0.75 the trunk grows from the fork
+//   0.5 to 0.8   the forks round off
+//   0.55 to 0.85 the names move to the tips (with labels="off" they fade early)
+//   0.8 to 1     the bats appear, one after the other
+export function makeTreeBlend(edges, labels, other, pivot, S, colors, fs) {
+  const byKey = new Map(S.branches.map(b => [b.key, b]));
+  const tagOf = new Map(S.tags.map(g => [g.key, g]));
+  // Where the turned dendrogram goes: its box stretched onto the crown's.
+  const all = edges.flatMap(e => e.pts);
+  const c = Math.cos(S.turn), sn = Math.sin(S.turn);
+  const rx = all.map(([x, y]) => (x - pivot.x) * c - (y - pivot.y) * sn), ry = all.map(([x, y]) => (x - pivot.x) * sn + (y - pivot.y) * c);
+  const crown = S.branches.flatMap(b => [b.pts[0], b.pts.at(-1)]);
+  const cxs = crown.map(p => p[0]), cys = crown.map(p => p[1]);
+  const span = v => Math.max(1, Math.max(...v) - Math.min(...v)), mid = v => (Math.max(...v) + Math.min(...v)) / 2;
+  const fit = (a, b) => Math.min(3, Math.max(0.2, span(a) / span(b)));
+  const sx = fit(cxs, rx), sy = fit(cys, ry);
+  const goal = { x: mid(cxs) - sx * mid(rx), y: mid(cys) - sy * mid(ry) };
+  // The stretch acts on the dendrogram before it turns (no shear on the way);
+  // turned by a quarter, its x becomes the crown's y.
+  const side = Math.abs(sn) > 0.5, fx = side ? sy : sx, fy = side ? sx : sy;
+  // It shrinks and moves a little ahead of the turn, so its corners stay on the slide.
+  const turn = (p, k, m = k) => {
+    const a = S.turn * k, ca = Math.cos(a), sa = Math.sin(a);
+    const z = 1 - 0.3 * Math.sin(Math.PI * k) * Math.abs(Math.sin(S.turn / 2));   // a little smaller mid-turn
+    const dx = (p[0] - pivot.x) * lerp(1, fx, m) * z, dy = (p[1] - pivot.y) * lerp(1, fy, m) * z;
+    return [lerp(pivot.x, goal.x, m) + dx * ca - dy * sa, lerp(pivot.y, goal.y, m) + dx * sa + dy * ca];
+  };
+  const sampled = new Map(edges.map(e => [e.key, samplePolyline(e.pts)]));
+  return t => {
+    const prims = [], texts = [];
+    const fade = 1 - ease(phase(t, 0, 0.2));
+    if (fade > 0.002) for (const p of other) prims.push({ ...p, alpha: (p.alpha ?? 1) * fade });
+    const k = ease(phase(t, 0.12, 0.42)), m = ease(phase(t, 0.04, 0.24)), col = ease(phase(t, 0.3, 0.6));
+    const g = ease(phase(t, 0.4, 0.7)), tr = ease(phase(t, 0.45, 0.75)), jo = ease(phase(t, 0.5, 0.8));
+    if (S.flip && g > 0.005) prims.push({ t: 'path', d: groundPath(S, g), rgb: colors.ground, alpha: 1 });
+    if (tr > 0.005) {
+      const pts = S.trunk.pts.map(p => [lerp(S.fork[0], p[0], tr), lerp(S.fork[1], p[1], tr)]);
+      prims.push(branchPrim(pts, S.trunk.w0 * tr, S.trunk.w1 * tr, colors.bark, barkLine(colors)));
+    }
+    for (const e of edges) {
+      const b = byKey.get(e.key), from = sampled.get(e.key).map(p => turn(p, k, m));
+      if (!b) {   // no branch for this edge: it fades
+        if (fade > 0.002) prims.push({ ...branchPrim(from, 0, 0, e.rgb, { rgb: e.rgb, w: e.w, alpha: 1, cap: true }), alpha: fade });
+        continue;
+      }
+      const d = b.depth / S.maxDepth * 0.12;
+      const p = ease(phase(t, 0.35 + d / 2, 0.68 + d));
+      const rgb = mixRgb(e.rgb, colors.bark, col);
+      const pts = from.map((f, i) => [lerp(f[0], b.pts[i][0], p), lerp(f[1], b.pts[i][1], p)]);
+      prims.push(branchPrim(pts, b.w0 * p, b.w1 * p, rgb, { rgb, w: lerp(e.w, 1.5, p), alpha: 1, cap: true }));
+    }
+    if (jo > 0.005) for (const j of S.joints) prims.push(jointPrim(j, j.r * jo, colors));
+    S.bats.forEach((bt, i) => {
+      const t0 = 0.8 + (S.bats.length > 1 ? i / (S.bats.length - 1) * 0.08 : 0);
+      prims.push(...batPrims(bt, colors, ease(phase(t, t0, t0 + 0.12))));
+    });
+    const ql = ease(phase(t, 0.55, 0.85));
+    for (const l of labels) {
+      const [x, y] = turn([l.x, l.y], k, m), end = tagOf.get(l.key), rot = lerp(l.rot || 0, 0, k);
+      if (!end) {
+        const a = 1 - ease(phase(t, 0.05, 0.3));
+        if (a > 0.002) texts.push({ ...l, x, y, rot, alpha: a });
+        continue;
+      }
+      if (ql >= 1) { texts.push(tagPrim(end, colors)); continue; }
+      texts.push({ t: 'text', x: lerp(x, end.x, ql), y: lerp(y, end.y, ql), text: l.text, anchor: ql < 0.5 ? l.anchor : end.anchor,
+        size: lerp(l.size || 1, end.size, ql), rgb: mixRgb(l.rgb, end.hl ? colors.tagHl : colors.tag, ql), alpha: 1, rot });
+    }
+    return { fs, prims: [...prims, ...texts] };
+  };
+}

@@ -37,7 +37,8 @@ import { parseNewick, layoutDendrogram, resolveDendrogram, makeDendrogramBlend, 
 import { kdeBandwidth, kde, valueAt, clipX, readLines, layoutLines, resolveLines, makeLinesBlend, makeFallBlend, fallTargets,
          bandAlpha, DENSITY_STEPS } from '../engine/core/lines.js';
 import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeGhostBlend, ghostCore, makeWebBlend, spiderRest,
-         spiderwebPrims, flyby, makeTwitch, lightningPattern, flashAlpha, graveState, gravePrims, makeGraveBlend, tombstonePoints, posed } from '../engine/fx/spooky.js';
+         spiderwebPrims, flyby, makeTwitch, lightningPattern, flashAlpha, graveState, gravePrims, makeGraveBlend, tombstonePoints, posed,
+         treeTurn, treeFromPoints, randomTree, samplePolyline, branchPolygon, treeState, treePrims, makeTreeBlend } from '../engine/fx/spooky.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -1979,6 +1980,68 @@ test('graveyard: bars become stones; t=0 lies on the bars, t=1 is the still grav
   assert.deepEqual(posed([[0, 0]], { fx: 5, fy: 7, phi: 1 }), [[5, 7]]);
   assert.deepEqual(graveState({ x: 0, y: 0, w: 600, h: 300 }, R.map(r => ({ key: r.key, name: r.key, value: r.value })), { seed: 2 }).stones.map(st => st.key),
     ['Schimmel', 'Frost', 'Kerze']);
+});
+
+// --- Dead tree (0.31.0) -----------------------------------------------------------
+
+test('deadtree: the turn, sampled elbows, nameless trees', () => {
+  assert.ok(Math.abs(Math.abs(treeTurn('v')) - Math.PI) < 1e-9);
+  assert.equal(treeTurn('v', false), 0);
+  assert.ok(Math.abs(treeTurn('h') + Math.PI / 2) < 1e-9 && Math.abs(treeTurn('h', false) - Math.PI / 2) < 1e-9);
+  const el = samplePolyline([[0, 0], [30, 0], [30, 100]], 13);
+  assert.equal(el.length, 13);
+  assert.ok(el.some(p => p[0] === 30 && p[1] === 0), 'corner kept');
+  assert.deepEqual(el.at(-1), [30, 100]);
+  // Width 0: the outline runs along the line and back.
+  const poly = branchPolygon(el, 0, 0);
+  assert.equal(poly.length, 26);
+  assert.deepEqual(poly.slice(13).reverse().map(p => p.map(v => Math.round(v * 1e6) / 1e6)), el.map(p => p.map(v => Math.round(v * 1e6) / 1e6)));
+  const T = randomTree(6, 3);
+  assert.equal(T.nodes.filter(n => n.leaf).length, 6);
+  assert.equal(T.nodes.filter(n => !n.parent).length, 1);
+  assert.deepEqual(randomTree(6, 3), T);
+});
+
+test('deadtree: a dendrogram turns into the tree; t=0 lies on its edges, t=1 is the still tree', () => {
+  const text = '(((A:0.2,B:0.2):0.35,C:0.55):0.35,((D:0.15,E:0.15):0.25,F:0.4):0.5);';
+  const L = resolveDendrogram(layoutDendrogram(text, trSpec({ highlight: ['A'] }), TBOX, { fs: 31 }), R_THEME);
+  const o = { x: 10, y: 20 };
+  const D = dendrogramPoints(L, o);
+  const T = treeFromPoints(D);
+  // Standing, the order across flips: A (left in the dendrogram) ends on the right.
+  const sOf = k => T.nodes.find(n => n.key === k).s;
+  assert.ok(sOf('A') > sOf('F'));
+  assert.ok(Math.abs(sOf('A') - 1) < 1e-9 && Math.abs(sOf('F') + 1) < 1e-9);
+  assert.ok(treeFromPoints(D, { flip: false }).nodes.find(n => n.key === 'A').s < 0);
+  const colors = { bark: [120, 120, 120], ground: [40, 40, 40], bat: [160, 160, 160], eye: [255, 0, 0], tag: [255, 255, 255], tagHl: [0, 255, 200] };
+  const S = treeState({ x: 1700, y: 0, w: 1600, h: 800 }, T, { seed: 2, fs: 31 });
+  assert.equal(S.branches.length, D.edges.length);
+  assert.equal(S.tags.length, 6);
+  assert.ok(S.tags.find(g => g.text === 'A').hl);
+  assert.ok(S.bats.some(b => b.key === 'A'), 'a bat on the highlighted leaf');
+  assert.ok(S.branches.every(b => b.pts.every(p => p[1] < S.gy)), 'the crown above the ground');
+  const edges = L.edges.map(e => ({ key: e.key, pts: e.pts.map(([x, y]) => [x + o.x, y + o.y]), rgb: e.rgb, w: e.w }));
+  const labels = L.labels.map(l => ({ t: 'text', key: l.key, x: l.x + o.x, y: l.y + o.y, text: l.text, anchor: l.anchor, rot: l.rot, size: 1, rgb: l.rgb, alpha: 1 }));
+  const pivot = { x: L.plot.x + L.plot.w / 2 + o.x, y: L.plot.y + L.plot.h / 2 + o.y };
+  const blend = makeTreeBlend(edges, labels, [], pivot, S, colors, 31);
+  const f0 = blend(0);
+  const paths = f0.prims.filter(p => p.t === 'path');
+  assert.equal(paths.length, edges.length);
+  const box = d => { const xs = [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])]);
+    return [Math.min(...xs.map(p => p[0])), Math.min(...xs.map(p => p[1])), Math.max(...xs.map(p => p[0])), Math.max(...xs.map(p => p[1]))]; };
+  edges.forEach((e, i) => {
+    const want = [Math.min(...e.pts.map(p => p[0])), Math.min(...e.pts.map(p => p[1])), Math.max(...e.pts.map(p => p[0])), Math.max(...e.pts.map(p => p[1]))];
+    assert.ok(box(paths[i].d).every((v, j) => Math.abs(v - want[j]) < 0.02), `edge ${i}`);
+    assert.equal(paths[i].line.w, e.w);
+  });
+  const r3 = v => Math.round(v * 1000) / 1000;
+  assert.deepEqual(f0.prims.filter(p => p.t === 'text').map(p => [p.text, r3(p.x), r3(p.y)]), labels.map(l => [l.text, r3(l.x), r3(l.y)]));
+  const strip = f => JSON.stringify(f.prims.map(p => ({ ...p, rgb: p.rgb && p.rgb.map(Math.round), line: p.line && { ...p.line, rgb: p.line.rgb.map(Math.round) } })));
+  assert.equal(strip(blend(1)), strip({ prims: treePrims(S, colors) }));
+  // Hanging: no ground, the crown below the fork; bats="0" none, labels off no names.
+  const H = treeState({ x: 0, y: 0, w: 1600, h: 800 }, treeFromPoints(D, { flip: false }), { flip: false, bats: 0, labels: false });
+  assert.ok(H.branches.every(b => b.pts.at(-1)[1] > H.fork[1]) && !H.bats.length && !H.tags.length);
+  assert.ok(!treePrims(H, colors).some(p => p.rgb === colors.ground));
 });
 
 // --- <lines> (0.27.0) -------------------------------------------------------------

@@ -12,6 +12,7 @@
 //   <datatable haunted="K7, K12">   these rows glitch now and then
 //   <slide flashlight="260">        the slide is dark, the mouse is a torch
 //   <graveyard stones seed cross grass>  tombstones; a <bars orient="h"> turns into it
+//   <deadtree seed bats labels leaves flip>  a dead tree with bats; a <dendrogram> turns into it
 // Static drawings use classes (colours from halloween.css, so a theme switch
 // needs no redraw); the morphs draw in rgb read from the same variables.
 import { parseColor } from '../core/morph.js';
@@ -20,8 +21,10 @@ import { radarGeometry, makeRadarBlend } from '../core/radar.js';
 import { histogramRects, makeHistogramBlend } from '../core/histogram.js';
 import { polar, formatValue } from '../core/chart.js';
 import { barRects, makeBarsBlend } from '../core/bars.js';
+import { dendrogramPoints, makeDendrogramBlend } from '../core/dendrogram.js';
 import { makeTwitch, webState, radarState, spiderwebPrims, spiderRest, spiderPrims, makeWebBlend, ghostShape, ghostBox, ghostPrims,
-         makeGhostBlend, flyby, webPrims, lightningPattern, flashAlpha, rng, graveState, gravePrims, makeGraveBlend } from './spooky.js';
+         makeGhostBlend, flyby, webPrims, lightningPattern, flashAlpha, rng, graveState, gravePrims, makeGraveBlend,
+         treeFromPoints, randomTree, treeState, treePrims, makeTreeBlend } from './spooky.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const CORNERS = ['tl', 'tr', 'bl', 'br'];
@@ -39,6 +42,7 @@ export function setup(a) {
   api.extendTags('spiderweb', ['spokes', 'rings', 'seed', 'spider', 'duration'], { spider: ['', 'on', 'off'] });
   api.extendTags('ghost', ['duration']);
   api.extendTags('graveyard', ['stones', 'seed', 'cross', 'grass', 'duration'], { cross: ['', 'on', 'off'], grass: ['', 'on', 'off'] });
+  api.extendTags('deadtree', ['seed', 'bats', 'labels', 'leaves', 'flip', 'duration'], { labels: ['', 'on', 'off'], flip: ['', 'on', 'off'] });
   api.extendTags('deck', ['cobwebs', 'ghost-key', 'lightning-key', 'lightning-sound']);
   api.extendTags('slide', ['ghost', 'lightning', 'flashlight']);
   api.extendTags('box', ['flicker']);
@@ -48,13 +52,19 @@ export function setup(a) {
   const webs = [...api.deck.querySelectorAll('slide spiderweb')];
   const ghosts = [...api.deck.querySelectorAll('slide ghost')];
   const graves = [...api.deck.querySelectorAll('slide graveyard')];
-  for (const el of [...webs, ...ghosts, ...graves]) {
+  const trees = [...api.deck.querySelectorAll('slide deadtree')];
+  for (const el of trees) {
+    const v = el.getAttribute('bats');
+    if (v !== null && v !== '' && v !== 'off' && !(Number(v) >= 0)) api.warn(`bats="${v}": Anzahl oder off erwartet`, el);
+  }
+  for (const el of [...webs, ...ghosts, ...graves, ...trees]) {
     const svg = document.createElementNS(SVGNS, 'svg');
     svg.setAttribute('class', 'axh-svg');
     el.append(svg);
   }
-  const drawAll = () => { for (const el of webs) drawWeb(el); for (const el of ghosts) drawGhost(el); for (const el of graves) drawGraveyard(el); };
-  // Webs and graveyards ask their chart (spokes, names), so they wait for the charts.
+  const drawAll = () => { for (const el of webs) drawWeb(el); for (const el of ghosts) drawGhost(el); for (const el of graves) drawGraveyard(el);
+    for (const el of trees) drawTree(el); };
+  // Webs, graveyards and trees ask their chart (spokes, names), so they wait for the charts.
   api.waitFor(Promise.all([cssReady, api.charts]).then(drawAll));
   api.on('fit', drawAll);
 
@@ -69,6 +79,7 @@ export function setup(a) {
   api.registerMorph('radar', 'spiderweb', prepareWeb);
   api.registerMorph('histogram', 'ghost', prepareGhost);
   api.registerMorph('bars', 'graveyard', prepareGraveyard);
+  api.registerMorph('dendrogram', 'deadtree', prepareTree);
 
   api.on('slide', d => {
     alive.show(d.slide);
@@ -319,7 +330,8 @@ function inks(el) {
   };
   const out = { web: rgb('axh-web'), body: rgb('axh-spider'), eye: rgb('axh-eye'),
     ghost: { body: rgb('axh-ghost'), line: rgb('axh-ghost-line'), face: rgb('axh-ghost-face') },
-    grave: { stone: rgb('axh-stone'), line: rgb('axh-stone-line'), ground: rgb('axh-ground'), grass: rgb('axh-grass'), ink: rgb('axh-inscription') } };
+    grave: { stone: rgb('axh-stone'), line: rgb('axh-stone-line'), ground: rgb('axh-ground'), grass: rgb('axh-grass'), ink: rgb('axh-inscription') },
+    tree: { bark: rgb('axh-bark'), ground: rgb('axh-ground'), bat: rgb('axh-bat'), eye: rgb('axh-bat-eye'), tag: rgb('axh-tag'), tagHl: rgb('axh-tag-hl') } };
   probe.remove();
   return out;
 }
@@ -327,6 +339,7 @@ function inks(el) {
 const NAMES = { web: 'thread', body: 'spider', eye: 'eye' };
 const GHOST_NAMES = { body: 'ghost', line: 'ghost-line', face: 'ghost-face' };
 const GRAVE_NAMES = { stone: 'stone', line: 'stone-line', ground: 'ground', grass: 'grass', ink: 'inscription' };
+const TREE_NAMES = { bark: 'bark', ground: 'ground', bat: 'bat', eye: 'bat-eye', tag: 'tag', tagHl: 'tag-hl' };
 
 // The chart (<radar>, <bars>) an effect tag morphs with: same morph name,
 // nearest slide first.
@@ -431,6 +444,46 @@ function prepareGraveyard(a, b, A, B, overlay) {
   const names = L.names.map(nm => ({ t: 'text', key: nm.key, x: nm.x + oa.x, y: nm.y + oa.y, text: nm.text, anchor: nm.anchor, size: nm.size, rgb: nm.rgb, alpha: 1 }));
   const other = makeBarsBlend(L, L, oa, oa)(1).prims.filter(p => !(p.t === 'rect' && ids.has(p.id)) && !(p.t === 'text' && p.anchor === 'end' && nameSet.has(p.text)));
   const blend = makeGraveBlend(rects, names, other, S, inks(b).grave, L.fs, font.measure);
+  return standIn(a, b, A, B, overlay, blend);
+}
+
+// --- <deadtree> --------------------------------------------------------------------
+//
+// The branches come from the <dendrogram> with the same morph name (one per
+// edge, the leaf names at the tips); without one, leaves="7" nameless twigs.
+
+function treeOf(el, o = { x: 0, y: 0 }, fs = null, L = partnerChart(el, 'dendrogram')) {
+  const w = el.offsetWidth, h = el.offsetHeight;
+  if (!w || !h) return null;
+  const num = n => { const v = Number(el.getAttribute(n)); return Number.isFinite(v) ? v : null; };
+  const seed = num('seed') || 1, flip = el.getAttribute('flip') !== 'off';
+  const b = el.getAttribute('bats');
+  const bats = b === null || b === '' ? null : b === 'off' ? 0 : Number.isFinite(Number(b)) ? Math.max(0, Number(b)) : null;
+  const T = L ? treeFromPoints(dendrogramPoints(L), { flip }) : randomTree(Math.min(30, Math.max(2, num('leaves') ?? 7)), seed);
+  return treeState({ x: o.x, y: o.y, w, h }, T, { seed, flip, bats, labels: el.getAttribute('labels') !== 'off',
+    fs: fs ?? (parseFloat(getComputedStyle(el.querySelector(':scope > .axh-svg')).fontSize) || 17) });
+}
+
+function drawTree(el) {
+  const S = treeOf(el);
+  if (!S) return;
+  el.querySelector(':scope > .axh-svg').innerHTML = classMarkup(treePrims(S, TREE_NAMES), S.fs);
+}
+
+// <dendrogram> -> <deadtree>.
+function prepareTree(a, b, A, B, overlay) {
+  const L = api.chart(a);
+  if (!L) return null;
+  const [oa, ob] = offsets(A, B);
+  const S = treeOf(b, ob, L.fs, L);
+  if (!S) return null;
+  const sh = ([x, y]) => [x + oa.x, y + oa.y];
+  const edges = L.edges.map(e => ({ key: e.key, pts: e.pts.map(sh), rgb: e.rgb, w: e.w }));
+  const labels = L.labels.map(l => ({ t: 'text', key: l.key, x: l.x + oa.x, y: l.y + oa.y, text: l.text, anchor: l.anchor, rot: l.rot, size: 1, rgb: l.rgb, alpha: 1 }));
+  const isLabel = p => labels.some(l => l.text === p.text && Math.abs(l.x - p.x) < 0.01 && Math.abs(l.y - p.y) < 0.01);
+  const other = makeDendrogramBlend(L, L, oa, oa)(1).prims.filter(p => p.t !== 'path' && !(p.t === 'text' && isLabel(p)));
+  const pivot = { x: L.plot.x + L.plot.w / 2 + oa.x, y: L.plot.y + L.plot.h / 2 + oa.y };
+  const blend = makeTreeBlend(edges, labels, other, pivot, S, inks(b).tree, L.fs);
   return standIn(a, b, A, B, overlay, blend);
 }
 
