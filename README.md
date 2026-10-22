@@ -1,35 +1,35 @@
 # alexplain
 
-A small, deliberately opinionated presentation framework for the browser: slides as HTML,
-one text size, one statement per slide, white on grey by default (light and dark themes
-included), live demos right inside the slide. No build step, no dependencies, no internet
-connection needed.
+A presentation framework for the browser. Slides are HTML. Live demos run inside the slide.
+No build step, no dependencies, no internet connection needed.
 
-It exists because PowerPoint, when a presentation starts, switches the display output from
-"Duplicate" to "Extend" on its own, and live demos can only be reached via Alt-Tab.
-A full-screen browser does neither the one nor needs the other.
+The style is fixed on purpose: one text size, one statement per slide, white on grey by
+default (light and dark themes included).
+
+Why it exists: PowerPoint switches the display output from "Duplicate" to "Extend" on its
+own when a presentation starts, and live demos need Alt-Tab. A full-screen browser has
+neither problem.
 
 ## What's in it
 
-- **Slides and camera**: one large canvas, transitions `travel`, `stay` and `cut`, free
-  placement with `at`, parallax bands (`<backdrop>`), footer and progress bar.
-- **Morph**: elements with the same `morph` name glide from one slide to the next, including
-  SVG shapes (path morph) and charts, point by point or box by box, even across chart types
-  (pie unrolls into bars, dots become wedges, matrix cells become Sankey bands, Venn regions
-  become UpSet bars).
+- **Slides and camera**: one large canvas. Transitions `travel`, `stay` and `cut`. Free
+  placement with `at`. Parallax bands (`<backdrop>`). Footer and progress bar.
+- **Morph**: an element with the same `morph` name on two neighbouring slides glides from
+  one to the other. This works for HTML elements, SVG shapes (path morph) and charts. Charts
+  morph point by point or box by box, also across chart types: a pie unrolls into bars, dots
+  become wedges, matrix cells become Sankey bands, Venn regions become UpSet bars.
 - **Charts, all built in**: scatter plots and beeswarms (`<scatter>`), bars and pies
   including sunburst (`<bars>`, `<pie>`), box-and-arrow diagrams (`<diagram>`), sortable
   tables with live filter (`<datatable>`), table joins (`<join>`), confusion matrix and Sankey
   (`<matrix>`, `<sankey>`), sets (`<venn>`, `<upset>`), radar and histogram (`<radar>`,
   `<histogram>`).
-- **Look**: themes grey, light and dark, every colour a CSS variable; colour grading that
-  matches photos to the theme palette (`<img grade>`); glass panels for text over photos;
-  texture backgrounds for section slides. Two bundled typefaces: Inter, plus Computer Modern
-  for formulas.
-- **Live demos** (`<demo>`): any HTML page inside a slide, with clear rules for when
-  keystrokes belong to the demo and when to the talk.
-- **Extras**: per-slide sound and a `<player>` with play/pause and volume, effect modules (`<deck fx="...">`), PDF and PPTX export,
-  import of existing PowerPoint files.
+- **Look**: themes grey, light and dark. Every colour is a CSS variable. `<img grade>`
+  matches photos to the theme palette. Glass panels put text over photos. Texture backgrounds
+  for section slides. Two bundled typefaces: Inter, plus Computer Modern for formulas.
+- **Live demos** (`<demo>`): any HTML page inside a slide. Clear rules decide when keystrokes
+  go to the demo and when to the talk.
+- **Extras**: per-slide sound and a `<player>` with play/pause and volume, effect modules
+  (`<deck fx="...">`), PDF and PPTX export, import of existing PowerPoint files.
 
 ## New talk
 
@@ -37,7 +37,8 @@ A full-screen browser does neither the one nor needs the other.
 python new_deck.py C:\path\to\talk
 ```
 
-Without an argument (Run button in the editor) a dialog asks for the folder. It creates:
+Without an argument (Run button in the editor) a dialog asks for the folder. The script
+creates:
 
 ```
 talk/
@@ -50,9 +51,9 @@ talk/
   AGENTS.md, CLAUDE.md   notes for AI assistants
 ```
 
-From then on the talk is fully independent of this repo. It can live in its own repo or any
-other, and will still run years from now with exactly the engine it was built with. A newer
-engine is pulled in deliberately with `python update_deck.py <folder>`.
+The talk folder is independent of this repo from then on. It can live in any repo, and it
+keeps running with the engine copy it was built with. To bring in a newer engine, run
+`python update_deck.py <folder>`.
 
 ## Presenting
 
@@ -60,10 +61,10 @@ engine is pulled in deliberately with `python update_deck.py <folder>`.
 
 ## Export
 
-`python export.py` in the talk folder writes `export/<name>.pdf` (vectors, searchable text)
-and `export/<name>.pptx` (one image per slide, for machines that only have PowerPoint). Needs
-Chrome or Edge. In the framework repo, `python engine/export.py examples/grafiken` exports an
-example.
+`python export.py` in the talk folder writes two files: `export/<name>.pdf` (vectors,
+searchable text) and `export/<name>.pptx` (one image per slide, for machines that only have
+PowerPoint). Needs Chrome or Edge. In the framework repo, `python engine/export.py
+examples/grafiken` exports an example.
 
 ## Documentation
 
@@ -71,14 +72,14 @@ example.
   (in German, like the example slides).
 - [examples/rundgang/](examples/rundgang/): one slide per basic feature (layouts, fonts,
   demos, morph), plus path morph, colours and themes, texture slides. Start with
-  `python examples/rundgang/serve.py`. Alongside it, `tune.html` with sliders for the texture.
+  `python examples/rundgang/serve.py`. `tune.html` next to it has sliders for the texture.
 - [examples/grafiken/](examples/grafiken/): scatter plots, bars and pies, boxes and arrows,
   tables with live filter. Start with `python examples/grafiken/serve.py`.
-- [examples/landschaft/](examples/landschaft/): parallax bands and morph in a small talk,
-  start with `python examples/landschaft/serve.py`. Separate because the bands sit behind
-  every slide of the talk.
+- [examples/landschaft/](examples/landschaft/): parallax bands and morph in a small talk.
+  Start with `python examples/landschaft/serve.py`. A separate example because the bands run
+  behind every slide of the talk.
 - [examples/halloween/](examples/halloween/): the effect module `fx="halloween"` (spider
-  webs, ghosts, radar turning into a web, histogram turning into a ghost), start with
+  webs, ghosts, radar turning into a web, histogram turning into a ghost). Start with
   `python examples/halloween/serve.py`.
 - [examples/pptx/](examples/pptx/): an imported PowerPoint file, generated by
   `tests/pptx_selftest.py`.

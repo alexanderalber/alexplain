@@ -30,8 +30,8 @@ export.py      PDF und PPTX nach export/ (siehe Export)
 ```
 
 Der Vortrag braucht einen lokalen Server (ES-Module, Demos). Doppelklick auf `index.html`
-reicht nicht. Der Server schickt `Cache-Control: no-store`, ein Reload (F5) zeigt also immer
-den aktuellen Stand und bleibt auf derselben Folie (die Adresse enthält `#nummer` oder `#id`).
+reicht nicht. Ein Reload (F5) zeigt immer den aktuellen Stand und bleibt auf derselben Folie
+(die Adresse enthält `#nummer` oder `#id`). Der Server schickt dafür `Cache-Control: no-store`.
 
 ## Grundgerüst
 
@@ -125,12 +125,12 @@ Ausnahme: Für Kästen in einem `<diagram>` zählt `at` in Rasterfeldern, nicht 
 
 ## Glas: Text über Fotos
 
-Die Klassen `glass` und `frost` machen aus einem beliebigen Element eine Glastafel, die über
-dem Bild schwebt: Was dahinter liegt, wird unscharf und etwas farbiger, darüber liegt eine
-Tönung (oben links dichter, unten rechts durchsichtiger) mit feiner Körnung, dazu eine
-Lichtkante (oben hell, unten dunkler), ein weicher Schlagschatten und runde Ecken. Gedacht für
-Text über Vollbildern. Dazu kommen zwei schlichtere Banner-Tafeln, `smoke` (dunkel) und `milk`
-(hell), ohne Körnung und Lichtkante.
+Die Klassen `glass` und `frost` machen aus einem beliebigen Element eine Glastafel über dem
+Bild, gedacht für Text über Vollbildern. Das Bild dahinter wird unscharf und etwas farbiger.
+Auf der Tafel liegen eine Tönung (oben links dichter, unten rechts durchsichtiger) mit feiner
+Körnung, eine Lichtkante (oben hell, unten dunkler), ein weicher Schlagschatten und runde
+Ecken. Zwei schlichtere Banner-Tafeln kommen dazu: `smoke` (dunkel) und `milk` (hell), ohne
+Körnung und Lichtkante.
 
 ```html
 <slide layout="full">
@@ -148,20 +148,20 @@ Text über Vollbildern. Dazu kommen zwei schlichtere Banner-Tafeln, `smoke` (dun
 | `smoke` | Rauchglas: dunkel getönt und durchsichtig, sehr stark unscharf, dünne helle Kante, kleine Ecken, kaum Schatten, keine Körnung; weiße Schrift | Banner-Titel über einem Foto, kräftig (`<b>`) gesetzt |
 | `milk` | Milchglas: milchig weiß, das Foto scheint verschwommen durch, sehr unscharf, größere Ecken, weicher Schatten; dunkle Schrift | Textblock über einem Foto, auch mehrere Absätze; ein Akzent darauf trägt |
 
-`smoke` und `milk` folgen **nicht** dem Theme: Über einem Foto entscheidet das Foto, also
-sehen sie in grey, light und dark gleich aus. `glass` und `frost` wechseln mit T.
+`smoke` und `milk` folgen **nicht** dem Theme, sie sehen in grey, light und dark gleich aus.
+Über einem Foto soll das Foto die Farben bestimmen. `glass` und `frost` wechseln mit T.
 
 - Auf `layout="full"` liegen alle anderen Kinder über dem Bild, mit `at` frei platziert oder
   ohne `at` in der Mitte. Ein `<h1>` bleibt der Titel oben links; `<h1><span class="glass">…</span></h1>`
   legt ihn auf Glas.
 - Bei `glass` und `frost` kommen Tönung, Textfarben, Kante und Schatten aus dem Theme und
-  wechseln mit T. Bei `glass` und `frost` ist die Tönung so dicht, dass Text und auch
-  `class="muted"` auf der Tafel über hellen und dunklen Bildstellen mindestens 4,5 : 1 Kontrast
-  haben (gemessen an den Beispielfolien in allen drei Themes). Im Theme grey ist `glass` deshalb
-  dunkler als der Folienhintergrund.
-- `smoke` und `milk` sind bewusst durchsichtiger (Tönung 40 % schwarz und 65 % weiß); lesbar
-  bleiben sie durch die starke Unschärfe, die dem Foto die Struktur nimmt, und durch klare
-  Schriftfarben (weiß auf `smoke`, fast schwarz auf `milk`). Die Deckung stellt man pro Tafel
+  wechseln mit T. Die Tönung ist so dicht, dass Text und auch `class="muted"` auf der Tafel
+  über hellen und dunklen Bildstellen mindestens 4,5 : 1 Kontrast haben (gemessen an den
+  Beispielfolien in allen drei Themes). Im Theme grey ist `glass` deshalb dunkler als der
+  Folienhintergrund.
+- `smoke` und `milk` sind bewusst durchsichtiger (Tönung 40 % schwarz und 65 % weiß). Lesbar
+  bleiben sie trotzdem: Die starke Unschärfe nimmt dem Foto die Struktur, und die Schriftfarben
+  sind klar (weiß auf `smoke`, fast schwarz auf `milk`). Die Deckung stellt man pro Tafel
   ein, ohne Farbwerte: `<div class="smoke" style="--ax-smoke: 30%">` (durchsichtiger) oder
   `<div class="milk" style="--ax-milk: 80%">` (dichter). Für alle Tafeln eines Vortrags dasselbe
   in einem `<style>` im `<head>` nach `alexplain.css`: `:root { --ax-smoke: 50%; }`. Ebenso
@@ -177,10 +177,10 @@ sehen sie in grey, light und dark gleich aus. `glass` und `frost` wechseln mit T
 
 ## Parallax: `<backdrop>`
 
-Ein `<backdrop>` ist ein Band, das hinter oder vor dem ganzen Vortrag liegt und beim Blättern
-mit eigener Geschwindigkeit mitfährt: hinten langsamer, vorne schneller. Das ergibt den
-Tiefeneffekt. Es steht direkt in `<deck>`, nicht in einer Folie. Sein Inhalt ist **eine
-Kachel**, die die Engine über den ganzen Vortrag endlos wiederholt.
+Ein `<backdrop>` ist ein Band hinter oder vor dem ganzen Vortrag. Beim Blättern fährt es mit
+eigener Geschwindigkeit mit: hinten langsamer, vorne schneller. Das ergibt den Tiefeneffekt.
+Das Band steht direkt in `<deck>`, nicht in einer Folie. Sein Inhalt ist **eine Kachel**; die
+Engine wiederholt sie über den ganzen Vortrag endlos.
 
 ```html
 <deck>
@@ -205,7 +205,7 @@ Kachel**, die die Engine über den ganzen Vortrag endlos wiederholt.
 - Die Kachel ist volle Folienhöhe (1080) und behält ihr Seitenverhältnis. Inline-SVG braucht
   dafür eine `viewBox`; `viewBox="0 0 B 1080"` ergibt eine Kachel der Breite B. Ein `<img>`
   geht auch, folgt dann aber nicht dem Theme.
-- **Nahtlos** wird das Band, wenn Anfang und Ende der Kachel zusammenpassen: Linien enden
+- Das Band wird **nahtlos**, wenn Anfang und Ende der Kachel zusammenpassen: Linien enden
   rechts auf derselben Höhe, auf der sie links beginnen, Kurven zusätzlich mit derselben
   Steigung.
 - Vordergrund-Bänder sparsam und nur am Rand (etwa unten), sonst verdecken sie den Inhalt.
@@ -225,8 +225,8 @@ Zwischen zwei aufeinanderfolgenden Folien gibt es drei Übergänge. Das Attribut
 | `cut` | harter Schnitt, keine Animation |
 
 **Morph:** Elemente mit demselben `morph="name"` auf zwei aufeinanderfolgenden Folien gelten als
-dasselbe Ding. Beim Wechsel gleitet es von der alten an die neue Stelle und ändert dabei
-Größe, Farbe, Hintergrund, Rahmenfarbe und Deckkraft fließend. Alles andere blendet über.
+dasselbe Ding. Beim Wechsel gleitet das Element von der alten an die neue Stelle und ändert
+dabei Größe, Farbe, Hintergrund, Rahmenfarbe und Deckkraft fließend. Alles andere blendet über.
 
 ```html
 <slide>
@@ -249,10 +249,10 @@ Größe, Farbe, Hintergrund, Rahmenfarbe und Deckkraft fließend. Alles andere b
 - Ist der Inhalt gleich (etwa derselbe Titel), bleibt er ruhig stehen oder gleitet. Ist er
   verschieden, blendet der alte Inhalt in den neuen über, während die Box gleitet.
 - Sprünge über mehr als eine Folie sind immer harte Schnitte, auch mit Morph.
-- Braucht ein Morph länger als `speed` (`<join>` zwischen Stufen, `<matrix>` ↔ `<sankey>`, `<venn>` ↔ `<upset>`, `<radar>` → `<spiderweb>`, `<histogram>` → `<ghost>`), bleibt
-  der Rest bei `stay` im gewohnten Tempo: die Folien blenden in den ersten `speed` ms über, einfache
-  Paare (etwa ein Titel mit neuem Text) ebenso, nur die Grafik nimmt sich ihre Zeit. Bei `travel`
-  fährt die Kamera so lange wie der längste Morph.
+- Manche Morphs dauern länger als `speed` (`<join>` zwischen Stufen, `<matrix>` ↔ `<sankey>`, `<venn>` ↔ `<upset>`, `<radar>` → `<spiderweb>`, `<histogram>` → `<ghost>`).
+  Bei `stay` bleibt der Rest im gewohnten Tempo: Die Folien blenden in den ersten `speed` ms über,
+  einfache Paare (etwa ein Titel mit neuem Text) ebenso. Nur die Grafik nimmt sich ihre Zeit. Bei
+  `travel` fährt die Kamera so lange wie der längste Morph.
 
 ### Pfad-Morph: eine Form wird zur anderen
 
@@ -277,9 +277,9 @@ Kombination.
 - Die beiden Formen dürfen in verschiedenen `<svg>` mit verschiedener Größe, Stelle,
   `viewBox` und `transform` stehen; die Form wandert dann auch dorthin.
 - Füllung, Linienfarbe, Linienstärke und Deckkraft gehen fließend über. `none` blendet ein
-  oder aus, so wird aus einer Umrisslinie eine Fläche. Strichmuster (`stroke-dasharray`) gehen
-  nur bei gleich vielen Werten fließend über, sonst springen sie zur Hälfte, ebenso Linienenden,
-  Ecken und `fill-rule`.
+  oder aus; so wird aus einer Umrisslinie eine Fläche. Strichmuster (`stroke-dasharray`) gehen
+  nur bei gleich vielen Werten fließend über, sonst springen sie zur Hälfte. Linienenden,
+  Ecken und `fill-rule` springen ebenfalls zur Hälfte.
 - Pfade mit mehreren Teilen (`M … Z M … Z`, etwa ein Ring mit Loch): Die Teile paaren sich
   in Reihenfolge. Fehlt einer Form ein Teil, wächst er aus einem Punkt oder schrumpft in
   einen.
@@ -346,7 +346,7 @@ Eine Spalte gilt als Zahl, wenn jeder nicht leere Wert eine Zahl ist, sonst als 
 | `bandwidth="0.5"` | nur bei `mark="density"`: Glättung als Faktor auf den automatischen Wert (kleiner = feiner). Standard `1` |
 | `morph="touren"` | Morph mit dem Diagramm gleichen Namens auf der Nachbarfolie |
 
-- **Tooltip:** Mit der Maus über einen Punkt zeigt seinen Namen und die Werte der
+- **Tooltip:** Die Maus über einem Punkt zeigt seinen Namen und die Werte der
   dargestellten Spalten.
 - **Morph:** Nur zwischen Diagrammen mit denselben `data`. Bleibt eine Achse dieselbe Zahlenspalte,
   gleiten ihre Ticks mit den Werten; wechselt die Spalte, blenden die Ticks über. Punkte, die
@@ -355,7 +355,7 @@ Eine Spalte gilt als Zahl, wenn jeder nicht leere Wert eine Zahl ist, sonst als 
 - Achsenbereiche richten sich nach den gezeigten Punkten. Soll die Achse beim Filtern
   stillstehen, `x-range`/`y-range` setzen.
 - **Colormaps:** Ohne `cmap` gilt die Colormap des Themes (siehe Farben und Themes), sie
-  wechselt mit T. Eigene des Themes: `ax-red` (Rottöne, hell nach dunkel), `ax-teal`
+  wechselt mit T. Eingebaut, aus den Themefarben: `ax-red` (Rottöne, hell nach dunkel), `ax-teal`
   (Türkis). Aus matplotlib: `viridis`, `plasma`, `magma`, `bone`, `pink`, `winter`,
   `coolwarm`, `managua`, `berlin`, `YlGnBu`, `GnBu`, `BuPu`, `PuRd`, `PuBuGn`. Mit `_r`
   umgekehrt (`magma_r`). Eigene Colormaps: den JSON-Export des Colormap-Designers
@@ -369,10 +369,10 @@ Eine Spalte gilt als Zahl, wenn jeder nicht leere Wert eine Zahl ist, sonst als 
   Beeswarm; alle Violinen im selben Maßstab, größere Gruppen sind breiter). Gezeichnet in der
   Vordergrundfarbe des Themes; `color`, `size` und `cmap` wirken hier nicht, es gibt keine
   Legende. Punkte aus `highlight` und `label` bleiben als Punkte sichtbar, nur sie haben einen
-  Tooltip. Der Morph funktioniert wie bei Punkten: Die Dichte wird in jedem Bild aus den
-  gleitenden Punkten neu berechnet, sie fließt also mit, wenn Achsen wechseln. Zwischen
-  `points` und `density` blenden Punkte und Dichte ineinander, ein Beeswarm zieht sich so in
-  seine Violine zusammen.
+  Tooltip. Der Morph funktioniert wie bei Punkten: Die Dichte fließt mit, wenn Achsen wechseln
+  (sie wird in jedem Bild aus den gleitenden Punkten neu berechnet). Zwischen `points` und
+  `density` blenden Punkte und Dichte ineinander; ein Beeswarm zieht sich so in seine Violine
+  zusammen.
 - Bis etwa 10 000 Punkte pro Diagramm bleibt auch der Morph flüssig, auf einem kräftigen
   Rechner bis etwa 20 000.
 - Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Streudiagramme“.
@@ -440,8 +440,8 @@ wichtig"` findet also die Spalte `sehr wichtig`. Mit Kommas ist es eindeutig.
 | `zoom` | nur mit `levels`: Zoomen per Mausklick während des Vortrags. Klick auf ein Segment mit Unterteilung zoomt hinein, auf ein Blatt weiter außen in dessen Elternknoten, auf die Scheibe in der Mitte eine Ebene heraus (braucht `hole` > 0). Der Zoom ist flüchtig: Beim Verlassen der Folie und im Druck gilt wieder `focus` aus dem HTML. Pfeiltasten und Clicker blättern wie immer |
 
 - **Farben:** Serie bzw. Kategorie i bekommt Farbe i aus `--ax-series` (Akzent, dunklerer
-  Akzent, dann Grautöne). Die Farbe hängt an der Spalte bzw. Kategorie, nicht an der Stelle, ein
-  Segment behält sie also beim Sortieren und Filtern. Mehr als 5 Serien: Warnung, die Farben
+  Akzent, dann Grautöne). Die Farbe hängt an der Spalte bzw. Kategorie, nicht an der Position.
+  Ein Segment behält sie also beim Sortieren und Filtern. Mehr als 5 Serien: Warnung, die Farben
   wiederholen sich. Mehr als 6 Segmente in einer Torte: Warnung (dann lieber Balken).
 - **Morph:** Zwei `<bars>` bzw. zwei `<pie>` mit demselben `morph` und denselben `data` morphen
   Balken für Balken bzw. Segment für Segment. Werte, Reihenfolge, Hervorhebung, Achse (die
@@ -485,8 +485,8 @@ Auto-Layout. Pfeile docken selbst an den Rand ihrer Kästen an.
 ```
 
 **`<diagram>`**: füllt wie ein Bild den freien Platz der Folie (unter dem Titel, in einer
-`split`-Spalte oder in einer `at`-Box). Das Raster wird gleichmäßig skaliert, Felder bleiben
-quadratisch, und mittig gesetzt.
+`split`-Spalte oder in einer `at`-Box). Das Raster wird gleichmäßig skaliert und mittig
+gesetzt; die Felder bleiben quadratisch.
 
 | Attribut | Wirkung |
 |---|---|
@@ -564,17 +564,17 @@ Größere Tabellen kommen aus `<data>` (siehe Streudiagramme) als `<datatable>`:
   `strecke_km > 20` filtert nach Wert; Spaltenname oder Spaltentitel gehen beide, Dezimalkomma
   auch. Unter der Tabelle steht, wie viele Zeilen passen (`40 von 300`).
 - Solange das Filterfeld den Fokus hat, gehören ihm die Tasten. **Esc** gibt sie dem Vortrag
-  zurück (der Filter bleibt stehen), **Bild↑/Bild↓** (Clicker) blättern immer, und beim
+  zurück (der Filter bleibt stehen). **Bild↑/Bild↓** (Clicker) blättern immer. Beim
   Folienwechsel verliert das Feld den Fokus.
-- Die Spaltenbreiten richten sich nach allen Zeilen, nicht nur nach den gezeigten. Sortieren
-  und Filtern ändern die Breite der Tabelle also nicht.
+- Sortieren und Filtern ändern die Breite der Tabelle nicht: Die Spaltenbreiten richten sich
+  nach allen Zeilen, nicht nur nach den gezeigten.
 - Zahlen erscheinen im deutschen Format, pro Spalte mit gleich vielen Nachkommastellen (höchstens drei).
 - Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Tabellen“.
 
 ## Tabellen verbinden: `<join>`
 
-Zeigt, wie mehrere Tabellen zusammengefügt werden, in drei Stufen mit Morph dazwischen. Die
-Tabellen hängen als Kette aneinander: zu einer Zeile der oberen gehören mehrere der unteren
+`<join>` zeigt, wie mehrere Tabellen zusammengefügt werden, in drei Stufen mit Morph dazwischen.
+Die Tabellen hängen als Kette aneinander: zu einer Zeile der oberen gehören mehrere der unteren
 (zu einem Haus mehrere Besuche, zu einem Besuch mehrere Zeilen Beute).
 
 ```html
@@ -606,16 +606,16 @@ Tabellen hängen als Kette aneinander: zu einer Zeile der oberen gehören mehrer
 | `morph="name"` | Morph mit dem `<join>` gleichen Namens auf der Nachbarfolie (gleiche `tables`) |
 
 - **Morph** (in beide Richtungen, auch über eine Stufe hinweg):
-  - `sources` → `joined`: eine Welle pro Tabelle, die unterste zuerst. Ihre Zeilen gleiten an ihren
-    Platz, dann kopiert jede Tabelle darüber ihre Zellen in alle Zeilen, zu denen sie gehören
-    (eine Zelle fächert in mehrere Zeilen auf). Wo zwei Schlüssel zusammentreffen, leuchten sie
+  - `sources` → `joined`: eine Welle pro Tabelle, die unterste zuerst. Die Zeilen der untersten
+    Tabelle gleiten an ihren Platz. Dann kopiert jede Tabelle darüber ihre Zellen in alle Zeilen,
+    zu denen sie gehören (eine Zelle fächert in mehrere Zeilen auf). Wo zwei Schlüssel zusammentreffen, leuchten sie
     kurz auf. Wartende Tabellen treten zurück, bis sie dran sind.
   - `joined` → `wide`: Zeile für Zeile der breiten Tabelle: die Werte fliegen in ihre Spalte, die
     Namen in die Kopfzeile, doppelte Kopfdaten laufen zusammen.
   - Rückwärts läuft dieselbe Bewegung rückwärts. Zwei Folien in derselben Stufe (etwa nur
     `highlight` anders) morphen in der normalen Zeit.
-- **Schrift:** alle Stufen haben dieselbe Größe, höchstens die der Tabellen (0,6 em), sonst so groß,
-  dass die größte Stufe passt. Unter 16 px gibt es eine Warnung: dann `where`/`columns`
+- **Schrift:** Alle Stufen haben dieselbe Schriftgröße: höchstens die der Tabellen (0,6 em), sonst
+  so groß, dass die größte Stufe passt. Unter 16 px gibt es eine Warnung; dann `where`/`columns`
   kürzen. Grob passen 20 Zeilen und 8 bis 10 kurze Spalten auf eine Folie mit Überschrift.
 - Alle Stufen stehen auf derselben Kopfzeile, die breite Tabelle sitzt also oben, wenn sie kürzer ist.
 - Zeilen ohne Partner oben fallen weg (inner join). Schlüsselspalten in `--ax-accent-2`, Zahlen
@@ -624,7 +624,7 @@ Tabellen hängen als Kette aneinander: zu einer Zeile der oberen gehören mehrer
 
 ## Konfusionsmatrix und Sankey: `<matrix>` und `<sankey>`
 
-Zeigen, wie gut etwas erkannt wird: tatsächliche Klassen gegen erkannte. Die Daten sind breit wie
+Beide zeigen, wie gut etwas erkannt wird: tatsächliche Klassen gegen erkannte. Die Daten sind breit wie
 bei `<bars>`: eine Zeile pro tatsächlicher Klasse, eine Spalte pro erkannter Klasse, in den Zellen
 die Anzahl. Beide Tags lesen dieselben Daten und morphen ineinander: jede Zelle der Matrix wird
 ihr Band im Sankey.
@@ -677,14 +677,14 @@ Nur `<sankey>`:
 | `color="correct"` | richtig Erkanntes (Zeile und Spalte heißen gleich; heißt keine gleich, die Diagonale, aber nur bei gleich vielen Zeilen wie Spalten) in Akzentfarbe, Fehler grau. Ohne gleiche Namen und nicht quadratisch (etwa 3 Häuser × 6 Sorten) gibt es kein „richtig“: alles grau und eine Warnung, dann `color="class"` nehmen |
 
 - **Farben:** Matrix-Zellen nach der Colormap des Themes (`ax-teal`, `ax-red`, `plasma`): bei
-  Anzahlen und `norm="all"` gegen die größte Zelle, bei `row`/`col` gegen 100 %, eine Zeile mit
+  Anzahlen und `norm="all"` gegen die größte Zelle, bei `row`/`col` gegen 100 %. Eine Zeile mit
   60 % sieht also nicht perfekt aus. Zahlen hell oder dunkel, je nachdem, was mehr Kontrast gibt.
 - **Morph** (in beide Richtungen):
   - `<matrix>` → `<sankey>`: Zuerst gleiten die Spaltennamen nach rechts zu ihren Knoten (die
-    leer bereitstehen). Dann Zeile für Zeile: jede Zelle wird schmal wie ihr Band (eine Null
-    verschwindet dabei), ihre Enden laufen zu den Knoten, sie biegt sich zum Band; der Zeilenname
-    gleitet mit zum linken Knoten. Die Zahlen in den Zellen blenden aus, die rechten Knoten füllen
-    sich und zählen mit. Rückwärts dieselbe Bewegung rückwärts.
+    leer bereitstehen). Dann Zeile für Zeile: Jede Zelle wird schmal wie ihr Band (eine Null
+    verschwindet dabei). Ihre Enden laufen zu den Knoten, und die Zelle biegt sich zum Band. Der
+    Zeilenname gleitet mit zum linken Knoten. Die Zahlen in den Zellen blenden aus, die rechten
+    Knoten füllen sich und zählen mit. Rückwärts dieselbe Bewegung rückwärts.
   - `<matrix>` ↔ `<matrix>`: Werte und Farben gleiten, `norm` wechselt die Zahlen per Überblendung,
     gleiche Art von Zahlen zählt mit.
   - `<sankey>` ↔ `<sankey>`: `color`, `highlight` und Werte gleiten.
@@ -721,7 +721,7 @@ färbt ihren Kreis leicht mit ihrer Farbe aus `--ax-series`, Überschneidungen w
 Höchstens 3 Mengen; bei mehr meldet `<venn>` einen Fehler, dafür gibt es `<upset>`.
 
 **`<upset>`**: oben ein Balken pro Kombination (nur Kombinationen mit mindestens einem Element),
-die Zahl darüber; darunter die Punktmatrix: eine Zeile pro Menge, volle Punkte zeigen, welche
+die Zahl darüber. Darunter die Punktmatrix: eine Zeile pro Menge; volle Punkte zeigen, welche
 Mengen der Balken meint. Links die Größe jeder Menge als Balken in ihrer Farbe. Geht auch mit mehr
 als drei Mengen (bis 10; bei mehr als etwa 20 Kombinationen wird es eng).
 
@@ -745,8 +745,8 @@ Nur `<upset>`:
 
 - **Morph** (in beide Richtungen):
   - `<venn>` → `<upset>`: Das Diagramm rückt in die freie Ecke links oben und wird kleiner. Dann
-    fliegt Region für Region (in der Reihenfolge der Balken) zu ihrem Balken und wird zu ihm, die
-    Zahl reitet mit an die Balkenspitze; leere Regionen blenden aus. Dann fällt jeder Kreis in den
+    fliegt Region für Region (in der Reihenfolge der Balken) zu ihrem Balken und wird zu ihm; die
+    Zahl reitet mit an die Balkenspitze. Leere Regionen blenden aus. Dann fällt jeder Kreis in den
     Balken seiner Menge darunter, der Name gleitet mit, und die Punktzeile dieser Menge blendet ein.
     Rückwärts dieselbe Bewegung rückwärts.
   - `<venn>` ↔ `<venn>`: Farben gleiten (`highlight`), Zahlen zählen (`where`).
@@ -848,8 +848,8 @@ eines Unternehmens, kommt auf einem von zwei Wegen in den Vortrag:
   `bold`, `italic` oder ein Gewicht `100` bis `900`. Ohne Angabe gilt normal, Gewicht 400.
 - Formate: `woff2`, `woff`, `ttf`, `otf`. Keine Leerzeichen in Dateinamen.
 - Nötig ist nur der normale Schnitt, denn alles steht in derselben Stärke. Den fetten Schnitt
-  nur dazunehmen, wenn die Folien `<b>` benutzen (sonst rechnet der Browser Fett aus dem
-  normalen Schnitt aus); kursiv nur für `<i>`/`<em>`.
+  nur dazunehmen, wenn die Folien `<b>` benutzen; ohne ihn rechnet der Browser Fett aus dem
+  normalen Schnitt aus. Kursiv nur für `<i>`/`<em>`.
 - Beide Attribute zusammen gehen: `sans-src` hat Vorrang, dann die installierte Schrift aus
   `sans`, dann Inter.
 - Fehlt eine Datei oder ist sie kaputt, meldet `export.py` eine Warnung, und der Text fällt
@@ -881,8 +881,8 @@ Nur diese Variablen benutzen:
 | `--ax-smoke…`, `--ax-milk…` (`--ax-smoke`, `-tint`, `-blur`, `-fg`, `-muted`, `-sheen`, `-edge`, `-shadow`, `-accent`, ebenso für `milk`) | Aussehen von `.smoke` und `.milk`, in allen Themes gleich. `var(--ax-milk-accent)` und `var(--ax-milk-tint)` dürfen Folien auf einer `milk`-Tafel benutzen (Etikett), sonst die Klassen nehmen |
 | `--ax-series` | Farben der Serien in `<bars>`, der Segmente in `<pie>` und der Klassen in `<sankey>`, vom Theme gesetzt (Akzent, dunklerer Akzent, dann Grautöne). Liest die Engine, nicht selbst in Folien benutzen |
 
-Themes (T schaltet während des Vortrags um, Reihenfolge per `<deck themes="…">`; das neue
-Theme wischt dabei weich von oben rechts herein, angeglichene Bilder sind schon fertig):
+Themes: T schaltet während des Vortrags um, die Reihenfolge setzt `<deck themes="…">`. Das neue
+Theme wischt weich von oben rechts herein; angeglichene Bilder sind dann schon fertig.
 
 | Theme | Aussehen | Colormap |
 |---|---|---|
@@ -920,10 +920,10 @@ Diagrammen oder viel Text. Alle anderen Folien bleiben einfarbig (light weiß, d
   fertige Zeile. Die Farben kommen aus `--ax-texture-red` und `--ax-texture-black` (je vier
   Farben von Schatten bis Glanzlicht), im eigenen CSS des Vortrags überschreibbar.
 
-**Fotos an das Theme angleichen: `<img grade>`.** Pro Bild entscheiden: ohne `grade` bleibt
-ein Bild wie geliefert, mit `grade` wird es an die Farben des Themes angeglichen (Grautöne plus
-Akzent), beim Theme-Wechsel neu. Das passiert beim Laden im Browser, die Datei bleibt
-unverändert.
+**Fotos an das Theme angleichen: `<img grade>`.** Pro Bild entscheiden: Ohne `grade` bleibt
+ein Bild wie geliefert. Mit `grade` wird es an die Farben des Themes angeglichen (Grautöne plus
+Akzent), beim Theme-Wechsel neu. Die Datei bleibt unverändert; die Angleichung passiert beim
+Laden im Browser.
 
 ```html
 <img src="assets/foto.jpg" grade>              angeglichen, Standard (cluster, volle Stärke)
@@ -954,12 +954,12 @@ unverändert.
   bleibt es still (sonst käme er bei jedem Zurückblättern wieder), ebenso bei Sprüngen
   (Zahl + Enter, Pos1/Ende) und im Export.
 - Formate: was der Browser abspielt, also `mp3`, `ogg`, `wav`. Pfad relativ zu `index.html`.
-- Die Datei wird schon auf der Nachbarfolie geladen, der Ton kommt also ohne Verzögerung.
-  Fehlt sie, warnen Browser-Konsole und `export.py`.
-- Browser spielen Töne erst, nachdem auf der Seite einmal eine Taste gedrückt oder geklickt
-  wurde. Im Vortrag ist das immer so; nach einem Neuladen (F5) einmal blättern. Ein Ton auf
-  der allerersten Folie spielt deshalb nicht von selbst; dafür eine leere Folie davor setzen
-  oder einen `<player>` nehmen.
+- Der Ton kommt ohne Verzögerung: Die Datei wird schon auf der Nachbarfolie geladen. Fehlt die
+  Datei, warnen Browser-Konsole und `export.py`.
+- Ein Ton auf der allerersten Folie spielt nicht von selbst: Browser spielen Töne erst, nachdem
+  auf der Seite einmal eine Taste gedrückt oder geklickt wurde. Ab der zweiten Folie ist das im
+  Vortrag immer der Fall; nach einem Neuladen (F5) einmal blättern. Für die erste Folie eine
+  leere Folie davor setzen oder einen `<player>` nehmen.
 - `sound-volume="0.5"` (oder `"50%"`): leiser abspielen. `sound-leave`: siehe unten,
   Standard ist hier `keep` (kurze Geräusche laufen einfach aus).
 
@@ -989,8 +989,8 @@ unverändert.
 
 - Breite 18em bei Schriftgröße 0.6em; mit `at` frei platzieren, mit `style="width: …"` breiter
   oder schmaler. Farben aus dem Theme (`--ax-accent`, `--ax-fg`, `--ax-faint`, `--ax-muted`).
-- Die Datei wird beim Erreichen der Nachbarfolie ganz geladen (deshalb klappt das Springen
-  im Balken mit jedem Server). Fehlt sie, warnen Konsole und `export.py`.
+- Die Datei wird beim Erreichen der Nachbarfolie ganz geladen; das Springen im Balken klappt
+  deshalb mit jedem Server. Fehlt die Datei, warnen Konsole und `export.py`.
 - Im Druck und Export bleibt der Platz des Players leer.
 - **M** schaltet alle Töne stumm und wieder an; solange stumm, steht oben rechts ein
   durchgestrichener Lautsprecher.
@@ -1029,22 +1029,22 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 
 - **`<radar>` → `<spiderweb>`** (gleicher `morph`-Name): Namen, Ringwerte, Legende und die übrigen
   Polygone blenden aus; das hervorgehobene Polygon (ohne `highlight` das erste) zieht sich in der
-  Mitte zu einem Klumpen zusammen. Die Speichen schwenken in ihre Netzlage und werden Fäden, die
+  Mitte zu einem Klumpen zusammen. Die Speichen schwenken in ihre Netzlage und werden Fäden. Die
   Ringe wandern auf ihre Fäden und hängen dann zwischen den Speichen durch. Dem Klumpen wachsen
-  Beine und Kopf, die Spinne lässt sich an ihrem Faden herab und federt nach. Rückwärts genauso
+  Beine und Kopf; die Spinne lässt sich an ihrem Faden herab und federt nach. Rückwärts genauso
   rückwärts.
 - **`<histogram>` → `<ghost>`**: Achsen, Beschriftung und die äußeren Säulen (die Ränder der
   Verteilung) sinken weg und blenden aus. Die mittleren Säulen verschmelzen zu einer Fläche: die
   Fugen schließen sich, die Treppe wird weich und legt sich auf die Glockenkurve, die zum ganzen
   Histogramm passt. Die Glocke wird zum Gespenst (Kopf, Seiten, Wellensaum), die Augen gehen auf,
-  es hüpft einmal. Als Mitte gelten die Säulen, deren Mitte höchstens 1,5 Standardabweichungen vom
+  das Gespenst hüpft einmal. Als Mitte gelten die Säulen, deren Mitte höchstens 1,5 Standardabweichungen vom
   Mittelwert entfernt liegt (mindestens drei um die höchste Säule). Am schönsten mit ungefähr
   normalverteilten Daten. Rückwärts genauso rückwärts.
 - Farben aus dem Theme: Fäden `--ax-muted`, Spinne `--ax-fg`, Gespenst `--ax-fg` mit Augen in
   `--ax-bg` (im Theme light hell mit schwarzem Umriss und schwarzen Augen). Auf Texturfolien
   gelten deren Farben.
 - **Druck und Export:** alles still. `<spiderweb>` und `<ghost>` stehen an ihrem Platz, kein
-  Vorbeiflug, die Ecknetze sind auf jeder Seite (still), weil sie zum Aussehen gehören.
+  Vorbeiflug. Die Ecknetze stehen still auf jeder Seite, weil sie zum Aussehen gehören.
 - Beispiel: `examples/halloween/` im Framework-Repo.
 
 ## Live-Demos: `<demo>`
@@ -1058,7 +1058,7 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 - Die Demo ist eine eigene HTML-Seite und läuft als eingebettetes Fenster (iframe) in der Folie.
   Allein auf einer Folie füllt sie die ganze Folie, mit `<h1>` den Raum unter dem Titel, mit
   `at` eine feste Box.
-- Geladen wird sie, sobald man die Nachbarfolie erreicht. Danach bleibt sie geladen und behält
+- Die Demo lädt, sobald man die Nachbarfolie erreicht. Danach bleibt sie geladen und behält
   ihren Zustand beim Hin- und Herblättern.
 - **Tastatur:** Pfeile und Leertaste gehören der Demo, solange dort ein Bedienelement (Knopf,
   Regler, Eingabefeld) den Fokus hat; ein Rahmen in der Akzentfarbe zeigt das an. Ein Klick
@@ -1121,7 +1121,7 @@ python export.py --scale 2       PPTX-Bilder in 3840 × 2160 statt 1920 × 1080
 | Esc | Tastatur aus einer Demo oder einem Filterfeld zurückholen |
 | H oder ? | Tastenhilfe |
 
-F5 lädt die Seite im Vollbild **nicht** neu (Clicker senden F5 als „Start“), außerhalb des
+Im Vollbild lädt F5 die Seite **nicht** neu, weil Clicker F5 als „Start“ senden; außerhalb des
 Vollbilds wie gewohnt. Sprünge über mehr als eine Folie sind harte Schnitte, Einzelschritte
 fahren über die Fläche.
 
