@@ -21,6 +21,82 @@ Spinne,9,10,10,7,1,10
   </data>
   <!-- Histogramm: Rohdaten, eine Zeile pro Wert (300 Buhs, ungefähr normalverteilt). -->
   <data id="buh" src="assets/buh.csv" key="buh"></data>
+  <!-- Streudiagramm: was im Keller krabbelt (72 Tiere, vier Arten). -->
+  <data id="keller">
+art,groesse_mm,tempo_cm_s
+Spinne,8.4,2.81
+Spinne,8.5,2.31
+Spinne,7.0,2.37
+Spinne,11.4,2.75
+Spinne,11.3,2.65
+Spinne,9.9,2.61
+Spinne,5.3,3.01
+Spinne,10.1,2.80
+Spinne,5.3,1.45
+Spinne,7.0,2.22
+Spinne,9.7,2.47
+Spinne,10.1,2.11
+Spinne,9.7,2.74
+Spinne,7.5,3.53
+Spinne,10.2,3.22
+Spinne,7.6,2.06
+Spinne,8.2,2.44
+Spinne,10.4,2.65
+Assel,5.0,0.51
+Assel,4.9,1.17
+Assel,4.2,0.87
+Assel,6.9,0.35
+Assel,6.1,1.19
+Assel,2.0,0.70
+Assel,5.8,0.55
+Assel,7.1,0.78
+Assel,2.8,1.05
+Assel,7.5,1.08
+Assel,9.2,0.91
+Assel,6.3,0.41
+Assel,7.4,0.62
+Assel,5.0,0.42
+Assel,3.9,0.64
+Assel,8.8,0.20
+Assel,2.8,0.87
+Assel,9.2,0.97
+Silberfisch,5.8,1.49
+Silberfisch,10.8,2.91
+Silberfisch,7.5,4.28
+Silberfisch,12.4,3.63
+Silberfisch,10.5,3.85
+Silberfisch,13.5,4.00
+Silberfisch,11.1,3.94
+Silberfisch,6.5,4.53
+Silberfisch,12.1,3.92
+Silberfisch,5.7,2.99
+Silberfisch,11.9,2.05
+Silberfisch,9.6,4.32
+Silberfisch,7.1,4.79
+Silberfisch,11.2,3.38
+Silberfisch,10.7,4.02
+Silberfisch,10.3,4.42
+Silberfisch,8.5,3.17
+Silberfisch,12.3,3.52
+Käfer,10.1,1.97
+Käfer,15.2,1.28
+Käfer,9.0,1.43
+Käfer,11.7,1.35
+Käfer,15.1,0.99
+Käfer,14.8,0.87
+Käfer,10.3,1.82
+Käfer,14.5,1.93
+Käfer,12.8,1.57
+Käfer,12.3,1.79
+Käfer,11.6,1.64
+Käfer,13.3,1.50
+Käfer,13.7,1.78
+Käfer,16.4,1.66
+Käfer,11.1,1.31
+Käfer,12.0,1.96
+Käfer,11.3,1.69
+Käfer,16.0,0.22
+  </data>
 
   <slide id="titel" bare texture>
     <h2>Halloween</h2>
@@ -57,6 +133,12 @@ Spinne,9,10,10,7,1,10
        Mit Ton: sound="assets/buh.mp3" dazuschreiben (eigene Datei mitbringen). -->
   <slide id="buh" ghost="2">
     <h2>Buh!</h2>
+  </slide>
+
+  <!-- alive: ab und zu zuckt ein Punkt, wie ein Insekt (Engine-Funktion, kein Halloween-Modul). -->
+  <slide id="keller">
+    <h1 morph="titel">Was im Keller krabbelt</h1>
+    <scatter data="keller" x="groesse_mm" y="tempo_cm_s" color="art" x-label="Größe in mm" y-label="Tempo in cm/s" color-label="" alive></scatter>
   </slide>
 
   <slide id="ende" bare texture>

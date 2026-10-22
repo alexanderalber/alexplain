@@ -1028,6 +1028,7 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 | `duration="5000"` | (an `<spiderweb>`/`<ghost>` oder dem Diagramm davor) Dauer des Morphs in ms. Standard: dreimal `speed` |
 | `<deck cobwebs>` | Spinnennetze fest in den Bildschirmecken, über allem, schwingen leicht; in einem hängt eine kleine Spinne. Ohne Wert rechts oben und links unten, sonst die Ecken nennen: `cobwebs="tl tr"` (`tl tr bl br`) |
 | `<slide ghost="2">` | kommt man mit einem Schritt vorwärts auf die Folie, fliegen so viele halbtransparente Gespenster in Wellenbahnen quer über den Bildschirm (etwa 2 bis 3 s, vor allem anderen). Rückwärts, bei Sprüngen und im Druck nicht. Nur auf Folien, die es haben, nie zufällig. Ton dazu mit `sound` (eigene Datei) |
+| `<scatter alive>`, `alive="0.5"` | **lebende Punkte:** alle ein bis drei Sekunden zuckt ein zufälliger Punkt des Streudiagramms kurz, wie ein Insekt. Der Wert ist die Häufigkeit (`2` = doppelt so oft, 0.1 bis 3). Nur auf der aktuellen Folie, nie im Druck, nicht bei `mark="density"` |
 
 - **`<radar>` → `<spiderweb>`** (gleicher `morph`-Name): Namen, Ringwerte, Legende und die übrigen
   Polygone blenden aus; das hervorgehobene Polygon (ohne `highlight` das erste) zieht sich in der

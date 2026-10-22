@@ -66,6 +66,8 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   Logik in `core/sound.js`, Prüfdeck `tests/fixtures/player/`.
 - 0.24.0 fertig: `api.key(taste, fn, hilfe)` für Effekte-Module (steht in der H-Hilfe, gilt auch in ruhenden
   Demos), `<datatable>`-Zeilen tragen `data-key`.
+- 0.25.0 fertig: `<scatter alive>` im Halloween-Modul (zuckende Punkte), Engine-Zugriff `api.scatter(el)`,
+  `rng` in `core/random.js`.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

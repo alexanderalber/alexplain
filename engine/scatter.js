@@ -211,6 +211,18 @@ function tipLines(p, spec, keyCol) {
   return lines;
 }
 
+// For effect modules (api.scatter): the drawn points of a plot and a way to
+// repaint it with other points. Null while the plot is not drawn or in print.
+export function scatterPlot(el) {
+  const p = plots.get(el);
+  if (!p || !p.frame || !p.layout || vector) return null;
+  const L = p.layout;
+  return {
+    points: p.frame.points,
+    repaint(points) { paint(p.canvas, p.svg, points ? { ...p.frame, points } : p.frame, { x: 0, y: 0, w: L.box.w, h: L.box.h }, pixelRatio(el), vector); },
+  };
+}
+
 export function pixelRatio(el) {
   const r = el.getBoundingClientRect();
   return (r.width / (el.offsetWidth || 1) || 1) * (window.devicePixelRatio || 1);

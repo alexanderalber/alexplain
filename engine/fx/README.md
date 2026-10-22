@@ -24,6 +24,7 @@ lädt das Modul selbst (`<link>` mit `new URL('./name.css', import.meta.url)`), 
 | `waitFor(promise)` | `alexplain.ready` (und damit `export.py`) wartet zusätzlich darauf; nur in `setup` aufrufen |
 | `extendTags(tag, attrs, values)` | eigene Tags und Attribute für die Prüfung beim Start, siehe `core/check.js`: `extendTags('ghost', ['speed'])`, `extendTags('slide', ['ghost'])`, `extendTags('x', ['mode'], { mode: ['a', 'b'] })` |
 | `charts` | Promise, erfüllt, wenn alle Diagramme gezeichnet sind (für `waitFor`, wenn ein eigenes Tag ein Diagramm befragt) |
+| `scatter(el)` | ein gezeichnetes `<scatter>`: `{ points, repaint(points) }` mit den Punkten des aktuellen Bilds (`{x, y, r, ...}` in Folienpixeln relativ zur Box) und einer Funktion, die das Diagramm mit anderen Punkten (oder ohne Argument: wieder normal) neu malt; `null`, solange es nicht gezeichnet ist oder im Druck |
 | `chart(el)` | Layout eines gezeichneten Diagramms (`<radar>`, `<histogram>`, ...) mit aufgelösten Farben (`L.ink`), oder `null`; Aufbau siehe `engine/core/<art>.js`. Ausgangspunkt für einen Morph von einem Diagramm zu einem eigenen Tag |
 | `colors(el)` | Theme-Farben als `[r, g, b]` dort, wo `el` sitzt (`fg`, `bg`, `muted`, `faint`, `line`, `accent`, `accent2`, `series`) |
 | `markup(frame)` | SVG-Markup aus einem Frame von Zeichen-Primitiven (`rect`, `path`, `band`, `line`, `text`, siehe `engine/chart.js`), wie es die Diagramme zeichnen |

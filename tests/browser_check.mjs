@@ -1143,6 +1143,15 @@ try {
     await hgo('ende'); await js('window.alexplain.prev()'); await sleep(200);
     check('halloween: rückwärts ohne Vorbeiflug', await js(`!document.querySelector('.axh-flyby')`));
     await settle();
+    // <scatter alive>: only on the current slide; a twitch repaints the canvas.
+    await hgo('keller');
+    check('scatter alive: an auf der aktuellen Folie', await js(`document.querySelector('slide#keller scatter').dataset.axAlive === 'on'`));
+    const png0 = await js(`document.querySelector('slide#keller canvas').toDataURL()`);
+    let moved = false;
+    for (let i = 0; i < 30 && !moved; i++) { await sleep(150); moved = (await js(`document.querySelector('slide#keller canvas').toDataURL()`)) !== png0; }
+    check('scatter alive: ein Punkt zuckt innerhalb weniger Sekunden', moved);
+    await hgo('ende');
+    check('scatter alive: aus nach dem Verlassen', await js(`!document.querySelector('slide#keller scatter').dataset.axAlive`));
     await themeTo('light'); await sleep(100);
     await hgo('netz'); await shot('halloween-netz-light');
     await hgo('gespenst'); await shot('halloween-gespenst-light');
@@ -1152,6 +1161,7 @@ try {
         && getComputedStyle(document.querySelector('.axh-print-cobwebs svg')).animationName === 'none'
         && getComputedStyle(document.querySelector('ghost > svg')).animationName === 'none'
         && document.querySelectorAll('spiderweb svg line').length === 7 && !document.querySelector('.axh-flyby')`));
+    check('scatter alive: im Druck still', await js(`!document.querySelector('slide#keller scatter').dataset.axAlive && document.querySelectorAll('slide#keller svg circle').length >= 72`));
     await js(`window.alexplain.printOnly(${await hidx('netz')})`); await sleep(100);
     await shot('print-halloween-netz');
     check('halloween: keine Warnungen', warnings.length === warnFrom, warnings.slice(warnFrom).join('\n  '));

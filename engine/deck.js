@@ -8,7 +8,7 @@ import { transitionKind } from './core/morph.js';
 import { setupDemos, releaseFocus } from './demo.js';
 import { findPairs, startTransition, registerMorph } from './morph.js';
 import { loadTables } from './data.js';
-import { setupScatters } from './scatter.js';
+import { setupScatters, scatterPlot } from './scatter.js';
 import { setupDiagrams } from './diagram.js';
 import { setupCharts, chartLayout, theme as themeColors, markup } from './chart.js';
 import { setupTables } from './table.js';
@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.24.0';
+export const VERSION = '0.25.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -116,7 +116,7 @@ function build(deck, effects) {
     },
     waitFor(promise) { fxWaits.push(Promise.resolve(promise).catch(e => console.error(e))); },
     get charts() { return chartsReady; },
-    chart: chartLayout, colors: themeColors, markup,
+    chart: chartLayout, colors: themeColors, markup, scatter: scatterPlot,
     warn, extendTags, registerMorph,
     // key('g', fn, 'Gespenster'): fn({ index, slide }) runs on that key, never
     // in print. Letters and punctuation only; the engine's own keys and the

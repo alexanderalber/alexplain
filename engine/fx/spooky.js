@@ -6,6 +6,7 @@
 // Angles in radians, 0 = 12 o'clock, clockwise (as in core/chart.js).
 import { lerp, easeInOutCubic as ease } from '../core/tween.js';
 import { polar, mixRgb, TAU } from '../core/chart.js';
+import { rng } from '../core/random.js';
 
 const q = v => Math.round(v * 100) / 100;
 const P = (x, y) => `${q(x)},${q(y)}`;
@@ -13,18 +14,8 @@ const clamp01 = x => Math.min(1, Math.max(0, x));
 // Progress of a phase from t0 to t1 at time t, 0..1.
 export const phase = (t, t0, t1) => clamp01((t - t0) / (t1 - t0));
 
-// A small seeded random generator (mulberry32), so a web looks the same on
-// every load, in print and in the morph.
-export function rng(seed = 1) {
-  let a = (Math.floor(Number(seed) * 9973) ^ 0x9e3779b9) >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+// The seeded random generator lives in core/random.js (shared with <scatter alive>).
+export { rng };
 
 // --- Webs ---------------------------------------------------------------------
 //
@@ -452,3 +443,47 @@ export function flyby(n, w, h, seed = 1) {
   return out;
 }
 
+
+// --- <scatter alive>: twitching points ----------------------------------------
+//
+// Used by halloween.js; the plot itself comes from api.scatter(el).
+//
+// Every 1 to 3 s (divided by intensity) one random point jerks for about
+// 300 ms, like an insect, then sits still again. The schedule is seeded, so a
+// test can replay it. at(ms) gives the offsets of the points twitching at that
+// moment, nextAt(ms) the start of the next twitch at or after ms.
+export function makeTwitch(n, { intensity = 1, seed = 1, gap = [1000, 3000], dur = 300, amp = 2.5 } = {}) {
+  const rand = rng(seed);
+  const events = [];
+  let t = 0;
+  const more = until => {
+    while (n > 0 && (!events.length || events.at(-1).t0 <= until)) {
+      t += (gap[0] + rand() * (gap[1] - gap[0])) / Math.max(0.05, intensity);
+      events.push({ i: Math.floor(rand() * n), t0: t, dur: dur * (0.8 + rand() * 0.5), amp: amp * (0.7 + rand() * 0.6),
+        angle: rand() * 2 * Math.PI, f: 4 + Math.floor(rand() * 3) });
+    }
+  };
+  return {
+    n,
+    nextAt(ms) {
+      if (n === 0) return Infinity;
+      more(ms);
+      return events.find(ev => ev.t0 + ev.dur > ms)?.t0 ?? Infinity;
+    },
+    at(ms) {
+      if (n === 0) return [];
+      more(ms);
+      const out = [];
+      for (const ev of events) {
+        const s = (ms - ev.t0) / ev.dur;
+        if (s < 0 || s >= 1) continue;
+        // A decaying wiggle along one direction with a little sideways shiver.
+        const k = Math.sin(s * Math.PI * ev.f) * (1 - s) * ev.amp;
+        const side = 0.35 * Math.sin(s * Math.PI * (ev.f + 3)) * (1 - s) * ev.amp;
+        out.push({ i: ev.i, dx: k * Math.cos(ev.angle) - side * Math.sin(ev.angle), dy: k * Math.sin(ev.angle) + side * Math.cos(ev.angle) });
+        if (out.length === 2) break;
+      }
+      return out;
+    },
+  };
+}

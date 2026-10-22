@@ -34,7 +34,7 @@ import { parseTables, parseOn, buildModel, layoutJoin, resolveJoin, makeJoinBlen
 import { layoutRadar, resolveRadar, makeRadarBlend } from '../engine/core/radar.js';
 import { binEdges, binCounts, layoutHistogram, resolveHistogram, makeHistogramBlend, histogramRects } from '../engine/core/histogram.js';
 import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeGhostBlend, ghostCore, makeWebBlend, spiderRest,
-         spiderwebPrims, flyby } from '../engine/fx/spooky.js';
+         spiderwebPrims, flyby, makeTwitch } from '../engine/fx/spooky.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -1789,6 +1789,26 @@ test('sound: leave gain, volume, time', () => {
   assert.match(checkAttrs('player', [['leave', 'fade']])[0], /erlaubt sind keep, duck, stop/);
   assert.match(checkAttrs('player', [['volum', '1']])[0], /gemeint: volume/);
   assert.deepEqual(checkAttrs('slide', [['sound', 'a.mp3'], ['sound-volume', '50%'], ['sound-leave', 'stop']]), []);
+});
+
+// --- <scatter alive> ----------------------------------------------------------
+
+test('scatter alive: twitch schedule', () => {
+  const tw = makeTwitch(10, { seed: 3 });
+  assert.deepEqual(tw.at(0), []);
+  const t0 = tw.nextAt(0);
+  assert.ok(t0 >= 1000 && t0 <= 3000, String(t0));
+  const mid = tw.at(t0 + 40);
+  assert.equal(mid.length, 1);
+  assert.ok(mid[0].i >= 0 && mid[0].i < 10);
+  assert.ok(Math.hypot(mid[0].dx, mid[0].dy) <= 2.5 * 1.3 * 1.4);
+  assert.deepEqual(tw.at(t0 + 500), []);   // over after at most 390 ms
+  assert.ok(tw.nextAt(t0 + 500) > t0 + 500);
+  // Same seed, same schedule; more intensity, sooner.
+  assert.equal(makeTwitch(10, { seed: 3 }).nextAt(0), t0);
+  assert.ok(makeTwitch(10, { seed: 3, intensity: 2 }).nextAt(0) <= 1500);
+  assert.equal(makeTwitch(0).nextAt(0), Infinity);
+  assert.deepEqual(makeTwitch(0).at(5000), []);
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }

@@ -13,7 +13,7 @@ import { unease } from '../core/join.js';
 import { radarGeometry, makeRadarBlend } from '../core/radar.js';
 import { histogramRects, makeHistogramBlend } from '../core/histogram.js';
 import { polar } from '../core/chart.js';
-import { webState, radarState, spiderwebPrims, spiderRest, spiderPrims, makeWebBlend, ghostShape, ghostBox, ghostPrims,
+import { makeTwitch, webState, radarState, spiderwebPrims, spiderRest, spiderPrims, makeWebBlend, ghostShape, ghostBox, ghostPrims,
          makeGhostBlend, flyby, webPrims } from './spooky.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -33,6 +33,7 @@ export function setup(a) {
   api.extendTags('ghost', ['duration']);
   api.extendTags('deck', ['cobwebs']);
   api.extendTags('slide', ['ghost']);
+  api.extendTags('scatter', ['alive']);
 
   const webs = [...api.deck.querySelectorAll('slide spiderweb')];
   const ghosts = [...api.deck.querySelectorAll('slide ghost')];
@@ -47,11 +48,13 @@ export function setup(a) {
   api.on('fit', drawAll);
 
   const cobwebs = setupCobwebs(cssReady);
+  const alive = setupAlive();
 
   api.registerMorph('radar', 'spiderweb', prepareWeb);
   api.registerMorph('histogram', 'ghost', prepareGhost);
 
   api.on('slide', d => {
+    alive.show(d.slide);
     // A ghost in place starts hovering from its rest position.
     for (const g of d.slide.querySelectorAll('ghost > .axh-svg')) restartHover(g);
     if (api.printing || d.step !== 1 || d.jump || !d.slide.hasAttribute('ghost')) return;
@@ -60,10 +63,75 @@ export function setup(a) {
     flyBy(Math.min(12, Math.round(n)), d.index);
   });
   api.on('print', p => {
+    alive.show(p.printing ? null : api.slides[api.index]);
     if (!p.printing) return;
     for (const f of api.hud.querySelectorAll('.axh-flyby')) f.remove();
     if (cobwebs) api.slides.forEach((_, i) => p.add(i, cobwebs.printCopy()));
   });
+}
+
+// --- <scatter alive>: twitching points ---------------------------------------------
+//
+// Now and then one point of the plot jerks like an insect (schedule from
+// makeTwitch in spooky.js, points and repaint from api.scatter). Only on the
+// current slide, not in print, not in a hidden tab, not with reduced motion.
+// Between two twitches only a timer runs.
+function setupAlive() {
+  const items = [];
+  for (const el of api.deck.querySelectorAll('slide scatter[alive]')) {
+    const v = el.getAttribute('alive');
+    const f = v === '' ? 1 : Math.min(3, Math.max(0.1, Number(v) || 0));
+    if (!f) { api.warn(`alive="${v}": Zahl von 0.1 bis 3 erwartet`, el); continue; }
+    if (el.getAttribute('mark') === 'density') { api.warn('alive gilt nur für Punkte (mark="points")', el); continue; }
+    items.push({ el, f, on: false, timer: 0, raf: 0, tw: null, t0: 0, twitching: false });
+  }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let shown = null;
+  const clock = it => performance.now() - it.t0;
+  function next(it) {
+    if (!it.on) return;
+    const plot = api.scatter(it.el);
+    if (!plot) { it.timer = setTimeout(() => next(it), 500); return; }   // not drawn yet
+    const n = plot.points.length;
+    if (!it.tw || it.tw.n !== n) it.tw = makeTwitch(n, { intensity: it.f, seed: Number(it.el.closest('slide')?.dataset.axIndex || 0) + 1 });
+    const at = it.tw.nextAt(clock(it));
+    if (!Number.isFinite(at)) return;
+    it.timer = setTimeout(() => run(it), Math.max(0, at - clock(it)));
+  }
+  function run(it) {
+    if (!it.on) return;
+    const plot = api.scatter(it.el);
+    const hidden = !plot || it.el.style.visibility === 'hidden' || it.el.closest('slide')?.classList.contains('ax-far');
+    const offs = hidden ? [] : it.tw.at(clock(it));
+    if (!offs.length) {
+      if (it.twitching) { it.twitching = false; plot?.repaint(); }
+      next(it);
+      return;
+    }
+    it.twitching = true;
+    const pts = plot.points.slice();
+    for (const o of offs) { const p = pts[o.i]; if (p) pts[o.i] = { ...p, x: p.x + o.dx, y: p.y + o.dy }; }
+    plot.repaint(pts);
+    it.raf = requestAnimationFrame(() => run(it));
+  }
+  function set(it, on) {
+    on = on && !api.printing && !document.hidden && !reduced.matches;
+    if (on === it.on) return;
+    it.on = on;
+    clearTimeout(it.timer);
+    cancelAnimationFrame(it.raf);
+    if (!on) {
+      delete it.el.dataset.axAlive;
+      if (it.twitching) { it.twitching = false; api.scatter(it.el)?.repaint(); }
+      return;
+    }
+    it.el.dataset.axAlive = 'on';
+    it.t0 = performance.now();
+    next(it);
+  }
+  const show = slide => { shown = slide; for (const it of items) set(it, it.el.closest('slide') === slide); };
+  if (items.length) document.addEventListener('visibilitychange', () => show(shown));
+  return { show };
 }
 
 // --- Drawing --------------------------------------------------------------------
