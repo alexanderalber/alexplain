@@ -5,6 +5,11 @@ export function setup(api) {
   api.extendTags('funke', ['farbe'], { farbe: ['rot', 'blau'] });
   api.extendTags('stern');
   api.extendTags('slide', ['wackel']);
+  // Module keys: x is free, t belongs to the engine (warning), y twice (warning).
+  api.key('x', d => log.events.push('key x ' + d.index), 'Probe-Taste');
+  api.key('t', () => log.events.push('key t'), 'belegt');
+  api.key('y', () => log.events.push('key y'), 'Probe');
+  api.key('y', () => log.events.push('key y2'), 'doppelt');
 
   const badge = document.createElement('div');
   badge.className = 'probe-hud';

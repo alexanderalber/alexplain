@@ -105,6 +105,7 @@ class DataTable {
     const body = document.createElement('tbody');
     for (const r of T.rows) {
       const tr = document.createElement('tr');
+      tr.dataset.key = String(r.key);   // for own CSS and effect modules
       if (r.accent) tr.className = 'ax-accent';
       r.cells.forEach((text, i) => tr.append(cell('td', text, T.heads[i].numeric ? 'ax-num' : '')));
       body.append(tr);

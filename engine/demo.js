@@ -8,13 +8,14 @@
 //   - keys="demo" hands every key to the demo while it has focus (for demos
 //     that listen on the whole page, e.g. a canvas steered with arrows).
 //   - PageUp/PageDown (what a clicker sends) always navigate the deck.
+//   - Keys that effect modules add (api.key) work while the demo is idle.
 //   - Escape always hands the keyboard back to the deck.
 // Cross-origin demos cannot be listened to; there only "pointer leaves the
 // demo" gives the keyboard back.
 
 const loaded = new WeakSet();
 
-export function setupDemos(slides, { onNav }) {
+export function setupDemos(slides, { onNav, onKey = () => false }) {
   const perSlide = slides.map(slide => [...slide.querySelectorAll('demo')]);
   // Last message of each type, replayed to a demo when it (re)loads, so a
   // demo that loads late still learns the current theme.
@@ -37,7 +38,7 @@ export function setupDemos(slides, { onNav }) {
       }
       demo.addEventListener('mouseleave', () => releaseFocus());
       iframe.addEventListener('load', () => {
-        hookKeys(iframe, onNav, demo.getAttribute('keys') === 'demo');
+        hookKeys(iframe, onNav, onKey, demo.getAttribute('keys') === 'demo');
         for (const message of sticky.values()) post(iframe, message);
       });
     }
@@ -93,7 +94,7 @@ export function releaseFocus() {
 
 const NAV = { ArrowRight: 'next', ArrowDown: 'next', ' ': 'next', ArrowLeft: 'prev', ArrowUp: 'prev' };
 
-function hookKeys(iframe, onNav, demoOwnsKeys) {
+function hookKeys(iframe, onNav, onKey, demoOwnsKeys) {
   let win, doc;
   try { win = iframe.contentWindow; doc = iframe.contentDocument; } catch { return; }
   if (!win || !doc) return;
@@ -110,11 +111,14 @@ function hookKeys(iframe, onNav, demoOwnsKeys) {
     if (e.key === 'PageDown') return go(e, 'next');
     if (e.key === 'PageUp') return go(e, 'prev');
     if (e.key === 'Escape') { releaseFocus(); return; }
-    const action = NAV[e.key];
-    if (!action || demoOwnsKeys) return;
+    if (demoOwnsKeys) return;
     const a = doc.activeElement;
     const idle = !a || a === doc.body || a === doc.documentElement;
-    if (idle) go(e, e.key === ' ' && e.shiftKey ? 'prev' : action);
+    if (!idle) return;
+    const action = NAV[e.key];
+    if (action) return go(e, e.key === ' ' && e.shiftKey ? 'prev' : action);
+    // Keys of effect modules (api.key) work in an idle demo too.
+    if (e.key.length === 1 && onKey(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   // A click that leaves no control focused hands the keyboard straight back,
   // so the accent frame never claims keys the demo does not get. Mouse

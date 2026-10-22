@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.23.0';
+export const VERSION = '0.24.0';
 
 const HELP = [
   ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
@@ -100,6 +100,11 @@ function build(deck, effects) {
   const fxWaits = [];
   let chartsDone;
   const chartsReady = new Promise(r => { chartsDone = r; });
+  // Keys an effect module adds with api.key: one letter each, listed in the
+  // H help. RESERVED mirrors the switch in the keydown handler below.
+  const moduleKeys = new Map();
+  const helpRows = [...HELP];
+  const RESERVED = new Set(['t', 'f', 'b', '.', 'h', '?', 'p', 'm', ' ', 'enter', 'escape', 'backspace', 'home', 'end', 'f5']);
   const api = {
     version: VERSION, deck, slides, hud, overlay,
     get index() { return current; },
@@ -113,6 +118,24 @@ function build(deck, effects) {
     get charts() { return chartsReady; },
     chart: chartLayout, colors: themeColors, markup,
     warn, extendTags, registerMorph,
+    // key('g', fn, 'Gespenster'): fn({ index, slide }) runs on that key, never
+    // in print. Letters and punctuation only; the engine's own keys and the
+    // digits (slide numbers) stay reserved. The first module to claim a key keeps it.
+    key(k, fn, help = '') {
+      k = String(k ?? '').trim().toLowerCase();
+      if (k.length !== 1 || /[0-9\s]/.test(k) || RESERVED.has(k)) { warn(`api.key("${k}"): Taste ist belegt oder keine einzelne Buchstaben-/Satzzeichentaste`); return false; }
+      if (moduleKeys.has(k)) { warn(`api.key("${k}"): Taste schon von einem Modul belegt`); return false; }
+      moduleKeys.set(k, fn);
+      helpRows.push([k.toUpperCase(), help]);
+      return true;
+    },
+  };
+  // true when a module key was handled (also called for keys inside a demo).
+  const moduleKey = k => {
+    const fn = moduleKeys.get(String(k).toLowerCase());
+    if (!fn || printed) return false;
+    try { fn({ index: current, slide: slides[current] }); } catch (e) { console.error(e); }
+    return true;
   };
   for (const { name, mod } of effects) {
     try { mod.setup(api); } catch (e) { warn(`<deck fx="${name}">: setup ist fehlgeschlagen: ${e.message}`); }
@@ -217,7 +240,7 @@ function build(deck, effects) {
   const gotoBox = el('div', 'ax-goto');
   const blank = el('div', 'ax-blank');
   const help = el('div', 'ax-help');
-  help.innerHTML = '<table>' + HELP.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('') + '</table>';
+  help.innerHTML = '<table>' + helpRows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('') + '</table>';
   hud.append(gotoBox, blank, help);
 
   // --- Scaling ----------------------------------------------------------
@@ -363,7 +386,7 @@ function build(deck, effects) {
     emit('slide', { index: current, slide: slides[current], from, step: from === null ? 0 : current - from, jump });
   }
 
-  const demos = setupDemos(slides, { onNav: a => (a === 'next' ? go(current + 1) : go(current - 1)) });
+  const demos = setupDemos(slides, { onNav: a => (a === 'next' ? go(current + 1) : go(current - 1)), onKey: moduleKey });
   setTheme(theme);
 
   // --- Print and export ----------------------------------------------------
@@ -515,7 +538,7 @@ function build(deck, effects) {
         // reload the page mid-talk; outside fullscreen F5 reloads as usual.
         if (document.fullscreenElement) break;
         handled = false; break;
-      default: handled = false;
+      default: handled = moduleKey(k);
     }
     if (handled) e.preventDefault();
   });

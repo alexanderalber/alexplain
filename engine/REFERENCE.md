@@ -569,6 +569,8 @@ Größere Tabellen kommen aus `<data>` (siehe Streudiagramme) als `<datatable>`:
 - Sortieren und Filtern ändern die Breite der Tabelle nicht: Die Spaltenbreiten richten sich
   nach allen Zeilen, nicht nur nach den gezeigten.
 - Zahlen erscheinen im deutschen Format, pro Spalte mit gleich vielen Nachkommastellen (höchstens drei).
+- Jede Zeile trägt `data-key` mit dem Wert der `key`-Spalte (ohne `key`: die Zeilennummer), für
+  eigenes CSS oder Effekte-Module.
 - Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Tabellen“.
 
 ## Tabellen verbinden: `<join>`
@@ -1065,7 +1067,8 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
   auf leeren Demo-Hintergrund, **Esc** oder die Maus aus der Demo heraus geben sie dem Vortrag
   zurück. **Bild↑/Bild↓** (Presenter-Clicker) blättern immer.
   Demos, die Pfeiltasten auf der ganzen Seite auswerten (etwa ein Canvas-Spiel), bekommen
-  `keys="demo"`: dann gehören ihnen alle Tasten, bis Esc oder Maus raus.
+  `keys="demo"`: dann gehören ihnen alle Tasten, bis Esc oder Maus raus. Tasten von
+  Effekte-Modulen (siehe „Tasten beim Vortrag“) gelten in der Demo nach derselben Regel.
   Das alles gilt für Demos vom selben Server (same-origin). Demos von anderen Adressen kann die
   Engine nicht belauschen, dort hilft nur „Maus raus“.
 - Demos außerhalb des Vortragsordners (etwa `../docs/simulation.html`): in `serve.py` `ROOT` auf
@@ -1120,6 +1123,10 @@ python export.py --scale 2       PPTX-Bilder in 3840 × 2160 statt 1920 × 1080
 | M | alle Töne stumm, nochmal: wieder an |
 | Esc | Tastatur aus einer Demo oder einem Filterfeld zurückholen |
 | H oder ? | Tastenhilfe |
+
+Effekte-Module (`<deck fx>`) können weitere Buchstabentasten belegen; sie stehen dann mit in der
+Tastenhilfe. Solche Tasten wirken auch in einer Demo, solange dort kein Bedienelement den Fokus
+hat (nicht bei `keys="demo"`).
 
 Im Vollbild lädt F5 die Seite **nicht** neu, weil Clicker F5 als „Start“ senden; außerhalb des
 Vollbilds wie gewohnt. Sprünge über mehr als eine Folie sind harte Schnitte, Einzelschritte

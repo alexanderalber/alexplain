@@ -64,6 +64,8 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   damit Springen auch ohne Range-Requests geht), `leave="keep|duck|stop"` (Player-Standard `stop`) und
   `<slide sound-volume sound-leave>` (Standard `keep`), Tasten P (Player der Folie) und M (alles stumm).
   Logik in `core/sound.js`, Prüfdeck `tests/fixtures/player/`.
+- 0.24.0 fertig: `api.key(taste, fn, hilfe)` für Effekte-Module (steht in der H-Hilfe, gilt auch in ruhenden
+  Demos), `<datatable>`-Zeilen tragen `data-key`.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

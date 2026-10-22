@@ -10,7 +10,8 @@
 <body>
 <!-- Prüfdeck für <deck fx> und <slide sound>, gesteuert von tests/browser_check.mjs.
      probe.js ist ein Testmodul für die Erweiterungspunkte, kein Effekt.
-     "gibtsnicht" gibt es absichtlich nicht (Warnung), ebenso fehlt.mp3.
+     "gibtsnicht" gibt es absichtlich nicht (Warnung), ebenso fehlt.mp3. probe.js belegt die Taste X
+     (und t und y doppelt, beides Warnungen); demo.html prüft, ob X aus einer Demo heraus ankommt.
      ton.wav erzeugt der Testserver, im Repo liegt keine Audiodatei. -->
 <deck fx="probe.js gibtsnicht" footer="fx | {n} / {total}">
   <slide id="a" sound="ton.wav">
@@ -24,6 +25,11 @@
   <slide id="c" sound="fehlt.mp3">
     <h1>Wieder ein Funke</h1>
     <funke morph="f" farbe="gruen" at="800 500 200 200" style="background: var(--ax-fg)"></funke>
+  </slide>
+  <slide id="d">
+    <h1>Demo</h1>
+    <demo src="demo.html" at="200 300 600 400"></demo>
+    <demo src="demo.html" keys="demo" at="1000 300 600 400"></demo>
   </slide>
 </deck>
 </body>

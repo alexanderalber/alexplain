@@ -29,6 +29,7 @@ lädt das Modul selbst (`<link>` mit `new URL('./name.css', import.meta.url)`), 
 | `markup(frame)` | SVG-Markup aus einem Frame von Zeichen-Primitiven (`rect`, `path`, `band`, `line`, `text`, siehe `engine/chart.js`), wie es die Diagramme zeichnen |
 | `registerMorph(tagA, tagB, prepare)` | Morph zwischen zwei Tags, siehe `morph.js`; wird vor den eingebauten Fällen gefragt und gilt rückwärts mit |
 | `warn(msg, node)` | Warnung mit Foliennummer |
+| `key(taste, fn, hilfe)` | belegt eine Buchstaben- oder Satzzeichentaste: `fn({ index, slide })` läuft beim Druck der Taste, nie in der Druckansicht; `hilfe` steht in der H-Tastenhilfe. Tasten der Engine (`T F B . H ? P M`, Ziffern, Enter, Esc, Leer) und schon belegte Tasten lehnt sie mit Warnung ab (gibt `false`). Gilt auch in einer Demo, solange dort kein Bedienelement den Fokus hat und sie nicht `keys="demo"` hat |
 
 Ereignisse für `api.on`:
 

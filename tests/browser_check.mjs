@@ -623,6 +623,7 @@ try {
   // Tables: rows from <data>, live filter, sorting, keys inside the filter field.
   const rows = sel => js(`document.querySelectorAll('${sel} tbody tr').length`);
   check('Tabelle: alle Zeilen', (await rows('slide#alle')) === 300, String(await rows('slide#alle')));
+  check('Tabelle: jede Zeile trägt data-key', await js(`[...document.querySelectorAll('slide#alle tbody tr')].every(tr => tr.dataset.key) && new Set([...document.querySelectorAll('slide#alle tbody tr')].map(tr => tr.dataset.key)).size === 300`));
   check('Tabelle: rows= begrenzt', (await rows('slide#top')) === 10 && (await js(`document.querySelector('slide#top .ax-table-count').textContent`)) === '10 von 300');
   check('Tabelle: absteigend sortiert, Hervorhebung', await js(`(() => { const v = [...document.querySelectorAll('slide#top tbody tr td:nth-child(3)')].map(td => parseFloat(td.textContent.replace(',', '.')));
     return v.every((x, i) => !i || x <= v[i - 1]) && document.querySelector('slide#top th.ax-sorted-desc') !== null; })()`));
@@ -1032,6 +1033,15 @@ try {
     !ownWarn().some(w => /unbekannt(es Tag <(funke|stern)>|es Attribut wackel)/.test(w)) && ownWarn().some(w => w.includes('<funke farbe="gruen">: erlaubt sind rot, blau')), ownWarn().join('\n  '));
   check('fx: unbekanntes Modul warnt', ownWarn().some(w => w.includes('unbekanntes Effekte-Modul gibtsnicht')), ownWarn().join('\n  '));
   check('sound: Nachbarfolie noch nicht vorgeladen', !ownWarn().some(w => w.includes('fehlt.mp3')));
+  // api.key: x works and stands in the help, t (engine) and a second y are refused.
+  await key('x'); await sleep(50);
+  f = await fx();
+  check('fx: api.key löst aus, mit Folienindex', f.e.includes('key x 0'), JSON.stringify(f.e.slice(-3)));
+  check('fx: belegte und doppelte Tasten warnen', ownWarn().some(w => w.includes('api.key("t")')) && ownWarn().some(w => w.includes('api.key("y")')) && !f.e.includes('key t'), ownWarn().join('\n  '));
+  await key('y'); await sleep(50);
+  f = await fx();
+  check('fx: erste Belegung einer Taste gewinnt', f.e.includes('key y') && !f.e.includes('key y2'), JSON.stringify(f.e.slice(-3)));
+  check('fx: Taste steht in der Hilfe', await js(`[...document.querySelectorAll('.ax-help td')].some(td => td.textContent === 'X') && document.querySelector('.ax-help').textContent.includes('Probe-Taste')`));
   await js('window.alexplain.next()');
   f = await fx();
   check('fx: registerMorph wird vor den eingebauten Fällen gefragt', f.r[0] === 0 && await js(`!!document.querySelector('.ax-morph .probe-morph')`), JSON.stringify(f.r));
@@ -1051,6 +1061,20 @@ try {
   await js('window.alexplain.go(2)'); await settle();
   f = await fx();
   check('sound: rückwärts und Sprünge still', JSON.stringify(f.p) === '["ton.wav","fehlt.mp3"]', JSON.stringify(f.p));
+  // Module keys inside a demo: forwarded while the demo is idle, not with keys="demo".
+  await js('window.alexplain.go(3)'); await settle();
+  for (let i = 0; i < 30 && !(await js(`[...document.querySelectorAll('slide#d iframe')].every(f => f.contentDocument?.readyState === 'complete' && f.contentDocument.body?.textContent.includes('Demo'))`)); i++) await sleep(100);
+  await js(`document.querySelectorAll('slide#d iframe')[0].focus()`); await sleep(50);
+  check('fx: Demo hat den Fokus', (await js('document.activeElement.tagName')) === 'IFRAME');
+  await key('x'); await sleep(50);
+  f = await fx();
+  check('fx: Taste kommt aus einer ruhenden Demo an', f.e.at(-1) === 'key x 3', JSON.stringify(f.e.slice(-2)));
+  await js(`document.querySelectorAll('slide#d iframe')[1].focus()`); await sleep(50);
+  await key('x'); await sleep(50);
+  f = await fx();
+  check('fx: keys="demo" behält die Taste', f.e.filter(e => e === 'key x 3').length === 1, JSON.stringify(f.e.slice(-2)));
+  await key('Escape'); await sleep(50);
+  await js('window.alexplain.go(2)'); await settle();
   await toggleTheme();
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false }); await sleep(300);
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await sleep(300);
@@ -1064,6 +1088,9 @@ try {
   check('sound: fehlende Datei warnt auch im Export', warnings.slice(printWarnFrom).some(w => /Folie 3: sound="fehlt\.mp3"/.test(w)));
   check('fx: Druckereignis, Knoten pro Seite, kein Ton', f.e.includes('print true') && f.p.length === 0
     && await js(`[...document.querySelectorAll('slide')].every(s => s.querySelector(':scope > .probe-print'))`), JSON.stringify(f));
+  await key('x'); await sleep(50);
+  f = await fx();
+  check('fx: Modultasten im Druck still', !f.e.some(e => e.startsWith('key x')), JSON.stringify(f.e.slice(-2)));
   // The warnings and 404s above are wanted.
   warnings.splice(warnFrom);
   for (let i = errors.length - 1; i >= errFrom; i--) if (/gibtsnicht|fehlt\.mp3|404/.test(errors[i])) errors.splice(i, 1);
