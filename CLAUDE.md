@@ -80,6 +80,8 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - 0.29.0 fertig: `<datatable haunted>` (spukende Zeilen über `data-key`), `<slide flashlight>` (Taschenlampe an der Maus);
   `.ax-blank`/`.ax-help` liegen jetzt über den HUD-Effekten (z-index 8).
 - 0.30.0 fertig: `<graveyard>` im Halloween-Modul, Morph waagrechter `<bars>` → Grabsteine; Engine liefert `barRects` (`core/bars.js`).
+- 0.31.0 fertig: `<deadtree>` im Halloween-Modul (toter Baum mit Fledermäusen, `flip="off"` hängend), Morph `<dendrogram>` →
+  Baum: dreht sich, Kanten werden Äste; Geometrie in `fx/spooky.js` aus `dendrogramPoints`.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 
