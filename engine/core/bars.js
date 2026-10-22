@@ -89,8 +89,12 @@ export function layoutBars(table, spec, box, opts = {}) {
     }
     return lines * lineH;
   };
+  // A bar below 0 carries its number on the far side: room for it there too.
+  const below = t.domain[0] < 0;
+  let nameShift = 0;
   if (h) {
-    const left = nameW + gap * 1.5;
+    const left = nameW + gap * 1.5 + (ends && below ? endW + gap : 0);
+    nameShift = ends && below ? endW + gap : 0;
     const legendH = legendRows(left);
     const top = legendH ? legendH + gap : fs * 0.3;
     const right = ends ? endW + gap * 1.5 : Math.max(gap, measure(ticks.at(-1).label) / 2);
@@ -100,7 +104,8 @@ export function layoutBars(table, spec, box, opts = {}) {
     const left = tickW + gap * 1.5 + titleH;
     const legendH = legendRows(left);
     const top = (legendH ? legendH + gap : 0) + (ends ? fs * 1.4 : fs * 0.6);
-    const bottom = gap + fs * (anyHi ? BIG : 1) * 1.2;
+    nameShift = ends && below ? fs * 1.2 : 0;
+    const bottom = gap + fs * (anyHi ? BIG : 1) * 1.2 + nameShift;
     plot = { x: left, y: top, w: Math.max(10, box.w - left - gap), h: Math.max(10, box.h - top - bottom) };
   }
   const axis = h
@@ -138,7 +143,7 @@ export function layoutBars(table, spec, box, opts = {}) {
       const c0 = c - (k * sub + (k - 1) * g) / 2;
       series.forEach((col, s) => add(col, s, 0, num(r.row, col), c0 + s * (sub + g), c0 + s * (sub + g) + sub));
     }
-    const at = h ? { x: plot.x - gap, y: c, anchor: 'end' } : { x: c, y: plot.y + plot.h + gap + fs * 0.6 * (hl ? BIG : 1), anchor: 'middle' };
+    const at = h ? { x: plot.x - gap - nameShift, y: c, anchor: 'end' } : { x: c, y: plot.y + plot.h + nameShift + gap + fs * 0.6 * (hl ? BIG : 1), anchor: 'middle' };
     names.push({ key: r.key, i, text: r.name, ...at, size: hl ? BIG : 1, color: !anyHi ? 'fg' : hl ? 'accent' : 'muted' });
   });
   // Crowded names (many bars, years as categories): only every m-th one is
@@ -284,9 +289,11 @@ export function makeBarsBlend(A, B, oa, ob) {
         const trgb = a && b ? mixRgb(a.text, b.text, e) : src.text;
         if (fit > 0) texts.push({ t: 'text', ...at((pa + pb) / 2, cm), text, anchor: 'middle', size: 0.9, rgb: trgb, alpha: on * fit });
       } else {
-        const end = Math.max(v1, errEnd(errs, src.id, e));
+        // Beyond the bar and its error bar, on the side the bar points to.
+        const [eLo, eHi] = errEnds(errs, src.id, e);
         const sgn = v1 < 0 ? -1 : 1;
-        const p = pos(sgn < 0 ? Math.min(v1, 0) : end) + (h ? sgn * fs * 0.4 : -sgn * fs * 0.8 * big);
+        const end = sgn < 0 ? Math.min(v1, eLo) : Math.max(v1, eHi);
+        const p = pos(end) + (h ? sgn * fs * 0.4 : -sgn * fs * 0.8 * big);
         const dim = a && b ? lerp(a.dim ? 1 : 0, b.dim ? 1 : 0, e) : src.dim ? 1 : 0;
         texts.push({ t: 'text', ...at(p, cm), text, anchor: h ? (sgn < 0 ? 'end' : 'start') : 'middle', size: big,
           rgb: mixRgb(ink.fg, ink.muted, dim), alpha: on });
@@ -331,10 +338,11 @@ export function makeBarsBlend(A, B, oa, ob) {
 }
 
 // The far end of the error bar of a bar, for placing its number beyond it.
-function errEnd(pairs, id, e) {
+// Outer ends of a bar's error bar at e: [lo, hi]; none: [Infinity, -Infinity].
+function errEnds(pairs, id, e) {
   for (const [a, b] of pairs) {
     if ((a || b).id !== id) continue;
-    return a && b ? lerp(a.hi, b.hi, e) : (a || b).hi;
+    return a && b ? [lerp(a.lo, b.lo, e), lerp(a.hi, b.hi, e)] : [(a || b).lo, (a || b).hi];
   }
-  return -Infinity;
+  return [Infinity, -Infinity];
 }

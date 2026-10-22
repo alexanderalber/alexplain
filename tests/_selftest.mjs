@@ -1079,6 +1079,17 @@ test('layoutBars: negative values grow from 0, crowded names are thinned, highli
   assert.equal(V.names[0].text, '1980');
   const few = layoutBars(W, bspec({ orient: 'v' }), BOX);
   assert.equal(few.names.length, 5, 'nothing thinned with five bars');
+  // The number of a negative bar sits beyond its error bar, not on it, and
+  // the plot leaves room for it on the left.
+  const E = tableFromCSV(['k,v,lo,hi', 'a,0.3,0.2,0.4', 'b,-0.1,-0.2,-0.05'].join('\n'));
+  const LE = resolveBars(layoutBars(E, bspec({ label: 'k', series: ['v'], err: [['lo', 'hi']] }), BOX), THEME);
+  const f = still(LE), pos = v => LE.axis.p0 + (v - LE.axis.domain[0]) / (LE.axis.domain[1] - LE.axis.domain[0]) * (LE.axis.p1 - LE.axis.p0);
+  const neg = f.prims.find(p => p.t === 'text' && p.anchor === 'end' && p.text.startsWith('-0'));
+  assert.ok(neg && neg.x < pos(-0.2), 'number left of the error bar end');
+  const nameB = f.prims.find(p => p.t === 'text' && p.text === 'b');
+  assert.ok(nameB.x < neg.x - LE.fs, 'name left of the number');
+  const fromZero = layoutBars(E, bspec({ label: 'k', series: ['v'], range: [0, 0.4] }), BOX);
+  assert.ok(LE.plot.x > fromZero.plot.x + LE.fs, 'left margin grows with values below 0');
 });
 
 test('makeBarsBlend: ends match the still charts, values count, the scale moves', () => {

@@ -452,7 +452,8 @@ wichtig"` findet also die Spalte `sehr wichtig`. Mit Kommas ist es eindeutig.
   aber eine Warnung: ab der sechsten wiederholen sich die Farben. Mehr als 6 Segmente in einer
   Torte: Warnung (dann lieber Balken).
 - **Negative Werte** gehen bei `value` und `group`: der Balken wächst von 0 nach links (bzw.
-  unten), die Zahl steht an seinem Ende. Bei `stack` zählen nur Werte über 0.
+  unten), die Zahl steht an seinem Ende, jenseits des Fehlerbalkens. Bei `stack` zählen nur
+  Werte über 0.
 - **Viele Balken:** passen die Namen nicht mehr nebeneinander (etwa 40 Jahre unter senkrechten
   Balken), steht nur jeder zweite, dritte usw. da; hervorgehobene immer.
 - **Morph:** Zwei `<bars>` bzw. zwei `<pie>` mit demselben `morph` und denselben `data` morphen

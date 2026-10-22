@@ -89,7 +89,8 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   Gespenster-Vorbeiflug (`<slide ghost>`, `ghost-key`) bleibt.
 - 0.34.0 fertig: Dendrogramm-Warnung toleranter (ein Promille), `<bars value-label>`
   (Alias zu `x-label`), Namen bei vielen Balken ausgedünnt, `export.py --log`/`--json` und immer UTF-8, Doku zu
-  negativen Balken, Serien-Warnung und `font-size` in SVG.
+  negativen Balken, Serien-Warnung und `font-size` in SVG. 0.34.1: Zahl eines negativen Balkens
+  jenseits des Fehlerbalkens, Namen rücken dafür nach außen.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 
