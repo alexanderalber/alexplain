@@ -79,6 +79,7 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   über allem, `lightningPattern` in `fx/spooky.js`), `flicker` an jedem Textelement; Prüfdeck `tests/fixtures/halloween/`.
 - 0.29.0 fertig: `<datatable haunted>` (spukende Zeilen über `data-key`), `<slide flashlight>` (Taschenlampe an der Maus);
   `.ax-blank`/`.ax-help` liegen jetzt über den HUD-Effekten (z-index 8).
+- 0.30.0 fertig: `<graveyard>` im Halloween-Modul, Morph waagrechter `<bars>` → Grabsteine; Engine liefert `barRects` (`core/bars.js`).
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 
