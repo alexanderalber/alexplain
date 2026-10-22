@@ -822,6 +822,47 @@ Daten haben **eine Zeile pro Wert**.
 - Im Druck und Export als Vektor.
 - Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Radar und Histogramm“.
 
+## Dendrogramm: `<dendrogram>`
+
+Ein **Dendrogramm** zeigt das Ergebnis einer hierarchischen Clusterung: welche Dinge zuerst
+zusammenfinden und auf welcher Höhe (Abstand). Die Daten stehen nicht in `<data>`, sondern als
+**Newick-Text im Tag**: Klammern für die Gruppen, `Name:Länge` für jeden Ast, Semikolon am Ende.
+
+```html
+<dendrogram morph="sorten" y-label="Abstand" cut="0.6">
+  (((Gummibär:0.12,Weingummi:0.12):0.23,Lakritz:0.35):0.3,
+   (Schokolade:0.15,Karamell:0.15):0.3);
+</dendrogram>
+```
+
+| Attribut | Wirkung |
+|---|---|
+| `orient="v"` | `v`: Wurzel oben, Blätter unten mit den Namen darunter (Standard). `h`: Wurzel links, Blätter rechts mit den Namen daneben |
+| `cut="0.6"` | gestrichelte Schnittlinie auf dieser Höhe; die Teilbäume darunter sind die Cluster und bekommen je eine Farbe aus `--ax-series` (von links nach rechts). Ohne `cut` ist der ganze Baum in `--ax-line` |
+| `highlight="Lolli, Brause"` | Blätter hervorheben: Name und der Weg bis zur Wurzel in der Akzentfarbe, die übrigen Namen gedämpft |
+| `y-label="Abstand"` | Titel der Höhenachse (bei `orient="h"` liegt sie unten). Standard: keiner |
+| `morph="name"` | Morph mit dem `<dendrogram>` gleichen Namens auf der Nachbarfolie |
+
+- **Newick:** `(A:0.2,B:0.2):0.5` ist ein Knoten mit den Kindern A und B (Astlängen 0,2) und
+  einem eigenen Ast der Länge 0,5 nach oben. Fehlt eine Länge, gilt 1. Die Blätter stehen in der
+  Reihenfolge des Textes. Namen dürfen Leerzeichen und Umlaute enthalten; mit Komma, Klammer
+  oder Doppelpunkt im Namen in einfache Anführungszeichen setzen (`'Süß, sauer'`). Namen innerer
+  Knoten (`(A,B)innen:1`) sind erlaubt, werden aber nicht gezeichnet. Ein Fehler im Text wird
+  mit der Zeichenposition gemeldet.
+- **Höhen:** alle Blätter stehen auf der Grundlinie (Höhe 0); ein Knoten sitzt auf der Höhe
+  seines längsten Wegs nach unten. Bei einem Baum aus einer Clusterung sind alle Wege gleich
+  lang; sind sie es nicht, gibt es eine Warnung, gezeichnet wird trotzdem.
+- Aus `scipy` kommt der Text so: `to_tree(linkage)` rekursiv ausgeben, für jeden Knoten
+  `(kind1,kind2):länge` mit `länge = dist(eltern) - dist(knoten)`, Blätter als `name:dist(eltern)`.
+- Namen unter den Blättern stehen aufrecht, solange sie zwischen die Blätter passen, sonst um
+  90° gedreht. Die Höhenachse in `--ax-faint` mit Werten in `--ax-muted`.
+- **Morph** `<dendrogram>` ↔ `<dendrogram>`: die Kanten gleiten mit ihren Blättern (eine Kante
+  gehört zu der Menge der Blätter unter ihr). Kanten, die es nur auf einer Seite gibt, ziehen sich
+  in ihren Elternknoten zurück und blenden aus. Namen, Schnittlinie und Achse gleiten mit; auch
+  zwischen `orient="v"` und `orient="h"`.
+- Im Druck und Export als Vektor.
+- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Dendrogramm“.
+
 ## Text
 
 - `<h1>` Titel, `<h2>`/`<h3>` zentrierte Überschriften ohne Titelposition, `<p>`, `<ul>`/`<ol>`.

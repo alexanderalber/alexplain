@@ -634,6 +634,37 @@ Kürbis,1,0,2,17
     <histogram morph="tueten" data="tueten" x="gramm" bins="24" range="100 700" x-label="Gramm pro Tüte" y-label="Kinder"></histogram>
   </slide>
 
+  <!-- Dendrogramm -->
+
+  <slide id="dendrogramm-teil" bare>
+    <h2>Dendrogramm</h2>
+    <p class="muted">Welche Süßigkeiten zusammen in der Tüte landen</p>
+  </slide>
+
+  <slide id="dendrogramm">
+    <h1 morph="titel">Sorten, die zusammen auftreten</h1>
+    <dendrogram morph="sorten" y-label="Abstand">
+      ((((Gummibär:0.12,Weingummi:0.12):0.23,Lakritz:0.35):0.3,(Lolli:0.2,Brause:0.2):0.45):0.25,
+       ((Schokolade:0.15,Karamell:0.15):0.3,(Keks:0.22,Waffel:0.22):0.23):0.45);
+    </dendrogram>
+  </slide>
+
+  <slide id="dendrogramm-schnitt">
+    <h1 morph="titel">Drei Gruppen bei 0,6</h1>
+    <dendrogram morph="sorten" y-label="Abstand" cut="0.6">
+      ((((Gummibär:0.12,Weingummi:0.12):0.23,Lakritz:0.35):0.3,(Lolli:0.2,Brause:0.2):0.45):0.25,
+       ((Schokolade:0.15,Karamell:0.15):0.3,(Keks:0.22,Waffel:0.22):0.23):0.45);
+    </dendrogram>
+  </slide>
+
+  <slide id="dendrogramm-quer">
+    <h1 morph="titel">Ohne Brause rückt der Lolli zum Lakritz</h1>
+    <dendrogram morph="sorten" orient="h" y-label="Abstand" highlight="Lolli">
+      (((Gummibär:0.12,Weingummi:0.12):0.23,(Lakritz:0.25,Lolli:0.25):0.1):0.55,
+       ((Schokolade:0.15,Karamell:0.15):0.3,(Keks:0.22,Waffel:0.22):0.23):0.45);
+    </dendrogram>
+  </slide>
+
   <slide id="ende" bare>
     <h2>Ende</h2>
   </slide>

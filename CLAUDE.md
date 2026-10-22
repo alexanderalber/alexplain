@@ -68,6 +68,9 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
   Demos), `<datatable>`-Zeilen tragen `data-key`.
 - 0.25.0 fertig: `<scatter alive>` im Halloween-Modul (zuckende Punkte), Engine-Zugriff `api.scatter(el)`,
   `rng` in `core/random.js`.
+- 0.26.0 fertig: `<dendrogram>` (Newick-Text im Tag, `orient`, `cut` mit Clusterfarben, `highlight`, Morph Kante für
+  Kante nach Blattmengen) in `core/dendrogram.js`, Spec `engine/dendrogram.js`; Diagrammarten können ihre Daten
+  aus dem Tag lesen (`kind.inline`); `line`-Primitive mit `dash`.
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

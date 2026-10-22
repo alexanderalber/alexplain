@@ -28,6 +28,7 @@ export const TAGS = {
   upset: ['data', 'sets', 'value', 'where', 'highlight', 'values', 'sort', 'duration'],
   radar: ['data', 'label', 'of', 'range', 'where', 'highlight'],
   histogram: ['data', 'x', 'bins', 'range', 'where', 'values', 'x-label', 'y-label'],
+  dendrogram: ['orient', 'cut', 'highlight', 'y-label'],
   player: ['src', 'volume', 'leave'],
 };
 
@@ -54,6 +55,7 @@ const VALUES = {
   'matrix norm': ['none', 'row', 'col', 'all'],
   'sankey color': ['class', 'correct'],
   'upset sort': ['desc', 'degree'],
+  'dendrogram orient': ['v', 'h'],
 };
 
 // Effect modules (engine/fx/, loaded by <deck fx>) bring tags and attributes

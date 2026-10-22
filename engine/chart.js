@@ -1,7 +1,8 @@
-// <bars>, <pie>, <join>, <matrix>, <sankey>, <venn>, <upset>, <radar> and <histogram>: the DOM
-// part they share. Each chart is one SVG, drawn from a frame (a list of shapes and texts) that
-// core/bars.js, core/pie.js, core/join.js, core/matrix.js, core/sankey.js, core/venn.js,
-// core/upset.js, core/radar.js or core/histogram.js computes. Only SVG, no canvas: there are few elements, and print and export
+// <bars>, <pie>, <join>, <matrix>, <sankey>, <venn>, <upset>, <radar>, <histogram> and
+// <dendrogram>: the DOM part they share. Each chart is one SVG, drawn from a frame (a list of
+// shapes and texts) that core/bars.js, core/pie.js, core/join.js, core/matrix.js,
+// core/sankey.js, core/venn.js, core/upset.js, core/radar.js, core/histogram.js or
+// core/dendrogram.js computes. Only SVG, no canvas: there are few elements, and print and export
 // get vectors for free. Colours are read from the theme variables of the
 // element (--ax-series and friends) and written as rgb, so the morph can
 // blend them; a theme switch redraws.
@@ -22,10 +23,11 @@ import { JOIN } from './join.js';
 import { MATRIX, SANKEY } from './matrix.js';
 import { VENN, UPSET } from './venn.js';
 import { RADAR, HISTOGRAM } from './radar.js';
+import { DENDROGRAM } from './dendrogram.js';
 import { bandPath } from './core/sankey.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
-const KINDS = { bars: BARS, pie: PIE, join: JOIN, matrix: MATRIX, sankey: SANKEY, venn: VENN, upset: UPSET, radar: RADAR, histogram: HISTOGRAM };
+const KINDS = { bars: BARS, pie: PIE, join: JOIN, matrix: MATRIX, sankey: SANKEY, venn: VENN, upset: UPSET, radar: RADAR, histogram: HISTOGRAM, dendrogram: DENDROGRAM };
 export const CHART_TAGS = Object.keys(KINDS);
 // Kinds of one family can morph into each other.
 const family = k => k.family || (k === JOIN ? 'join' : 'chart');
@@ -39,8 +41,9 @@ export function setupCharts(deck, tables) {
     charts.set(el, c);
     return c;
   });
-  // Label widths change once the fonts are in.
-  document.fonts?.ready.then(() => { for (const c of list) { c.layout = null; c.draw(true); } });
+  // Label widths change once the fonts are in. A chart on a far slide is
+  // not drawn now; forgetting its key makes the next refresh redraw it.
+  document.fonts?.ready.then(() => { for (const c of list) { c.layout = null; c.drawnKey = ''; c.draw(true); } });
   // A morph to the next slide has already taken the zoomed layout when this
   // fires, so it starts from what is on screen.
   document.addEventListener('alexplain:slide', e => {
@@ -100,7 +103,14 @@ class Chart {
       el.addEventListener('click', e => { const n = at(e); if (n) this.zoomTo(n); });
       el.addEventListener('pointermove', e => { el.style.cursor = at(e) ? 'pointer' : ''; });
     }
-    // <join> reads several tables (tables=), the others one (data=).
+    // <dendrogram> carries its data as text inside the tag (inline); <join>
+    // reads several tables (tables=), the others one (data=).
+    if (kind.inline) {
+      this.table = kind.inline(el);
+      if (!this.table) { this.fail('kein Baum im Tag; Newick-Text wie ((A:1,B:1):2,C:3); erwartet'); return; }
+      this.ready = Promise.resolve().then(() => this.draw(true));
+      return;
+    }
     const ids = kind.sources ? kind.sources(el) : [el.getAttribute('data')];
     const missing = ids.find(id => !tables.get(id));
     if (missing !== undefined || !ids.length) { this.fail(`<data id="${missing ?? ''}"> nicht gefunden`); return; }
@@ -230,7 +240,9 @@ export function markup({ fs, prims }) {
       if (Math.max(p.a1 - p.a0, p.b1 - p.b0) <= 0.05 || p.x1 - p.x0 <= 0.05) continue;
       out.push(`<path d="${bandPath(p)}" fill="${css(p.rgb)}"${op(p.alpha)}/>`);
     } else if (p.t === 'line') {
-      out.push(`<line x1="${n(p.x1)}" y1="${n(p.y1)}" x2="${n(p.x2)}" y2="${n(p.y2)}" stroke="${css(p.rgb)}" stroke-width="${p.w}"${op(p.alpha)}/>`);
+      // dash: a stroke-dasharray ("12 9") for dashed lines.
+      const dash = p.dash ? ` stroke-dasharray="${p.dash}"` : '';
+      out.push(`<line x1="${n(p.x1)}" y1="${n(p.y1)}" x2="${n(p.x2)}" y2="${n(p.y2)}" stroke="${css(p.rgb)}" stroke-width="${p.w}"${dash}${op(p.alpha)}/>`);
     } else if (p.t === 'text') {
       const rot = p.rot ? ` transform="rotate(${p.rot} ${n(p.x)} ${n(p.y)})"` : '';
       out.push(`<text x="${n(p.x)}" y="${n(p.y)}" font-size="${n(fs * (p.size || 1))}" text-anchor="${p.anchor || 'start'}"` +
@@ -249,10 +261,11 @@ export function markup({ fs, prims }) {
 // and bars unroll into each other (core/unroll.js). Two <join> morph cell by
 // cell (core/join.js) and ask for a longer duration. A <matrix> and a
 // <sankey> morph within their kind and into each other (core/sankey.js), as
-// do a <venn> and an <upset> (core/upset.js).
+// do a <venn> and an <upset> (core/upset.js). Two <dendrogram> morph edge by
+// edge, paired by the leaves below each edge (core/dendrogram.js).
 export function prepareChartMorph(a, b, A, B, overlay) {
   const ca = charts.get(a), cb = charts.get(b);
-  const data = c => (c.kind.sources ? c.kind.sources(c.el).join(' ') : c.el.getAttribute('data'));
+  const data = c => (c.kind.inline ? '' : c.kind.sources ? c.kind.sources(c.el).join(' ') : c.el.getAttribute('data'));
   if (!ca || !cb || data(ca) !== data(cb)) return null;
   if (family(ca.kind) !== family(cb.kind)) return null;
   const La = ca.measure(), Lb = cb.measure();

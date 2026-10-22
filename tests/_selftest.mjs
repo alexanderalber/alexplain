@@ -33,6 +33,7 @@ import { combos, layoutUpset, resolveUpset, makeSetBlend } from '../engine/core/
 import { parseTables, parseOn, buildModel, layoutJoin, resolveJoin, makeJoinBlend, pairCells, unease, joinMorphable, MIN_FS } from '../engine/core/join.js';
 import { layoutRadar, resolveRadar, makeRadarBlend } from '../engine/core/radar.js';
 import { binEdges, binCounts, layoutHistogram, resolveHistogram, makeHistogramBlend, histogramRects } from '../engine/core/histogram.js';
+import { parseNewick, layoutDendrogram, resolveDendrogram, makeDendrogramBlend, dendrogramPoints } from '../engine/core/dendrogram.js';
 import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeGhostBlend, ghostCore, makeWebBlend, spiderRest,
          spiderwebPrims, flyby, makeTwitch } from '../engine/fx/spooky.js';
 
@@ -1681,6 +1682,109 @@ test('layoutHistogram: where keeps the classes, counts sum up, morph exact at 0 
   assert.throws(() => layoutHistogram(TUET(), hspec({ x: 'gewicht' }), RBOX), /gewicht/);
 });
 
+// --- Dendrogram (0.26.0) ---
+
+const leafNames = t => (t.children.length ? t.children.flatMap(leafNames) : [t.name]);
+test('parseNewick: order, lengths, missing length is 1, quoting, umlauts, errors with position', () => {
+  const t = parseNewick('((A:0.2,B:0.2):0.5,C:0.7);');
+  assert.deepEqual(leafNames(t), ['A', 'B', 'C']);
+  assert.equal(t.children[0].length, 0.5);
+  assert.equal(t.children[0].children[1].length, 0.2);
+  assert.equal(t.length, 1);
+  assert.deepEqual(leafNames(parseNewick("(('Süß, sauer':1,Saure Gurke:1)innen:2,'it''s':3)")), ['Süß, sauer', 'Saure Gurke', "it's"]);
+  assert.equal(parseNewick('(A,B)').children[0].length, 1);
+  assert.deepEqual(leafNames(parseNewick(' \n ((A:1,\n B:1):1, C:2); \n')), ['A', 'B', 'C']);
+  assert.throws(() => parseNewick('((A:1,B:1:2,C:3);'), /Zeichen 10/);
+  assert.throws(() => parseNewick('(A:1,B:1'), /"\)" fehlt/);
+  assert.throws(() => parseNewick('(A:x,B:1)'), /Zeichen 4.*Zahl/);
+  assert.throws(() => parseNewick('(A:1,B:1);C'), /nach dem Baum/);
+  assert.throws(() => parseNewick('(A:-1,B:1)'), /negativ/);
+  assert.throws(() => parseNewick(''), /kein Baum/);
+  assert.throws(() => parseNewick('A:1;'), /zwei Blätter/);
+  assert.throws(() => parseNewick('(A:1,:1)'), /Name eines Blattes/);
+});
+
+const TBOX = { w: 1600, h: 800 };
+const trSpec = (o = {}) => ({ orient: 'v', cut: null, highlight: [], yLabel: null, ...o });
+const trLay = (text, o) => resolveDendrogram(layoutDendrogram(text, trSpec(o), TBOX, { fs: 31 }), R_THEME);
+const TREE = '(((Gummibär:0.1,Lakritz:0.1):0.4,Lolli:0.5):0.3,(Schokolade:0.2,Karamell:0.2):0.6);';
+
+test('layoutDendrogram: leaves on the baseline, heights from the longest way, keys per leaf set, duplicates, uneven warning', () => {
+  const L = trLay(TREE);
+  assert.equal(L.H, 0.8);
+  const leaves = L.nodes.filter(n => n.leaf);
+  assert.deepEqual(leaves.map(n => n.name), ['Gummibär', 'Lakritz', 'Lolli', 'Schokolade', 'Karamell']);
+  assert.ok(leaves.every(n => Math.abs(n.y - (L.plot.y + L.plot.h)) < 1e-9));
+  assert.ok(leaves.every((n, i) => i === 0 || n.x > leaves[i - 1].x));
+  const root = L.nodes[0];
+  assert.ok(Math.abs(root.y - L.plot.y) < 1e-9 && root.parent === null);
+  assert.equal(L.edges.length, L.nodes.length - 1);
+  assert.ok(L.edges.some(e => e.key === ['Gummibär', 'Lakritz'].join('\u0001')));
+  // The elbow runs from the parent along its height to the child's position, then down.
+  const e = L.edges.find(e => e.key === 'Lolli');
+  assert.equal(e.pts[1][0], e.pts[2][0]); assert.equal(e.pts[1][1], e.pts[0][1]);
+  assert.deepEqual(L.ticks.map(t => t.label), ['0,0', '0,2', '0,4', '0,6', '0,8']);
+  assert.deepEqual(L.problems, []);
+  assert.ok(L.edges.every(x => x.color === 'line'));
+  const D = trLay('((A:1,A:1):1,B:2);');
+  assert.deepEqual(D.labels.map(l => [l.key, l.text]), [['A', 'A'], ['A#2', 'A'], ['B', 'B']]);
+  const U = trLay('((A:1,B:2):1,C:2);');
+  assert.equal(U.H, 3);
+  assert.match(U.problems[0], /ungleich lang/);
+  assert.throws(() => layoutDendrogram('(A:0,B:0);', trSpec(), TBOX), /Astlängen sind 0/);
+});
+
+test('layoutDendrogram: cut colours the clusters in leaf order, highlight marks the way to the root, orient h and label turning', () => {
+  const C = trLay(TREE, { cut: 0.45 });
+  const cl = k => C.nodes.find(n => n.key === k).cluster;
+  assert.equal(C.clusters, 3);
+  assert.equal(cl('Gummibär'), 0); assert.equal(cl('Lakritz'), 0); assert.equal(cl('Lolli'), 1);
+  assert.equal(cl('Schokolade'), 2); assert.equal(cl('Karamell'), 2);
+  assert.equal(C.nodes[0].cluster, null);
+  assert.deepEqual(C.edges.find(e => e.key === 'Lolli').rgb, R_THEME.series[1]);
+  assert.ok(C.cutLine && Math.abs(C.cutLine.y1 - (C.plot.y + C.plot.h - C.plot.h * 0.45 / 0.8)) < 1e-9);
+  assert.match(trLay(TREE, { cut: 2 }).problems[0], /cut="2"/);
+  const Hl = trLay(TREE, { highlight: ['Lolli'] });
+  assert.deepEqual(Hl.edges.filter(e => e.color === 'accent').map(e => e.key).sort(),
+    ['Lolli', ['Gummibär', 'Lakritz', 'Lolli'].sort().join('\u0001')].sort());
+  assert.deepEqual(Hl.labels.map(l => l.color), ['muted', 'muted', 'accent', 'muted', 'muted']);
+  const Hz = trLay(TREE, { orient: 'h', yLabel: 'Abstand' });
+  const lv = Hz.nodes.filter(n => n.leaf);
+  assert.ok(lv.every(n => Math.abs(n.x - (Hz.plot.x + Hz.plot.w)) < 1e-9));
+  assert.ok(Math.abs(Hz.nodes[0].x - Hz.plot.x) < 1e-9);
+  assert.ok(Hz.labels.every(l => l.anchor === 'start' && l.rot === 0 && l.x > Hz.plot.x + Hz.plot.w));
+  assert.equal(Hz.title.text, 'Abstand');
+  // Many long names: the labels turn by 90 degrees and the plot keeps room for them.
+  const many = '(' + Array.from({ length: 24 }, (_, i) => `Langer Name Nummer ${i + 1}:1`).join(',') + ');';
+  const M = trLay(many);
+  assert.ok(M.rotated && M.labels.every(l => l.rot === -90 && l.anchor === 'end'));
+  assert.ok(M.plot.y + M.plot.h < TBOX.h - 31 * 5);
+  assert.ok(!trLay('(A:1,B:1);').rotated);
+});
+
+test('makeDendrogramBlend: e = 0 and 1 are the still charts, edges follow their leaves, lost edges pull into the parent', () => {
+  const A = trLay(TREE), B = trLay('(((Gummibär:0.1,Lakritz:0.1):0.4,Karamell:0.5):0.3,(Schokolade:0.2,Lolli:0.2):0.6);', { cut: 0.45 });
+  const o = { x: 0, y: 0 }, f = makeDendrogramBlend(A, B, o, o);
+  assert.deepEqual(rvis(f(0)), rvis(makeDendrogramBlend(A, A, o, o)(1)));
+  assert.deepEqual(rvis(f(1)), rvis(makeDendrogramBlend(B, B, o, o)(1)));
+  const mid = f(0.5);
+  const lolli = mid.prims.find(p => p.t === 'path' && p.id === 'Lolli');
+  const la = A.edges.find(e => e.key === 'Lolli'), lb = B.edges.find(e => e.key === 'Lolli');
+  const q = v => Math.round(v * 100) / 100;
+  assert.equal(lolli.d, 'M' + la.pts.map((p, i) => `${q((p[0] + lb.pts[i][0]) / 2)},${q((p[1] + lb.pts[i][1]) / 2)}`).join('L'));
+  // The pair (Gummibär, Lakritz, Lolli) exists only in A: at e = 0.5 it is half transparent and halfway into its parent.
+  const gone = mid.prims.find(p => p.t === 'path' && p.id === ['Gummibär', 'Lakritz', 'Lolli'].sort().join('\u0001'));
+  assert.ok(gone && Math.abs(gone.alpha - 0.5) < 1e-9);
+  assert.ok(mid.prims.some(p => p.t === 'line' && p.dash && Math.abs(p.alpha - 0.5) < 1e-9));
+  const still = makeDendrogramBlend(B, B, o, o)(1);
+  assert.equal(still.prims.filter(p => p.t === 'line' && p.dash).length, 1);
+  assert.equal(still.prims.filter(p => p.t === 'text').length, 5 + B.ticks.length);
+  const P = dendrogramPoints(A, { x: 10, y: 20 });
+  assert.equal(P.nodes.length, A.nodes.length);
+  assert.equal(P.edges[0].pts[0][0], A.edges[0].pts[0][0] + 10);
+  assert.equal(P.nodes[0].y, A.nodes[0].y + 20);
+});
+
 test('spooky: webs are reproducible, a radar state blends exactly, rings sag inwards', () => {
   const W = webState({ cx: 500, cy: 400, R: 300, spokes: 6, rings: 5, seed: 3 });
   assert.equal(rr6(W), rr6(webState({ cx: 500, cy: 400, R: 300, spokes: 6, rings: 5, seed: 3 })));
@@ -1769,6 +1873,9 @@ test('checkAttrs: radar and histogram; halloween attributes only after extendTag
   assert.deepEqual(checkAttrs('radar', [['data', 'd'], ['of', 'a b c'], ['range', '0 10'], ['highlight', 'x'], ['where', 'j = 1']]), []);
   assert.deepEqual(checkAttrs('histogram', [['data', 'd'], ['x', 'g'], ['bins', '12'], ['where', 'a > 1'], ['values', ''], ['x-label', 'G']]), []);
   assert.match(checkAttrs('histogram', [['bin', '12']])[0], /gemeint: bins/);
+  assert.deepEqual(checkAttrs('dendrogram', [['orient', 'h'], ['cut', '0.5'], ['highlight', 'A, B'], ['y-label', 'Abstand'], ['morph', 'x']]), []);
+  assert.match(checkAttrs('dendrogram', [['orient', 'x']])[0], /erlaubt sind v, h/);
+  assert.match(checkAttrs('dendrogram', [['data', 'd']])[0], /unbekanntes Attribut data/);
   assert.match(checkAttrs('deck', [['cobwebs', '']])[0], /unbekanntes Attribut cobwebs/);
 });
 

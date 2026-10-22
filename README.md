@@ -22,7 +22,7 @@ neither problem.
   including sunburst (`<bars>`, `<pie>`), box-and-arrow diagrams (`<diagram>`), sortable
   tables with live filter (`<datatable>`), table joins (`<join>`), confusion matrix and Sankey
   (`<matrix>`, `<sankey>`), sets (`<venn>`, `<upset>`), radar and histogram (`<radar>`,
-  `<histogram>`).
+  `<histogram>`), dendrograms from Newick text (`<dendrogram>`).
 - **Look**: themes grey, light and dark. Every colour is a CSS variable. `<img grade>`
   matches photos to the theme palette. Glass panels put text over photos. Texture backgrounds
   for section slides. Two bundled typefaces: Inter, plus Computer Modern for formulas.

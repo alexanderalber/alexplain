@@ -901,6 +901,37 @@ try {
   await shot('rh-histogramm-gross-light');
   await themeTo('grey'); await sleep(100);
 
+  // <dendrogram>: the Newick text is gone from the DOM, the tree is drawn, a
+  // cut colours clusters, the morph follows the leaves (also across orient).
+  const dnCharts = await js(`[...document.querySelectorAll('dendrogram')].map(c => [c.closest('slide').id, c.dataset.axError || '',
+    c.querySelectorAll('svg path').length, c.querySelectorAll('svg text').length, [...c.childNodes].some(n => n.nodeType === 3) ? 'T' : ''].join(':')).join(' ')`);
+  check('Dendrogramm: alle gezeichnet, Newick-Text aus dem DOM', dnCharts.split(' ').length === 3 && dnCharts.split(' ').every(s => /^[^:]+::(1[0-9]|[2-9][0-9]):(1[0-9]|[2-9][0-9]):$/.test(s)), dnCharts);
+  const dnFills = await js(`[...new Set([...document.querySelectorAll('slide#dendrogramm-schnitt dendrogram svg path')].map(p => p.getAttribute('stroke')))].length`);
+  check('Dendrogramm: cut färbt drei Cluster und den Rest', dnFills === 4, String(dnFills));
+  check('Dendrogramm: Schnittlinie gestrichelt', await js(`document.querySelectorAll('slide#dendrogramm-schnitt dendrogram svg line[stroke-dasharray]').length === 1
+    && document.querySelectorAll('slide#dendrogramm dendrogram svg line[stroke-dasharray]').length === 0`));
+  const dnAccent = await js(`(() => { const s = document.querySelector('slide#dendrogramm-quer'); const t = [...s.querySelectorAll('dendrogram svg text')].find(e => e.textContent === 'Lolli');
+    const p = document.createElement('span'); p.style.color = getComputedStyle(s).getPropertyValue('--ax-accent'); document.body.append(p);
+    const c = getComputedStyle(p).color.replace(/\\s/g, ''); p.remove(); return [t.getAttribute('fill'), c, t.getBoundingClientRect().left > s.querySelector('dendrogram svg line').getBoundingClientRect().right].join(' '); })()`);
+  check('Dendrogramm: highlight in --ax-accent, quer stehen die Namen rechts', dnAccent.split(' ')[0] === dnAccent.split(' ')[1] && dnAccent.endsWith('true'), dnAccent);
+  for (const [from, to] of [['dendrogramm', 'dendrogramm-schnitt'], ['dendrogramm-schnitt', 'dendrogramm-quer']]) {
+    await goId(from); await settle(); await sleep(100);
+    const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
+    const start = await js(`(() => { window.alexplain.next(); return ${solid('.ax-chart-morph')} + ' | ' + ${textsOf('.ax-chart-morph')}; })()`);
+    check(`Dendrogramm-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, near(start, still), `
+  ${still.slice(0, 300)}
+  ${start.slice(0, 300)}`);
+    await sleep(zoomSpeed / 2);
+    await shot(`dn-morph-${from}-${to}-mitte`);
+    for (let i = 0; i < 100 && await js('window.alexplain.moving'); i++) await sleep(50);
+    check(`Dendrogramm-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
+      && [...document.querySelectorAll('dendrogram')].every(e => e.style.visibility === '')`));
+  }
+  await themeTo('light'); await sleep(100);
+  await goId('dendrogramm-schnitt'); await settle();
+  await shot('dn-schnitt-light');
+  await themeTo('grey'); await sleep(100);
+
   // --- Print and export -------------------------------------------------------
   const openUrl = async url => {
     await cdp('Page.navigate', { url });
@@ -932,6 +963,7 @@ try {
   check('?print: Matrix und Sankey als SVG', await js(`[...document.querySelectorAll('matrix, sankey')].every(c => c.querySelectorAll('svg path').length >= 14 && c.querySelectorAll('svg text').length > 8)`));
   check('?print: Venn und UpSet als SVG', await js(`[...document.querySelectorAll('venn, upset')].every(c => c.querySelectorAll('svg path, svg rect').length >= 10 && c.querySelectorAll('svg text').length >= 9)`));
   check('?print: Radar und Histogramm als SVG', await js(`[...document.querySelectorAll('radar, histogram')].every(c => c.querySelectorAll('svg path, svg rect').length >= 5 && c.querySelectorAll('svg text').length >= 5)`));
+  check('?print: Dendrogramm als SVG', await js(`[...document.querySelectorAll('dendrogram')].every(c => c.querySelectorAll('svg path').length >= 10 && c.querySelectorAll('svg text').length >= 10)`));
   check('?print: jede Stufe von <join> als SVG-Text', await js(`[...document.querySelectorAll('join')].every(j => j.querySelectorAll('svg text').length > 20)`));
   await js(`window.alexplain.printOnly(${await idx('join-breit')})`); await sleep(100);
   await shot('print-grafiken-join-breit');
