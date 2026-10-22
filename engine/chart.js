@@ -111,13 +111,13 @@ class Chart {
     // reads several tables (tables=), the others one (data=).
     if (kind.inline) {
       this.table = kind.inline(el);
-      if (!this.table) { this.fail('kein Baum im Tag; Newick-Text wie ((A:1,B:1):2,C:3); erwartet'); return; }
+      if (!this.table) { this.fail('no tree in the tag; Newick text like ((A:1,B:1):2,C:3); expected'); return; }
       this.ready = Promise.resolve().then(() => this.draw(true));
       return;
     }
     const ids = kind.sources ? kind.sources(el) : [el.getAttribute('data')];
     const missing = ids.find(id => !tables.get(id));
-    if (missing !== undefined || !ids.length) { this.fail(`<data id="${missing ?? ''}"> nicht gefunden`); return; }
+    if (missing !== undefined || !ids.length) { this.fail(`<data id="${missing ?? ''}"> not found`); return; }
     this.ready = Promise.all(ids.map(id => tables.get(id)))
       .then(ts => { this.table = kind.sources ? ts : ts[0]; this.draw(true); }).catch(err => this.fail(err.message));
   }

@@ -78,7 +78,7 @@ export function extendTags(tag, attrs = [], values = {}) {
 
 // Attributes that moved elsewhere: "tag attr" -> hint.
 const MOVED = {
-  'deck texture': 'gibt es nicht mehr, die Textur steht jetzt pro Folie: <slide texture>',
+  'deck texture': 'no longer exists, the texture is now set per slide: <slide texture>',
 };
 
 // Warnings for one element: attrs is a list of [name, value]. Returns strings.
@@ -91,12 +91,12 @@ export function checkAttrs(tag, attrs) {
     if (!known.includes(name)) {
       if (MOVED[`${tag} ${name}`]) { out.push(`<${tag}>: ${name} ${MOVED[`${tag} ${name}`]}`); continue; }
       const near = closest(name, known);
-      out.push(`<${tag}>: unbekanntes Attribut ${name}` + (near ? ` (gemeint: ${near}?)` : ''));
+      out.push(`<${tag}>: unknown attribute ${name}` + (near ? ` (did you mean ${near}?)` : ''));
       continue;
     }
     const allowed = VALUES[`${tag} ${name}`];
     if (allowed && !allowed.includes(String(value).trim())) {
-      out.push(`<${tag} ${name}="${value}">: erlaubt sind ${allowed.join(', ')}`);
+      out.push(`<${tag} ${name}="${value}">: allowed are ${allowed.join(', ')}`);
     }
   }
   return out;

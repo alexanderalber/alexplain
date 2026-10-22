@@ -87,7 +87,7 @@ class Plot {
     this.cmaps = cmaps;
     const dataId = el.getAttribute('data');
     const table = tables.get(dataId);
-    if (!table) { this.fail(`<data id="${dataId}"> nicht gefunden`); return; }
+    if (!table) { this.fail(`<data id="${dataId}"> not found`); return; }
     this.ready = Promise.all([table, this.syncColormap()]).then(([t]) => {
       this.table = t;
       this.draw(true);
@@ -104,7 +104,7 @@ class Plot {
     this.cmapName = name;
     return loadColormap(name, this.cmaps).then(stops => {
       if (this.cmapName !== name) return;
-      if (!stops) warn(`<scatter>: unbekannte Colormap ${name}`, this.el);
+      if (!stops) warn(`<scatter>: unknown colormap ${name}`, this.el);
       this.stops = stops || colormap('viridis');
       this.layout = null;
     });

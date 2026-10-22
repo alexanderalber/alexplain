@@ -30,7 +30,7 @@ export function layoutUpset(table, spec, box, opts = {}) {
   const problems = [];
   const sort = SORTS.includes(spec.sort) ? spec.sort : 'desc';
   const { masks, unknown } = parseHighlight(spec.highlight || [], D.sets);
-  if (unknown.length) problems.push(`highlight: unbekannte Menge "${unknown.join('", "')}" (sets= nennt ${D.sets.join(', ')})`);
+  if (unknown.length) problems.push(`highlight: unknown set "${unknown.join('", "')}" (sets= names ${D.sets.join(', ')})`);
   const any = masks.length > 0;
   const digits = typeof spec.values === 'number' ? spec.values : D.digits;
   const show = spec.values !== null;
@@ -46,7 +46,7 @@ export function layoutUpset(table, spec, box, opts = {}) {
   const sbW = Math.max(fs * 3, Math.min(box.w * 0.2, fs * 8));
   const left = numW + sbW + gap + nameW + gap;
   const colW = Math.max(4, Math.min(fs * 4.2, (box.w - left) / nC));
-  if (colW < fs * 0.8) problems.push(`${list.length} Kombinationen sind zu viele für die Breite; where= oder weniger Mengen`);
+  if (colW < fs * 0.8) problems.push(`${list.length} combinations are too many for the width; use where= or fewer sets`);
   const x0 = (box.w - (left + nC * colW)) / 2;
   const gx = x0 + left;                    // first column
   const base = box.h - nS * rowH - gap;    // bottom of the bars

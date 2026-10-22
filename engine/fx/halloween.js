@@ -52,7 +52,7 @@ export function setup(a) {
   const trees = [...api.deck.querySelectorAll('slide deadtree')];
   for (const el of trees) {
     const v = el.getAttribute('bats');
-    if (v !== null && v !== '' && v !== 'off' && !(Number(v) >= 0)) api.warn(`bats="${v}": Anzahl oder off erwartet`, el);
+    if (v !== null && v !== '' && v !== 'off' && !(Number(v) >= 0)) api.warn(`bats="${v}": expected a number or off`, el);
   }
   for (const el of [...webs, ...graves, ...trees]) {
     const svg = document.createElementNS(SVGNS, 'svg');
@@ -86,7 +86,7 @@ export function setup(a) {
     if (d.slide.hasAttribute('lightning')) lightning.flash(d.index);
     if (!d.slide.hasAttribute('ghost')) return;
     const n = Number(d.slide.getAttribute('ghost') || 1);
-    if (!Number.isFinite(n) || n < 1) { api.warn(`ghost="${d.slide.getAttribute('ghost')}": Anzahl von 1 bis 12 erwartet`, d.slide); return; }
+    if (!Number.isFinite(n) || n < 1) { api.warn(`ghost="${d.slide.getAttribute('ghost')}": expected a number from 1 to 12`, d.slide); return; }
     flyBy(Math.min(12, Math.round(n)), d.index);
   });
   api.on('print', p => {
@@ -109,8 +109,8 @@ function setupAlive() {
   for (const el of api.deck.querySelectorAll('slide scatter[alive]')) {
     const v = el.getAttribute('alive');
     const f = v === '' ? 1 : Math.min(3, Math.max(0.1, Number(v) || 0));
-    if (!f) { api.warn(`alive="${v}": Zahl von 0.1 bis 3 erwartet`, el); continue; }
-    if (el.getAttribute('mark') === 'density') { api.warn('alive gilt nur für Punkte (mark="points")', el); continue; }
+    if (!f) { api.warn(`alive="${v}": expected a number from 0.1 to 3`, el); continue; }
+    if (el.getAttribute('mark') === 'density') { api.warn('alive only applies to points (mark="points")', el); continue; }
     items.push({ el, f, on: false, timer: 0, raf: 0, tw: null, t0: 0, twitching: false });
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -170,8 +170,8 @@ function setupGhostKey() {
   if (v === null) return;
   const [k, num] = v.trim().split(/\s+/);
   const n = num === undefined ? 2 : Number(num);
-  if (!k || !Number.isFinite(n) || n < 1) { api.warn(`<deck ghost-key="${v}">: Taste und optional Anzahl erwartet, z. B. "g" oder "g 3"`, api.deck); return; }
-  api.key(k, d => flyBy(Math.min(12, Math.round(n)), d.index), 'Gespenster fliegen vorbei');
+  if (!k || !Number.isFinite(n) || n < 1) { api.warn(`<deck ghost-key="${v}">: expected a key and optionally a count, e.g. "g" or "g 3"`, api.deck); return; }
+  api.key(k, d => flyBy(Math.min(12, Math.round(n)), d.index), 'Ghosts fly by');
 }
 
 // <deck lightning-key="l" lightning-sound="...">, <slide lightning>: a flash over
@@ -183,7 +183,7 @@ function setupLightning() {
   if (src) {
     audio = new Audio(src);
     audio.preload = 'auto';
-    audio.addEventListener('error', () => api.warn(`lightning-sound="${src}": Datei nicht gefunden oder nicht abspielbar`, api.deck), { once: true });
+    audio.addEventListener('error', () => api.warn(`lightning-sound="${src}": file not found or cannot be played`, api.deck), { once: true });
   }
   let count = 0;
   function flash(seed) {
@@ -218,8 +218,8 @@ function setupLightning() {
   }
   const k = api.deck.getAttribute('lightning-key');
   if (k !== null) {
-    if (!k.trim()) api.warn('<deck lightning-key>: Taste fehlt, z. B. lightning-key="l"', api.deck);
-    else api.key(k, d => flash(d.index), 'Blitz');
+    if (!k.trim()) api.warn('<deck lightning-key>: key missing, e.g. lightning-key="l"', api.deck);
+    else api.key(k, d => flash(d.index), 'Lightning');
   }
   return { flash };
 }
@@ -245,7 +245,7 @@ function setupHaunted() {
   [...api.deck.querySelectorAll('slide datatable[haunted]')].forEach((el, i) => {
     el.dataset.axhHaunted = String(i + 1);
     const keys = (el.getAttribute('haunted') || '').split(',').map(k => k.trim()).filter(Boolean);
-    if (!keys.length) api.warn('haunted: Schlüssel der Zeilen erwartet, z. B. haunted="Hugo, Greta"', el);
+    if (!keys.length) api.warn('haunted: expected the keys of the rows, e.g. haunted="Hugo, Greta"', el);
     for (const k of keys) {
       const dur = 7 + rand() * 4;
       rules.push(`datatable[data-axh-haunted="${i + 1}"] tr[data-key=${quote(k)}] > td { animation: axh-haunt ${dur.toFixed(2)}s steps(1, end) ${(-rand() * dur).toFixed(2)}s infinite; }`);
@@ -267,7 +267,7 @@ function setupFlashlight() {
     const v = slide.getAttribute('flashlight');
     if (v === '' || v === null) return 260;
     const r = Number(v);
-    if (!Number.isFinite(r)) { api.warn(`flashlight="${v}": Radius in Pixeln erwartet (80 bis 900)`, slide); return 260; }
+    if (!Number.isFinite(r)) { api.warn(`flashlight="${v}": expected a radius in pixels (80 to 900)`, slide); return 260; }
     return Math.min(900, Math.max(80, r));
   };
   // The light follows the mouse with a little lag, one step per frame; the
@@ -420,7 +420,7 @@ const fontOf = svg => {
 
 function graveItems(el, L) {
   if (L) {
-    if (!barRects(L)) { api.warn('<graveyard>: Grabsteine nur aus waagrechten Balken mit value= (orient="h")', el); return null; }
+    if (!barRects(L)) { api.warn('<graveyard>: tombstones only from horizontal bars with value= (orient="h")', el); return null; }
     const names = new Map(L.names.map(nm => [nm.key, nm.text]));
     return L.bars.map(b => ({ key: b.row, name: names.get(b.row) ?? b.row, value: b.value, hl: b.big > 1,
       label: L.digits === null ? null : formatValue(b.value, L.digits, L.locale) }));
@@ -582,7 +582,7 @@ function setupCobwebs(cssReady) {
   if (!api.deck.hasAttribute('cobwebs')) return null;
   const raw = (api.deck.getAttribute('cobwebs') || '').trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
   const bad = raw.filter(c => !CORNERS.includes(c));
-  if (bad.length) api.warn(`<deck cobwebs="${api.deck.getAttribute('cobwebs')}">: erlaubt sind ${CORNERS.join(', ')}`, api.deck);
+  if (bad.length) api.warn(`<deck cobwebs="${api.deck.getAttribute('cobwebs')}">: allowed are ${CORNERS.join(', ')}`, api.deck);
   const corners = raw.length ? [...new Set(raw.filter(c => CORNERS.includes(c)))] : DEFAULT_CORNERS;
   const S = 300;   // size of the box of one web in slide pixels
   const make = () => corners.map((c, i) => {

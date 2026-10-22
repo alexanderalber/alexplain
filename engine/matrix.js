@@ -13,10 +13,10 @@ function common(el, table, problems) {
   let of = null;
   if (el.hasAttribute('of')) {
     const { cols, unknown } = splitColumns(a('of'), table.columns);
-    if (unknown.length) throw new Error(`of: Spalte "${unknown.join('", "')}" fehlt in den Daten`);
+    if (unknown.length) throw new Error(`of: column "${unknown.join('", "')}" missing in the data`);
     of = cols;
   }
-  if (el.hasAttribute('label') && !table.columns.includes(a('label'))) problems.push(`label="${a('label')}": Spalte fehlt in den Daten`);
+  if (el.hasAttribute('label') && !table.columns.includes(a('label'))) problems.push(`label="${a('label')}": column missing in the data`);
   return {
     label: el.hasAttribute('label') && table.columns.includes(a('label')) ? a('label') : null, of,
     highlight: parseList(a('highlight')),
@@ -47,7 +47,7 @@ export const MATRIX = {
   ...shared,
   spec(el, table) {
     const problems = [], norm = el.getAttribute('norm') || 'none';
-    if (!NORMS.includes(norm)) problems.push(`norm="${norm}": erlaubt sind ${NORMS.join(', ')}`);
+    if (!NORMS.includes(norm)) problems.push(`norm="${norm}": allowed are ${NORMS.join(', ')}`);
     return { spec: { ...common(el, table, problems), norm, cmap: el.getAttribute('cmap') || null }, problems };
   },
   layout: layoutMatrix,
@@ -58,7 +58,7 @@ export const SANKEY = {
   ...shared,
   spec(el, table) {
     const problems = [], color = el.getAttribute('color') || 'class';
-    if (!COLORS.includes(color)) problems.push(`color="${color}": erlaubt sind ${COLORS.join(', ')}`);
+    if (!COLORS.includes(color)) problems.push(`color="${color}": allowed are ${COLORS.join(', ')}`);
     return { spec: { ...common(el, table, problems), color }, problems };
   },
   layout: layoutSankey,
@@ -66,6 +66,6 @@ export const SANKEY = {
   problems(L, colors) {
     const n = L.mode === 'class' ? L.data.names.length : 0;
     const own = L.problems || [];
-    return n > colors.series.length ? [...own, `${n} Klassen, --ax-series hat ${colors.series.length} Farben; die Farben wiederholen sich`] : own;
+    return n > colors.series.length ? [...own, `${n} classes, --ax-series has ${colors.series.length} colours; the colours repeat`] : own;
   },
 };

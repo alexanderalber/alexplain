@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>alexplain · Tune the texture</title>
+  <!-- Tuning deck: slides like the texture part of index.html, plus sliders for the scene of the folds. The values
+       only apply to this page; copy what you like via "Copy values" as <deck texture-params>
+       into the talk, or as --ax-texture-red/-black into its CSS. -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../engine/alexplain.css">
+  <script type="module" src="../../engine/alexplain.js"></script>
+  <style>
+    #tune { position: fixed; top: 8px; right: 8px; z-index: 10; width: 330px; max-height: calc(100vh - 16px); overflow: auto;
+      font: 12px/1.3 system-ui, sans-serif; background: rgb(255 255 255 / .93); color: #111; border: 1px solid #999; padding: 8px 10px; }
+    #tune.closed > :not(.head:first-child) { display: none; }
+    #tune .head { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    #tune label { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 6px; margin: 2px 0; }
+    #tune input[type=range] { width: 100%; }
+    #tune .ramp { display: flex; gap: 4px; align-items: center; margin: 3px 0; }
+    #tune .ramp input { width: 40px; height: 22px; padding: 0; border: 0; }
+    #tune h4 { margin: 8px 0 3px; font-size: 12px; }
+    #tune textarea { width: 100%; height: 110px; font: 11px monospace; box-sizing: border-box; }
+    #tune small { color: #555; display: block; margin-bottom: 4px; }
+    #ref { position: fixed; left: 8px; bottom: 8px; z-index: 10; width: 38vw; border: 2px solid #fff; display: none; }
+    #ref.on { display: block; }
+  </style>
+</head>
+<body>
+<deck theme="light" themes="light dark" footer="alexplain · Texture | {n} / {total}" progress>
+
+  <slide id="start">
+    <h1>Texture only on section slides</h1>
+    <p>Normal slides stay white (light) or black (dark).</p>
+  </slide>
+
+  <slide id="chapter" texture>
+    <h2>Chapter 1</h2>
+    <p class="muted">Color from the theme: red in light, black in dark</p>
+  </slide>
+
+  <slide id="chapter-2" texture>
+    <h2>Two textured slides in a row</h2>
+  </slide>
+
+  <slide id="chapter-3" texture>
+    <h2>and a third</h2>
+  </slide>
+
+  <slide id="content">
+    <h1>Back to the content</h1>
+    <ul>
+      <li>Text in the text colour</li>
+      <li class="accent">the accent colour</li>
+    </ul>
+  </slide>
+
+  <slide id="black" texture="black">
+    <h2>Black</h2>
+  </slide>
+
+  <slide id="black-2" texture="black">
+    <h2>Black, second slide</h2>
+  </slide>
+
+  <slide id="red" texture="red">
+    <h2>Red right after black</h2>
+  </slide>
+
+  <slide id="end">
+    <h2>End</h2>
+  </slide>
+
+</deck>
+
+<div id="tune">
+  <div class="head"><b style="flex:1">Tune the texture</b><button id="toggle">show/hide</button></div>
+  <div class="head">
+    <button data-theme="light">light</button><button data-theme="dark">dark</button>
+    <button id="reset">reset all</button>
+  </div>
+  <h4>Variants</h4>
+  <div class="head" id="presets"></div>
+  <small>Paging with the arrow keys keeps working; after a slider, click the slide briefly.</small>
+  <div id="sliders"></div>
+  <h4>Color ramps (shadow → highlight)</h4>
+  <div class="ramp" data-var="--ax-texture-red">red&nbsp;</div>
+  <div class="ramp" data-var="--ax-texture-black">black&nbsp;</div>
+  <h4>Reference image (stays local)</h4>
+  <input type="file" id="reffile" accept="image/*"> <button id="reftoggle">show/hide</button>
+  <h4>Copy values</h4>
+  <textarea id="out" readonly></textarea>
+</div>
+<img id="ref" alt="">
+
+<script type="module">
+import { PARAMS } from '../../engine/texture.js';
+
+// name: [label, min, max, step]
+const RANGES = {
+  cell: ['Grid', 300, 1400, 10], gridY: ['Row offset', 0, 700, 10], angle: ['Rotation', -1.57, 1.57, 0.01], parallax: ['Parallax', 0, 1, 0.01],
+  breaks: ['Field edges', 0, 1, 0.01], cyl: ['Cylinder', 0, 1, 0.01], tilt: ['Curvature', 0, 1.57, 0.01],
+  quarter: ['Quarter circles', 0, 1, 0.01], circle: ['Large circles', 0, 1, 0.01], raised: ['Raised fields', 0, 1, 0.01],
+  height: ['Height', 0, 300, 1], circleH: ['Circle height', 0, 400, 1], shadow: ['Shadow depth', 0, 1, 0.01],
+  shadowW: ['Shadow width', 5, 500, 1], rim: ['Rim light', 0, 1, 0.01], amb: ['Ambient light', 0, 0.6, 0.01],
+  sharp: ['Contrast', 0.3, 5, 0.05], exposure: ['Exposure', 0.5, 3, 0.01], gamma: ['Gamma', 0.3, 2.5, 0.01],
+  az: ['Light direction', 0, 6.28, 0.01], el: ['Light elevation', 0.1, 1.5, 0.01], pool: ['Light pool', 0, 3000, 10],
+  bokeh: ['Light spots', 0, 0.6, 0.01], bokehP: ['Spot share', 0, 1, 0.01],
+  bulge: ['Arc (transition)', 0, 900, 5], edgeShadow: ['Edge shadow', 0, 1, 0.01], edgeW: ['Edge width', 5, 400, 1],
+};
+const DEFAULT = { ...PARAMS };
+const PRESETS = {
+  'Default': {},
+  'large, calm': { cell: 1000, quarter: 0.1, circle: 0.35, raised: 0.2, shadowW: 220, bokeh: 0.08 },
+  'fine-grained': { cell: 480, quarter: 0.3, circle: 0.6, raised: 0.4, shadowW: 90 },
+  'soft, bright': { amb: 0.3, sharp: 1.0, exposure: 1.9, shadow: 0.6, shadowW: 260, bokeh: 0.2 },
+  'hard, dark': { amb: 0.02, sharp: 2.6, exposure: 1.4, shadow: 0.95, shadowW: 70, pool: 800 },
+  'light from the right': { az: 5.6 },
+  'no arc': { bulge: 0, edgeShadow: 0 },
+};
+
+const root = document.documentElement;
+const tune = p => window.alexplain.tuneTexture(p);
+const inputs = {};
+for (const [k, [name, lo, hi, st]] of Object.entries(RANGES)) {
+  const l = document.createElement('label');
+  l.innerHTML = `<span title="${k}">${name}</span><input type="range" min="${lo}" max="${hi}" step="${st}"><output></output>`;
+  const r = l.querySelector('input'), o = l.querySelector('output');
+  r.value = PARAMS[k]; o.textContent = PARAMS[k];
+  r.addEventListener('input', () => { o.textContent = r.value; tune({ [k]: Number(r.value) }); dump(); });
+  inputs[k] = r;
+  document.getElementById('sliders').append(l);
+}
+function setAll(p) {
+  tune(p);
+  for (const [k, r] of Object.entries(inputs)) { r.value = PARAMS[k]; r.nextElementSibling.textContent = PARAMS[k]; }
+  dump();
+}
+for (const [name, p] of Object.entries(PRESETS)) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.addEventListener('click', () => setAll({ ...DEFAULT, ...p }));
+  document.getElementById('presets').append(b);
+}
+document.getElementById('reset').addEventListener('click', () => {
+  setAll(DEFAULT);
+  for (const d of document.querySelectorAll('.ramp')) root.style.removeProperty(d.dataset.var);
+  fillRamps(); retheme(); dump();
+});
+
+// Ramps: four colour pickers per colour, written to the CSS variable.
+const hex = c => '#' + c.match(/[\d.]+/g).slice(0, 3).map(n => Math.round(Number(n)).toString(16).padStart(2, '0')).join('');
+function fillRamps() {
+  for (const d of document.querySelectorAll('.ramp')) {
+    d.querySelectorAll('input').forEach(i => i.remove());
+    for (const c of getComputedStyle(root).getPropertyValue(d.dataset.var).split(',').map(s => s.trim())) {
+      const probe = document.createElement('span');
+      probe.style.color = c;
+      document.body.append(probe);
+      const inp = document.createElement('input');
+      inp.type = 'color';
+      inp.value = hex(getComputedStyle(probe).color);
+      probe.remove();
+      inp.addEventListener('input', () => {
+        root.style.setProperty(d.dataset.var, [...d.querySelectorAll('input')].map(x => x.value).join(', '));
+        retheme(); dump();
+      });
+      d.append(inp);
+    }
+  }
+}
+// The texture reads the ramps on a theme switch: switch to the same theme.
+const retheme = () => window.alexplain.setTheme(window.alexplain.theme);
+for (const b of document.querySelectorAll('[data-theme]')) b.addEventListener('click', () => window.alexplain.setTheme(b.dataset.theme, { sweep: true }));
+
+function dump() {
+  const changed = Object.fromEntries(Object.keys(RANGES).filter(k => PARAMS[k] !== DEFAULT[k]).map(k => [k, PARAMS[k]]));
+  const ramps = [...document.querySelectorAll('.ramp')].map(d => `${d.dataset.var}: ${[...d.querySelectorAll('input')].map(x => x.value).join(', ')};`);
+  const params = Object.entries(changed).map(([k, v]) => `${k} ${v}`).join(', ');
+  document.getElementById('out').value = `<deck texture-params="${params}">\n` + ramps.join('\n');
+}
+
+document.getElementById('toggle').addEventListener('click', () => document.getElementById('tune').classList.toggle('closed'));
+const ref = document.getElementById('ref');
+document.getElementById('reffile').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (f) { ref.src = URL.createObjectURL(f); ref.classList.add('on'); }
+});
+document.getElementById('reftoggle').addEventListener('click', () => ref.classList.toggle('on'));
+// Buttons give the keyboard back to the deck right away.
+for (const b of document.querySelectorAll('#tune button')) b.addEventListener('click', () => b.blur());
+
+while (!window.alexplain) await new Promise(r => setTimeout(r, 50));
+await window.alexplain.ready;
+fillRamps();
+dump();
+window.alexplain.go(1);
+</script>
+</body>
+</html>

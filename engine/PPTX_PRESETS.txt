@@ -1,12 +1,12 @@
-pptx_presets.json: Geometrie der 187 Standardformen von PowerPoint (Rechteck, Pfeile,
-Wolke, Würfel ...), gebraucht von pptx_import.py.
+pptx_presets.json: geometry of the 187 PowerPoint preset shapes (rectangle, arrows,
+cloud, cube ...), used by pptx_import.py.
 
-Quelle: presetShapeDefinitions.xml aus ECMA-376 (Office Open XML File Formats), Part 1,
-Anhang zu DrawingML. Hier bezogen über die Kopie im LibreOffice-Quellcode
-(oox/source/drawingml/customshapes/presetShapeDefinitions.xml) und nur ins JSON-Format
-umgeschrieben: dieselben Formeln, Stellwerte und Pfade, sonst nichts geändert.
-Nicht von Hand bearbeiten.
+Source: presetShapeDefinitions.xml from ECMA-376 (Office Open XML File Formats), Part 1,
+annex to DrawingML. Taken here from the copy in the LibreOffice source code
+(oox/source/drawingml/customshapes/presetShapeDefinitions.xml) and only rewritten into
+JSON: the same formulas, adjust values and paths, nothing else changed.
+Do not edit by hand.
 
-ECMA-376 ist ein offener Standard von Ecma International und frei erhältlich unter
+ECMA-376 is an open standard of Ecma International, freely available at
 https://ecma-international.org/publications-and-standards/standards/ecma-376/
 Copyright Ecma International.

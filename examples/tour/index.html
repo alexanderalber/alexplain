@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>alexplain · Tour</title>
+  <!-- Loads the engine straight from the repo. A real deck has its own copy.
+       Photos: the author's own cats (assets/), data made up. -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../engine/alexplain.css">
+  <script type="module" src="../../engine/alexplain.js"></script>
+</head>
+<body>
+<deck themes="grey light dark" footer="alexplain · Tour | {n} / {total}" progress>
+
+  <data id="hikes" src="../charts/assets/hikes.csv" key="name"></data>
+
+  <slide id="title" bare>
+    <h2>alexplain</h2>
+    <p class="muted">Presentations that do what you want.</p>
+  </slide>
+
+  <slide id="heading">
+    <h1>One heading, one statement</h1>
+    <p>Everything in one typeface and one size.</p>
+  </slide>
+
+  <slide id="no-heading">
+    <p>Without a heading, the content simply sits in the middle.</p>
+  </slide>
+
+  <slide id="list">
+    <h1>Lists work too</h1>
+    <ul>
+      <li>but sparingly</li>
+      <li>three points at most</li>
+      <li class="accent">one accent colour, if any</li>
+    </ul>
+  </slide>
+
+  <slide id="image" layout="full">
+    <img src="assets/hills.svg" alt="">
+    <h1>Full screen with title</h1>
+  </slide>
+
+  <slide id="image-with-title">
+    <h1>Image with heading</h1>
+    <img src="assets/hills.svg" alt="">
+  </slide>
+
+  <slide id="split" layout="split">
+    <h1>Two columns</h1>
+    <img src="assets/hills.svg" alt="">
+    <p>An image on the left,<br>a sentence on the right.</p>
+  </slide>
+
+  <slide id="illustration">
+    <!-- Inline SVG follows the theme because it only uses variables. -->
+    <svg viewBox="0 0 900 500" width="900" height="500" fill="none" stroke="var(--ax-line)" stroke-width="6" stroke-linejoin="round">
+      <path d="M450 40 L860 460 H40 Z"/>
+      <circle cx="450" cy="310" r="90" stroke="var(--ax-accent)"/>
+    </svg>
+  </slide>
+
+  <slide id="placed">
+    <p at="120 120 800 100" style="text-align:left">at="x y w h" places freely</p>
+    <div at="1100 300 600 400" style="border: var(--ax-stroke) solid var(--ax-line)"></div>
+    <p at="1100 730 600 80" class="muted">1920 × 1080 slide pixels</p>
+  </slide>
+
+  <slide id="serif">
+    <h1 class="serif">Computer Modern</h1>
+    <p class="serif"><i>f</i>(<i>x</i>) = α · <i>x</i>² + β → ∞</p>
+    <p class="sans muted">and Inter for everything else</p>
+  </slide>
+
+  <slide id="demo">
+    <demo src="demos/counter.html"></demo>
+  </slide>
+
+  <slide id="demo-with-title">
+    <h1>Demo with heading</h1>
+    <demo src="demos/counter.html"></demo>
+  </slide>
+
+  <slide id="morph-a">
+    <h1 morph="title">Morph</h1>
+    <div morph="box" at="200 380 300 300" style="border: var(--ax-stroke) solid var(--ax-line)"></div>
+    <p morph="sentence" at="700 490 1000 80" style="text-align:left">Same name on two slides</p>
+  </slide>
+
+  <slide id="morph-b">
+    <h1 morph="title">Morph</h1>
+    <div morph="box" at="1120 260 560 560" style="border: var(--ax-stroke) solid var(--ax-accent); background: var(--ax-accent)"></div>
+    <p morph="sentence" at="200 490 800 80" style="text-align:left" class="muted">glides to its new place</p>
+  </slide>
+
+  <slide id="morph-travel" transition="travel">
+    <div morph="box" at="160 260 560 560" style="border: var(--ax-stroke) solid var(--ax-line)"></div>
+    <p at="820 490 1000 80" style="text-align:left">transition="travel": with camera travel</p>
+  </slide>
+
+  <!-- Shapes: path morph -->
+
+  <slide id="shapes" bare>
+    <h2>Shapes</h2>
+    <p class="muted">one turns into the other</p>
+  </slide>
+
+  <slide id="triangle">
+    <h1 morph="title">Triangle</h1>
+    <svg at="660 240 600 600" viewBox="0 0 100 100">
+      <polygon morph="shape" points="50,10 93,85 7,85" style="fill: none; stroke: var(--ax-fg); stroke-width: 1.5; stroke-linejoin: round"/>
+    </svg>
+    <svg at="1500 760 80 80" viewBox="0 0 10 10">
+      <circle morph="dot" cx="5" cy="5" r="4" style="fill: var(--ax-muted)"/>
+    </svg>
+  </slide>
+
+  <slide id="circle">
+    <h1 morph="title">Circle</h1>
+    <svg at="660 240 600 600" viewBox="0 0 100 100">
+      <circle morph="shape" cx="50" cy="50" r="40" style="fill: var(--ax-accent)"/>
+    </svg>
+    <svg at="340 760 80 80" viewBox="0 0 10 10">
+      <rect morph="dot" x="1" y="1" width="8" height="8" style="fill: var(--ax-accent-2)"/>
+    </svg>
+  </slide>
+
+  <!-- Different size, different place, rotated via transform. -->
+  <slide id="square">
+    <h1 morph="title">Square</h1>
+    <svg at="1140 300 480 480" viewBox="0 0 100 100">
+      <rect morph="shape" x="22" y="22" width="56" height="56" rx="6" transform="rotate(45 50 50)"
+            style="fill: none; stroke: var(--ax-accent-2); stroke-width: 2"/>
+    </svg>
+  </slide>
+
+  <slide id="star">
+    <h1 morph="title">Star</h1>
+    <svg at="660 240 600 600" viewBox="0 0 100 100">
+      <path morph="shape" d="M50 6 L61 38 L95 38 L67 58 L78 92 L50 71 L22 92 L33 58 L5 38 L39 38 Z"
+            style="fill: var(--ax-accent)"/>
+    </svg>
+  </slide>
+
+  <!-- Two subpaths: the inner circle grows out of a point. -->
+  <slide id="ring">
+    <h1 morph="title">Ring</h1>
+    <svg at="660 240 600 600" viewBox="0 0 100 100">
+      <path morph="shape" fill-rule="evenodd" style="fill: var(--ax-accent)"
+            d="M10 50 A40 40 0 1 0 90 50 A40 40 0 1 0 10 50 Z M30 50 A20 20 0 1 1 70 50 A20 20 0 1 1 30 50 Z"/>
+    </svg>
+  </slide>
+
+  <!-- Open path: the area becomes a line. -->
+  <slide id="wave">
+    <h1 morph="title">Wave</h1>
+    <svg at="360 340 1200 400" viewBox="0 0 100 33.3">
+      <path morph="shape" d="M5 16.7 Q16.25 1 27.5 16.7 T50 16.7 T72.5 16.7 T95 16.7"
+            style="fill: none; stroke: var(--ax-fg); stroke-width: 1; stroke-linecap: round"/>
+    </svg>
+  </slide>
+
+  <slide id="line" transition="travel">
+    <h1 morph="title">Line, with camera travel</h1>
+    <svg at="360 340 1200 400" viewBox="0 0 100 33.3">
+      <line morph="shape" x1="5" y1="28" x2="95" y2="28"
+            style="stroke: var(--ax-accent); stroke-width: 0.5; stroke-dasharray: 2 1"/>
+    </svg>
+  </slide>
+
+  <slide id="shapes-rule" bare>
+    <p>morph="name" goes on the shape itself, not on the svg</p>
+  </slide>
+
+  <!-- Colors and themes -->
+
+  <slide id="colors" bare>
+    <h2>Colors and themes</h2>
+    <p class="muted">T switches between grey, light and dark</p>
+  </slide>
+
+  <slide id="accents">
+    <h1>Two accents</h1>
+    <ul>
+      <li>Text in the text colour</li>
+      <li class="accent">the accent colour</li>
+      <li class="accent-2">the second accent colour</li>
+      <li class="muted">muted</li>
+    </ul>
+  </slide>
+
+  <slide id="comparison" layout="split">
+    <h1>Left as delivered, right graded to the theme</h1>
+    <img src="assets/crate.webp" alt="">
+    <img src="assets/crate.webp" grade alt="">
+  </slide>
+
+  <slide id="modes">
+    <h1>Three ways of grading</h1>
+    <img src="assets/berries.webp" grade="cluster" alt="" at="120 300 540 405">
+    <img src="assets/berries.webp" grade="global" alt="" at="690 300 540 405">
+    <img src="assets/berries.webp" grade="transport" alt="" at="1260 300 540 405">
+    <p at="120 730 540 80">cluster</p>
+    <p at="690 730 540 80">global</p>
+    <p at="1260 730 540 80">transport</p>
+  </slide>
+
+  <slide id="portrait" layout="split">
+    <h1>Green and red, half graded</h1>
+    <img src="assets/tree.webp" grade="0.5" alt="">
+    <img src="assets/feather.webp" grade="0.5" alt="">
+  </slide>
+
+  <slide id="full" layout="full" bare>
+    <img src="assets/crate.webp" grade alt="">
+  </slide>
+
+  <!-- Glass: text over full-screen images. The panel morphs from .glass to .frost. -->
+  <slide id="glass" layout="full" bare>
+    <img src="assets/berries.webp" alt="">
+    <div class="glass" morph="panel" at="160 260 900 300">
+      <p>Glass over a photo</p>
+      <p class="muted">light and transparent</p>
+    </div>
+  </slide>
+
+  <slide id="frost" layout="full" bare>
+    <img src="assets/berries.webp" alt="">
+    <div class="frost" morph="panel" at="860 150 900 300">
+      <p>Frosted glass</p>
+      <p class="muted">strong and matte</p>
+    </div>
+  </slide>
+
+  <slide id="glass-title" layout="full" bare>
+    <img src="assets/tree.webp" alt="">
+    <h1><span class="glass">Title on glass</span></h1>
+    <p class="frost">also without at, in the middle of the image</p>
+  </slide>
+
+  <!-- Glass over clean shapes (only CSS gradients in theme colors): shadow, light edge,
+       gradient and grain show best here. -->
+  <slide id="glass-shapes" layout="full" bare>
+    <div at="0 0 1920 1080" style="background:
+      radial-gradient(circle at 30% 34%, var(--ax-accent) 0 230px, transparent 232px),
+      radial-gradient(circle at 66% 70%, var(--ax-accent-2) 0 280px, transparent 282px),
+      repeating-linear-gradient(115deg, var(--ax-faint) 0 46px, transparent 46px 120px), var(--ax-bg)"></div>
+    <div class="glass" at="120 300 400 480">
+      <p>glass</p>
+      <p class="muted">edge, gradient, grain</p>
+    </div>
+    <div class="frost" at="570 300 400 480">
+      <p>frost</p>
+      <p class="muted">the same, more matte</p>
+    </div>
+    <div class="smoke" at="1020 300 400 480">
+      <p>smoke</p>
+      <p class="muted">dark, clear, <span class="accent">theme-independent</span></p>
+    </div>
+    <div class="milk" at="1470 300 400 480">
+      <p>milk</p>
+      <p class="muted">milky, <span class="accent">theme-independent</span></p>
+    </div>
+  </slide>
+
+  <!-- The two banner panels: .smoke (dark, transparent) and .milk (milky). They do not
+       follow the theme; the panel morphs from one to the other. -->
+  <slide id="smoke" layout="full" bare>
+    <img src="assets/tree.webp" alt="">
+    <div class="smoke" morph="banner" at="180 400 1180 210">
+      <p><b>Smoked glass over the foliage</b></p>
+      <p class="muted">tinted dark, strongly blurred</p>
+    </div>
+  </slide>
+
+  <slide id="milk" layout="full" bare>
+    <img src="assets/crate.webp" alt="">
+    <div class="milk" morph="banner" at="720 160 1040 400">
+      <p><small style="background: var(--ax-milk-accent); color: var(--ax-milk-tint); border-radius: 1em; padding: 0.15em 0.7em">Milk glass</small></p>
+      <p>A milky panel for more text over busy images.</p>
+      <p class="muted">Dark type, <span class="accent">accent</span> readable.</p>
+    </div>
+  </slide>
+
+  <!-- All four panels over the same photo. -->
+  <slide id="glass-four" layout="full" bare>
+    <img src="assets/berries.webp" alt="">
+    <p class="glass" at="120 420 400 200">glass</p>
+    <p class="frost" at="570 420 400 200">frost</p>
+    <p class="smoke" at="1020 420 400 200">smoke</p>
+    <p class="milk" at="1470 420 400 200">milk</p>
+  </slide>
+
+  <slide id="colormap">
+    <h1>Colormap from the theme</h1>
+    <scatter data="hikes" x="distance_km log" y="elevation_m log" color="duration_h" x-label="Distance in km" y-label="Elevation in m" color-label="Duration in h"></scatter>
+  </slide>
+
+  <slide id="categories">
+    <h1>Categories</h1>
+    <scatter data="hikes" x="region" y="elevation_m log" color="region" y-label="Elevation in m" r="6"></scatter>
+  </slide>
+
+  <slide id="diagram">
+    <h1>Diagram</h1>
+    <diagram grid="11 3">
+      <box name="a" at="0 1 2 1">Measurement</box>
+      <box name="b" at="3 1 2 1" class="accent-2">Model</box>
+      <box name="c" at="6 1 2 1" class="accent" fill>Statement</box>
+      <box name="d" at="9 1 2 1" class="muted">Archive</box>
+      <arrow from="a" to="b">feeds</arrow>
+      <arrow from="b" to="c" class="accent">supports</arrow>
+      <arrow from="c" to="d" dashed></arrow>
+    </diagram>
+  </slide>
+
+  <!-- Texture: only on section slides -->
+
+  <slide id="texture">
+    <h1>Texture only on section slides</h1>
+    <p>Normal slides stay plain.</p>
+  </slide>
+
+  <slide id="chapter" texture>
+    <h2>Chapter 1</h2>
+    <p class="muted">Color from the theme: red in grey and light, black in dark</p>
+  </slide>
+
+  <slide id="chapter-2" texture>
+    <h2>Two textured slides in a row</h2>
+    <p class="muted">one relief that drifts more slowly as you page</p>
+  </slide>
+
+  <slide id="content">
+    <h1>Back to the content</h1>
+    <ul>
+      <li>Text in the text colour</li>
+      <li class="accent">the accent colour</li>
+    </ul>
+  </slide>
+
+  <slide id="black" texture="black">
+    <h2>Black, in every theme</h2>
+    <p class="accent">Accent on black</p>
+  </slide>
+
+  <slide id="red" texture="red">
+    <h2>Red, in every theme</h2>
+  </slide>
+
+  <slide id="texture-image" texture="assets/crate.webp">
+    <h2>Your own image</h2>
+  </slide>
+
+  <slide id="end" bare>
+    <p>T switches the theme, H shows all keys.</p>
+    <p class="muted">Charts: examples/charts/, parallax: examples/landscape/</p>
+  </slide>
+
+</deck>
+</body>
+</html>

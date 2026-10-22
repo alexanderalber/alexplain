@@ -167,9 +167,9 @@ export function layoutScatter(table, spec, box, opts = {}) {
   const tickLen = 10, gap = 12, titleH = fs * 1.5;
   for (const k of ['x', 'y', 'color', 'size']) {
     const a = spec[k];
-    if (a && !table.columns.includes(a.col)) throw new Error(`Spalte "${a.col}" (${k}) fehlt in den Daten`);
+    if (a && !table.columns.includes(a.col)) throw new Error(`column "${a.col}" (${k}) missing in the data`);
   }
-  if (!spec.x || !spec.y) throw new Error('x und y sind Pflicht');
+  if (!spec.x || !spec.y) throw new Error('x and y are required');
 
   // Keys: the key column, else the row number. Duplicates get a suffix.
   const seen = new Map();

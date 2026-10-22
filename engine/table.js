@@ -46,7 +46,7 @@ class DataTable {
       this.render();
     });
     const t = tables.get(a('data'));
-    if (!t) { this.fail(`<data id="${a('data')}"> nicht gefunden`); return; }
+    if (!t) { this.fail(`<data id="${a('data')}"> not found`); return; }
     t.then(data => { this.data = data; this.render(); }).catch(err => this.fail(err.message));
     // Column widths are measured with the real font.
     document.fonts?.ready.then(() => { this.widths = null; if (this.data) this.render(); });
@@ -113,12 +113,12 @@ class DataTable {
     const thead = document.createElement('thead');
     thead.append(head);
     this.table.replaceChildren(cols, thead, body);
-    // "40 von 300" when the filter hides rows, "10 von 300" when rows= cuts
+    // "40 of 300" when the filter hides rows, "10 of 300" when rows= cuts
     // the list, both when both apply. Nothing when every row is on screen.
     const n = v => new Intl.NumberFormat(this.locale).format(v);
     this.count.textContent = T.matched < T.total
-      ? `${n(T.matched)} von ${n(T.total)}` + (T.shown < T.matched ? `, ${n(T.shown)} gezeigt` : '')
-      : T.shown < T.total ? `${n(T.shown)} von ${n(T.total)}` : '';
+      ? `${n(T.matched)} of ${n(T.total)}` + (T.shown < T.matched ? `, ${n(T.shown)} shown` : '')
+      : T.shown < T.total ? `${n(T.shown)} of ${n(T.total)}` : '';
   }
 }
 

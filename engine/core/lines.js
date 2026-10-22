@@ -101,7 +101,7 @@ export function readLines(table, spec) {
   const has = c => table.columns.includes(c);
   const ys = spec.y || [], pairs = spec.band || [];
   for (const c of [spec.x, spec.series, spec.density, ...ys, ...pairs.flat()]) {
-    if (c && !has(c)) throw new Error(`Spalte "${c}" fehlt in den Daten`);
+    if (c && !has(c)) throw new Error(`column "${c}" missing in the data`);
   }
   const rows = table.rows.filter(r => matchWhere(r, spec.where || []));
   const problems = [];
@@ -117,17 +117,17 @@ export function readLines(table, spec) {
     const list = spec.series ? groups(spec.series) : [{ key: spec.density, color: 0, rows }];
     const series = list.map(s => ({ key: s.key, color: s.color, values: s.rows.map(r => num(r[spec.density])).filter(v => v !== null) }))
       .filter(s => s.values.length);
-    if (!series.length) throw new Error(`keine Zahlen in der Spalte "${spec.density}"`);
+    if (!series.length) throw new Error(`no numbers in column "${spec.density}"`);
     return { series, rows, problems };
   }
 
-  if (!spec.x) throw new Error('x= fehlt: die Spalte für die waagrechte Achse');
-  if (table.types[spec.x] !== 'number') throw new Error(`x="${spec.x}": die Spalte muss Zahlen enthalten`);
-  if (!ys.length) throw new Error('y= oder density= fehlt');
+  if (!spec.x) throw new Error('x= missing: the column for the horizontal axis');
+  if (table.types[spec.x] !== 'number') throw new Error(`x="${spec.x}": the column must contain numbers`);
+  if (!ys.length) throw new Error('y= or density= missing');
   let list;
   if (ys.length > 1) {
     // Wide: one series per column; band pair k belongs to series k.
-    if (pairs.length && pairs.length !== ys.length) problems.push(`band= hat ${pairs.length} Spaltenpaare, y= ${ys.length} Spalten; ein Paar pro Spalte erwartet`);
+    if (pairs.length && pairs.length !== ys.length) problems.push(`band= has ${pairs.length} column pairs, y= ${ys.length} columns; one pair per column expected`);
     list = ys.map((c, i) => ({ key: c, color: i, rows, y: c, pairs: pairs[i] ? [pairs[i]] : [] }));
   } else if (spec.series) {
     list = groups(spec.series).map(s => ({ ...s, y: ys[0], pairs }));
@@ -138,12 +138,12 @@ export function readLines(table, spec) {
   for (const s of list) {
     const { pts, bands } = aggregate(s.rows, spec.x, s.y, s.pairs);
     if (!pts.length) {
-      if (ys.length > 1) throw new Error(`keine Zahlen in der Spalte "${s.y}"`);
+      if (ys.length > 1) throw new Error(`no numbers in column "${s.y}"`);
       continue;
     }
     series.push({ key: s.key, color: s.color, pts, bands: s.pairs.map((p, k) => ({ id: p.join('\u0001'), pts: bands[k] })).filter(b => b.pts.length) });
   }
-  if (!series.length) throw new Error(`keine Zahlen in der Spalte "${ys[0]}"`);
+  if (!series.length) throw new Error(`no numbers in column "${ys[0]}"`);
   return { series, rows, problems };
 }
 
@@ -189,7 +189,7 @@ export function layoutLines(table, spec, box, opts = {}) {
     x1 = Math.max(...raw.map(s => s.pts.at(-1).x));
   }
   const series = raw.filter(s => s.pts.length);
-  if (!series.length) throw new Error('keine Werte im Bereich von x-range=');
+  if (!series.length) throw new Error('no values within x-range=');
   const tx = linearTicks(x0, x1, { fixed: true });
 
   // y domain: curves and bands, a density from 0.
@@ -225,7 +225,7 @@ export function layoutLines(table, spec, box, opts = {}) {
   const xCol = density ? spec.density : spec.x;
   const def = (v, d) => (v === null || v === undefined ? d : v || null);
   const xTitle = def(spec.xLabel, xCol);
-  const yTitle = def(spec.yLabel, density ? 'Dichte' : (spec.y || []).length === 1 ? spec.y[0] : null);
+  const yTitle = def(spec.yLabel, density ? 'Density' : (spec.y || []).length === 1 ? spec.y[0] : null);
 
   // Margins from the text sizes; the legend above the plot, as with <bars>.
   const gap = fs * 0.5, titleH = fs * 1.6, sw = fs * 1.2, lineH = fs * 1.5;

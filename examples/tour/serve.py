@@ -1,11 +1,11 @@
-"""Startet diesen Vortrag: lokaler Server, danach öffnet sich der Browser.
+"""Starts this talk: local server, then the browser opens.
 
-Ohne Argumente lauffähig (Run-Button). Nur Standardbibliothek, kein venv nötig.
-Der Server hört nur auf 127.0.0.1, braucht also weder Internet noch eine
-Firewall-Freigabe.
+Runs without arguments (Run button). Standard library only, no venv needed.
+The server listens on 127.0.0.1 only, so it needs neither internet access nor
+a firewall exception.
 
-Liegen Demos außerhalb dieses Ordners (etwa ../demos), ROOT unten auf den
-gemeinsamen Elternordner setzen, damit sie same-origin eingebettet werden.
+If demos live outside this folder (say ../demos), set ROOT below to the common
+parent folder so they are embedded same-origin.
 """
 import functools
 import http.server
@@ -15,14 +15,14 @@ import sys
 import webbrowser
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[1]  # Repo-Wurzel: das Beispiel lädt die Engine aus ../../engine
+ROOT = HERE.parents[1]  # repo root: the showcase loads the engine from ../../engine
 PAGE = "index.html"
 FIRST_PORT = 8000
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
-    # Windows liest MIME-Typen aus der Registry, dort steht .js manchmal als
-    # text/plain, und dann laden ES-Module nicht. Deshalb fest vorgeben.
+    # Windows reads MIME types from the registry, where .js is sometimes listed as
+    # text/plain, and then ES modules do not load. So pin them here.
     extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
         ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
@@ -31,7 +31,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     }
 
     def end_headers(self):
-        # Kein Cache: nach jeder Änderung zeigt ein Reload den aktuellen Stand.
+        # No cache: after every change a reload shows the current state.
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
@@ -48,7 +48,7 @@ def free_port(start):
                 return port
             except OSError:
                 continue
-    raise SystemExit("Kein freier Port gefunden.")
+    raise SystemExit("No free port found.")
 
 
 def main():
@@ -57,7 +57,7 @@ def main():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
     rel = (HERE / PAGE).relative_to(ROOT).as_posix()
     url = f"http://127.0.0.1:{port}/{rel}"
-    print(f"Vortrag läuft auf {url}  (Beenden: Strg+C)")
+    print(f"Talk running at {url}  (quit: Ctrl+C)")
     webbrowser.open(url)
     try:
         server.serve_forever()

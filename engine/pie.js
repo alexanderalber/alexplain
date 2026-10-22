@@ -13,24 +13,24 @@ export const PIE = {
     const a = n => el.getAttribute(n), problems = [];
     const columns = n => {
       const { cols, unknown } = splitColumns(a(n), table.columns);
-      if (unknown.length) throw new Error(`${n}: Spalte "${unknown.join('", "')}" fehlt in den Daten`);
+      if (unknown.length) throw new Error(`${n}: column "${unknown.join('", "')}" missing in the data`);
       return cols;
     };
     let of = null, levels = null;
     if (el.hasAttribute('levels')) {
       levels = columns('levels');
-      if (!levels.length) throw new Error('levels= nennt keine Spalte');
-      for (const n of ['label', 'row', 'of']) if (el.hasAttribute(n)) problems.push(`${n}= und levels= zusammen: es gilt levels=`);
+      if (!levels.length) throw new Error('levels= names no column');
+      for (const n of ['label', 'row', 'of']) if (el.hasAttribute(n)) problems.push(`${n}= and levels= together: using levels=`);
     } else if (el.hasAttribute('of')) {
       of = columns('of');
-      if (el.hasAttribute('value')) problems.push('value= und of= zusammen: es gilt of=');
+      if (el.hasAttribute('value')) problems.push('value= and of= together: using of=');
     }
-    if (!levels && el.hasAttribute('focus')) problems.push('focus= gilt nur mit levels=');
-    if (!levels && el.hasAttribute('zoom')) problems.push('zoom gilt nur mit levels=');
+    if (!levels && el.hasAttribute('focus')) problems.push('focus= only applies with levels=');
+    if (!levels && el.hasAttribute('zoom')) problems.push('zoom only applies with levels=');
     const num = n => {
       if (!el.hasAttribute(n)) return NaN;
       const v = Number(a(n));
-      if (!Number.isFinite(v)) problems.push(`${n}="${a(n)}": Zahl erwartet`);
+      if (!Number.isFinite(v)) problems.push(`${n}="${a(n)}": number expected`);
       return v;
     };
     return {
@@ -57,13 +57,13 @@ export const PIE = {
     const out = [];
     if (L.sun) {
       const n = Math.max(0, ...L.nodes.map(nd => (nd.color ?? -1) + 1));
-      if (n > colors.series.length) out.push(`${n} Kategorien im inneren Ring, --ax-series hat ${colors.series.length} Farben; die Farben wiederholen sich`);
+      if (n > colors.series.length) out.push(`${n} categories in the inner ring, --ax-series has ${colors.series.length} colours; the colours repeat`);
       return out;
     }
     const used = L.items.filter(it => it.value > 0);
-    if (used.length > MANY) out.push(`${used.length} Segmente sind schwer zu lesen; Balken nehmen oder Kleines zusammenfassen`);
+    if (used.length > MANY) out.push(`${used.length} slices are hard to read; use bars or group the small ones`);
     const n = Math.max(0, ...L.items.map(it => it.color + 1));
-    if (n > colors.series.length) out.push(`${n} Kategorien, --ax-series hat ${colors.series.length} Farben; die Farben wiederholen sich`);
+    if (n > colors.series.length) out.push(`${n} categories, --ax-series has ${colors.series.length} colours; the colours repeat`);
     return out;
   },
 };

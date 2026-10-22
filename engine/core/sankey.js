@@ -22,7 +22,7 @@ export function layoutSankey(table, spec, box, opts = {}) {
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const F = readFlows(table, spec);
   const nr = F.names.length, nc = F.cols.length;
-  if (!nr) throw new Error('keine Zeilen in den Daten');
+  if (!nr) throw new Error('no rows in the data');
   const mode = COLORS.includes(spec.color) ? spec.color : 'class';
   const diag = diagonal(F);
   const marked = new Set(spec.highlight || []);
@@ -94,7 +94,7 @@ export function layoutSankey(table, spec, box, opts = {}) {
   if (xTitle) labels.push({ key: 'xt', text: xTitle, x: xR + (wR + nw) / 2, y: titleY, anchor: 'middle', rot: 0, size: 1, w: measure(xTitle), color: 'muted' });
 
   const problems = mode === 'correct' && diag.none
-    ? ['color="correct" braucht gleiche Namen in Zeilen und Spalten (oder gleich viele Zeilen wie Spalten); so ist nichts markiert']
+    ? ['color="correct" needs the same names in rows and columns (or as many rows as columns); nothing is marked as it stands']
     : [];
   return { flow: 'sankey', box: { ...box }, fs, locale, mode, links, nodes, labels, data: F, problems };
 }

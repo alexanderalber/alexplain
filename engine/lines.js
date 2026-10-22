@@ -15,22 +15,22 @@ export const LINES = {
     let y = [];
     if (el.hasAttribute('y')) {
       const { cols, unknown } = splitColumns(a('y'), table.columns);
-      if (unknown.length) throw new Error(`y: Spalte "${unknown.join('", "')}" fehlt in den Daten`);
+      if (unknown.length) throw new Error(`y: column "${unknown.join('", "')}" missing in the data`);
       y = cols;
     }
     if (density) {
-      for (const n of ['x', 'y', 'band']) if (el.hasAttribute(n)) problems.push(`${n}= gilt nicht zusammen mit density=; die Kurven kommen aus den Werten`);
-    } else if (el.hasAttribute('bandwidth')) problems.push('bandwidth= gilt nur zusammen mit density=');
-    if (y.length > 1 && el.hasAttribute('series')) problems.push('series= gilt nur mit einer Spalte in y=; mit mehreren ist jede Spalte eine Serie');
+      for (const n of ['x', 'y', 'band']) if (el.hasAttribute(n)) problems.push(`${n}= does not apply together with density=; the curves come from the values`);
+    } else if (el.hasAttribute('bandwidth')) problems.push('bandwidth= only applies together with density=');
+    if (y.length > 1 && el.hasAttribute('series')) problems.push('series= only applies with one column in y=; with several, each column is a series');
     const band = density ? { pairs: [], problems: [] } : parseErr(a('band'), table.columns);
     problems.push(...band.problems.map(p => p.replace('err=', 'band=')));
     let bandwidth = null;
     if (el.hasAttribute('bandwidth')) {
       const v = Number(String(a('bandwidth')).replace(',', '.'));
-      if (v > 0) bandwidth = v; else problems.push(`bandwidth="${a('bandwidth')}": eine Zahl größer 0 erwartet (Faktor, 1 = Standard)`);
+      if (v > 0) bandwidth = v; else problems.push(`bandwidth="${a('bandwidth')}": a number greater than 0 expected (factor, 1 = default)`);
     }
     for (const n of ['range', 'x-range']) {
-      if (el.hasAttribute(n) && !parseRange(a(n))) problems.push(`${n}="${a(n)}": zwei Zahlen erwartet, etwa ${n}="0 100"`);
+      if (el.hasAttribute(n) && !parseRange(a(n))) problems.push(`${n}="${a(n)}": two numbers expected, e.g. ${n}="0 100"`);
     }
     return {
       spec: {
@@ -54,7 +54,7 @@ export const LINES = {
   problems(L, colors) {
     const out = [...L.problems];
     const n = L.series.length;
-    if (n > colors.series.length && !L.series.some(s => s.hl)) out.push(`${n} Serien, --ax-series hat ${colors.series.length} Farben; die Farben wiederholen sich`);
+    if (n > colors.series.length && !L.series.some(s => s.hl)) out.push(`${n} series, --ax-series has ${colors.series.length} colours; the colours repeat`);
     return out;
   },
 };

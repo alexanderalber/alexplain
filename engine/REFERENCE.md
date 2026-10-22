@@ -1,48 +1,48 @@
-# alexplain: Referenz für das Schreiben von Vorträgen
+# alexplain: reference for writing talks
 
-Diese Datei ist die einzige Doku für Autoren, ob Mensch, Claude oder Copilot. Sie reist mit
-jeder Engine-Kopie mit und beschreibt genau die Engine in `engine/VERSION`.
-Was hier nicht steht, gibt es nicht. Erfinde keine Tags oder Attribute.
+This file is the only documentation for authors, whether human, Claude or Copilot. It travels
+with every copy of the engine and describes exactly the engine in `engine/VERSION`.
+What is not in here does not exist. Do not invent tags or attributes.
 
-## Stil: das ist gewollt, nicht verhandelbar
+## Style: this is intentional, not negotiable
 
-- **Eine Aussage pro Folie.** Lieber drei Folien als eine volle. Viele Folien sind normal.
-- **Kein Fließtext.** Höchstens ein Satz, oder eine kurze Liste mit bis zu drei Punkten.
-- **Eine Schrift, eine Größe.** Keine eigenen `font-size`-Angaben an HTML-Text. Ausnahme:
-  `<small>` für Quellenangaben. In Inline-SVG ist `font-size` dagegen nötig und erlaubt: Es
-  zählt in viewBox-Einheiten und skaliert mit der Grafik. Faustregel: Folienschrift entspricht
-  etwa 1/35 der viewBox-Höhe (bei `viewBox="0 0 1920 1080"` also `font-size="31"`).
-- **So wenig Farbe wie möglich.** Farben nur über die Variablen unten, niemals
-  als Hex-Wert in der Folie. Die Akzentfarbe (`.accent`) sparsam einsetzen, höchstens für eine
-  Sache pro Folie.
-- **Überschriften sind optional.** Oft reicht ein Bild oder ein Diagramm allein.
-- Eigene Illustrationen als **Inline-SVG** mit `stroke="var(--ax-line)"`, `fill="none"` bzw.
-  `var(--ax-accent)`. Dann folgen sie dem Theme. Externe SVG-Dateien per `<img>` behalten
-  ihre festen Farben: das ist richtig für Fotos und Grafiken, die sich nicht ändern sollen.
+- **One statement per slide.** Three slides are better than one full one. Many slides are normal.
+- **No running text.** At most one sentence, or a short list of up to three points.
+- **One font, one size.** No custom `font-size` on HTML text. Exception: `<small>` for
+  source citations. In inline SVG, on the other hand, `font-size` is necessary and allowed: it
+  counts in viewBox units and scales with the graphic. Rule of thumb: the slide font is about
+  1/35 of the viewBox height (so `font-size="31"` for `viewBox="0 0 1920 1080"`).
+- **As little colour as possible.** Colours only through the variables below, never as a hex
+  value in the slide. Use the accent colour (`.accent`) sparingly, for at most one thing per
+  slide.
+- **Headings are optional.** Often a picture or a chart alone is enough.
+- Own illustrations as **inline SVG** with `stroke="var(--ax-line)"`, `fill="none"` or
+  `var(--ax-accent)`. Then they follow the theme. External SVG files loaded via `<img>` keep
+  their fixed colours: that is right for photos and graphics that must not change.
 
-## Aufbau eines Vortragsordners
+## Layout of a talk folder
 
 ```
-index.html     die Folien (das Einzige, was man normalerweise bearbeitet)
-assets/        Bilder, Daten (CSV/JSON), SVG-Grafiken
-demos/         Live-Demos als eigene HTML-Seiten
-engine/        Kopie der Engine, nicht bearbeiten
-serve.py       Server starten: python serve.py (öffnet den Browser)
-export.py      PDF und PPTX nach export/ (siehe Export)
+index.html     the slides (the only thing you normally edit)
+assets/        images, data (CSV/JSON), SVG graphics
+demos/         live demos as separate HTML pages
+engine/        copy of the engine, do not edit
+serve.py       start the server: python serve.py (opens the browser)
+export.py      PDF and PPTX into export/ (see Export)
 ```
 
-Der Vortrag braucht einen lokalen Server (ES-Module, Demos). Doppelklick auf `index.html`
-reicht nicht. Ein Reload (F5) zeigt immer den aktuellen Stand und bleibt auf derselben Folie
-(die Adresse enthält `#nummer` oder `#id`). Der Server schickt dafür `Cache-Control: no-store`.
+The talk needs a local server (ES modules, demos). Double-clicking `index.html` is not
+enough. A reload (F5) always shows the current state and stays on the same slide (the address
+contains `#number` or `#id`). The server sends `Cache-Control: no-store` for that.
 
-## Grundgerüst
+## Skeleton
 
 ```html
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Titel</title>
+  <title>Title</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="engine/alexplain.css">
   <script type="module" src="engine/alexplain.js"></script>
@@ -57,135 +57,134 @@ reicht nicht. Ein Reload (F5) zeigt immer den aktuellen Stand und bleibt auf der
 ```
 
 `<deck>`, `<slide>`, `<demo>`, `<backdrop>`, `<data>`, `<scatter>`, `<bars>`, `<pie>`, `<diagram>`,
-`<box>`, `<arrow>`, `<datatable>` und `<player>` sind Tags von alexplain.
-Sie brauchen immer ein schließendes Tag, auch `<demo ...></demo>`.
+`<box>`, `<arrow>`, `<datatable>` and `<player>` are alexplain tags.
+They always need a closing tag, including `<demo ...></demo>`.
 
-## `<deck>`: Attribute
+## `<deck>`: attributes
 
-| Attribut | Wirkung | Standard |
+| Attribute | Effect | Default |
 |---|---|---|
-| `theme="grey"` | Start-Theme: `grey`, `dark` oder `light` | `grey` |
-| `themes="grey light"` | Reihenfolge, durch die die Taste T schaltet | `grey light` |
-| `font="serif"` | ganzer Vortrag in Computer Modern statt Inter | Inter |
-| `sans="Name"` | eine auf dem Rechner installierte Schrift statt Inter; fehlt sie, gilt Inter | Inter |
-| `sans-src="assets/fonts/x.woff2, …"` | Schriftdateien aus dem Vortragsordner statt Inter, ohne Installation (siehe Eigene Schrift) | keine |
-| `footer="links \| rechts"` | Fußzeile; `\|` trennt linkes und rechtes Ende. `{n}` = Foliennummer, `{total}` = Anzahl | keine |
-| `progress` | dünner Fortschrittsbalken am unteren Rand | aus |
-| `speed="1200"` | Dauer des Folienwechsels in ms (Fahrt und Überblendung; der Morph zwischen zwei Stufen von `<join>`, zwischen `<matrix>` und `<sankey>`, zwischen `<venn>` und `<upset>` sowie die Halloween-Morphs dauert dreimal so lang) | 1200 |
-| `gap="0"` | Abstand zwischen Folien auf der Fläche, in px | 0 |
-| `parallax="0.15 1.3"` | Geschwindigkeit der Bänder `bg` und `fg` relativ zu den Folien (siehe Parallax) | `0.15 1.3` |
-| `texture-params="cell 600, angle 0.45"` | eigene Szene der Textur für diesen Vortrag (siehe Textur) | keine |
-| `fx="name"` | lädt ein Effekte-Modul aus `engine/fx/` (siehe Effekte-Module) | keins |
-| `cobwebs` | nur mit `fx="halloween"`: Spinnennetze in den Bildschirmecken (siehe Effekte-Module) | keine |
-| `ghost-key="g"`, `lightning-key="l"`, `lightning-sound="…"` | nur mit `fx="halloween"`: Geheimtasten für Gespenster und Blitz, Donner dazu (siehe Effekte-Module) | keine |
+| `theme="grey"` | initial theme: `grey`, `dark` or `light` | `grey` |
+| `themes="grey light"` | order the T key cycles through | `grey light` |
+| `font="serif"` | whole talk in Computer Modern instead of Inter | Inter |
+| `sans="Name"` | a font installed on the machine instead of Inter; if missing, Inter is used | Inter |
+| `sans-src="assets/fonts/x.woff2, …"` | font files from the talk folder instead of Inter, no installation needed (see Custom font) | none |
+| `footer="left \| right"` | footer; `\|` separates the left and right end. `{n}` = slide number, `{total}` = count | none |
+| `progress` | thin progress bar along the bottom edge | off |
+| `speed="1200"` | duration of a slide change in ms (travel and crossfade; the morph between two steps of `<join>`, between `<matrix>` and `<sankey>`, between `<venn>` and `<upset>` and the Halloween morphs take three times as long) | 1200 |
+| `gap="0"` | distance between slides on the canvas, in px | 0 |
+| `parallax="0.15 1.3"` | speed of the `bg` and `fg` bands relative to the slides (see Parallax) | `0.15 1.3` |
+| `texture-params="cell 600, angle 0.45"` | custom texture scene for this talk (see Texture) | none |
+| `fx="name"` | loads an effects module from `engine/fx/` (see Effects modules) | none |
+| `cobwebs` | only with `fx="halloween"`: cobwebs in the screen corners (see Effects modules) | none |
+| `ghost-key="g"`, `lightning-key="l"`, `lightning-sound="…"` | only with `fx="halloween"`: secret keys for ghosts and lightning, plus thunder (see Effects modules) | none |
 
-## `<slide>`: Attribute und Layouts
+## `<slide>`: attributes and layouts
 
-Jede Folie ist 1920 × 1080 Pixel groß und wird auf den Bildschirm skaliert. Alle Maße in
-Folien sind in diesen Pixeln gemeint. Ist der Bildschirm nicht 16:9 (Beamer mit 16:10,
-Browserfenster mit Leisten), bleibt der Inhalt im 16:9-Bereich, die Ränder zeigen die
-Hintergrundfarbe. Bilder mit `layout="full"` und der Fortschrittsbalken reichen bis an den
-Bildschirmrand.
+Every slide is 1920 × 1080 pixels and is scaled to the screen. All measurements in slides are
+meant in these pixels. If the screen is not 16:9 (a 16:10 projector, a browser window with
+toolbars), the content stays in the 16:9 area and the margins show the background colour.
+Images with `layout="full"` and the progress bar extend to the screen edge.
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `id="intro"` | Name der Folie; erscheint in der Adresse (`#intro`), stabiler als Nummern |
-| `bare` | Fußzeile und Fortschrittsbalken auf dieser Folie ausblenden (Titel- und Schlussfolie) |
-| `layout="full"` | das erste `<img>`/`<video>` füllt die ganze Folie (Anschnitt); ein `<h1>` liegt darüber |
-| `layout="split"` | zwei Spalten nebeneinander, je ein Kindelement; ein `<h1>` steht darüber |
-| `transition="stay"` | Übergang von der vorigen Folie zu dieser: `travel`, `stay` oder `cut` (siehe Übergänge) |
-| `texture`, `texture="red"` | Zwischenfolie mit Textur: ohne Wert die Farbe des Themes, sonst `red`, `black` oder ein Bild wie `assets/grund.jpg` (siehe Textur) |
-| `sound="assets/ton.mp3"` | spielt die Datei, wenn man mit einem Schritt vorwärts auf die Folie kommt (siehe Ton) |
-| `sound-volume="0.5"` | Lautstärke dieses Tons, 0 bis 1 oder Prozent (siehe Ton) |
-| `sound-leave="stop"` | was der Ton tut, wenn man die Folie verlässt: `keep`, `duck`, `stop` (siehe Ton) |
-| `ghost="2"` | nur mit `fx="halloween"`: beim Ankommen fliegen Gespenster vorbei (siehe Effekte-Module) |
-| `lightning` | nur mit `fx="halloween"`: beim Ankommen blitzt es (siehe Effekte-Module) |
-| `flashlight`, `flashlight="320"` | nur mit `fx="halloween"`: Folie im Dunkeln, die Maus ist eine Taschenlampe (siehe Effekte-Module) |
+| `id="intro"` | name of the slide; appears in the address (`#intro`), more stable than numbers |
+| `bare` | hide footer and progress bar on this slide (title and closing slide) |
+| `layout="full"` | the first `<img>`/`<video>` fills the whole slide (bleed); an `<h1>` sits on top |
+| `layout="split"` | two columns side by side, one child element each; an `<h1>` sits above |
+| `transition="stay"` | transition from the previous slide to this one: `travel`, `stay` or `cut` (see Transitions) |
+| `texture`, `texture="red"` | section slide with texture: without a value the theme's colour, otherwise `red`, `black` or an image such as `assets/ground.jpg` (see Texture) |
+| `sound="assets/sound.mp3"` | plays the file when you arrive on the slide with a forward step (see Sound) |
+| `sound-volume="0.5"` | volume of this sound, 0 to 1 or percent (see Sound) |
+| `sound-leave="stop"` | what the sound does when you leave the slide: `keep`, `duck`, `stop` (see Sound) |
+| `ghost="2"` | only with `fx="halloween"`: ghosts fly past on arrival (see Effects modules) |
+| `lightning` | only with `fx="halloween"`: lightning flashes on arrival (see Effects modules) |
+| `flashlight`, `flashlight="320"` | only with `fx="halloween"`: slide in the dark, the mouse is a flashlight (see Effects modules) |
 
-**Standard-Layout:** Alle Kinder stehen zentriert untereinander (horizontal und vertikal).
+**Default layout:** all children are stacked and centred (horizontally and vertically).
 
-**Titel:** Ein direktes Kind `<h1>` ist der Folientitel. Er steht immer an derselben Stelle
-oben links, auf jeder Folie und in jedem Layout. Der restliche Inhalt wird im Raum darunter
-zentriert. Für eine zentrierte Titelfolie `<h2>` benutzen, nicht `<h1>`.
+**Title:** a direct child `<h1>` is the slide title. It always sits in the same place at the
+top left, on every slide and in every layout. The remaining content is centred in the space
+below. For a centred title slide use `<h2>`, not `<h1>`.
 
-**Bilder** (`<img>`, `<video>`, `<canvas>`, Inline-`<svg>`) schrumpfen automatisch, bis sie
-passen, und behalten dabei ihr Seitenverhältnis. Ein Foto an die Farben des Themes angleichen:
-`<img grade>`, siehe Farben und Themes.
+**Images** (`<img>`, `<video>`, `<canvas>`, inline `<svg>`) shrink automatically until they
+fit, keeping their aspect ratio. To match a photo to the theme's colours: `<img grade>`, see
+Colours and themes.
 
-## Freie Platzierung: `at`
+## Free placement: `at`
 
-Jedes Element in einer Folie kann mit `at="x y b h"` oder `at="x y"` absolut platziert werden,
-in Folienpixeln, gemessen von oben links:
+Any element in a slide can be placed absolutely with `at="x y w h"` or `at="x y"`, in slide
+pixels, measured from the top left:
 
 ```html
 <slide>
-  <img src="assets/foto.jpg" at="120 200 800 600">
-  <p at="1000 440 800 200" style="text-align:left">Ein Satz daneben.</p>
+  <img src="assets/photo.jpg" at="120 200 800 600">
+  <p at="1000 440 800 200" style="text-align:left">A sentence next to it.</p>
 </slide>
 ```
 
-Freie Platzierung mit normalem Fluss auf derselben Folie zu mischen geht, ist aber selten nötig.
-Ausnahme: Für Kästen in einem `<diagram>` zählt `at` in Rasterfeldern, nicht in Pixeln
-(siehe Diagramme).
+Mixing free placement with normal flow on the same slide works, but is rarely needed.
+Exception: for boxes in a `<diagram>`, `at` counts in grid cells, not in pixels
+(see Diagrams).
 
-## Glas: Text über Fotos
+## Glass: text over photos
 
-Die Klassen `glass` und `frost` machen aus einem beliebigen Element eine Glastafel über dem
-Bild, gedacht für Text über Vollbildern. Das Bild dahinter wird unscharf und etwas farbiger.
-Auf der Tafel liegen eine Tönung (oben links dichter, unten rechts durchsichtiger) mit feiner
-Körnung, eine Lichtkante (oben hell, unten dunkler), ein weicher Schlagschatten und runde
-Ecken. Zwei schlichtere Banner-Tafeln kommen dazu: `smoke` (dunkel) und `milk` (hell), ohne
-Körnung und Lichtkante.
+The classes `glass` and `frost` turn any element into a glass panel over the image, meant for
+text over full-bleed images. The image behind becomes blurred and slightly more colourful.
+On the panel lie a tint (denser at the top left, more transparent at the bottom right) with
+fine grain, a light edge (bright at the top, darker at the bottom), a soft drop shadow and
+rounded corners. Two plainer banner panels come with them: `smoke` (dark) and `milk` (light),
+without grain and light edge.
 
 ```html
 <slide layout="full">
-  <img src="assets/foto.jpg" alt="">
+  <img src="assets/photo.jpg" alt="">
   <div class="glass" at="160 260 900 300">
-    <p>Ein Satz über dem Foto</p>
+    <p>A sentence over the photo</p>
   </div>
 </slide>
 ```
 
-| Klasse | Wirkung | Wann |
+| Class | Effect | When |
 |---|---|---|
-| `glass` | leicht: schwach unscharf, das Bild bleibt erkennbar; Farbe aus dem Theme | kurzer Text, das Bild soll mitspielen |
-| `frost` | Mattglas: dichter getönt und deutlich unscharf; Farbe aus dem Theme | längerer Text oder unruhige Bilder, im Look des Vortrags |
-| `smoke` | Rauchglas: dunkel getönt und durchsichtig, sehr stark unscharf, dünne helle Kante, kleine Ecken, kaum Schatten, keine Körnung; weiße Schrift | Banner-Titel über einem Foto, kräftig (`<b>`) gesetzt |
-| `milk` | Milchglas: milchig weiß, das Foto scheint verschwommen durch, sehr unscharf, größere Ecken, weicher Schatten; dunkle Schrift | Textblock über einem Foto, auch mehrere Absätze; ein Akzent darauf trägt |
+| `glass` | light: slightly blurred, the image stays recognisable; colour from the theme | short text, the image should take part |
+| `frost` | frosted glass: denser tint and clearly blurred; colour from the theme | longer text or busy images, in the look of the talk |
+| `smoke` | smoked glass: dark tint and transparent, very strong blur, thin bright edge, small corners, hardly any shadow, no grain; white text | banner title over a photo, set bold (`<b>`) |
+| `milk` | milk glass: milky white, the photo shows through blurred, very blurred, larger corners, soft shadow; dark text | text block over a photo, even several paragraphs; an accent on it works |
 
-`smoke` und `milk` folgen **nicht** dem Theme, sie sehen in grey, light und dark gleich aus.
-Über einem Foto soll das Foto die Farben bestimmen. `glass` und `frost` wechseln mit T.
+`smoke` and `milk` do **not** follow the theme; they look the same in grey, light and dark.
+Over a photo, the photo should set the colours. `glass` and `frost` change with T.
 
-- Auf `layout="full"` liegen alle anderen Kinder über dem Bild, mit `at` frei platziert oder
-  ohne `at` in der Mitte. Ein `<h1>` bleibt der Titel oben links; `<h1><span class="glass">…</span></h1>`
-  legt ihn auf Glas.
-- Bei `glass` und `frost` kommen Tönung, Textfarben, Kante und Schatten aus dem Theme und
-  wechseln mit T. Die Tönung ist so dicht, dass Text und auch `class="muted"` auf der Tafel
-  über hellen und dunklen Bildstellen mindestens 4,5 : 1 Kontrast haben (gemessen an den
-  Beispielfolien in allen drei Themes). Im Theme grey ist `glass` deshalb dunkler als der
-  Folienhintergrund.
-- `smoke` und `milk` sind bewusst durchsichtiger (Tönung 40 % schwarz und 65 % weiß). Lesbar
-  bleiben sie trotzdem: Die starke Unschärfe nimmt dem Foto die Struktur, und die Schriftfarben
-  sind klar (weiß auf `smoke`, fast schwarz auf `milk`). Die Deckung stellt man pro Tafel
-  ein, ohne Farbwerte: `<div class="smoke" style="--ax-smoke: 30%">` (durchsichtiger) oder
-  `<div class="milk" style="--ax-milk: 80%">` (dichter). Für alle Tafeln eines Vortrags dasselbe
-  in einem `<style>` im `<head>` nach `alexplain.css`: `:root { --ax-smoke: 50%; }`. Ebenso
-  `--ax-smoke-blur`/`--ax-milk-blur` (Unschärfe, Standard 40px und 36px).
-- `class="accent"` auf `smoke` wird heller, auf `milk` dunkler als die Akzentfarbe des Themes,
-  damit es lesbar bleibt. Für ein Akzent-Etikett auf `milk`:
+- On `layout="full"` all other children sit on top of the image, placed freely with `at` or
+  centred without `at`. An `<h1>` remains the title at the top left; `<h1><span class="glass">…</span></h1>`
+  puts it on glass.
+- With `glass` and `frost`, tint, text colours, edge and shadow come from the theme and
+  change with T. The tint is dense enough that text, including `class="muted"`, on the panel
+  has at least 4.5 : 1 contrast over light and dark parts of the image (measured on the
+  example slides in all three themes). In the grey theme `glass` is therefore darker than the
+  slide background.
+- `smoke` and `milk` are deliberately more transparent (tint 40 % black and 65 % white). They
+  stay legible nonetheless: the strong blur removes the photo's structure, and the text
+  colours are clear (white on `smoke`, almost black on `milk`). The opacity is set per panel,
+  without colour values: `<div class="smoke" style="--ax-smoke: 30%">` (more transparent) or
+  `<div class="milk" style="--ax-milk: 80%">` (denser). For all panels of a talk, the same in
+  a `<style>` in the `<head>` after `alexplain.css`: `:root { --ax-smoke: 50%; }`. Likewise
+  `--ax-smoke-blur`/`--ax-milk-blur` (blur, default 40px and 36px).
+- `class="accent"` on `smoke` becomes lighter, on `milk` darker than the theme's accent colour,
+  so that it stays legible. For an accent label on `milk`:
   `<small style="background: var(--ax-milk-accent); color: var(--ax-milk-tint); border-radius: 1em; padding: 0.15em 0.7em">…</small>`.
-- Glas morpht: Eine Tafel mit `morph` gleitet auf die nächste Folie, auch zwischen den vier
-  Klassen (etwa `glass` zu `frost` oder `smoke` zu `milk`): Tönung, Unschärfe, Kante, Ecken und
-  Schatten gehen fließend über, nur die Körnung springt in der Mitte.
-- Im Export (PDF und PPTX) gibt es keine Unschärfe, dort ist die Tafel stattdessen dichter getönt
-  (`smoke` 60 % plus die halbe Deckung, also 80 %, `milk` ebenso 92,5 %); Schatten, Verlauf, Körnung und Kante bleiben.
+- Glass morphs: a panel with `morph` glides to the next slide, also between the four classes
+  (say `glass` to `frost` or `smoke` to `milk`): tint, blur, edge, corners and shadow blend
+  smoothly, only the grain jumps at the midpoint.
+- In the export (PDF and PPTX) there is no blur; instead the panel is tinted more densely
+  (`smoke` 60 % plus half the opacity, so 80 %, `milk` likewise 92.5 %); shadow, gradient, grain and edge remain.
 
 ## Parallax: `<backdrop>`
 
-Ein `<backdrop>` ist ein Band hinter oder vor dem ganzen Vortrag. Beim Blättern fährt es mit
-eigener Geschwindigkeit mit: hinten langsamer, vorne schneller. Das ergibt den Tiefeneffekt.
-Das Band steht direkt in `<deck>`, nicht in einer Folie. Sein Inhalt ist **eine Kachel**; die
-Engine wiederholt sie über den ganzen Vortrag endlos.
+A `<backdrop>` is a band behind or in front of the whole talk. When you page through, it
+moves along at its own speed: slower at the back, faster at the front. That gives the depth
+effect. The band sits directly in `<deck>`, not in a slide. Its content is **one tile**; the
+engine repeats it endlessly across the whole talk.
 
 ```html
 <deck>
@@ -203,998 +202,988 @@ Engine wiederholt sie über den ganzen Vortrag endlos.
 </deck>
 ```
 
-- `layer="bg"` liegt hinter den Folien (Faktor 0.15), `layer="fg"` davor (Faktor 1.3). Eine
-  Zahl setzt den Faktor direkt: unter 1 dahinter, über 1 davor, je kleiner, desto weiter weg
-  (`layer="0.02"` für einen Mond, der kaum wandert). Die Standardwerte für `bg` und `fg`
-  ändert `<deck parallax="0.15 1.3">`.
-- Die Kachel ist volle Folienhöhe (1080) und behält ihr Seitenverhältnis. Inline-SVG braucht
-  dafür eine `viewBox`; `viewBox="0 0 B 1080"` ergibt eine Kachel der Breite B. Ein `<img>`
-  geht auch, folgt dann aber nicht dem Theme.
-- Das Band wird **nahtlos**, wenn Anfang und Ende der Kachel zusammenpassen: Linien enden
-  rechts auf derselben Höhe, auf der sie links beginnen, Kurven zusätzlich mit derselben
-  Steigung.
-- Vordergrund-Bänder sparsam und nur am Rand (etwa unten), sonst verdecken sie den Inhalt.
-- Wenn die Kamera bei `transition="stay"` stehen bleibt, gleiten die Bänder trotzdem zur
-  nächsten Position, die Landschaft springt also nicht.
-- Beispiel: `examples/landschaft/` im Framework-Repo.
+- `layer="bg"` lies behind the slides (factor 0.15), `layer="fg"` in front (factor 1.3). A
+  number sets the factor directly: below 1 behind, above 1 in front, the smaller the further
+  away (`layer="0.02"` for a moon that barely moves). The defaults for `bg` and `fg` are
+  changed by `<deck parallax="0.15 1.3">`.
+- The tile is the full slide height (1080) and keeps its aspect ratio. Inline SVG needs a
+  `viewBox` for that; `viewBox="0 0 W 1080"` gives a tile of width W. An `<img>` works too,
+  but then does not follow the theme.
+- The band becomes **seamless** when the start and end of the tile match: lines end on the
+  right at the same height at which they start on the left, curves additionally with the same
+  slope.
+- Use foreground bands sparingly and only at the edge (say at the bottom), otherwise they
+  cover the content.
+- If the camera stands still with `transition="stay"`, the bands still glide to their next
+  position, so the landscape does not jump.
+- Example: `examples/landscape/` in the framework repo.
 
-## Übergänge und Morph
+## Transitions and morph
 
-Zwischen zwei aufeinanderfolgenden Folien gibt es drei Übergänge. Das Attribut
-`transition` steht auf der **späteren** Folie und gilt für beide Richtungen:
+Between two consecutive slides there are three transitions. The `transition` attribute goes
+on the **later** slide and applies in both directions:
 
-| Wert | Wirkung |
+| Value | Effect |
 |---|---|
-| `travel` | die Kamera fährt seitwärts zur nächsten Folie (Standard) |
-| `stay` | die Kamera bleibt stehen, die Folien blenden an Ort und Stelle über |
-| `cut` | harter Schnitt, keine Animation |
+| `travel` | the camera travels sideways to the next slide (default) |
+| `stay` | the camera stays put, the slides crossfade in place |
+| `cut` | hard cut, no animation |
 
-**Morph:** Elemente mit demselben `morph="name"` auf zwei aufeinanderfolgenden Folien gelten als
-dasselbe Ding. Beim Wechsel gleitet das Element von der alten an die neue Stelle und ändert
-dabei Größe, Farbe, Hintergrund, Rahmenfarbe und Deckkraft fließend. Alles andere blendet über.
+**Morph:** elements with the same `morph="name"` on two consecutive slides count as the same
+thing. On the change, the element glides from the old to the new place and smoothly changes
+size, colour, background, border colour and opacity on the way. Everything else crossfades.
 
 ```html
 <slide>
-  <h1 morph="titel">Messung</h1>
+  <h1 morph="title">Measurement</h1>
   <div morph="box" at="200 380 300 300" style="border: var(--ax-stroke) solid var(--ax-line)"></div>
 </slide>
 <slide>
-  <h1 morph="titel">Messung</h1>
+  <h1 morph="title">Measurement</h1>
   <div morph="box" at="1120 260 560 560" style="background: var(--ax-accent)"></div>
 </slide>
 ```
 
-- Haben zwei Folien Morph-Paare, bleibt die Kamera standardmäßig stehen (`stay`), wie in
-  PowerPoint. Mit `transition="travel"` auf der späteren Folie fährt sie und die Paare gleiten
-  mit.
-- Namen sind pro Folie eindeutig. Ein Name, den es nur auf einer der beiden Folien gibt, hat
-  keine Wirkung.
-- Morphbar ist jedes HTML-Element, jedes ganze `<svg>` und jede einzelne SVG-Form (siehe
-  Pfad-Morph unten).
-- Ist der Inhalt gleich (etwa derselbe Titel), bleibt er ruhig stehen oder gleitet. Ist er
-  verschieden, blendet der alte Inhalt in den neuen über, während die Box gleitet.
-- Sprünge über mehr als eine Folie sind immer harte Schnitte, auch mit Morph.
-- Manche Morphs dauern länger als `speed` (`<join>` zwischen Stufen, `<matrix>` ↔ `<sankey>`, `<venn>` ↔ `<upset>`, `<radar>` → `<spiderweb>`, `<bars>` → `<graveyard>`, `<dendrogram>` → `<deadtree>`).
-  Bei `stay` bleibt der Rest im gewohnten Tempo: Die Folien blenden in den ersten `speed` ms über,
-  einfache Paare (etwa ein Titel mit neuem Text) ebenso. Nur die Grafik nimmt sich ihre Zeit. Bei
-  `travel` fährt die Kamera so lange wie der längste Morph.
+- If two slides have morph pairs, the camera stays put by default (`stay`), as in PowerPoint.
+  With `transition="travel"` on the later slide it travels and the pairs glide along.
+- Names are unique per slide. A name that exists on only one of the two slides has no effect.
+- Any HTML element, any whole `<svg>` and any single SVG shape can morph (see Path morph
+  below).
+- If the content is the same (say the same title), it stays still or glides. If it differs,
+  the old content crossfades into the new while the box glides.
+- Jumps over more than one slide are always hard cuts, even with morph.
+- Some morphs take longer than `speed` (`<join>` between steps, `<matrix>` ↔ `<sankey>`, `<venn>` ↔ `<upset>`, `<radar>` → `<spiderweb>`, `<bars>` → `<graveyard>`, `<dendrogram>` → `<deadtree>`).
+  With `stay` the rest keeps the usual pace: the slides crossfade during the first `speed` ms,
+  simple pairs (say a title with new text) likewise. Only the chart takes its time. With
+  `travel` the camera travels for as long as the longest morph.
 
-### Pfad-Morph: eine Form wird zur anderen
+### Path morph: one shape becomes another
 
-Steht `morph` auf einer **SVG-Form** statt auf dem ganzen `<svg>`, verwandelt sich die Form
-selbst: Aus einem Dreieck wird ein Kreis, aus einem Stern ein Ring. Formen sind `<path>`,
-`<circle>`, `<ellipse>`, `<rect>`, `<polygon>`, `<polyline>` und `<line>`, in beliebiger
-Kombination.
+If `morph` is on an **SVG shape** instead of the whole `<svg>`, the shape itself transforms:
+a triangle becomes a circle, a star becomes a ring. Shapes are `<path>`, `<circle>`,
+`<ellipse>`, `<rect>`, `<polygon>`, `<polyline>` and `<line>`, in any combination.
 
 ```html
 <slide>
   <svg at="660 240 600 600" viewBox="0 0 100 100">
-    <polygon morph="form" points="50,10 93,85 7,85" style="fill: none; stroke: var(--ax-fg); stroke-width: 1.5"/>
+    <polygon morph="shape" points="50,10 93,85 7,85" style="fill: none; stroke: var(--ax-fg); stroke-width: 1.5"/>
   </svg>
 </slide>
 <slide>
   <svg at="660 240 600 600" viewBox="0 0 100 100">
-    <circle morph="form" cx="50" cy="50" r="40" style="fill: var(--ax-accent)"/>
+    <circle morph="shape" cx="50" cy="50" r="40" style="fill: var(--ax-accent)"/>
   </svg>
 </slide>
 ```
 
-- Die beiden Formen dürfen in verschiedenen `<svg>` mit verschiedener Größe, Stelle,
-  `viewBox` und `transform` stehen; die Form wandert dann auch dorthin.
-- Füllung, Linienfarbe, Linienstärke und Deckkraft gehen fließend über. `none` blendet ein
-  oder aus; so wird aus einer Umrisslinie eine Fläche. Strichmuster (`stroke-dasharray`) gehen
-  nur bei gleich vielen Werten fließend über, sonst springen sie zur Hälfte. Linienenden,
-  Ecken und `fill-rule` springen ebenfalls zur Hälfte.
-- Pfade mit mehreren Teilen (`M … Z M … Z`, etwa ein Ring mit Loch): Die Teile paaren sich
-  in Reihenfolge. Fehlt einer Form ein Teil, wächst er aus einem Punkt oder schrumpft in
-  einen.
-- Offene Pfade (Linie, Welle) und geschlossene Formen lassen sich mischen.
-- `morph` entweder auf das ganze `<svg>` oder auf Formen darin, nicht auf beides. Eine Form,
-  deren Partner keine Form ist, morpht nicht; die Folien blenden dann nur über.
-- Die Geometrie muss in den Attributen stehen (`d`, `r`, `points` …), nicht in CSS.
-- Texte (`<text>`) und Gruppen (`<g>`) in einem SVG morphen nicht, auch mit `morph`; sie
-  blenden mit der Folie über.
-- Während des Übergangs liegt die Form über dem übrigen Folieninhalt.
-- Beispiel: `examples/rundgang/` im Framework-Repo, Teil „Formen“.
+- The two shapes may sit in different `<svg>` elements with different size, position,
+  `viewBox` and `transform`; the shape then travels there as well.
+- Fill, stroke colour, stroke width and opacity blend smoothly. `none` fades in or out; this
+  is how an outline becomes a filled area. Dash patterns (`stroke-dasharray`) only blend
+  smoothly with the same number of values, otherwise they jump at the midpoint. Line caps,
+  joins and `fill-rule` also jump at the midpoint.
+- Paths with several parts (`M … Z M … Z`, say a ring with a hole): the parts pair up in
+  order. If one shape lacks a part, it grows out of a point or shrinks into one.
+- Open paths (line, wave) and closed shapes can be mixed.
+- Put `morph` either on the whole `<svg>` or on shapes inside it, not on both. A shape whose
+  partner is not a shape does not morph; the slides then only crossfade.
+- The geometry must be in the attributes (`d`, `r`, `points` …), not in CSS.
+- Text (`<text>`) and groups (`<g>`) in an SVG do not morph, even with `morph`; they crossfade
+  with the slide.
+- During the transition the shape lies above the rest of the slide content.
+- Example: `examples/tour/` in the framework repo, section "Shapes".
 
-## Streudiagramme: `<data>` und `<scatter>`
+## Scatter plots: `<data>` and `<scatter>`
 
-Daten werden einmal im Vortrag deklariert, direkt in `<deck>`. Jede Folie zeigt sie dann mit
-eigenem Mapping. Zwei aufeinanderfolgende Diagramme mit demselben `morph` und denselben Daten
-morphen **Punkt für Punkt**: Jeder Punkt gleitet an seine neue Stelle, Achsen und Ticks
-gleiten mit.
+Data is declared once in the talk, directly in `<deck>`. Each slide then shows it with its own
+mapping. Two consecutive charts with the same `morph` and the same data morph **point by
+point**: each point glides to its new place, axes and ticks glide along.
 
 ```html
 <deck>
-  <data id="touren" src="assets/touren.csv" key="name"></data>
+  <data id="tours" src="assets/tours.csv" key="name"></data>
 
   <slide>
-    <h1>Höhenmeter über Strecke</h1>
-    <scatter morph="touren" data="touren" x="strecke" y="hoehenmeter log" y-label="Höhenmeter"></scatter>
+    <h1>Elevation gain over distance</h1>
+    <scatter morph="tours" data="tours" x="distance" y="elevation log" y-label="Elevation gain"></scatter>
   </slide>
   <slide>
-    <h1>Nach Region</h1>
-    <scatter morph="touren" data="touren" x="region" y="hoehenmeter log" color="dauer" y-label="Höhenmeter"></scatter>
+    <h1>By region</h1>
+    <scatter morph="tours" data="tours" x="region" y="elevation log" color="duration" y-label="Elevation gain"></scatter>
   </slide>
 </deck>
 ```
 
-**`<data>`** (direkt in `<deck>`, nicht in einer Folie):
+**`<data>`** (directly in `<deck>`, not in a slide):
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `id="touren"` | Name, auf den sich `<scatter data="…">`, `<bars>`, `<pie>` und `<datatable data="…">` beziehen |
-| `src="assets/x.csv"` | CSV (Trenner `,` `;` oder Tab, erste Zeile = Spaltennamen) oder JSON (Liste von Objekten). Bei `;` gilt auch das Dezimalkomma (`1,5`). |
-| `key="name"` | Spalte, die einen Punkt benennt: Über sie gilt ein Punkt auf zwei Folien als derselbe, sie steht oben im Tooltip, und `highlight`/`label` beziehen sich auf sie. Ohne `key` zählt die Zeilennummer. |
+| `id="tours"` | name that `<scatter data="…">`, `<bars>`, `<pie>` and `<datatable data="…">` refer to |
+| `src="assets/x.csv"` | CSV (separator `,` `;` or tab, first row = column names) or JSON (list of objects). With `;` the decimal comma (`1,5`) is accepted too. |
+| `key="name"` | column that names a point: through it a point counts as the same on two slides, it appears at the top of the tooltip, and `highlight`/`label` refer to it. Without `key` the row number is used. |
 
-Kleine Datensätze können ohne `src` direkt als CSV im Tag stehen, eine Zeile pro Datensatz.
-Eine Spalte gilt als Zahl, wenn jeder nicht leere Wert eine Zahl ist, sonst als Text.
+Small data sets can be written directly as CSV inside the tag without `src`, one row per
+record. A column counts as numeric if every non-empty value is a number, otherwise as text.
 
-**`<scatter>`**: füllt wie ein Bild den freien Platz der Folie (unter dem Titel, in einer
-`split`-Spalte oder in einer `at`-Box).
+**`<scatter>`**: fills the free space of the slide like an image (below the title, in a
+`split` column or in an `at` box).
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `data="touren"` | welche Daten (Pflicht) |
-| `x="strecke"`, `y="hoehenmeter"` | Spalten für die Achsen (Pflicht). Der Zusatz ` log` macht die Achse logarithmisch (`y="hoehenmeter log"`). Eine Textspalte ergibt eine **kategoriale Achse**: Die Punkte stehen dann als Schwarm (Beeswarm) nebeneinander, die Kategorien alphabetisch sortiert. |
-| `color="dauer"` | Spalte für die Farbe. Bei Zahlen mit Farbskala daneben (` log` geht auch), bei Text mit Legende. Punkte ohne Wert sind blass. |
-| `cmap="viridis"` | Colormap für `color`, siehe unten. Standard `viridis` |
-| `size="strecke"` | Spalte für die Punktgröße (Fläche proportional zum Wert) |
-| `r="8"` | Punktradius in Folienpixeln. Bei tausenden Punkten kleiner wählen (`r="4"`) |
-| `x-label`, `y-label`, `color-label` | Achsentitel; Standard ist der Spaltenname, `x-label=""` blendet ihn aus |
-| `x-range="0 100"`, `y-range`, `color-range` | feste Bereiche statt automatisch aus den Daten |
-| `where="jahr < 2020; region = Alpen"` | nur Zeilen, für die alle Bedingungen gelten (`= != < <= > >=`, getrennt durch `;`) |
-| `highlight="W039, W067"` | diese Punkte (Werte der `key`-Spalte) in der Akzentfarbe, obenauf |
-| `label="W039, W067"` | diese Punkte fest beschriften |
-| `shadow`, `shadow="off"` | weicher Schlagschatten unter den Punkten. Ohne Attribut entscheidet das Theme: an in grey (dort heben sich die Punkte damit besser ab), aus in dark und light. `shadow` erzwingt ihn, `shadow="off"` schaltet ihn ab. Farbe und Stärke aus `--ax-shadow`. Im Morph blendet er ein und aus |
-| `mark="density"` | Dichte statt Punkten, siehe unten. Standard `points` |
-| `bandwidth="0.5"` | nur bei `mark="density"`: Glättung als Faktor auf den automatischen Wert (kleiner = feiner). Standard `1` |
-| `morph="touren"` | Morph mit dem Diagramm gleichen Namens auf der Nachbarfolie |
+| `data="tours"` | which data (required) |
+| `x="distance"`, `y="elevation"` | columns for the axes (required). The suffix ` log` makes the axis logarithmic (`y="elevation log"`). A text column gives a **categorical axis**: the points then sit side by side as a swarm (beeswarm), categories sorted alphabetically. |
+| `color="duration"` | column for the colour. For numbers with a colour scale next to the plot (` log` works too), for text with a legend. Points without a value are pale. |
+| `cmap="viridis"` | colormap for `color`, see below. Default `viridis` |
+| `size="distance"` | column for the point size (area proportional to the value) |
+| `r="8"` | point radius in slide pixels. Choose smaller for thousands of points (`r="4"`) |
+| `x-label`, `y-label`, `color-label` | axis titles; default is the column name, `x-label=""` hides it |
+| `x-range="0 100"`, `y-range`, `color-range` | fixed ranges instead of automatic from the data |
+| `where="year < 2020; region = Alps"` | only rows for which all conditions hold (`= != < <= > >=`, separated by `;`) |
+| `highlight="W039, W067"` | these points (values of the `key` column) in the accent colour, on top |
+| `label="W039, W067"` | label these points permanently |
+| `shadow`, `shadow="off"` | soft drop shadow under the points. Without the attribute the theme decides: on in grey (the points stand out better there), off in dark and light. `shadow` forces it on, `shadow="off"` switches it off. Colour and strength from `--ax-shadow`. Fades in and out during a morph |
+| `mark="density"` | density instead of points, see below. Default `points` |
+| `bandwidth="0.5"` | only with `mark="density"`: smoothing as a factor on the automatic value (smaller = finer). Default `1` |
+| `morph="tours"` | morph with the chart of the same name on the neighbouring slide |
 
-- **Tooltip:** Die Maus über einem Punkt zeigt seinen Namen und die Werte der
-  dargestellten Spalten.
-- **Morph:** Nur zwischen Diagrammen mit denselben `data`. Bleibt eine Achse dieselbe Zahlenspalte,
-  gleiten ihre Ticks mit den Werten; wechselt die Spalte, blenden die Ticks über. Punkte, die
-  durch `where` hinzukommen oder wegfallen, blenden ein oder aus. Die Farbskala hängt nicht
-  vom Filter ab, ein Punkt behält also seine Farbe. Zu anderen Arten: Punkte fliegen in die
-  Segmente einer `<pie>` (siehe Balken und Torten) und fallen auf die Kurven einer `<lines>`
-  (siehe Kurven).
-- Achsenbereiche richten sich nach den gezeigten Punkten. Soll die Achse beim Filtern
-  stillstehen, `x-range`/`y-range` setzen.
-- **Colormaps:** Ohne `cmap` gilt die Colormap des Themes (siehe Farben und Themes), sie
-  wechselt mit T. Eingebaut, aus den Themefarben: `ax-red` (Rottöne, hell nach dunkel), `ax-teal`
-  (Türkis). Aus matplotlib: `viridis`, `plasma`, `magma`, `bone`, `pink`, `winter`,
-  `coolwarm`, `managua`, `berlin`, `YlGnBu`, `GnBu`, `BuPu`, `PuRd`, `PuBuGn`. Mit `_r`
-  umgekehrt (`magma_r`). Eigene Colormaps: den JSON-Export des Colormap-Designers
-  (alber.me/miscellaneous/tools/colormap-designer.html) nach `assets/` legen und
-  `cmap="assets/meine.json"` schreiben.
-- Datenfarben sind die einzige Ausnahme von „nur Variablen“. Mit `cmap=` bleibt die Colormap
-  beim Theme-Wechsel gleich, ohne folgt sie dem Theme. Achsen, Beschriftung und Punkte ohne
-  `color` folgen immer dem Theme.
-- **Dichte (`mark="density"`):** Bei zwei Zahlenachsen eine Dichtewolke mit vier
-  Höhenlinien, bei einer Textachse eine **Violine** pro Kategorie (das Gegenstück zum
-  Beeswarm; alle Violinen im selben Maßstab, größere Gruppen sind breiter). Gezeichnet in der
-  Vordergrundfarbe des Themes; `color`, `size` und `cmap` wirken hier nicht, es gibt keine
-  Legende. Punkte aus `highlight` und `label` bleiben als Punkte sichtbar, nur sie haben einen
-  Tooltip. Der Morph funktioniert wie bei Punkten: Die Dichte fließt mit, wenn Achsen wechseln
-  (sie wird in jedem Bild aus den gleitenden Punkten neu berechnet). Zwischen `points` und
-  `density` blenden Punkte und Dichte ineinander; ein Beeswarm zieht sich so in seine Violine
-  zusammen.
-- Bis etwa 10 000 Punkte pro Diagramm bleibt auch der Morph flüssig, auf einem kräftigen
-  Rechner bis etwa 20 000.
-- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Streudiagramme“.
+- **Tooltip:** hovering over a point shows its name and the values of the displayed columns.
+- **Morph:** only between charts with the same `data`. If an axis keeps the same numeric
+  column, its ticks glide with the values; if the column changes, the ticks crossfade. Points
+  that appear or disappear through `where` fade in or out. The colour scale does not depend on
+  the filter, so a point keeps its colour. To other kinds: points fly into the segments of a
+  `<pie>` (see Bars and pies) and fall onto the curves of a `<lines>` (see Curves).
+- Axis ranges follow the points shown. If the axis should stand still while filtering, set
+  `x-range`/`y-range`.
+- **Colormaps:** without `cmap`, the theme's colormap applies (see Colours and themes) and
+  changes with T. Built in, from the theme colours: `ax-red` (reds, light to dark), `ax-teal`
+  (teal). From matplotlib: `viridis`, `plasma`, `magma`, `bone`, `pink`, `winter`,
+  `coolwarm`, `managua`, `berlin`, `YlGnBu`, `GnBu`, `BuPu`, `PuRd`, `PuBuGn`. Reversed with
+  `_r` (`magma_r`). Custom colormaps: put the JSON export of the colormap designer
+  (alber.me/miscellaneous/tools/colormap-designer.html) into `assets/` and write
+  `cmap="assets/mine.json"`.
+- Data colours are the only exception to "variables only". With `cmap=` the colormap stays
+  the same on a theme change, without it follows the theme. Axes, labels and points without
+  `color` always follow the theme.
+- **Density (`mark="density"`):** with two numeric axes a density cloud with four contour
+  lines, with one text axis a **violin** per category (the counterpart to the beeswarm; all
+  violins on the same scale, larger groups are wider). Drawn in the theme's foreground colour;
+  `color`, `size` and `cmap` have no effect here, there is no legend. Points from `highlight`
+  and `label` remain visible as points, only they have a tooltip. The morph works as with
+  points: the density flows along when axes change (it is recomputed in every frame from the
+  gliding points). Between `points` and `density`, points and density crossfade; a beeswarm
+  thus contracts into its violin.
+- Up to about 10 000 points per chart the morph stays smooth, on a powerful machine up to
+  about 20 000.
+- Example: `examples/charts/` in the framework repo, section "Scatter plots".
 
-## Balken und Torten: `<bars>` und `<pie>`
+## Bars and pies: `<bars>` and `<pie>`
 
-Beide lesen aus `<data>` (siehe oben). Die Daten sind **immer breit**: eine Zeile pro Balken
-(bzw. pro Segment), eine Spalte pro Serie oder Stufe. Kein langes Format, kein Umformen.
+Both read from `<data>` (see above). The data is **always wide**: one row per bar (or per
+segment), one column per series or level. No long format, no reshaping.
 
 ```html
-<data id="freizeit" key="thema">
-thema,sehr wichtig,wichtig,weniger wichtig,unwichtig
-Natur,46,35,14,5
+<data id="leisure" key="topic">
+topic,very important,important,less important,unimportant
+Nature,46,35,14,5
 Sport,21,34,29,16
 </data>
 
-<bars data="wege" label="weg" value="2025"></bars>                                  einfach
-<bars data="freizeit" label="thema" stack="sehr wichtig, wichtig, weniger wichtig, unwichtig"></bars>  gestapelt
-<bars data="rad" label="viertel" group="heute ziel" err="heute_lo heute_hi"></bars>  gruppiert
-<pie data="wege" label="weg" value="2025" hole="0.6" center="{sum} Befragte"></pie>  Spalte über Zeilen
-<pie data="freizeit" row="Natur" of="sehr wichtig, wichtig, weniger wichtig, unwichtig"></pie>  Zeile über Spalten
-<pie data="budget" levels="bereich posten" value="betrag" focus="Essen"></pie>  Sunburst (Ebenen als Spalten)
+<bars data="modes" label="mode" value="2025"></bars>                                  simple
+<bars data="leisure" label="topic" stack="very important, important, less important, unimportant"></bars>  stacked
+<bars data="cycling" label="district" group="today target" err="today_lo today_hi"></bars>  grouped
+<pie data="modes" label="mode" value="2025" hole="0.6" center="{sum} respondents"></pie>  column over rows
+<pie data="leisure" row="Nature" of="very important, important, less important, unimportant"></pie>  row over columns
+<pie data="budget" levels="area item" value="amount" focus="Food"></pie>  sunburst (levels as columns)
 ```
 
-Spaltenlisten (`stack`, `group`, `of`, `err`) dürfen Kommas haben, müssen aber nicht: Ohne
-Kommas werden Wörter zum längsten passenden Spaltennamen zusammengesetzt, `stack="sehr wichtig
-wichtig"` findet also die Spalte `sehr wichtig`. Mit Kommas ist es eindeutig.
+Column lists (`stack`, `group`, `of`, `err`) may contain commas but need not: without commas,
+words are joined into the longest matching column name, so `stack="very important
+important"` finds the column `very important`. With commas it is unambiguous.
 
-**`<bars>`**: füllt wie ein Bild den freien Platz der Folie. Waagrechte Balken, Namen links.
+**`<bars>`**: fills the free space of the slide like an image. Horizontal bars, names on the left.
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `data="wege"` | welche Daten (Pflicht) |
-| `label="weg"` | Spalte mit den Namen der Balken; über sie gilt ein Balken auf zwei Folien als derselbe. Ohne Angabe die `key`-Spalte der `<data>` |
-| `value="anzahl"` | **einfache Balken**: eine Zahlenspalte |
-| `stack="a b c"` | **gestapelt**: eine Spalte pro Segment, Zahlen in den Segmenten (zu schmale ohne Zahl), Legende oben |
-| `group="heute ziel"` | **gruppiert**: Balken nebeneinander, die erste Serie gefüllt, weitere umrandet, Zahl am Balkenende |
-| `sort="desc"` | Reihenfolge: `desc` (größter oben, Standard bei `value`), `asc`, `none` (wie in den Daten, Standard bei `stack` und `group`) oder ein Spaltenname, auch mit Richtung (`sort="sehr wichtig"`, `sort="anzahl asc"`). Nach Wert heißt: bei `stack` nach der Summe, bei `group` nach der ersten Serie. Eine Zahlenspalte ohne Richtung sortiert absteigend, eine Textspalte aufsteigend. |
-| `highlight="Rad"` | diese Zeilen hervorheben (Namen, durch Komma getrennt): Name in Akzentfarbe und größer, der Rest grau. Bei `value` wird der Balken Akzent, bei `stack`/`group` behält er seine Farben. |
-| `where="2020 > 0"` | nur Zeilen, für die alle Bedingungen gelten (wie bei `<scatter>`) |
-| `values="off"` | Zahlen an den Balken ausblenden; `values="1"` zeigt eine Nachkommastelle. Standard: so viele Stellen, wie die Daten haben |
-| `err="lo hi"` | Fehlerbalken: Spaltenpaar unten/oben. Bei `group` ein Paar pro Serie, durch Komma getrennt (`err="heute_lo heute_hi, ziel_lo ziel_hi"`). Nicht bei `stack`. |
-| `range="0 100"` | fester Wertebereich statt automatisch (die Achse beginnt immer bei 0) |
-| `value-label="Befragte"` | Titel der Werteachse (waagrecht unten, bei `orient="v"` links). Standard bei `value` der Spaltenname, sonst keiner; `value-label=""` blendet ihn aus. `x-label` ist der alte Name und geht weiterhin |
-| `orient="v"` | senkrechte Balken, Namen darunter |
-| `legend="off"` | Legende bei `stack`/`group` ausblenden |
-| `morph="name"` | Morph mit dem Diagramm gleichen Namens auf der Nachbarfolie |
+| `data="modes"` | which data (required) |
+| `label="mode"` | column with the names of the bars; through it a bar counts as the same on two slides. Without it the `key` column of the `<data>` |
+| `value="count"` | **simple bars**: one numeric column |
+| `stack="a b c"` | **stacked**: one column per segment, numbers inside the segments (none in segments too narrow), legend at the top |
+| `group="today target"` | **grouped**: bars side by side, the first series filled, further ones outlined, number at the end of the bar |
+| `sort="desc"` | order: `desc` (largest at the top, default with `value`), `asc`, `none` (as in the data, default with `stack` and `group`) or a column name, optionally with direction (`sort="very important"`, `sort="count asc"`). By value means: with `stack` by the sum, with `group` by the first series. A numeric column without direction sorts descending, a text column ascending. |
+| `highlight="Bike"` | highlight these rows (names, comma-separated): name in accent colour and larger, the rest grey. With `value` the bar becomes accent, with `stack`/`group` it keeps its colours. |
+| `where="2020 > 0"` | only rows for which all conditions hold (as with `<scatter>`) |
+| `values="off"` | hide the numbers on the bars; `values="1"` shows one decimal place. Default: as many places as the data has |
+| `err="lo hi"` | error bars: column pair lower/upper. With `group` one pair per series, comma-separated (`err="today_lo today_hi, target_lo target_hi"`). Not with `stack`. |
+| `range="0 100"` | fixed value range instead of automatic (the axis always starts at 0) |
+| `value-label="Respondents"` | title of the value axis (horizontal at the bottom, on the left with `orient="v"`). Default with `value` the column name, otherwise none; `value-label=""` hides it. `x-label` is the old name and still works |
+| `orient="v"` | vertical bars, names below |
+| `legend="off"` | hide the legend with `stack`/`group` |
+| `morph="name"` | morph with the chart of the same name on the neighbouring slide |
 
-**`<pie>`**: Torte, Donut oder Halbkreis, Namen und Prozente außen.
+**`<pie>`**: pie, donut or half circle, names and percentages outside.
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `data`, `label`, `where`, `highlight`, `morph` | wie bei `<bars>` |
-| `value="anteil"` | eine Zahlenspalte: ein Segment pro Zeile |
-| (ohne `value`) | `label` allein zählt die Zeilen pro Kategorie (`<pie data="personen" label="verkehrsmittel">`) |
-| `row="Natur" of="a b c"` | eine Zeile (Name aus der `label`- bzw. `key`-Spalte), ein Segment pro Spalte |
-| `hole="0.6"` | Loch in der Mitte als Anteil des Radius: `0` Torte (Standard), `0.6` Donut. Beim Sunburst die Scheibe in der Mitte, Standard `0.3` |
-| `center="{sum} Befragte"` | Text im Loch (ab etwa `hole="0.4"`); `{sum}` wird die Summe, groß, der Rest kleiner darunter. Beim Sunburst mit `focus` die Summe des Knotens unter seinem Namen |
-| `start="-90" sweep="180"` | Anfangswinkel und Gesamtwinkel in Grad, 0 = 12 Uhr, im Uhrzeigersinn. `start="-90" sweep="180"` ist ein Halbkreis (Tacho) |
-| `highlight="Rad"` | das Segment rückt heraus und wird Akzent, der Rest grau |
-| `turn` | dreht das hervorgehobene Segment auf 12 Uhr |
-| `labels="off"` | Namen und Prozente außen ausblenden (beim Sunburst: die Namen in den Ringen) |
-| `levels="bereich posten"` | **Sunburst**: eine Spalte pro Ebene, von innen nach außen, eine Zeile pro Blatt. `value` summiert, ohne `value` zählen die Zeilen. Eine leere Zelle beendet den Pfad (das Blatt liegt dann weiter innen). `label`, `row`, `of` gelten hier nicht |
-| `focus="Essen"` | nur mit `levels`: zoomt in diesen Knoten; er wird die Scheibe in der Mitte (Name und Summe), seine Teile füllen den Ring. Mehrdeutige Namen als Pfad: `focus="Essen / Supermarkt"` |
-| `zoom` | nur mit `levels`: Zoomen per Mausklick während des Vortrags. Klick auf ein Segment mit Unterteilung zoomt hinein, auf ein Blatt weiter außen in dessen Elternknoten, auf die Scheibe in der Mitte eine Ebene heraus (braucht `hole` > 0). Der Zoom ist flüchtig: Beim Verlassen der Folie und im Druck gilt wieder `focus` aus dem HTML. Pfeiltasten und Clicker blättern wie immer |
+| `data`, `label`, `where`, `highlight`, `morph` | as with `<bars>` |
+| `value="share"` | one numeric column: one segment per row |
+| (without `value`) | `label` alone counts the rows per category (`<pie data="people" label="transport_mode">`) |
+| `row="Nature" of="a b c"` | one row (name from the `label` or `key` column), one segment per column |
+| `hole="0.6"` | hole in the middle as a fraction of the radius: `0` pie (default), `0.6` donut. For the sunburst the disc in the middle, default `0.3` |
+| `center="{sum} respondents"` | text in the hole (from about `hole="0.4"`); `{sum}` becomes the sum, large, the rest smaller below. For the sunburst with `focus` the sum of the node below its name |
+| `start="-90" sweep="180"` | start angle and total angle in degrees, 0 = 12 o'clock, clockwise. `start="-90" sweep="180"` is a half circle (gauge) |
+| `highlight="Bike"` | the segment moves out and becomes accent, the rest grey |
+| `turn` | rotates the highlighted segment to 12 o'clock |
+| `labels="off"` | hide names and percentages outside (for the sunburst: the names in the rings) |
+| `levels="area item"` | **sunburst**: one column per level, from inside out, one row per leaf. `value` sums, without `value` the rows are counted. An empty cell ends the path (the leaf then sits further in). `label`, `row`, `of` do not apply here |
+| `focus="Food"` | only with `levels`: zooms into this node; it becomes the disc in the middle (name and sum), its parts fill the ring. Ambiguous names as a path: `focus="Food / Supermarket"` |
+| `zoom` | only with `levels`: zooming by mouse click during the talk. Clicking a segment with subdivisions zooms in, clicking a leaf further out zooms to its parent, clicking the disc in the middle zooms one level out (needs `hole` > 0). The zoom is transient: on leaving the slide and in print, `focus` from the HTML applies again. Arrow keys and clicker page as usual |
 
-- **Farben:** Serie bzw. Kategorie i bekommt Farbe i aus `--ax-series` (Akzent, dunklerer
-  Akzent, dann Grautöne). Die Farbe hängt an der Spalte bzw. Kategorie, nicht an der Position.
-  Ein Segment behält sie also beim Sortieren und Filtern. Mehr als 5 Serien sind erlaubt, geben
-  aber eine Warnung: ab der sechsten wiederholen sich die Farben. Mehr als 6 Segmente in einer
-  Torte: Warnung (dann lieber Balken).
-- **Negative Werte** gehen bei `value` und `group`: der Balken wächst von 0 nach links (bzw.
-  unten), die Zahl steht an seinem Ende, jenseits des Fehlerbalkens. Bei `stack` zählen nur
-  Werte über 0.
-- **Viele Balken:** passen die Namen nicht mehr nebeneinander (etwa 40 Jahre unter senkrechten
-  Balken), steht nur jeder zweite, dritte usw. da; hervorgehobene immer.
-- **Morph:** Zwei `<bars>` bzw. zwei `<pie>` mit demselben `morph` und denselben `data` morphen
-  Balken für Balken bzw. Segment für Segment. Werte, Reihenfolge, Hervorhebung, Achse (die
-  Ticks gleiten mit der Skala) und Filter gehen fließend über; Zahlen zählen mit. Neue Balken
-  wachsen aus 0, wegfallende schrumpfen. Bei `<pie>` wachsen neue Kategorien aus Breite 0 an
-  ihrer Stelle, dazu gleiten Loch, Drehung und Winkel (Torte → Donut → Halbkreis). Bei
-  einfachen Balken paaren sich die Balken über die Zeile, `value="2020"` → `value="2025"` zeigt
-  also die Veränderung.
-- **Morph zwischen Arten** (gleiche `data`, gleicher `morph`, in beide Richtungen):
-  - `<pie row="Natur" of="a b c">` ↔ `<bars label="thema" stack="a b c">`: der Ring rollt sich ab
-    und wird die Zeile `Natur` der gestapelten Balken; die anderen Zeilen blenden am Ende ein.
-  - `<pie label="weg" value="2025">` ↔ `<bars label="weg" value="2025">`: erst ein
-    100-%-Streifen, dann stellen sich die Stücke nacheinander als Balken auf (mit `orient="v"`
-    am schönsten).
-  - `<scatter>` ↔ `<pie label="weg">` (ohne `value`, zählt Zeilen): jeder Punkt fliegt in sein
-    Segment, dann füllt sich die Fläche. Geht nur mit Punkten, nicht mit `mark="density"`.
-  - Sunburst ↔ Sunburst mit denselben `levels`: Zoom über `focus` als Folienfolge. Mit `zoom`
-    zoomt ein Klick in der Folie selbst; der Morph zur Nachbarfolie startet dann vom gerade sichtbaren Zoom.
-    Dieselben Spalten in anderer Reihenfolge (`levels="region typ"` → `levels="typ region"`,
-    beide ohne `focus`): Umgruppieren, die Blätter wandern entlang des Rings.
-- Sonst (einfach gegen gestapelt oder gruppiert, waagrecht gegen senkrecht, Torte gegen Sunburst)
-  gibt es keinen Morph, die Folien blenden über.
-- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Balken und Torten“.
+- **Colours:** series or category i gets colour i from `--ax-series` (accent, darker accent,
+  then greys). The colour is attached to the column or category, not to the position. A
+  segment therefore keeps it when sorting and filtering. More than 5 series are allowed but
+  give a warning: from the sixth on, the colours repeat. More than 6 segments in a pie:
+  warning (use bars instead).
+- **Negative values** work with `value` and `group`: the bar grows from 0 to the left (or
+  downwards), the number sits at its end, beyond the error bar. With `stack` only values
+  above 0 count.
+- **Many bars:** if the names no longer fit side by side (say 40 years under vertical bars),
+  only every second, third etc. is shown; highlighted ones always.
+- **Morph:** two `<bars>` or two `<pie>` with the same `morph` and the same `data` morph bar
+  by bar or segment by segment. Values, order, highlight, axis (the ticks glide with the
+  scale) and filter blend smoothly; numbers count along. New bars grow from 0, disappearing
+  ones shrink. In `<pie>` new categories grow from width 0 at their place, while hole,
+  rotation and angle glide (pie → donut → half circle). With simple bars the bars pair up by
+  row, so `value="2020"` → `value="2025"` shows the change.
+- **Morph between kinds** (same `data`, same `morph`, in both directions):
+  - `<pie row="Nature" of="a b c">` ↔ `<bars label="topic" stack="a b c">`: the ring unrolls
+    and becomes the row `Nature` of the stacked bars; the other rows fade in at the end.
+  - `<pie label="mode" value="2025">` ↔ `<bars label="mode" value="2025">`: first a 100 %
+    strip, then the pieces stand up one after another as bars (prettiest with `orient="v"`).
+  - `<scatter>` ↔ `<pie label="mode">` (without `value`, counts rows): each point flies into
+    its segment, then the area fills. Only works with points, not with `mark="density"`.
+  - Sunburst ↔ sunburst with the same `levels`: zoom via `focus` as a slide sequence. With
+    `zoom` a click zooms within the slide itself; the morph to the neighbouring slide then starts from the currently visible zoom.
+    The same columns in a different order (`levels="region type"` → `levels="type region"`,
+    both without `focus`): regrouping, the leaves travel along the ring.
+- Otherwise (simple against stacked or grouped, horizontal against vertical, pie against
+  sunburst) there is no morph; the slides crossfade.
+- Example: `examples/charts/` in the framework repo, section "Bars and pies".
 
-## Kurven: `<lines>`
+## Curves: `<lines>`
 
-**`<lines>`** zeichnet Kurven über einer Zahlenachse: Lernkurven, Verläufe über die Zeit, auf
-Wunsch mit **Bändern** (Konfidenz, Quantile) und als **Dichte** aus Rohwerten. Die Segmente
-sind gerade, es wird nichts geglättet.
+**`<lines>`** draws curves over a numeric axis: learning curves, trends over time, optionally
+with **bands** (confidence, quantiles) and as a **density** from raw values. The segments are
+straight; nothing is smoothed.
 
 ```html
-<!-- lang: eine Zeile pro Messung, series= nennt die Spalte mit den Kurven -->
-<data id="lernen" src="assets/lernen.csv"></data>
-<!-- runde,methode,minuten,q05,q95,q25,q75 -->
-<lines data="lernen" x="runde" y="minuten" series="methode" band="q05 q95, q25 q75" reveal></lines>
+<!-- long: one row per measurement, series= names the column with the curves -->
+<data id="learning" src="assets/learning.csv"></data>
+<!-- round,method,minutes,q05,q95,q25,q75 -->
+<lines data="learning" x="round" y="minutes" series="method" band="q05 q95, q25 q75" reveal></lines>
 
-<!-- breit: jede Spalte in y= ist eine Kurve -->
-<lines data="preise" x="monat" y="Hokkaido, Butternut" y-label="Euro pro kg"></lines>
+<!-- wide: every column in y= is a curve -->
+<lines data="prices" x="month" y="Hokkaido, Butternut" y-label="Euro per kg"></lines>
 
-<!-- Dichte: die Engine schätzt die Verteilung der Werte selbst -->
-<lines data="lernen" density="minuten" series="methode" where="runde = 1" fill></lines>
+<!-- density: the engine estimates the distribution of the values itself -->
+<lines data="learning" density="minutes" series="method" where="round = 1" fill></lines>
 ```
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `data="lernen"` | welche Daten (Pflicht) |
-| `x="runde"` | Spalte für die waagrechte Achse, muss Zahlen enthalten (Pflicht, außer mit `density`) |
-| `y="minuten"` | eine Spalte: die Werte (lang, mit `series`). Mehrere Spalten (`y="a, b"` oder Namen nacheinander): jede ist eine Kurve (breit) |
-| `series="methode"` | nur mit einer Spalte in `y`: die Spalte, deren Werte die Kurven trennen. Ohne: eine Kurve |
-| `band="q05 q95, q25 q75"` | Bänder als Spaltenpaare (unten oben), durch Komma getrennt. Lang: alle Paare gelten für jede Kurve und liegen ineinander, das breiteste außen und am hellsten. Breit: ein Paar pro Spalte in `y`, in derselben Reihenfolge |
-| `density="minuten"` | statt `x` und `y`: Kerndichteschätzung (Gauß) der Werte dieser Spalte, eine Kurve pro Serie. Fläche unter jeder Kurve 1, y-Achse „Dichte“ ab 0 |
-| `bandwidth="1.5"` | nur mit `density`: Faktor auf die Bandbreite (Standard 1 = Silverman-Faustregel). Größer: glatter |
-| `fill` | Fläche zwischen Kurve und Nulllinie leicht gefüllt (vor allem für `density`) |
-| `where="runde >= 8"` | nur passende Zeilen (wie bei `<scatter>`) |
-| `highlight="Schnitzset"` | Kurven hervorheben (Akzentfarbe, dicker, obenauf), der Rest tritt grau zurück. Mehrere durch Komma |
-| `range="0 100"` | Bereich der y-Achse; Werte darüber hinaus werden am Rand abgeschnitten. Standard: aus den Daten |
-| `x-range="0 120"` | Bereich der x-Achse; Kurven enden am Rand. Standard: vom kleinsten bis zum größten x (bei `density` drei Bandbreiten mehr) |
-| `x-label`, `y-label` | Achsentitel. Standard: die Spaltennamen (`y` nur bei einer Spalte), bei `density` „Dichte“; `""` für keinen |
-| `legend="off"` | keine Legende. Ab zwei Kurven steht sie sonst über dem Plot |
-| `reveal` | die Kurven wachsen beim Ankommen auf der Folie von links nach rechts (etwa 2 × `speed`). Nicht nach einem Morph, nicht im Druck |
-| `morph="name"` | Morph mit dem `<lines>` oder `<scatter>` gleichen Namens auf der Nachbarfolie |
+| `data="learning"` | which data (required) |
+| `x="round"` | column for the horizontal axis, must contain numbers (required, except with `density`) |
+| `y="minutes"` | one column: the values (long, with `series`). Several columns (`y="a, b"` or names one after another): each is a curve (wide) |
+| `series="method"` | only with one column in `y`: the column whose values separate the curves. Without: one curve |
+| `band="q05 q95, q25 q75"` | bands as column pairs (lower upper), comma-separated. Long: all pairs apply to every curve and nest inside each other, the widest outermost and lightest. Wide: one pair per column in `y`, in the same order |
+| `density="minutes"` | instead of `x` and `y`: kernel density estimate (Gaussian) of the values of this column, one curve per series. Area under each curve 1, y axis "Density" from 0 |
+| `bandwidth="1.5"` | only with `density`: factor on the bandwidth (default 1 = Silverman's rule of thumb). Larger: smoother |
+| `fill` | area between curve and zero line lightly filled (mainly for `density`) |
+| `where="round >= 8"` | only matching rows (as with `<scatter>`) |
+| `highlight="Carving set"` | highlight curves (accent colour, thicker, on top), the rest recedes to grey. Several comma-separated |
+| `range="0 100"` | range of the y axis; values beyond it are clipped at the edge. Default: from the data |
+| `x-range="0 120"` | range of the x axis; curves end at the edge. Default: from the smallest to the largest x (with `density` three bandwidths more) |
+| `x-label`, `y-label` | axis titles. Default: the column names (`y` only with one column), with `density` "Density"; `""` for none |
+| `legend="off"` | no legend. From two curves on it otherwise sits above the plot |
+| `reveal` | the curves grow from left to right on arriving on the slide (about 2 × `speed`). Not after a morph, not in print |
+| `morph="name"` | morph with the `<lines>` or `<scatter>` of the same name on the neighbouring slide |
 
-- **Mittelung:** Mehrere Zeilen mit demselben x in einer Kurve (mehrere Läufe, Folds,
-  Personen) werden gemittelt, die Bandgrenzen ebenso. Das ist eine Darstellungsregel, keine
-  Statistik: Wer Median oder Quantile über die Läufe will, rechnet sie vorher aus und gibt sie
-  als Spalten mit (`y="median" band="q25 q75"`).
-- **Farben:** Kurve i bekommt Farbe i aus `--ax-series`, in der Reihenfolge, in der die Serien
-  zum ersten Mal in den Daten stehen; eine Kurve behält ihre Farbe also über `where` hinweg.
-  Bänder in der Farbe ihrer Kurve, durchscheinend (außen 12 %, jedes innere 8 % mehr).
-- **Dichte:** Bandbreite nach Silverman (0,9 · min(Standardabweichung, IQR / 1,34) · n^−1/5)
-  pro Serie, 200 Stützstellen. Eine Serie mit weniger als zwei verschiedenen Werten bekommt ein
-  Zwanzigstel der Wertespanne.
-- **Morph** `<lines>` ↔ `<lines>`: Kurven paaren sich über ihren Namen und gleiten, Bänder
-  ebenso; Kurven nur auf einer Seite blenden. Bei gleicher x-Spalte gleiten die Achsen mit der
-  Skala (`where`, `range`, `highlight` gehen fließend über), sonst (etwa Kurve → Dichte) gleiten
-  die Kurven von Plot zu Plot.
-- **Morph** `<scatter>` ↔ `<lines>` (gleiche `data`, gleicher `morph`, in beide Richtungen):
-  jeder Punkt fällt auf seine Kurve, an seinem x auf den Mittelwert; bei `density` an seinem
-  Wert auf die Dichte. Dann wachsen die Kurven von links, die Bänder blenden ein und die Punkte
-  gehen in den Kurven auf. Der Scatter braucht Punkte (nicht `mark="density"`); die Serie eines
-  Punkts kommt aus `series`, bei breiten Daten aus der Spalte in `y` des Scatters.
-- Im Druck und Export als Vektor, immer ganz gezeichnet.
-- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Kurven“.
+- **Averaging:** several rows with the same x in one curve (several runs, folds, people) are
+  averaged, the band limits likewise. This is a display rule, not statistics: whoever wants
+  the median or quantiles over the runs computes them beforehand and supplies them as columns
+  (`y="median" band="q25 q75"`).
+- **Colours:** curve i gets colour i from `--ax-series`, in the order in which the series first
+  appear in the data; a curve therefore keeps its colour across `where`. Bands in the colour of
+  their curve, translucent (outermost 12 %, each inner one 8 % more).
+- **Density:** bandwidth after Silverman (0.9 · min(standard deviation, IQR / 1.34) · n^−1/5)
+  per series, 200 sample points. A series with fewer than two distinct values gets a twentieth
+  of the value span.
+- **Morph** `<lines>` ↔ `<lines>`: curves pair up by their name and glide, bands likewise;
+  curves on only one side fade. With the same x column the axes glide with the scale (`where`,
+  `range`, `highlight` blend smoothly), otherwise (say curve → density) the curves glide from
+  plot to plot.
+- **Morph** `<scatter>` ↔ `<lines>` (same `data`, same `morph`, in both directions): each
+  point falls onto its curve, at its x onto the mean; with `density` at its value onto the
+  density. Then the curves grow from the left, the bands fade in and the points dissolve into
+  the curves. The scatter needs points (not `mark="density"`); a point's series comes from
+  `series`, with wide data from the column in the scatter's `y`.
+- In print and export as vectors, always fully drawn.
+- Example: `examples/charts/` in the framework repo, section "Curves".
 
-## Diagramme: `<diagram>`, `<box>`, `<arrow>`
+## Diagrams: `<diagram>`, `<box>`, `<arrow>`
 
-Kästen stehen auf einem Raster, Pfeile verbinden sie. Die Lage bestimmst du, es gibt kein
-Auto-Layout. Pfeile docken selbst an den Rand ihrer Kästen an.
+Boxes sit on a grid, arrows connect them. You decide the positions; there is no auto-layout.
+Arrows dock onto the edge of their boxes by themselves.
 
 ```html
 <slide>
-  <h1>Vom Korn zum Brot</h1>
+  <h1>From grain to bread</h1>
   <diagram grid="8 3">
-    <box name="korn" at="0 1 2 1">Korn</box>
-    <box name="mehl" at="3 1 2 1">Mehl</box>
-    <box name="brot" at="6 1 2 1" class="accent">Brot</box>
-    <arrow from="korn" to="mehl">mahlen</arrow>
-    <arrow from="mehl" to="brot">backen</arrow>
+    <box name="grain" at="0 1 2 1">Grain</box>
+    <box name="flour" at="3 1 2 1">Flour</box>
+    <box name="bread" at="6 1 2 1" class="accent">Bread</box>
+    <arrow from="grain" to="flour">mill</arrow>
+    <arrow from="flour" to="bread">bake</arrow>
   </diagram>
 </slide>
 ```
 
-**`<diagram>`**: füllt wie ein Bild den freien Platz der Folie (unter dem Titel, in einer
-`split`-Spalte oder in einer `at`-Box). Das Raster wird gleichmäßig skaliert und mittig
-gesetzt; die Felder bleiben quadratisch.
+**`<diagram>`**: fills the free space of the slide like an image (below the title, in a
+`split` column or in an `at` box). The grid is scaled uniformly and centred; the cells stay
+square.
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `grid="8 3"` | Raster: Spalten und Zeilen. Ohne Angabe gerade groß genug für alle Kästen. Das ganze Raster wird mittig gesetzt, nicht die Kästen: Leere Spalten rechts schieben das Diagramm also nach links. Bei einem Aufbau über mehrere Folien auf allen dasselbe `grid` setzen, sonst ändert sich der Maßstab. |
-| `morph="name"` | Morph mit dem Diagramm gleichen Namens auf der Nachbarfolie, Kasten für Kasten (siehe unten) |
-| `show-grid` | zeigt Rasterlinien mit Nummern, als Hilfe beim Platzieren. Vor dem Vortrag entfernen. |
+| `grid="8 3"` | grid: columns and rows. Without it, just large enough for all boxes. The whole grid is centred, not the boxes: empty columns on the right therefore push the diagram to the left. For a build-up over several slides set the same `grid` on all of them, otherwise the scale changes. |
+| `morph="name"` | morph with the diagram of the same name on the neighbouring slide, box by box (see below) |
+| `show-grid` | shows grid lines with numbers, as an aid for placement. Remove before the talk. |
 
-**`<box>`**: ein Kasten, direktes Kind von `<diagram>`. Inhalt ist beliebiges HTML, meist ein
-Wort. Der Text ist etwas kleiner als der Folientext und bricht im Kasten um.
+**`<box>`**: a box, direct child of `<diagram>`. Content is arbitrary HTML, usually a word.
+The text is slightly smaller than the slide text and wraps inside the box.
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `at="x y b h"` | Lage in **Rasterfeldern**: Spalte, Zeile, Breite, Höhe, von oben links ab 0. Brüche gehen (`at="3.5 1 2 1"`). `at="x y"` ist ein Feld groß. Pflicht. |
-| `name="teig"` | Name, auf den sich Pfeile beziehen und über den der Kasten auf der Nachbarfolie wiedererkannt wird. Kein `id` verwenden. |
-| `shape="round"` | Form: `rect` (Standard), `round` (abgerundet), `circle` (Ellipse im Kasten), `none` (nur Text) |
-| `fill` | gefüllt statt Umriss |
-| `class="accent"` / `class="muted"` | Akzentfarbe / zurückgenommen (blasser Rahmen und Text); `accent-2` für die zweite Akzentfarbe |
+| `at="x y w h"` | position in **grid cells**: column, row, width, height, from the top left starting at 0. Fractions work (`at="3.5 1 2 1"`). `at="x y"` is one cell in size. Required. |
+| `name="dough"` | name that arrows refer to and by which the box is recognised on the neighbouring slide. Do not use `id`. |
+| `shape="round"` | shape: `rect` (default), `round` (rounded), `circle` (ellipse inside the box), `none` (text only) |
+| `fill` | filled instead of outlined |
+| `class="accent"` / `class="muted"` | accent colour / toned down (paler border and text); `accent-2` for the second accent colour |
 
-Kästen halten einen kleinen Abstand zu den Rasterlinien, zwei Kästen in benachbarten
-Feldern berühren sich also nicht. Für einen Pfeil mit Beschriftung dazwischen ein freies
-Feld lassen.
+Boxes keep a small distance from the grid lines, so two boxes in neighbouring cells do not
+touch. For an arrow with a label between them, leave a free cell.
 
-**`<arrow>`**: ein Pfeil, direktes Kind von `<diagram>`. Der Inhalt ist die Beschriftung
-(leer lassen für keine). Sie steht über waagrechten und rechts von senkrechten Pfeilen.
+**`<arrow>`**: an arrow, direct child of `<diagram>`. The content is the label (leave empty
+for none). It sits above horizontal and to the right of vertical arrows.
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `from="mehl" to="teig"` | Anfang und Ende: `name` eines Kastens oder ein Rasterpunkt `"x y"` (etwa `from="0 2.5"` für einen Pfeil, der von links hereinkommt). Pflicht. |
-| `route="hv"` | Linienführung: `straight` (Standard), `hv` (erst waagrecht, dann senkrecht, ein Knick), `vh` (erst senkrecht, dann waagrecht) |
-| `via="3.5 4.5; 3.5 0.5"` | Stützpunkte (Rasterpunkte, durch `;` getrennt), etwa für einen Rückpfeil um andere Kästen herum. Geht vor `route`. |
-| `head="both"` | Spitzen: `end` (Standard), `both`, `none` (einfache Linie) |
-| `dashed` | gestrichelt |
-| `flip` | Beschriftung auf die andere Seite (unter bzw. links vom Pfeil) |
-| `class="accent"` / `class="muted"` | Akzentfarbe / zurückgenommen; `accent-2` für die zweite Akzentfarbe |
+| `from="flour" to="dough"` | start and end: `name` of a box or a grid point `"x y"` (say `from="0 2.5"` for an arrow coming in from the left). Required. |
+| `route="hv"` | routing: `straight` (default), `hv` (first horizontal, then vertical, one bend), `vh` (first vertical, then horizontal) |
+| `via="3.5 4.5; 3.5 0.5"` | waypoints (grid points, separated by `;`), say for a return arrow around other boxes. Takes precedence over `route`. |
+| `head="both"` | heads: `end` (default), `both`, `none` (plain line) |
+| `dashed` | dashed |
+| `flip` | label on the other side (below or to the left of the arrow) |
+| `class="accent"` / `class="muted"` | accent colour / toned down; `accent-2` for the second accent colour |
 
-- `straight` ist gerade: Liegen zwei Kästen nebeneinander (ihre Zeilen überlappen), läuft der
-  Pfeil waagrecht, übereinander senkrecht, sonst schräg von Mitte zu Mitte. Für saubere
-  rechte Winkel Kästen auf dieselbe Zeile oder Spalte setzen oder `hv`/`vh` nehmen.
-- Linien laufen gerade durch; sie weichen anderen Kästen nicht aus. Wo das nötig ist, `via`.
-- **Morph:** Zwei Diagramme mit demselben `morph` auf aufeinanderfolgenden Folien morphen
-  Kasten für Kasten. Kästen mit gleichem `name` (ohne `name`: mit gleichem Text) gleiten an
-  ihre neue Stelle und wechseln Farbe und Größe; neue Kästen blenden ein, wegfallende aus.
-  Pfeile gelten als derselbe Pfeil, wenn `from` und `to` gleich sind, und bleiben
-  unterwegs an ihren Kästen. So baut man ein Diagramm über mehrere Folien auf: jede Folie
-  wiederholt das ganze Diagramm und ergänzt oder hebt etwas hervor.
-- Für Formeln in Kästen gilt dasselbe wie im Text (`<i>x</i>²`, `.serif`).
-- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Kästen und Pfeile“.
+- `straight` is straight: if two boxes sit side by side (their rows overlap), the arrow runs
+  horizontally, one above the other vertically, otherwise diagonally from centre to centre.
+  For clean right angles put boxes on the same row or column, or use `hv`/`vh`.
+- Lines run straight through; they do not avoid other boxes. Where that is needed, use `via`.
+- **Morph:** two diagrams with the same `morph` on consecutive slides morph box by box. Boxes
+  with the same `name` (without `name`: with the same text) glide to their new place and
+  change colour and size; new boxes fade in, disappearing ones out. Arrows count as the same
+  arrow if `from` and `to` are the same, and stay attached to their boxes on the way. This is
+  how you build up a diagram over several slides: each slide repeats the whole diagram and
+  adds or highlights something.
+- For formulas in boxes the same applies as in text (`<i>x</i>²`, `.serif`).
+- Example: `examples/charts/` in the framework repo, section "Boxes and arrows".
 
-## Tabellen: `<table>` und `<datatable>`
+## Tables: `<table>` and `<datatable>`
 
-Kleine Tabellen schreibst du als normales HTML-`<table>` mit `<tr>`, `<th>`, `<td>`. Tabellen
-sind die eine Stelle mit kleinerer Schrift, weil Zahlenreihen Platz brauchen. Spalten, die nur
-Zahlen enthalten, stehen automatisch rechtsbündig. Keine Rahmen, Farben oder Breiten selbst
-setzen.
+Small tables are written as a normal HTML `<table>` with `<tr>`, `<th>`, `<td>`. Tables are
+the one place with smaller type, because rows of numbers need space. Columns that contain only
+numbers are right-aligned automatically. Do not set borders, colours or widths yourself.
 
-Größere Tabellen kommen aus `<data>` (siehe Streudiagramme) als `<datatable>`:
+Larger tables come from `<data>` (see Scatter plots) as a `<datatable>`:
 
 ```html
-<datatable data="touren" filter sort="strecke_km desc" rows="12"
-  columns="name = Tour, region = Region, strecke_km = Strecke in km"></datatable>
+<datatable data="tours" filter sort="distance_km desc" rows="12"
+  columns="name = Tour, region = Region, distance_km = Distance in km"></datatable>
 ```
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `data="touren"` | welche Daten (Pflicht) |
-| `columns="name = Tour, strecke_km = Strecke in km"` | Spalten in dieser Reihenfolge, durch Komma getrennt; `= Titel` benennt die Spalte in der Kopfzeile um. Ohne Angabe alle Spalten. |
-| `sort="strecke_km desc"` | Startsortierung, `asc` (Standard) oder `desc`. Ein Klick auf einen Spaltentitel sortiert während des Vortrags um, ein zweiter kehrt um. |
-| `rows="12"` | höchstens so viele Zeilen zeigen. Ohne Angabe alle; passen sie nicht auf die Folie, lässt sich die Tabelle mit dem Mausrad scrollen. |
-| `where="region = Alpen"` | nur Zeilen, für die alle Bedingungen gelten (wie bei `<scatter>`) |
-| `highlight="W039, W067"` | diese Zeilen (Werte der `key`-Spalte) in der Akzentfarbe |
-| `filter` | zeigt ein **Filterfeld** über der Tabelle. `filter="Sommer"` füllt es vor. |
+| `data="tours"` | which data (required) |
+| `columns="name = Tour, distance_km = Distance in km"` | columns in this order, comma-separated; `= Title` renames the column in the header row. Without it, all columns. |
+| `sort="distance_km desc"` | initial sort, `asc` (default) or `desc`. Clicking a column title re-sorts during the talk, a second click reverses. |
+| `rows="12"` | show at most this many rows. Without it, all; if they do not fit on the slide, the table scrolls with the mouse wheel. |
+| `where="region = Alps"` | only rows for which all conditions hold (as with `<scatter>`) |
+| `highlight="W039, W067"` | these rows (values of the `key` column) in the accent colour |
+| `filter` | shows a **filter field** above the table. `filter="Summer"` pre-fills it. |
 
-- **Filterfeld:** Tippen filtert sofort. Mehrere Wörter müssen alle in den gezeigten Zellen
-  vorkommen (Groß-/Kleinschreibung egal). Eine Bedingung wie `Strecke in km > 20` oder
-  `strecke_km > 20` filtert nach Wert; Spaltenname oder Spaltentitel gehen beide, Dezimalkomma
-  auch. Unter der Tabelle steht, wie viele Zeilen passen (`40 von 300`).
-- Solange das Filterfeld den Fokus hat, gehören ihm die Tasten. **Esc** gibt sie dem Vortrag
-  zurück (der Filter bleibt stehen). **Bild↑/Bild↓** (Clicker) blättern immer. Beim
-  Folienwechsel verliert das Feld den Fokus.
-- Sortieren und Filtern ändern die Breite der Tabelle nicht: Die Spaltenbreiten richten sich
-  nach allen Zeilen, nicht nur nach den gezeigten.
-- Zahlen erscheinen im deutschen Format, pro Spalte mit gleich vielen Nachkommastellen (höchstens drei).
-- Jede Zeile trägt `data-key` mit dem Wert der `key`-Spalte (ohne `key`: die Zeilennummer), für
-  eigenes CSS oder Effekte-Module.
-- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Tabellen“.
+- **Filter field:** typing filters immediately. Several words must all occur in the displayed
+  cells (case-insensitive). A condition such as `Distance in km > 20` or `distance_km > 20`
+  filters by value; column name or column title both work, decimal comma too. Below the table
+  it says how many rows match (`40 of 300`).
+- While the filter field has focus, the keys belong to it. **Esc** gives them back to the
+  talk (the filter stays). **PgUp/PgDn** (clicker) always page. On a slide change the field
+  loses focus.
+- Sorting and filtering do not change the width of the table: the column widths follow all
+  rows, not only the displayed ones.
+- Numbers follow the page's `lang` attribute (`lang="en"`: 1,234.5; `lang="de"`: 1.234,5; German if
+  `lang` is missing), per column with the same number of decimal places (at most three).
+- Every row carries `data-key` with the value of the `key` column (without `key`: the row
+  number), for custom CSS or effects modules.
+- Example: `examples/charts/` in the framework repo, section "Tables".
 
-## Tabellen verbinden: `<join>`
+## Joining tables: `<join>`
 
-`<join>` zeigt, wie mehrere Tabellen zusammengefügt werden, in drei Stufen mit Morph dazwischen.
-Die Tabellen hängen als Kette aneinander: zu einer Zeile der oberen gehören mehrere der unteren
-(zu einem Haus mehrere Besuche, zu einem Besuch mehrere Zeilen Beute).
+`<join>` shows how several tables are joined, in three steps with a morph in between. The
+tables hang together as a chain: one row of the upper table belongs to several rows of the
+lower one (one house has several visits, one visit has several rows of loot).
 
 ```html
-<data id="haeuser" key="haus">…</data>
-<data id="besuche" key="besuch">…</data>       Spalten: besuch, haus, kostuem
-<data id="beute">…</data>                       Spalten: besuch, sorte, menge (lang)
+<data id="houses" key="house">…</data>
+<data id="visits" key="visit">…</data>        columns: visit, house, costume
+<data id="loot">…</data>                      columns: visit, kind, amount (long)
 
-<slide><join morph="j" step="sources" tables="haeuser = Häuser, besuche = Besuche, beute = Beute"
-  on="haus, besuch" pivot="sorte menge"></join></slide>
-<slide><join morph="j" step="joined" …dieselben Attribute…></join></slide>
-<slide><join morph="j" step="wide" …dieselben Attribute…></join></slide>
+<slide><join morph="j" step="sources" tables="houses = Houses, visits = Visits, loot = Loot"
+  on="house, visit" pivot="kind amount"></join></slide>
+<slide><join morph="j" step="joined" …same attributes…></join></slide>
+<slide><join morph="j" step="wide" …same attributes…></join></slide>
 ```
 
-| Stufe | Bild |
+| Step | Picture |
 |---|---|
-| `step="sources"` | die Tabellen nebeneinander, mit ihrem Namen darüber (Standard) |
-| `step="joined"` | JOIN: eine Zeile pro Zeile der letzten Tabelle, die Spalten der oberen hineinkopiert |
-| `step="wide"` | Pivot: eine Zeile pro Zeile der vorletzten Tabelle, eine Spalte pro Name aus der Namensspalte |
+| `step="sources"` | the tables side by side, with their name above (default) |
+| `step="joined"` | JOIN: one row per row of the last table, the columns of the upper ones copied in |
+| `step="wide"` | pivot: one row per row of the second-to-last table, one column per name from the name column |
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `tables="haeuser besuche beute"` | die `<data>` von oben nach unten (Pflicht, mindestens zwei). Mit Komma lassen sie sich für die Überschrift umbenennen: `tables="haeuser = Häuser, besuche"` |
-| `on="haus, besuch"` | je Tabellenpaar die verbindende Spalte. Heißt sie unten anders: `on="haus = haus_id, besuch"`. Ohne Angabe die `key`-Spalte der oberen `<data>` |
-| `pivot="sorte menge"` | Namensspalte und Wertspalte für `step="wide"`. Mehrere Werte für denselben Namen werden summiert (Text: mit Komma aneinander) |
-| `columns="haus = Haus, sorte = Sorte"` | wie bei `<datatable>`: Auswahl, Reihenfolge, Titel. Gilt für die lange und die breite Tabelle; die Titel auch in den Quelltabellen. Neue Spalten aus dem Pivot stehen dort, wo die Namensspalte genannt ist (sonst am Ende), und lassen sich einzeln umbenennen (`Schoko = Schokolade`) |
-| `where="sorte != Lolli"` | nur Zeilen der langen Tabelle, für die alle Bedingungen gelten (Spaltennamen der langen Tabelle) |
-| `highlight="H1"` | Zeilen mit diesem Schlüssel in der Akzentfarbe, in allen Stufen (in den Quellen auch die Zeilen, aus denen sie stammen) |
-| `duration="5000"` | Dauer des Morphs zwischen zwei Stufen in ms (auf einer der beiden Folien, der größere Wert gilt). Standard: dreimal `speed` des Decks |
-| `morph="name"` | Morph mit dem `<join>` gleichen Namens auf der Nachbarfolie (gleiche `tables`) |
+| `tables="houses visits loot"` | the `<data>` from top to bottom (required, at least two). With commas they can be renamed for the heading: `tables="houses = Houses, visits"` |
+| `on="house, visit"` | per pair of tables the joining column. If it is named differently below: `on="house = house_id, visit"`. Without it, the `key` column of the upper `<data>` |
+| `pivot="kind amount"` | name column and value column for `step="wide"`. Several values for the same name are summed (text: joined with commas) |
+| `columns="house = House, kind = Kind"` | as with `<datatable>`: selection, order, titles. Applies to the long and the wide table; the titles also in the source tables. New columns from the pivot sit where the name column is named (otherwise at the end) and can be renamed individually (`Choc = Chocolate`) |
+| `where="kind != Lollipop"` | only rows of the long table for which all conditions hold (column names of the long table) |
+| `highlight="H1"` | rows with this key in the accent colour, in all steps (in the sources also the rows they come from) |
+| `duration="5000"` | duration of the morph between two steps in ms (on either of the two slides, the larger value wins). Default: three times the deck's `speed` |
+| `morph="name"` | morph with the `<join>` of the same name on the neighbouring slide (same `tables`) |
 
-- **Morph** (in beide Richtungen, auch über eine Stufe hinweg):
-  - `sources` → `joined`: eine Welle pro Tabelle, die unterste zuerst. Die Zeilen der untersten
-    Tabelle gleiten an ihren Platz. Dann kopiert jede Tabelle darüber ihre Zellen in alle Zeilen,
-    zu denen sie gehören (eine Zelle fächert in mehrere Zeilen auf). Wo zwei Schlüssel zusammentreffen, leuchten sie
-    kurz auf. Wartende Tabellen treten zurück, bis sie dran sind.
-  - `joined` → `wide`: Zeile für Zeile der breiten Tabelle: die Werte fliegen in ihre Spalte, die
-    Namen in die Kopfzeile, doppelte Kopfdaten laufen zusammen.
-  - Rückwärts läuft dieselbe Bewegung rückwärts. Zwei Folien in derselben Stufe (etwa nur
-    `highlight` anders) morphen in der normalen Zeit.
-- **Schrift:** Alle Stufen haben dieselbe Schriftgröße: höchstens die der Tabellen (0,6 em), sonst
-  so groß, dass die größte Stufe passt. Unter 16 px gibt es eine Warnung; dann `where`/`columns`
-  kürzen. Grob passen 20 Zeilen und 8 bis 10 kurze Spalten auf eine Folie mit Überschrift.
-- Alle Stufen stehen auf derselben Kopfzeile, die breite Tabelle sitzt also oben, wenn sie kürzer ist.
-- Zeilen ohne Partner oben fallen weg (inner join). Schlüsselspalten in `--ax-accent-2`, Zahlen
-  rechtsbündig im deutschen Format, Linien wie bei Tabellen. Im Druck jede Stufe als Vektor.
-- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Tabellen verbinden“.
+- **Morph** (in both directions, also across one step):
+  - `sources` → `joined`: one wave per table, the lowest first. The rows of the lowest table
+    glide into place. Then each table above copies its cells into all rows they belong to (one
+    cell fans out into several rows). Where two keys meet, they briefly light up. Waiting
+    tables step back until it is their turn.
+  - `joined` → `wide`: row by row of the wide table: the values fly into their column, the
+    names into the header row, duplicate header data merges.
+  - Backwards the same motion runs in reverse. Two slides in the same step (say only
+    `highlight` differs) morph in the normal time.
+- **Type:** all steps have the same font size: at most that of tables (0.6 em), otherwise as
+  large as lets the largest step fit. Below 16 px there is a warning; then shorten
+  `where`/`columns`. Roughly 20 rows and 8 to 10 short columns fit on a slide with a heading.
+- All steps sit on the same header row, so the wide table sits at the top if it is shorter.
+- Rows without a partner above are dropped (inner join). Key columns in `--ax-accent-2`,
+  numbers right-aligned, formatted after the page's `lang` attribute (en: 1,234.5; de: 1.234,5; German
+  if `lang` is missing), rules as in tables. In print every step as vectors.
+- Example: `examples/charts/` in the framework repo, section "Joining tables".
 
-## Konfusionsmatrix und Sankey: `<matrix>` und `<sankey>`
+## Confusion matrix and Sankey: `<matrix>` and `<sankey>`
 
-Beide zeigen, wie gut etwas erkannt wird: tatsächliche Klassen gegen erkannte. Die Daten sind breit wie
-bei `<bars>`: eine Zeile pro tatsächlicher Klasse, eine Spalte pro erkannter Klasse, in den Zellen
-die Anzahl. Beide Tags lesen dieselben Daten und morphen ineinander: jede Zelle der Matrix wird
-ihr Band im Sankey.
+Both show how well something is recognised: actual classes against predicted ones. The data is
+wide as with `<bars>`: one row per actual class, one column per predicted class, the count in
+the cells. Both tags read the same data and morph into each other: every cell of the matrix
+becomes its band in the Sankey.
 
 ```html
-<data id="kostueme" key="ist">
-ist,Hexe,Vampir,Gespenst,Kürbis
-Hexe,52,9,3,1
-Vampir,11,34,4,1
-Gespenst,2,6,27,0
-Kürbis,1,0,2,17
+<data id="costumes" key="actual">
+actual,Witch,Vampire,Ghost,Pumpkin
+Witch,52,9,3,1
+Vampire,11,34,4,1
+Ghost,2,6,27,0
+Pumpkin,1,0,2,17
 </data>
 
-<matrix morph="k" data="kostueme" label="ist" x-label="erkannt als" y-label="tatsächlich"></matrix>
-<matrix morph="k" data="kostueme" label="ist" norm="row" x-label="erkannt als" y-label="tatsächlich"></matrix>
-<sankey morph="k" data="kostueme" label="ist" x-label="erkannt als" y-label="tatsächlich"></sankey>
-<sankey morph="k" data="kostueme" label="ist" color="correct" x-label="erkannt als" y-label="tatsächlich"></sankey>
+<matrix morph="k" data="costumes" label="actual" x-label="recognised as" y-label="actual"></matrix>
+<matrix morph="k" data="costumes" label="actual" norm="row" x-label="recognised as" y-label="actual"></matrix>
+<sankey morph="k" data="costumes" label="actual" x-label="recognised as" y-label="actual"></sankey>
+<sankey morph="k" data="costumes" label="actual" color="correct" x-label="recognised as" y-label="actual"></sankey>
 ```
 
-**`<matrix>`**: quadratische Zellen, Zeilennamen links, Spaltennamen oben (zu lange drehen sich
-um 45°), die Zahl in jeder Zelle. Füllt wie ein Bild den freien Platz.
+**`<matrix>`**: square cells, row names on the left, column names at the top (long ones
+rotate by 45°), the number in every cell. Fills the free space like an image.
 
-**`<sankey>`**: links die tatsächlichen Klassen, rechts die erkannten, je ein Balken (Knoten) mit
-Name und Summe; ein Band pro Zelle, so breit wie die Anzahl. Leere Zellen haben kein Band.
+**`<sankey>`**: actual classes on the left, predicted ones on the right, one bar (node) each
+with name and sum; one band per cell, as wide as the count. Empty cells have no band.
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `data="kostueme"` | welche Daten (Pflicht) |
-| `label="ist"` | Spalte mit den Namen der tatsächlichen Klassen. Ohne Angabe die `key`-Spalte der `<data>` |
-| `of="Hexe Vampir Gespenst"` | die Spalten der erkannten Klassen, in dieser Reihenfolge (wie `stack` bei `<bars>`, Kommas erlaubt). Ohne Angabe alle Zahlenspalten |
-| `x-label="erkannt als"` | Titel der erkannten Klassen: über den Spalten der Matrix, über den rechten Knoten im Sankey. Standard: keiner |
-| `y-label="tatsächlich"` | Titel der tatsächlichen Klassen: links an der Matrix (gedreht), über den linken Knoten im Sankey. Standard: der Name der `label`-Spalte; `y-label=""` blendet ihn aus |
-| `highlight="Vampir"` | diese Zeilen hervorheben (Namen, durch Komma getrennt). Matrix: die anderen Zeilen treten zurück. Sankey: ihre Bänder und ihr Knoten in Akzentfarbe, der Rest grau |
-| `values="off"` | keine Zahlen (Matrix: in den Zellen, Sankey: an den Knoten); `values="1"` zeigt eine Nachkommastelle |
-| `duration="5000"` | Dauer des Morphs zwischen Matrix und Sankey in ms (auf einer der beiden Folien, der größere Wert gilt). Standard: dreimal `speed` des Decks |
-| `morph="name"` | Morph mit dem `<matrix>` oder `<sankey>` gleichen Namens auf der Nachbarfolie (gleiche `data`) |
+| `data="costumes"` | which data (required) |
+| `label="actual"` | column with the names of the actual classes. Without it the `key` column of the `<data>` |
+| `of="Witch Vampire Ghost"` | the columns of the predicted classes, in this order (like `stack` in `<bars>`, commas allowed). Without it all numeric columns |
+| `x-label="recognised as"` | title of the predicted classes: above the matrix columns, above the right nodes in the Sankey. Default: none |
+| `y-label="actual"` | title of the actual classes: left of the matrix (rotated), above the left nodes in the Sankey. Default: the name of the `label` column; `y-label=""` hides it |
+| `highlight="Vampire"` | highlight these rows (names, comma-separated). Matrix: the other rows recede. Sankey: their bands and their node in accent colour, the rest grey |
+| `values="off"` | no numbers (matrix: in the cells, Sankey: at the nodes); `values="1"` shows one decimal place |
+| `duration="5000"` | duration of the morph between matrix and Sankey in ms (on either of the two slides, the larger value wins). Default: three times the deck's `speed` |
+| `morph="name"` | morph with the `<matrix>` or `<sankey>` of the same name on the neighbouring slide (same `data`) |
 
-Nur `<matrix>`:
+Only `<matrix>`:
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `norm="row"` | Anteile statt Anzahlen, in Prozent: `row` pro Zeile (wie viel einer Klasse wohin geht), `col` pro Spalte (woraus eine Erkennung besteht), `all` an allem. Standard `none` (Anzahlen) |
-| `cmap="viridis"` | Colormap der Zellen (eingebaute Namen wie bei `<scatter>`, keine JSON-Datei). Standard: die des Themes |
+| `norm="row"` | shares instead of counts, in percent: `row` per row (how much of a class goes where), `col` per column (what a prediction consists of), `all` against everything. Default `none` (counts) |
+| `cmap="viridis"` | colormap of the cells (built-in names as with `<scatter>`, no JSON file). Default: the theme's |
 
-Nur `<sankey>`:
+Only `<sankey>`:
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `color="class"` | Farbe pro tatsächlicher Klasse aus `--ax-series` (Standard). Ein rechter Knoten bekommt die Farbe der Zeile gleichen Namens |
-| `color="correct"` | richtig Erkanntes (Zeile und Spalte heißen gleich; heißt keine gleich, die Diagonale, aber nur bei gleich vielen Zeilen wie Spalten) in Akzentfarbe, Fehler grau. Ohne gleiche Namen und nicht quadratisch (etwa 3 Häuser × 6 Sorten) gibt es kein „richtig“: alles grau und eine Warnung, dann `color="class"` nehmen |
+| `color="class"` | colour per actual class from `--ax-series` (default). A right node gets the colour of the row with the same name |
+| `color="correct"` | correctly recognised (row and column have the same name; if none match, the diagonal, but only with as many rows as columns) in accent colour, errors grey. Without matching names and not square (say 3 houses × 6 kinds) there is no "correct": everything grey and a warning, then use `color="class"` |
 
-- **Farben:** Matrix-Zellen nach der Colormap des Themes (`ax-teal`, `ax-red`, `plasma`): bei
-  Anzahlen und `norm="all"` gegen die größte Zelle, bei `row`/`col` gegen 100 %. Eine Zeile mit
-  60 % sieht also nicht perfekt aus. Zahlen hell oder dunkel, je nachdem, was mehr Kontrast gibt.
-- **Morph** (in beide Richtungen):
-  - `<matrix>` → `<sankey>`: Zuerst gleiten die Spaltennamen nach rechts zu ihren Knoten (die
-    leer bereitstehen). Dann Zeile für Zeile: Jede Zelle wird schmal wie ihr Band (eine Null
-    verschwindet dabei). Ihre Enden laufen zu den Knoten, und die Zelle biegt sich zum Band. Der
-    Zeilenname gleitet mit zum linken Knoten. Die Zahlen in den Zellen blenden aus, die rechten
-    Knoten füllen sich und zählen mit. Rückwärts dieselbe Bewegung rückwärts.
-  - `<matrix>` ↔ `<matrix>`: Werte und Farben gleiten, `norm` wechselt die Zahlen per Überblendung,
-    gleiche Art von Zahlen zählt mit.
-  - `<sankey>` ↔ `<sankey>`: `color`, `highlight` und Werte gleiten.
-  - Zellen oder Klassen nur auf einer Seite (anderes `of`) blenden aus bzw. ein.
-- Mehr als 5 Klassen bei `color="class"`: Warnung, die Farben wiederholen sich. Grob passen 8 bis
-  10 Klassen auf eine Folie.
-- Im Druck und Export als Vektor.
-- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Konfusionsmatrix und Sankey“.
+- **Colours:** matrix cells after the theme's colormap (`ax-teal`, `ax-red`, `plasma`): with
+  counts and `norm="all"` against the largest cell, with `row`/`col` against 100 %. A row with
+  60 % therefore does not look perfect. Numbers light or dark, whichever gives more contrast.
+- **Morph** (in both directions):
+  - `<matrix>` → `<sankey>`: first the column names glide to the right to their nodes (which
+    stand ready, empty). Then row by row: each cell becomes as narrow as its band (a zero
+    disappears in the process). Its ends run to the nodes, and the cell bends into the band.
+    The row name glides along to the left node. The numbers in the cells fade out, the right
+    nodes fill up and count along. Backwards the same motion in reverse.
+  - `<matrix>` ↔ `<matrix>`: values and colours glide, `norm` changes the numbers by
+    crossfade, numbers of the same kind count along.
+  - `<sankey>` ↔ `<sankey>`: `color`, `highlight` and values glide.
+  - Cells or classes on only one side (different `of`) fade out or in.
+- More than 5 classes with `color="class"`: warning, the colours repeat. Roughly 8 to 10
+  classes fit on a slide.
+- In print and export as vectors.
+- Example: `examples/charts/` in the framework repo, section "Confusion matrix and Sankey".
 
-## Mengen: `<venn>` und `<upset>`
+## Sets: `<venn>` and `<upset>`
 
-Wer gehört zu welchen Mengen, und wie viele zu welcher Kombination? Die Daten haben **eine Zeile
-pro Element** und eine Spalte pro Menge mit 0 oder 1 (auch `ja`/`x`/`true`; leer zählt als 0).
-Beide Tags lesen dieselben Daten und morphen ineinander: jede Region des Venn-Diagramms wird ihr
-Balken im UpSet-Plot.
+Who belongs to which sets, and how many to which combination? The data has **one row per
+element** and one column per set with 0 or 1 (also `yes`/`x`/`true`; empty counts as 0). Both
+tags read the same data and morph into each other: every region of the Venn diagram becomes
+its bar in the UpSet plot.
 
 ```html
-<data id="kinder" src="assets/kinder.csv" key="kind"></data>
-<!-- kind,alter,Süßes,Saures,Kostüm
+<data id="kids" src="assets/kids.csv" key="kid"></data>
+<!-- kid,age,Sweet,Sour,Costume
      K001,5,1,0,1 ... -->
 
-<venn morph="m" data="kinder" sets="Süßes Saures Kostüm"></venn>
-<upset morph="m" data="kinder" sets="Süßes Saures Kostüm"></upset>
-<upset morph="m" data="kinder" sets="Süßes Saures Kostüm" sort="degree" highlight="Saures"></upset>
+<venn morph="m" data="kids" sets="Sweet Sour Costume"></venn>
+<upset morph="m" data="kids" sets="Sweet Sour Costume"></upset>
+<upset morph="m" data="kids" sets="Sweet Sour Costume" sort="degree" highlight="Sour"></upset>
 ```
 
-Gezählt wird **exklusiv**: ein Kind mit Süßem und Kostüm zählt nur in der Region „Süßes und Kostüm,
-nicht Saures“. Die Zahlen aller Regionen ergeben zusammen die Elemente, die in mindestens einer
-Menge sind. Zeilen ohne jede Menge erscheinen nicht.
+Counting is **exclusive**: a kid with Sweet and Costume counts only in the region "Sweet and
+Costume, not Sour". The numbers of all regions together add up to the elements that are in at
+least one set. Rows in no set at all do not appear.
 
-**`<venn>`**: schematisch, nicht flächentreu (die Zahlen tragen die Größe): zwei Kreise
-nebeneinander oder drei im Dreieck, die Zahl in jeder Region, die Mengennamen außen. Jede Menge
-färbt ihren Kreis leicht mit ihrer Farbe aus `--ax-series`, Überschneidungen werden kräftiger.
-Höchstens 3 Mengen; bei mehr meldet `<venn>` einen Fehler, dafür gibt es `<upset>`.
+**`<venn>`**: schematic, not area-proportional (the numbers carry the size): two circles side
+by side or three in a triangle, the number in every region, the set names outside. Each set
+lightly tints its circle with its colour from `--ax-series`; overlaps become stronger. At most
+3 sets; with more, `<venn>` reports an error; `<upset>` exists for that.
 
-**`<upset>`**: oben ein Balken pro Kombination (nur Kombinationen mit mindestens einem Element),
-die Zahl darüber. Darunter die Punktmatrix: eine Zeile pro Menge; volle Punkte zeigen, welche
-Mengen der Balken meint. Links die Größe jeder Menge als Balken in ihrer Farbe. Geht auch mit mehr
-als drei Mengen (bis 10; bei mehr als etwa 20 Kombinationen wird es eng).
+**`<upset>`**: at the top one bar per combination (only combinations with at least one
+element), the number above it. Below, the dot matrix: one row per set; filled dots show which
+sets the bar means. On the left the size of each set as a bar in its colour. Also works with
+more than three sets (up to 10; with more than about 20 combinations it gets tight).
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `data="kinder"` | welche Daten (Pflicht) |
-| `sets="Süßes Saures Kostüm"` | die Spalten der Mengen, in dieser Reihenfolge (Pflicht; Kommas erlaubt, wie `stack` bei `<bars>`) |
-| `value="anzahl"` | Daten schon gezählt: eine Zeile pro Kombination, die Spalte nennt die Anzahl |
-| `where="alter >= 10"` | nur passende Zeilen (wie bei `<scatter>`) |
-| `highlight="Saures"` | Regionen bzw. Balken hervorheben, die in dieser Menge liegen; `Süßes & Kostüm` heißt: in beiden (auch zusätzlich in weiteren). Mehrere durch Komma. Der Rest tritt zurück |
-| `values="off"` | keine Zahlen; `values="1"` zeigt eine Nachkommastelle |
-| `duration="5000"` | Dauer des Morphs zwischen `<venn>` und `<upset>` in ms (auf einer der beiden Folien, der größere Wert gilt). Standard: dreimal `speed` des Decks |
-| `morph="name"` | Morph mit dem `<venn>` oder `<upset>` gleichen Namens auf der Nachbarfolie (gleiche `data`, gleiche `sets`) |
+| `data="kids"` | which data (required) |
+| `sets="Sweet Sour Costume"` | the columns of the sets, in this order (required; commas allowed, like `stack` in `<bars>`) |
+| `value="count"` | data already counted: one row per combination, the column names the count |
+| `where="age >= 10"` | only matching rows (as with `<scatter>`) |
+| `highlight="Sour"` | highlight regions or bars that lie in this set; `Sweet & Costume` means: in both (possibly also in others). Several comma-separated. The rest recedes |
+| `values="off"` | no numbers; `values="1"` shows one decimal place |
+| `duration="5000"` | duration of the morph between `<venn>` and `<upset>` in ms (on either of the two slides, the larger value wins). Default: three times the deck's `speed` |
+| `morph="name"` | morph with the `<venn>` or `<upset>` of the same name on the neighbouring slide (same `data`, same `sets`) |
 
-Nur `<upset>`:
+Only `<upset>`:
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `sort="desc"` | Balken nach Größe, der größte links (Standard) |
-| `sort="degree"` | erst nach Zahl der Mengen (einzelne Mengen links), dann nach Größe |
+| `sort="desc"` | bars by size, the largest on the left (default) |
+| `sort="degree"` | first by number of sets (single sets on the left), then by size |
 
-- **Morph** (in beide Richtungen):
-  - `<venn>` → `<upset>`: Das Diagramm rückt in die freie Ecke links oben und wird kleiner. Dann
-    fliegt Region für Region (in der Reihenfolge der Balken) zu ihrem Balken und wird zu ihm; die
-    Zahl reitet mit an die Balkenspitze. Leere Regionen blenden aus. Dann fällt jeder Kreis in den
-    Balken seiner Menge darunter, der Name gleitet mit, und die Punktzeile dieser Menge blendet ein.
-    Rückwärts dieselbe Bewegung rückwärts.
-  - `<venn>` ↔ `<venn>`: Farben gleiten (`highlight`), Zahlen zählen (`where`).
-  - `<upset>` ↔ `<upset>`: Balken gleiten an ihren neuen Platz (`sort`), wachsen oder schrumpfen
-    (`where`), Kombinationen nur auf einer Seite blenden aus bzw. ein.
-- Im Druck und Export als Vektor.
-- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Mengen: Venn und UpSet“.
+- **Morph** (in both directions):
+  - `<venn>` → `<upset>`: the diagram moves into the free corner at the top left and shrinks.
+    Then region by region (in the order of the bars) flies to its bar and becomes it; the
+    number rides along to the tip of the bar. Empty regions fade out. Then each circle falls
+    into the bar of its set below, the name glides along, and the dot row of this set fades in.
+    Backwards the same motion in reverse.
+  - `<venn>` ↔ `<venn>`: colours glide (`highlight`), numbers count (`where`).
+  - `<upset>` ↔ `<upset>`: bars glide to their new place (`sort`), grow or shrink (`where`),
+    combinations on only one side fade out or in.
+- In print and export as vectors.
+- Example: `examples/charts/` in the framework repo, section "Sets: Venn and UpSet".
 
-## Radar und Histogramm: `<radar>` und `<histogram>`
+## Radar and histogram: `<radar>` and `<histogram>`
 
-**`<radar>`** (Spinnendiagramm) vergleicht wenige Dinge über mehrere Merkmale. Die Daten sind
-breit wie bei `<bars>`: **eine Zeile pro Polygon, eine Spalte pro Achse**.
+**`<radar>`** (spider chart) compares a few things across several attributes. The data is wide
+as with `<bars>`: **one row per polygon, one column per axis**.
 
 ```html
-<data id="noten" key="kostuem">
-kostuem,jahr,Grusel,Bequem,Billig,Basteln,Erkennbar
-Hexe,2024,6,7,6,5,9
-Vampir,2024,8,4,5,3,8
-Hexe,2025,7,6,5,6,9
+<data id="scores" key="costume">
+costume,year,Scary,Comfy,Cheap,Crafting,Recognisable
+Witch,2024,6,7,6,5,9
+Vampire,2024,8,4,5,3,8
+Witch,2025,7,6,5,6,9
 </data>
 
-<radar morph="r" data="noten" where="jahr = 2024" range="0 10"></radar>
-<radar morph="r" data="noten" where="jahr = 2025" range="0 10" highlight="Hexe"></radar>
+<radar morph="r" data="scores" where="year = 2024" range="0 10"></radar>
+<radar morph="r" data="scores" where="year = 2025" range="0 10" highlight="Witch"></radar>
 ```
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `data="noten"` | welche Daten (Pflicht) |
-| `label="kostuem"` | Spalte mit dem Namen jedes Polygons. Standard: `key` der Daten |
-| `of="Grusel Bequem Billig"` | die Achsen, in dieser Reihenfolge im Uhrzeigersinn ab 12 Uhr (Kommas erlaubt). Standard: alle Zahlenspalten außer denen, die `where` nennt. Mindestens 3 |
-| `range="0 10"` | Wertebereich vom Mittelpunkt bis zum äußeren Ring. Standard: 0 bis zur nächsten runden Zahl |
-| `where="jahr = 2025"` | nur passende Zeilen (wie bei `<scatter>`) |
-| `highlight="Hexe"` | Polygon hervorheben (Akzentfarbe, kräftiger gefüllt, obenauf), der Rest tritt zurück. Mehrere durch Komma |
-| `morph="name"` | Morph mit dem `<radar>` gleichen Namens auf der Nachbarfolie |
+| `data="scores"` | which data (required) |
+| `label="costume"` | column with the name of each polygon. Default: `key` of the data |
+| `of="Scary Comfy Cheap"` | the axes, in this order clockwise from 12 o'clock (commas allowed). Default: all numeric columns except those named by `where`. At least 3 |
+| `range="0 10"` | value range from the centre to the outer ring. Default: 0 to the next round number |
+| `where="year = 2025"` | only matching rows (as with `<scatter>`) |
+| `highlight="Witch"` | highlight a polygon (accent colour, stronger fill, on top), the rest recedes. Several comma-separated |
+| `morph="name"` | morph with the `<radar>` of the same name on the neighbouring slide |
 
-- Ringe und Speichen in `--ax-faint`, Werte der Ringe an der oberen Speiche. Polygone nach
-  `--ax-series` (eine Zeile behält ihre Farbe über `where` hinweg), leicht gefüllt. Ab zwei
-  Polygonen steht rechts eine Legende. Mehr als 5 Polygone: Warnung.
-- **Morph** `<radar>` ↔ `<radar>` bei gleichen Achsen: Werte gleiten, Ringe wandern mit dem
-  Wertebereich, Zeilen nur auf einer Seite schrumpfen in die Mitte bzw. wachsen heraus, Farben
-  gleiten (`highlight`). Andere Achsen: kein Morph (Überblendung).
+- Rings and spokes in `--ax-faint`, ring values along the top spoke. Polygons after
+  `--ax-series` (a row keeps its colour across `where`), lightly filled. From two polygons on,
+  a legend sits on the right. More than 5 polygons: warning.
+- **Morph** `<radar>` ↔ `<radar>` with the same axes: values glide, rings move with the value
+  range, rows on only one side shrink into the centre or grow out of it, colours glide
+  (`highlight`). Different axes: no morph (crossfade).
 
-**`<histogram>`** zeigt, wie sich Rohdaten verteilen: die Engine bildet die Klassen selbst. Die
-Daten haben **eine Zeile pro Wert**.
+**`<histogram>`** shows how raw data is distributed: the engine forms the bins itself. The data
+has **one row per value**.
 
 ```html
-<data id="tueten" src="assets/tueten.csv" key="kind"></data>
-<!-- kind,gramm,alter
+<data id="bags" src="assets/bags.csv" key="kid"></data>
+<!-- kid,grams,age
      K001,190,5 ... -->
 
-<histogram morph="h" data="tueten" x="gramm" x-label="Gramm pro Tüte" y-label="Kinder"></histogram>
-<histogram morph="h" data="tueten" x="gramm" where="alter >= 10" values></histogram>
+<histogram morph="h" data="bags" x="grams" x-label="Grams per bag" y-label="Kids"></histogram>
+<histogram morph="h" data="bags" x="grams" where="age >= 10" values></histogram>
 ```
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `data="tueten"` | welche Daten (Pflicht) |
-| `x="gramm"` | die Spalte mit den Werten (Pflicht) |
-| `bins="12"` | Zahl der Klassen. Standard: nach der Zahl der Werte (5 bis 30). Ohne `range` beginnen und enden die Klassen auf runden Zahlen, die Zahl ist dann ungefähr |
-| `range="100 700"` | Bereich der Klassen; mit `bins` genau so viele gleich breite Klassen. Werte außerhalb fehlen (Warnung) |
-| `where="alter >= 10"` | nur passende Zeilen zählen. Die Klassen kommen aus **allen** Zeilen, damit sie beim Filtern gleich bleiben |
-| `values` | Anzahl über jeder Säule (`values="off"` oder weglassen: keine) |
-| `x-label="Gramm"`, `y-label="Kinder"` | Achsentitel. Standard: x der Spaltenname, y keiner |
-| `morph="name"` | Morph mit dem `<histogram>` gleichen Namens auf der Nachbarfolie |
+| `data="bags"` | which data (required) |
+| `x="grams"` | the column with the values (required) |
+| `bins="12"` | number of bins. Default: from the number of values (5 to 30). Without `range` the bins start and end on round numbers, so the count is approximate |
+| `range="100 700"` | range of the bins; with `bins` exactly that many equally wide bins. Values outside are missing (warning) |
+| `where="age >= 10"` | count only matching rows. The bins come from **all** rows, so they stay the same while filtering |
+| `values` | count above each column (`values="off"` or omitted: none) |
+| `x-label="Grams"`, `y-label="Kids"` | axis titles. Default: x the column name, y none |
+| `morph="name"` | morph with the `<histogram>` of the same name on the neighbouring slide |
 
-- Senkrechte Säulen ohne Lücke (2 px Fuge) in der ersten Farbe aus `--ax-series`, Achsen wie bei
-  `<bars orient="v">`, die Klassengrenzen unten beschriftet (bei engen Klassen jede zweite usw.).
-- **Morph** `<histogram>` ↔ `<histogram>`: Säulen wachsen und schrumpfen an ihrem Platz (`where`),
-  die Zählachse gleitet mit. Bei anderen Klassen (`bins`, `range`) gleiten die Säulen der Reihe
-  nach in ihre neue Breite; das sieht ordentlich aus, sagt aber weniger.
-- Im Druck und Export als Vektor.
-- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Radar und Histogramm“.
+- Vertical columns without gaps (2 px joint) in the first colour from `--ax-series`, axes as
+  with `<bars orient="v">`, the bin edges labelled below (with narrow bins every second etc.).
+- **Morph** `<histogram>` ↔ `<histogram>`: columns grow and shrink in place (`where`), the
+  count axis glides along. With different bins (`bins`, `range`) the columns glide one after
+  another into their new width; that looks tidy but says less.
+- In print and export as vectors.
+- Example: `examples/charts/` in the framework repo, section "Radar and histogram".
 
-## Dendrogramm: `<dendrogram>`
+## Dendrogram: `<dendrogram>`
 
-Ein **Dendrogramm** zeigt das Ergebnis einer hierarchischen Clusterung: welche Dinge zuerst
-zusammenfinden und auf welcher Höhe (Abstand). Die Daten stehen nicht in `<data>`, sondern als
-**Newick-Text im Tag**: Klammern für die Gruppen, `Name:Länge` für jeden Ast, Semikolon am Ende.
+A **dendrogram** shows the result of hierarchical clustering: which things join first and at
+which height (distance). The data is not in `<data>` but as **Newick text inside the tag**:
+parentheses for the groups, `Name:length` for every branch, semicolon at the end.
 
 ```html
-<dendrogram morph="sorten" y-label="Abstand" cut="0.6">
-  (((Gummibär:0.12,Weingummi:0.12):0.23,Lakritz:0.35):0.3,
-   (Schokolade:0.15,Karamell:0.15):0.3);
+<dendrogram morph="sweets" y-label="Distance" cut="0.6">
+  (((Gummy bear:0.12,Wine gum:0.12):0.23,Liquorice:0.35):0.3,
+   (Chocolate:0.15,Caramel:0.15):0.3);
 </dendrogram>
 ```
 
-| Attribut | Wirkung |
+| Attribute | Effect |
 |---|---|
-| `orient="v"` | `v`: Wurzel oben, Blätter unten mit den Namen darunter (Standard). `up`: Wurzel unten, Blätter oben mit den Namen darüber (wächst wie ein Baum). `h`: Wurzel links, Blätter rechts mit den Namen daneben |
-| `cut="0.6"` | gestrichelte Schnittlinie auf dieser Höhe; die Teilbäume darunter sind die Cluster und bekommen je eine Farbe aus `--ax-series` (von links nach rechts). Ohne `cut` ist der ganze Baum in `--ax-line` |
-| `highlight="Lolli, Brause"` | Blätter hervorheben: Name und der Weg bis zur Wurzel in der Akzentfarbe, die übrigen Namen gedämpft |
-| `y-label="Abstand"` | Titel der Höhenachse (bei `orient="h"` liegt sie unten). Standard: keiner |
-| `morph="name"` | Morph mit dem `<dendrogram>` gleichen Namens auf der Nachbarfolie |
+| `orient="v"` | `v`: root at the top, leaves at the bottom with names below (default). `up`: root at the bottom, leaves at the top with names above (grows like a tree). `h`: root on the left, leaves on the right with names beside them |
+| `cut="0.6"` | dashed cut line at this height; the subtrees below it are the clusters and each gets a colour from `--ax-series` (from left to right). Without `cut` the whole tree is in `--ax-line` |
+| `highlight="Lollipop, Sherbet"` | highlight leaves: name and the path to the root in the accent colour, the other names muted |
+| `y-label="Distance"` | title of the height axis (with `orient="h"` it lies at the bottom). Default: none |
+| `morph="name"` | morph with the `<dendrogram>` of the same name on the neighbouring slide |
 
-- **Newick:** `(A:0.2,B:0.2):0.5` ist ein Knoten mit den Kindern A und B (Astlängen 0,2) und
-  einem eigenen Ast der Länge 0,5 nach oben. Fehlt eine Länge, gilt 1. Die Blätter stehen in der
-  Reihenfolge des Textes. Namen dürfen Leerzeichen und Umlaute enthalten; mit Komma, Klammer
-  oder Doppelpunkt im Namen in einfache Anführungszeichen setzen (`'Süß, sauer'`). Namen innerer
-  Knoten (`(A,B)innen:1`) sind erlaubt, werden aber nicht gezeichnet. Ein Fehler im Text wird
-  mit der Zeichenposition gemeldet.
-- **Höhen:** alle Blätter stehen auf der Grundlinie (Höhe 0); ein Knoten sitzt auf der Höhe
-  seines längsten Wegs nach unten. Bei einem Baum aus einer Clusterung sind alle Wege gleich
-  lang; sind sie es nicht (mehr als ein Promille der Knotenhöhe, Rundung auf zwei oder drei
-  Stellen stört also nicht), gibt es eine Warnung, gezeichnet wird trotzdem.
-- Aus `scipy` kommt der Text so: `to_tree(linkage)` rekursiv ausgeben, für jeden Knoten
-  `(kind1,kind2):länge` mit `länge = dist(eltern) - dist(knoten)`, Blätter als `name:dist(eltern)`.
-- Namen unter den Blättern stehen aufrecht, solange sie zwischen die Blätter passen, sonst um
-  90° gedreht. Die Höhenachse in `--ax-faint` mit Werten in `--ax-muted`.
-- **Morph** `<dendrogram>` ↔ `<dendrogram>`: die Kanten gleiten mit ihren Blättern (eine Kante
-  gehört zu der Menge der Blätter unter ihr). Kanten, die es nur auf einer Seite gibt, ziehen sich
-  in ihren Elternknoten zurück und blenden aus. Namen, Schnittlinie und Achse gleiten mit; auch
-  zwischen `orient="v"`, `up` und `h`.
-- Im Druck und Export als Vektor.
-- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Dendrogramm“.
+- **Newick:** `(A:0.2,B:0.2):0.5` is a node with children A and B (branch lengths 0.2) and
+  its own branch of length 0.5 upwards. If a length is missing, 1 applies. The leaves are in
+  the order of the text. Names may contain spaces and non-ASCII letters; with a comma,
+  parenthesis or colon in the name, put it in single quotes (`'Sweet, sour'`). Names of inner
+  nodes (`(A,B)inner:1`) are allowed but not drawn. An error in the text is reported with the
+  character position.
+- **Heights:** all leaves stand on the baseline (height 0); a node sits at the height of its
+  longest path downwards. In a tree from a clustering all paths are equally long; if they are
+  not (by more than one per mille of the node height, so rounding to two or three digits does
+  not matter), there is a warning, but it is drawn anyway.
+- From `scipy` the text comes like this: print `to_tree(linkage)` recursively, for every node
+  `(child1,child2):length` with `length = dist(parent) - dist(node)`, leaves as `name:dist(parent)`.
+- Names below the leaves stand upright as long as they fit between the leaves, otherwise
+  rotated by 90°. The height axis in `--ax-faint` with values in `--ax-muted`.
+- **Morph** `<dendrogram>` ↔ `<dendrogram>`: the edges glide with their leaves (an edge
+  belongs to the set of leaves below it). Edges that exist on only one side retract into their
+  parent node and fade out. Names, cut line and axis glide along; also between `orient="v"`,
+  `up` and `h`.
+- In print and export as vectors.
+- Example: `examples/charts/` in the framework repo, section "Dendrogram".
 
 ## Text
 
-- `<h1>` Titel, `<h2>`/`<h3>` zentrierte Überschriften ohne Titelposition, `<p>`, `<ul>`/`<ol>`.
-- Alles in derselben Größe und Stärke, auch Überschriften sind nicht fett. Hervorhebung
-  sparsam mit `<b>`. `<small>` oder `.small` für Quellen und Fußnoten.
-- Klassen: `.muted` (gedämpft), `.accent` (Akzentfarbe), `.accent-2` (zweite Akzentfarbe),
-  `.serif` (Computer Modern), `.sans` (Inter bzw. die Schrift aus `<deck sans>`/`<deck sans-src>`).
-- Formeln: Computer Modern mit Unicode (`<i>x</i>² + α → ∞`), ohne TeX-Engine. Enthalten
-  sind lateinische und griechische Buchstaben, Pfeile und mathematische Operatoren.
+- `<h1>` title, `<h2>`/`<h3>` centred headings without the title position, `<p>`, `<ul>`/`<ol>`.
+- Everything in the same size and weight; headings are not bold either. Emphasis sparingly
+  with `<b>`. `<small>` or `.small` for sources and footnotes.
+- Classes: `.muted` (toned down), `.accent` (accent colour), `.accent-2` (second accent colour),
+  `.serif` (Computer Modern), `.sans` (Inter or the font from `<deck sans>`/`<deck sans-src>`).
+- Formulas: Computer Modern with Unicode (`<i>x</i>² + α → ∞`), without a TeX engine. Included
+  are Latin and Greek letters, arrows and mathematical operators.
 
-### Eigene Schrift (z. B. eine Hausschrift)
+### Custom font (e.g. a corporate typeface)
 
-Die Engine bringt nur Inter und Computer Modern mit. Eine andere Schrift, etwa die Hausschrift
-eines Unternehmens, kommt auf einem von zwei Wegen in den Vortrag:
+The engine ships only Inter and Computer Modern. Another font, say a company's corporate
+typeface, gets into the talk in one of two ways:
 
-- **`<deck sans-src>`, empfohlen:** Die Schriftdateien liegen im Vortragsordner, der Vortrag
-  sieht auf jedem Rechner gleich aus, auch im Export.
-- **`<deck sans="Name">`:** Die Schrift ist auf dem Rechner installiert. Auf einem Rechner ohne
-  sie läuft der Vortrag still in Inter. Nur für schnelle Versuche.
+- **`<deck sans-src>`, recommended:** the font files live in the talk folder; the talk looks
+  the same on every machine, also in the export.
+- **`<deck sans="Name">`:** the font is installed on the machine. On a machine without it the
+  talk silently runs in Inter. Only for quick experiments.
 
 ```html
-<deck sans-src="assets/fonts/Hausschrift-Regular.woff2, assets/fonts/Hausschrift-Bold.woff2 bold">
+<deck sans-src="assets/fonts/Corporate-Regular.woff2, assets/fonts/Corporate-Bold.woff2 bold">
 ```
 
-- Eine Liste mit Kommas, je Eintrag ein Pfad relativ zu `index.html`, dahinter optional
-  `bold`, `italic` oder ein Gewicht `100` bis `900`. Ohne Angabe gilt normal, Gewicht 400.
-- Formate: `woff2`, `woff`, `ttf`, `otf`. Keine Leerzeichen in Dateinamen.
-- Nötig ist nur der normale Schnitt, denn alles steht in derselben Stärke. Den fetten Schnitt
-  nur dazunehmen, wenn die Folien `<b>` benutzen; ohne ihn rechnet der Browser Fett aus dem
-  normalen Schnitt aus. Kursiv nur für `<i>`/`<em>`.
-- Beide Attribute zusammen gehen: `sans-src` hat Vorrang, dann die installierte Schrift aus
-  `sans`, dann Inter.
-- Fehlt eine Datei oder ist sie kaputt, meldet `export.py` eine Warnung, und der Text fällt
-  auf die nächste Schrift der Kette zurück.
-- Eine andere Schrift hat andere Laufweiten: knapp gesetzte Zeilen, Kästen und Tabellen danach
-  in `export/png/` ansehen.
-- **Lizenz:** Firmenschriften sind meist nicht frei weitergebbar. Die Dateien bleiben im
-  Vortragsordner und gehören nie in ein öffentliches Repository oder ins alexplain-Repo;
-  liegt der Vortrag in git, `assets/fonts/` in `.gitignore` eintragen, wenn das Repo nach
-  außen geht. Der Export enthält die Schrift als eingebettete Teilmenge (PDF) bzw. nur als
-  Bild (PPTX); ob das weitergegeben werden darf, regelt die Lizenz der Schrift.
+- A comma-separated list, each entry a path relative to `index.html`, optionally followed by
+  `bold`, `italic` or a weight from `100` to `900`. Without it, normal applies, weight 400.
+- Formats: `woff2`, `woff`, `ttf`, `otf`. No spaces in file names.
+- Only the regular cut is needed, since everything is set in the same weight. Add the bold
+  cut only if the slides use `<b>`; without it the browser synthesises bold from the regular
+  cut. Italic only for `<i>`/`<em>`.
+- Both attributes together work: `sans-src` takes precedence, then the installed font from
+  `sans`, then Inter.
+- If a file is missing or broken, `export.py` reports a warning and the text falls back to the
+  next font in the chain.
+- A different font has different metrics: afterwards check tightly set lines, boxes and tables
+  in `export/png/`.
+- **Licence:** corporate fonts are usually not freely redistributable. The files stay in the
+  talk folder and never belong in a public repository or in the alexplain repo; if the talk is
+  in git, add `assets/fonts/` to `.gitignore` when the repo goes public. The export contains
+  the font as an embedded subset (PDF) or only as an image (PPTX); whether that may be passed
+  on is governed by the font's licence.
 
-## Farben und Themes
+## Colours and themes
 
-Nur diese Variablen benutzen:
+Use only these variables:
 
-| Variable | Bedeutung |
+| Variable | Meaning |
 |---|---|
-| `var(--ax-bg)` | Hintergrund |
-| `var(--ax-fg)` | Text |
-| `var(--ax-muted)` | gedämpfter Text |
-| `var(--ax-line)` | Linien, Umrisse |
-| `var(--ax-faint)` | sehr zurückhaltende Linien, Hilfsraster |
-| `var(--ax-accent)` | die Akzentfarbe |
-| `var(--ax-accent-2)` | die zweite Akzentfarbe, noch sparsamer (Schlüssel in `<join>`) |
-| `var(--ax-stroke)` | Standard-Linienstärke (4px) |
-| `--ax-glass`, `--ax-frost`, `--ax-glass-blur` | Tönung (Anteil von `--ax-glass-tint`) und Unschärfe von `.glass` und `.frost`, vom Theme gesetzt. Nicht selbst benutzen, die Klassen nehmen |
-| `--ax-glass-tint`, `--ax-glass-fg`, `--ax-glass-muted`, `--ax-glass-sheen`, `--ax-glass-edge`, `--ax-glass-hi`, `--ax-glass-lo`, `--ax-glass-shadow` | übriges Aussehen der Glastafeln (Tönungsfarbe, Text und gedämpfter Text auf Glas, Verlauf oben links, Rand, Lichtkante oben und unten, Schlagschatten), vom Theme gesetzt |
-| `--ax-smoke…`, `--ax-milk…` (`--ax-smoke`, `-tint`, `-blur`, `-fg`, `-muted`, `-sheen`, `-edge`, `-shadow`, `-accent`, ebenso für `milk`) | Aussehen von `.smoke` und `.milk`, in allen Themes gleich. `var(--ax-milk-accent)` und `var(--ax-milk-tint)` dürfen Folien auf einer `milk`-Tafel benutzen (Etikett), sonst die Klassen nehmen |
-| `--ax-series` | Farben der Serien in `<bars>`, der Segmente in `<pie>` und der Klassen in `<sankey>`, vom Theme gesetzt (Akzent, dunklerer Akzent, dann Grautöne). Liest die Engine, nicht selbst in Folien benutzen |
+| `var(--ax-bg)` | background |
+| `var(--ax-fg)` | text |
+| `var(--ax-muted)` | muted text |
+| `var(--ax-line)` | lines, outlines |
+| `var(--ax-faint)` | very restrained lines, helper grids |
+| `var(--ax-accent)` | the accent colour |
+| `var(--ax-accent-2)` | the second accent colour, even more sparingly (keys in `<join>`) |
+| `var(--ax-stroke)` | default stroke width (4px) |
+| `--ax-glass`, `--ax-frost`, `--ax-glass-blur` | tint (share of `--ax-glass-tint`) and blur of `.glass` and `.frost`, set by the theme. Do not use yourself; use the classes |
+| `--ax-glass-tint`, `--ax-glass-fg`, `--ax-glass-muted`, `--ax-glass-sheen`, `--ax-glass-edge`, `--ax-glass-hi`, `--ax-glass-lo`, `--ax-glass-shadow` | remaining look of the glass panels (tint colour, text and muted text on glass, gradient at the top left, border, light edge top and bottom, drop shadow), set by the theme |
+| `--ax-smoke…`, `--ax-milk…` (`--ax-smoke`, `-tint`, `-blur`, `-fg`, `-muted`, `-sheen`, `-edge`, `-shadow`, `-accent`, likewise for `milk`) | look of `.smoke` and `.milk`, the same in all themes. Slides may use `var(--ax-milk-accent)` and `var(--ax-milk-tint)` on a `milk` panel (label), otherwise use the classes |
+| `--ax-series` | colours of the series in `<bars>`, the segments in `<pie>` and the classes in `<sankey>`, set by the theme (accent, darker accent, then greys). Read by the engine; do not use in slides yourself |
 
-Themes: T schaltet während des Vortrags um, die Reihenfolge setzt `<deck themes="…">`. Das neue
-Theme wischt weich von oben rechts herein; angeglichene Bilder sind dann schon fertig.
+Themes: T switches during the talk; the order is set by `<deck themes="…">`. The new theme
+wipes in softly from the top right; graded images are already finished by then.
 
-| Theme | Aussehen | Colormap |
+| Theme | Look | Colormap |
 |---|---|---|
-| `grey` | weiß auf Mittelgrau, Akzent Türkis | `ax-teal` |
-| `light` | schwarz auf weiß, Akzente Rot, dazu neutrale Grautöne | `ax-red` |
-| `dark` | weiß auf fast Schwarz, Akzent Rot | `plasma` |
+| `grey` | white on mid grey, accent teal | `ax-teal` |
+| `light` | black on white, accents red, plus neutral greys | `ax-red` |
+| `dark` | white on almost black, accent red | `plasma` |
 
-**Textur: nur für Zwischenfolien.** Kapiteltitel, Pausen, Übergänge; nie zusammen mit Bildern,
-Diagrammen oder viel Text. Alle anderen Folien bleiben einfarbig (light weiß, dark schwarz).
-
-```html
-<slide texture><h2>Kapitel 2</h2></slide>          Farbe aus dem Theme: light und grey rot, dark schwarz
-<slide texture="red">…</slide>                      rot in jedem Theme
-<slide texture="black">…</slide>                    schwarz in jedem Theme
-<slide texture="assets/grund.jpg">…</slide>         eigenes Bild, randlos, steht still
-```
-
-- Die Textur ist ein Relief aus gewölbten Feldern auf einem schräg gestellten Raster, mit
-  Schlagschatten. Sie steht still; beim Blättern läuft sie langsamer mit als die Folien
-  (Parallax). Mehrere Texturfolien gleicher Farbe hintereinander zeigen eine durchgehende
-  Fläche, die beim Blättern weiterwandert.
-- Zwischen einer Folie mit und einer ohne Textur schiebt sich die Textur mit gewölbter Kante
-  und weichem Schatten über die Folie (nur bei `travel`, bei `stay` und `cut` gibt es keine Fahrt).
-- Auf roten und schwarzen Texturfolien ist die Schrift hell, auch in light, ebenso Fußzeile und
-  Fortschrittsbalken. Auf Rot wird `.accent` weiß, auf Schwarz bleibt er rot.
-- Im Export liegt die Textur auf den Texturfolien, still.
-- Eigene Szene pro Vortrag: `<deck texture-params="…">`, eine Liste aus Name und Zahl, z. B.
-  `texture-params="angle -0.3, cell 800, raised 0.5"`. Die wichtigsten Namen:
-  `cell` (Rastergröße in px), `angle` (Drehung des Rasters im Bogenmaß, 0 = waagerecht),
-  `breaks` (Anteil der Feldgrenzen), `cyl` (Anteil gewölbter Felder, der Rest sind Fächer),
-  `quarter` (Anteil der Felder mit Viertelkreis), `circle` (große Kreise), `raised` (erhöhte
-  Felder), `az`/`el` (Richtung und Höhe des Lichts). Alle Namen mit Standardwerten stehen in
-  `PARAMS` in `engine/texture.js`; unbekannte Namen warnen. Werte zum Ausprobieren:
-  `examples/rundgang/tune.html` im Framework-Repo, das Feld „Werte kopieren“ liefert die
-  fertige Zeile. Die Farben kommen aus `--ax-texture-red` und `--ax-texture-black` (je vier
-  Farben von Schatten bis Glanzlicht), im eigenen CSS des Vortrags überschreibbar.
-
-**Fotos an das Theme angleichen: `<img grade>`.** Pro Bild entscheiden: Ohne `grade` bleibt
-ein Bild wie geliefert. Mit `grade` wird es an die Farben des Themes angeglichen (Grautöne plus
-Akzent), beim Theme-Wechsel neu. Die Datei bleibt unverändert; die Angleichung passiert beim
-Laden im Browser.
+**Texture: only for section slides.** Chapter titles, breaks, transitions; never together with
+images, charts or much text. All other slides stay plain (light white, dark black).
 
 ```html
-<img src="assets/foto.jpg" grade>              angeglichen, Standard (cluster, volle Stärke)
-<img src="assets/foto.jpg" grade="0.5">        halb so stark
-<img src="assets/foto.jpg" grade="transport">  andere Art
+<slide texture><h2>Chapter 2</h2></slide>          colour from the theme: light and grey red, dark black
+<slide texture="red">…</slide>                      red in every theme
+<slide texture="black">…</slide>                    black in every theme
+<slide texture="assets/ground.jpg">…</slide>        own image, full bleed, stands still
 ```
 
-| Art | Wirkung |
+- The texture is a relief of curved cells on a tilted grid, with drop shadows. It stands
+  still; when paging it moves along more slowly than the slides (parallax). Several texture
+  slides of the same colour in a row show one continuous surface that travels on while paging.
+- Between a slide with and one without texture, the texture slides over the slide with a
+  curved edge and a soft shadow (only with `travel`; with `stay` and `cut` there is no travel).
+- On red and black texture slides the text is light, also in light, likewise footer and
+  progress bar. On red, `.accent` becomes white; on black it stays red.
+- In the export the texture lies on the texture slides, still.
+- Custom scene per talk: `<deck texture-params="…">`, a list of name and number, e.g.
+  `texture-params="angle -0.3, cell 800, raised 0.5"`. The most important names:
+  `cell` (grid size in px), `angle` (rotation of the grid in radians, 0 = horizontal),
+  `breaks` (share of cell boundaries), `cyl` (share of curved cells, the rest are fans),
+  `quarter` (share of cells with a quarter circle), `circle` (large circles), `raised` (raised
+  cells), `az`/`el` (direction and height of the light). All names with defaults are in
+  `PARAMS` in `engine/texture.js`; unknown names warn. Values to try out:
+  `examples/tour/tune.html` in the framework repo; the "Copy values" field yields the finished
+  line. The colours come from `--ax-texture-red` and `--ax-texture-black` (four colours each
+  from shadow to highlight), overridable in the talk's own CSS.
+
+**Matching photos to the theme: `<img grade>`.** Decide per image: without `grade` an image
+stays as delivered. With `grade` it is matched to the theme's colours (greys plus accent),
+anew on every theme change. The file stays unchanged; the matching happens on load in the
+browser.
+
+```html
+<img src="assets/photo.jpg" grade>              graded, default (cluster, full strength)
+<img src="assets/photo.jpg" grade="0.5">        half as strong
+<img src="assets/photo.jpg" grade="transport">  another method
+```
+
+| Method | Effect |
 |---|---|
-| `cluster` | Standard. Farben nahe an einer Theme-Farbe rücken zu ihr, ferne bleiben fast, wie sie sind. Helligkeit bleibt weitgehend. |
-| `global` | Mittelwert und Streuung der Farben rücken zu denen des Themes. Ändert die Stimmung des ganzen Bildes. |
-| `transport` | Die ganze Farbverteilung wird auf die Theme-Farben umgelegt. Am stärksten, kann Farben erfinden. |
+| `cluster` | default. Colours close to a theme colour move towards it, distant ones stay almost as they are. Brightness is largely preserved. |
+| `global` | mean and spread of the colours move to those of the theme. Changes the mood of the whole image. |
+| `transport` | the whole colour distribution is mapped onto the theme colours. Strongest, can invent colours. |
 
-- Stärke als Zahl von 0 bis 1, kombinierbar: `grade="global 0.7"`.
-- Gilt auch für Bilder in `<backdrop>` und `layout="full"`. Nur für Fotos und Pixelbilder
-  sinnvoll, nicht für SVG.
-- Große Fotos kosten beim Laden und beim Theme-Wechsel einen Moment (Bilder über 3840 px
-  werden dafür verkleinert).
-- Beispiel: `examples/rundgang/` im Framework-Repo, Teile „Farben und Themes“ und „Textur“.
+- Strength as a number from 0 to 1, combinable: `grade="global 0.7"`.
+- Also applies to images in `<backdrop>` and `layout="full"`. Only sensible for photos and
+  pixel images, not for SVG.
+- Large photos cost a moment on load and on theme change (images over 3840 px are downscaled
+  for that).
+- Example: `examples/tour/` in the framework repo, sections "Colours and themes" and "Texture".
 
-## Ton: `<slide sound>` und `<player>`
+## Sound: `<slide sound>` and `<player>`
 
 ```html
-<slide sound="assets/knarzen.mp3"> ... </slide>
+<slide sound="assets/creak.mp3"> ... </slide>
 ```
 
-- Der Ton spielt, wenn man mit einem Schritt **vorwärts** auf die Folie kommt. Rückwärts
-  bleibt es still (sonst käme er bei jedem Zurückblättern wieder), ebenso bei Sprüngen
-  (Zahl + Enter, Pos1/Ende) und im Export.
-- Formate: was der Browser abspielt, also `mp3`, `ogg`, `wav`. Pfad relativ zu `index.html`.
-- Der Ton kommt ohne Verzögerung: Die Datei wird schon auf der Nachbarfolie geladen. Fehlt die
-  Datei, warnen Browser-Konsole und `export.py`.
-- Ein Ton auf der allerersten Folie spielt nicht von selbst: Browser spielen Töne erst, nachdem
-  auf der Seite einmal eine Taste gedrückt oder geklickt wurde. Ab der zweiten Folie ist das im
-  Vortrag immer der Fall; nach einem Neuladen (F5) einmal blättern. Für die erste Folie eine
-  leere Folie davor setzen oder einen `<player>` nehmen.
-- `sound-volume="0.5"` (oder `"50%"`): leiser abspielen. `sound-leave`: siehe unten,
-  Standard ist hier `keep` (kurze Geräusche laufen einfach aus).
+- The sound plays when you arrive on the slide with a **forward** step. Backwards it stays
+  silent (otherwise it would play again on every step back), likewise on jumps (number +
+  Enter, Home/End) and in the export.
+- Formats: whatever the browser plays, so `mp3`, `ogg`, `wav`. Path relative to `index.html`.
+- The sound comes without delay: the file is already loaded on the neighbouring slide. If the
+  file is missing, the browser console and `export.py` warn.
+- A sound on the very first slide does not play by itself: browsers play sounds only after a
+  key has been pressed or a click made on the page once. From the second slide on that is
+  always the case in a talk; after a reload (F5), page once. For the first slide, put an
+  empty slide before it or use a `<player>`.
+- `sound-volume="0.5"` (or `"50%"`): play more quietly. `sound-leave`: see below, the default
+  here is `keep` (short noises simply run out).
 
-**Player:** ein Knopf zum Abspielen, für Musik, die man selbst startet.
+**Player:** a button for playback, for music you start yourself.
 
 ```html
 <slide id="intro" bare>
   <h2>Something's Brewing</h2>
-  <player src="assets/lied.mp3" volume="0.8" leave="duck">The Oil Remembers</player>
+  <player src="assets/song.mp3" volume="0.8" leave="duck">The Oil Remembers</player>
 </slide>
 ```
 
-- Runder Knopf Start/Pause in der Akzentfarbe, daneben der Text aus dem Tag (darf fehlen),
-  Zeit, Fortschrittsbalken (Klick oder Ziehen springt) und Lautstärkeregler. Ein Klick auf
-  den Lautsprecher schaltet wie **M** alle Töne stumm.
-- **P** startet oder hält den ersten Player der aktuellen Folie an, ohne Maus.
-- Knöpfe nehmen keinen Fokus: Nach dem Klick blättern Leertaste und Pfeile weiter wie immer.
-  Der Regler gibt die Tastatur zurück, sobald er losgelassen wird.
-- `volume="0.8"` (oder `"80%"`): Startwert des Reglers, Standard 1.
-- `leave`: was beim Verlassen der Folie passiert, während die Musik läuft:
+- Round play/pause button in the accent colour, next to it the text from the tag (may be
+  omitted), time, progress bar (click or drag to seek) and volume slider. A click on the
+  speaker mutes all sounds, like **M**.
+- **P** starts or pauses the first player of the current slide, without the mouse.
+- Buttons take no focus: after a click, Space and arrows page on as usual. The slider gives
+  the keyboard back as soon as it is released.
+- `volume="0.8"` (or `"80%"`): initial value of the slider, default 1.
+- `leave`: what happens on leaving the slide while the music is playing:
 
-| Wert | Wirkung |
+| Value | Effect |
 |---|---|
-| `stop` | blendet in 0,8 s aus und hält an (Standard beim Player) |
-| `duck` | läuft auf einem Viertel der Lautstärke weiter, zurück auf der Folie wieder laut |
-| `keep` | läuft unverändert weiter (Standard bei `<slide sound>`) |
+| `stop` | fades out in 0.8 s and stops (default for the player) |
+| `duck` | continues at a quarter of the volume, loud again when back on the slide |
+| `keep` | continues unchanged (default for `<slide sound>`) |
 
-- Breite 18em bei Schriftgröße 0.6em; mit `at` frei platzieren, mit `style="width: …"` breiter
-  oder schmaler. Farben aus dem Theme (`--ax-accent`, `--ax-fg`, `--ax-faint`, `--ax-muted`).
-- Die Datei wird beim Erreichen der Nachbarfolie ganz geladen; das Springen im Balken klappt
-  deshalb mit jedem Server. Fehlt die Datei, warnen Konsole und `export.py`.
-- Im Druck und Export bleibt der Platz des Players leer.
-- **M** schaltet alle Töne stumm und wieder an; solange stumm, steht oben rechts ein
-  durchgestrichener Lautsprecher.
+- Width 18em at font size 0.6em; place freely with `at`, wider or narrower with
+  `style="width: …"`. Colours from the theme (`--ax-accent`, `--ax-fg`, `--ax-faint`, `--ax-muted`).
+- The file is loaded completely on reaching the neighbouring slide; seeking in the bar
+  therefore works with any server. If the file is missing, console and `export.py` warn.
+- In print and export the player's space stays empty.
+- **M** mutes all sounds and unmutes them again; while muted, a crossed-out speaker sits at
+  the top right.
 
-## Effekte-Module: `<deck fx>`
+## Effects modules: `<deck fx>`
 
-`<deck fx="name">` lädt beim Start das Modul `engine/fx/name.js`. Ein Modul bringt eigene Tags
-und Attribute mit; was es gibt, steht in diesem Abschnitt. Ohne `fx` lädt die Engine
-nichts davon, und die Tags des Moduls gelten als unbekannt (Warnung). Mehrere Module durch
-Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
+`<deck fx="name">` loads the module `engine/fx/name.js` at startup. A module brings its own
+tags and attributes; what exists is listed in this section. Without `fx` the engine loads
+none of it, and the module's tags count as unknown (warning). Separate several modules with
+spaces. An unknown name gives a warning.
 
-### `fx="halloween"`: Spinnen und Gespenster
+### `fx="halloween"`: spiders and ghosts
 
 ```html
-<deck fx="halloween" cobwebs ghost-key="g" lightning-key="l" lightning-sound="assets/donner.mp3">
-  <slide><radar morph="tier" data="haustiere" range="0 10" highlight="Spinne"></radar></slide>
-  <slide><spiderweb morph="tier"></spiderweb></slide>
+<deck fx="halloween" cobwebs ghost-key="g" lightning-key="l" lightning-sound="assets/thunder.mp3">
+  <slide><radar morph="pet" data="pets" range="0 10" highlight="Spider"></radar></slide>
+  <slide><spiderweb morph="pet"></spiderweb></slide>
 
-  <slide ghost="2" sound="assets/buh.mp3"><h2>Buh!</h2></slide>
-  <slide lightning><h2 flicker>Gewitter</h2></slide>
+  <slide ghost="2" sound="assets/boo.mp3"><h2>Boo!</h2></slide>
+  <slide lightning><h2 flicker>Thunderstorm</h2></slide>
 
-  <slide><bars morph="rip" data="kuerbisse" label="ursache" value="anzahl" orient="h" values></bars></slide>
+  <slide><bars morph="rip" data="pumpkins" label="cause" value="count" orient="h" values></bars></slide>
   <slide><graveyard morph="rip"></graveyard></slide>
 
-  <slide><dendrogram morph="sippe" orient="up">((Vampir:0.2,Fledermaus:0.2):0.5,Werwolf:0.7);</dendrogram></slide>
-  <slide><deadtree morph="sippe"></deadtree></slide>
+  <slide><dendrogram morph="clan" orient="up">((Vampire:0.2,Bat:0.2):0.5,Werewolf:0.7);</dendrogram></slide>
+  <slide><deadtree morph="clan"></deadtree></slide>
 </deck>
 ```
 
-| Tag / Attribut | Wirkung |
+| Tag / attribute | Effect |
 |---|---|
-| `<spiderweb>` | ein Spinnennetz mit einer Spinne am Faden, so groß wie der Platz, den es bekommt (wie ein Diagramm). Speichen, nach innen durchhängende Ringfäden, leicht unregelmäßig |
-| `spokes="8"`, `rings="6"` | Zahl der Speichen und Ringe. Standard: die des `<radar>` mit gleichem `morph`-Namen, sonst 8 und 6 |
-| `seed="2"` | anderes Zufallsmuster (Standard 1; gleich bleibt gleich, auch im Druck) |
-| `spider="off"` | ohne Spinne |
-| `<graveyard>` | ein Friedhof: Grabsteine auf einem Erdstreifen mit Grasbüscheln, leicht schief, auf dem höchsten (oder dem hervorgehobenen) ein Kreuz. Mit einem `<bars>` gleichen `morph`-Namens: ein Stein pro Balken in dessen Reihenfolge von links nach rechts, so hoch wie der Wert (der kleinste mindestens ein Drittel des höchsten), der Name als Inschrift, mit `values` am Balken darunter „† Wert“. Die Schrift wird kleiner, wenn der Name nicht passt |
-| `stones="5"` | ohne passendes `<bars>`: so viele namenlose Steine (Standard 5) |
-| `cross="off"`, `grass="off"` | ohne Kreuz, ohne Gras |
-| `moon="off"` | ohne Mond. Sonst steht rechts oben hinter den Steinen ein Vollmond mit schwachem Hof |
-| `bat="off"` | ohne Fledermaus. Sonst fliegt alle 12 Sekunden eine Fledermaus als Silhouette vor dem Mond vorbei (die erste kurz nach dem Ankommen); im Druck hängt sie still vor dem Mond |
-| `seed="2"` (an `<graveyard>`) | andere Schräglagen und Grasbüschel |
-| `<deadtree>` | ein toter Baum: krummer Stamm auf einem Erdstreifen, kahle Äste mit kleinen Zweigen, an einigen hängen Fledermäuse. Mit einem `<dendrogram>` gleichen `morph`-Namens: ein Ast pro Kante, gleiche Verzweigung und Reihenfolge, die Wurzel ist die Gabel über dem Stamm, die Blattnamen stehen an den Spitzen (hervorgehobene in Akzentfarbe, dort hängt auch zuerst eine Fledermaus). Der Baum wächst in die Richtung des Dendrogramms: aus `orient="up"` (und `h`) steht er, aus `orient="v"` hängt er von der Decke. Für einen stehenden Baum also das Dendrogramm mit `orient="up"` zeichnen |
-| `leaves="7"` | ohne passendes `<dendrogram>`: so viele namenlose Zweige (Standard 7) |
-| `bats="2"`, `bats="off"` | Zahl der Fledermäuse. Standard: ein Drittel der Blätter, 1 bis 4; sie hängen lieber an flachen Zweigen |
-| `labels="off"` | ohne Blattnamen |
-| `flip="off"`, `flip="on"` | der Baum hängt von der Decke (Stamm von oben, Krone nach unten, kein Boden) bzw. steht, egal wie das Dendrogramm liegt. Gegen dessen Richtung klappt der Morph die Äste um |
-| `seed="2"` (an `<deadtree>`) | andere Krümmungen, Spitzen, Fledermausplätze |
-| `duration="5000"` | (an `<spiderweb>`/`<graveyard>`/`<deadtree>` oder dem Diagramm davor) Dauer des Morphs in ms. Standard: dreimal `speed` |
-| `<deck cobwebs>` | Spinnennetze fest in den Bildschirmecken, über allem, schwingen leicht; in einem hängt eine kleine Spinne. Ohne Wert rechts oben und links unten, sonst die Ecken nennen: `cobwebs="tl tr"` (`tl tr bl br`) |
-| `<slide ghost="2">` | kommt man mit einem Schritt vorwärts auf die Folie, fliegen so viele halbtransparente Gespenster in Wellenbahnen quer über den Bildschirm (etwa 2 bis 3 s, vor allem anderen). Rückwärts, bei Sprüngen und im Druck nicht. Nur auf Folien, die es haben, nie zufällig. Ton dazu mit `sound` (eigene Datei) |
-| `<slide lightning>` | kommt man mit einem Schritt vorwärts auf die Folie, blitzt es: ein gezackter Blitzstrahl mit Verästelungen fährt von oben ins Bild, dazu zwei bis drei Lichtstöße in etwa 0,75 s über dem ganzen Bildschirm, hell auf `dark`/`grey`, dunkel und schwächer auf `light`. Wie `ghost` nicht rückwärts, nicht bei Sprüngen, nie im Druck; mit `ghost` kombinierbar. Mit `lightning-sound` donnert es dazu |
-| `<deck ghost-key="g">`, `ghost-key="g 3"` | **Geheimtaste:** die Taste schickt jederzeit Gespenster vorbei (ohne Zahl zwei), wie `<slide ghost>` |
-| `<deck lightning-key="l">` | **Geheimtaste:** die Taste lässt es jederzeit blitzen, wie `<slide lightning>` |
-| `<deck lightning-sound="assets/donner.mp3">` | Ton zu jedem Blitz (Taste und `<slide lightning>`), von Anfang an; M schaltet ihn mit stumm. Fehlt die Datei, gibt es eine Warnung, der Blitz kommt trotzdem |
-| `flicker` | an jedem Textelement (`<h1 flicker>`, `<p flicker>`, `<box flicker>`): der Text flackert wie eine kaputte Lampe, unregelmäßige kurze Einbrüche mit leichtem Schein. Mehrere Elemente flackern nicht im Gleichtakt. Nie im Druck, nicht bei „Bewegung reduzieren“ im System |
-| `<datatable haunted="Hugo, Greta">` | **spukende Zeilen:** die Zeilen mit diesen Werten der `key`-Spalte zucken alle 7 bis 11 Sekunden kurz (Versatz, Schräglage, Akzentfarbe, gesperrte Buchstaben, kurz fast weg). Bleibt beim Sortieren und Filtern an der Zeile. Ein Schlüssel, den es nicht gibt, tut nichts (ohne Warnung) |
-| `<slide flashlight>`, `flashlight="320"` | **Taschenlampe:** die Folie liegt im Dunkeln, ein runder Lichtkegel folgt der Maus (Start: Mitte). Der Wert ist der Radius in Pixeln (80 bis 900, Standard 260). Ecknetze und Gespenster bleiben darüber sichtbar, B und H decken alles ab. Nie im Druck |
-| `<scatter alive>`, `alive="0.5"` | **lebende Punkte:** alle ein bis drei Sekunden zuckt ein zufälliger Punkt des Streudiagramms kurz, wie ein Insekt. Der Wert ist die Häufigkeit (`2` = doppelt so oft, 0.1 bis 3). Nur auf der aktuellen Folie, nie im Druck, nicht bei `mark="density"` |
+| `<spiderweb>` | a spider web with a spider on a thread, as large as the space it gets (like a chart). Spokes, ring threads sagging inwards, slightly irregular |
+| `spokes="8"`, `rings="6"` | number of spokes and rings. Default: those of the `<radar>` with the same `morph` name, otherwise 8 and 6 |
+| `seed="2"` | a different random pattern (default 1; the same stays the same, also in print) |
+| `spider="off"` | without spider |
+| `<graveyard>` | a graveyard: gravestones on a strip of earth with tufts of grass, slightly askew, a cross on the tallest (or the highlighted) one. With a `<bars>` of the same `morph` name: one stone per bar in its order from left to right, as tall as the value (the smallest at least a third of the tallest), the name as inscription, with `values` on the bar "† value" below. The type shrinks if the name does not fit |
+| `stones="5"` | without a matching `<bars>`: that many nameless stones (default 5) |
+| `cross="off"`, `grass="off"` | without cross, without grass |
+| `moon="off"` | without moon. Otherwise a full moon with a faint halo stands at the top right behind the stones |
+| `bat="off"` | without bat. Otherwise every 12 seconds a bat flies past the moon as a silhouette (the first shortly after arrival); in print it hangs still in front of the moon |
+| `seed="2"` (on `<graveyard>`) | different tilts and tufts of grass |
+| `<deadtree>` | a dead tree: crooked trunk on a strip of earth, bare branches with small twigs, bats hanging from some. With a `<dendrogram>` of the same `morph` name: one branch per edge, same branching and order, the root is the fork above the trunk, the leaf names sit at the tips (highlighted ones in accent colour, and a bat hangs there first). The tree grows in the direction of the dendrogram: from `orient="up"` (and `h`) it stands, from `orient="v"` it hangs from the ceiling. For a standing tree, draw the dendrogram with `orient="up"` |
+| `leaves="7"` | without a matching `<dendrogram>`: that many nameless twigs (default 7) |
+| `bats="2"`, `bats="off"` | number of bats. Default: a third of the leaves, 1 to 4; they prefer to hang from flat twigs |
+| `labels="off"` | without leaf names |
+| `flip="off"`, `flip="on"` | the tree hangs from the ceiling (trunk from above, crown downwards, no ground) or stands, regardless of how the dendrogram lies. Against its direction the morph flips the branches over |
+| `seed="2"` (on `<deadtree>`) | different curvatures, tips, bat positions |
+| `duration="5000"` | (on `<spiderweb>`/`<graveyard>`/`<deadtree>` or the chart before it) duration of the morph in ms. Default: three times `speed` |
+| `<deck cobwebs>` | cobwebs fixed in the screen corners, above everything, swaying slightly; a small spider hangs in one of them. Without a value top right and bottom left, otherwise name the corners: `cobwebs="tl tr"` (`tl tr bl br`) |
+| `<slide ghost="2">` | arriving on the slide with a forward step, that many half-transparent ghosts fly across the screen in wavy paths (about 2 to 3 s, in front of everything else). Not backwards, not on jumps, not in print. Only on slides that have it, never at random. Sound with `sound` (own file) |
+| `<slide lightning>` | arriving on the slide with a forward step, lightning flashes: a jagged bolt with branches comes down from the top into the picture, plus two to three bursts of light over the whole screen in about 0.75 s, bright on `dark`/`grey`, dark and weaker on `light`. Like `ghost` not backwards, not on jumps, never in print; combinable with `ghost`. With `lightning-sound` thunder comes with it |
+| `<deck ghost-key="g">`, `ghost-key="g 3"` | **secret key:** the key sends ghosts past at any time (two without a number), like `<slide ghost>` |
+| `<deck lightning-key="l">` | **secret key:** the key makes lightning flash at any time, like `<slide lightning>` |
+| `<deck lightning-sound="assets/thunder.mp3">` | sound for every flash (key and `<slide lightning>`), from the start; M mutes it too. If the file is missing there is a warning, the lightning comes anyway |
+| `flicker` | on any text element (`<h1 flicker>`, `<p flicker>`, `<box flicker>`): the text flickers like a broken lamp, irregular short dropouts with a slight glow. Several elements do not flicker in step. Never in print, not with "reduce motion" set in the system |
+| `<datatable haunted="Hugo, Greta">` | **haunted rows:** the rows with these values of the `key` column twitch briefly every 7 to 11 seconds (offset, tilt, accent colour, spaced letters, briefly almost gone). Stays with the row while sorting and filtering. A key that does not exist does nothing (no warning) |
+| `<slide flashlight>`, `flashlight="320"` | **flashlight:** the slide lies in the dark, a round cone of light follows the mouse (start: centre). The value is the radius in pixels (80 to 900, default 260). Corner cobwebs and ghosts stay visible above it; B and H cover everything. Never in print |
+| `<scatter alive>`, `alive="0.5"` | **living points:** every one to three seconds a random point of the scatter plot twitches briefly, like an insect. The value is the frequency (`2` = twice as often, 0.1 to 3). Only on the current slide, never in print, not with `mark="density"` |
 
-- **`<radar>` → `<spiderweb>`** (gleicher `morph`-Name): Namen, Ringwerte, Legende und die übrigen
-  Polygone blenden aus; das hervorgehobene Polygon (ohne `highlight` das erste) zieht sich in der
-  Mitte zu einem Klumpen zusammen. Die Speichen schwenken in ihre Netzlage und werden Fäden. Die
-  Ringe wandern auf ihre Fäden und hängen dann zwischen den Speichen durch. Dem Klumpen wachsen
-  Beine und Kopf; die Spinne lässt sich an ihrem Faden herab und federt nach. Rückwärts genauso
-  rückwärts.
-- **`<bars>` → `<graveyard>`** (gleicher `morph`-Name; nur waagrechte Balken mit `value=`, also
-  `orient="h"` ohne `stack`/`group`, sonst Warnung): Achsen, Gitter und Zahlen blenden aus. Jeder
-  Balken richtet sich um sein Fußende auf und gleitet an seinen Platz, einer nach dem anderen,
-  und wird zum Grabstein (oben rund, in Steinfarbe). Der Boden wächst von der Mitte, die Namen
-  wandern auf die Steine und neigen sich mit, Gras wächst, die Werte erscheinen als „† Wert“,
-  zuletzt steigt das Kreuz auf; dahinter geht der Mond auf. Rückwärts genauso rückwärts.
-- **`<dendrogram>` → `<deadtree>`** (gleicher `morph`-Name): Achse, Werte, Schnittlinie und
-  Titel blenden aus. Das Dendrogramm streckt sich auf die Größe der Krone (ohne Drehung). Dann
-  krümmt sich jede Kante zu ihrem Ast und wird dicker, von der Wurzel nach außen; die Farben
-  werden zu Rinde, der Boden und der Stamm wachsen, die Namen wandern an die Spitzen, kleine
-  Zweige sprießen, zuletzt erscheinen die Fledermäuse.
-  Rückwärts genauso rückwärts.
-- Farben aus dem Theme: Fäden `--ax-muted`, Spinne `--ax-fg`, vorbeifliegende Gespenster `--ax-fg` mit
-  Augen in `--ax-bg` (im Theme light hell mit schwarzem Umriss und schwarzen Augen). Auf Texturfolien
-  gelten deren Farben.
-- Die Geheimtasten stehen in der H-Tastenhilfe (wer sie verstecken will, drückt H nicht vor
-  Publikum). Sie wirken auch in einer ruhenden Demo, siehe Tasten beim Vortrag.
-- **Druck und Export:** alles still. `<spiderweb>`, `<graveyard>` und `<deadtree>` stehen an ihrem Platz, kein
-  Vorbeiflug, kein Blitz, kein Flackern, kein Spuk, keine Taschenlampe. Die Ecknetze stehen still auf jeder Seite, weil sie zum Aussehen gehören.
-- Beispiel: `examples/halloween/` im Framework-Repo.
+- **`<radar>` → `<spiderweb>`** (same `morph` name): names, ring values, legend and the other
+  polygons fade out; the highlighted polygon (without `highlight` the first) contracts into a
+  lump in the centre. The spokes swing into their web position and become threads. The rings
+  travel onto their threads and then sag between the spokes. The lump grows legs and a head;
+  the spider lowers itself on its thread and bounces. Backwards the same in reverse.
+- **`<bars>` → `<graveyard>`** (same `morph` name; only horizontal bars with `value=`, i.e.
+  `orient="h"` without `stack`/`group`, otherwise a warning): axes, grid and numbers fade out.
+  Each bar rises around its foot end and glides into place, one after another, and becomes a
+  gravestone (rounded top, in stone colour). The ground grows from the centre, the names
+  travel onto the stones and tilt with them, grass grows, the values appear as "† value",
+  finally the cross rises; behind it the moon rises. Backwards the same in reverse.
+- **`<dendrogram>` → `<deadtree>`** (same `morph` name): axis, values, cut line and title fade
+  out. The dendrogram stretches to the size of the crown (without rotation). Then every edge
+  bends into its branch and thickens, from the root outwards; the colours turn to bark, the
+  ground and the trunk grow, the names travel to the tips, small twigs sprout, finally the
+  bats appear.
+  Backwards the same in reverse.
+- Colours from the theme: threads `--ax-muted`, spider `--ax-fg`, passing ghosts `--ax-fg` with
+  eyes in `--ax-bg` (in the light theme light with a black outline and black eyes). On texture
+  slides their colours apply.
+- The secret keys appear in the H key help (whoever wants to hide them does not press H in
+  front of the audience). They also work in an idle demo, see Keys during the talk.
+- **Print and export:** everything still. `<spiderweb>`, `<graveyard>` and `<deadtree>` stand in
+  their place, no fly-past, no lightning, no flicker, no haunting, no flashlight. The corner
+  cobwebs stand still on every page because they are part of the look.
+- Example: `examples/halloween/` in the framework repo.
 
-## Live-Demos: `<demo>`
+## Live demos: `<demo>`
 
 ```html
 <slide>
@@ -1202,97 +1191,115 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 </slide>
 ```
 
-- Die Demo ist eine eigene HTML-Seite und läuft als eingebettetes Fenster (iframe) in der Folie.
-  Allein auf einer Folie füllt sie die ganze Folie, mit `<h1>` den Raum unter dem Titel, mit
-  `at` eine feste Box.
-- Die Demo lädt, sobald man die Nachbarfolie erreicht. Danach bleibt sie geladen und behält
-  ihren Zustand beim Hin- und Herblättern.
-- **Tastatur:** Pfeile und Leertaste gehören der Demo, solange dort ein Bedienelement (Knopf,
-  Regler, Eingabefeld) den Fokus hat; ein Rahmen in der Akzentfarbe zeigt das an. Ein Klick
-  auf leeren Demo-Hintergrund, **Esc** oder die Maus aus der Demo heraus geben sie dem Vortrag
-  zurück. **Bild↑/Bild↓** (Presenter-Clicker) blättern immer.
-  Demos, die Pfeiltasten auf der ganzen Seite auswerten (etwa ein Canvas-Spiel), bekommen
-  `keys="demo"`: dann gehören ihnen alle Tasten, bis Esc oder Maus raus. Tasten von
-  Effekte-Modulen (siehe „Tasten beim Vortrag“) gelten in der Demo nach derselben Regel.
-  Das alles gilt für Demos vom selben Server (same-origin). Demos von anderen Adressen kann die
-  Engine nicht belauschen, dort hilft nur „Maus raus“.
-- Demos außerhalb des Vortragsordners (etwa `../docs/simulation.html`): in `serve.py` `ROOT` auf
-  den gemeinsamen Elternordner setzen, sonst sind sie nicht erreichbar.
-- `still="assets/simulation.png"`: Standbild für Druck und Export; es ersetzt dort die Demo.
-  Ohne `still` zeigt der Export die Demo so, wie sie direkt nach dem Laden aussieht.
-- **Theme an Demos:** Die Engine schickt jeder Demo per `postMessage`
-  `{alexplain: true, type: 'theme', theme: 'grey'|'dark'|'light'}`, beim Laden und bei jedem
-  Wechsel. Eine Demo kann darauf hören, muss aber nicht.
+- The demo is a separate HTML page and runs as an embedded window (iframe) in the slide.
+  Alone on a slide it fills the whole slide, with an `<h1>` the space below the title, with
+  `at` a fixed box.
+- The demo loads as soon as you reach the neighbouring slide. After that it stays loaded and
+  keeps its state while paging back and forth.
+- **Keyboard:** arrows and Space belong to the demo while a control (button, slider, input
+  field) there has focus; a border in the accent colour shows this. A click on empty demo
+  background, **Esc** or moving the mouse out of the demo gives them back to the talk.
+  **PgUp/PgDn** (presenter clicker) always page.
+  Demos that handle arrow keys on the whole page (say a canvas game) get `keys="demo"`: then
+  all keys belong to them until Esc or mouse out. Keys of effects modules (see "Keys during
+  the talk") apply in the demo by the same rule.
+  All of this applies to demos from the same server (same-origin). Demos from other addresses
+  cannot be observed by the engine; there only "mouse out" helps.
+- Demos outside the talk folder (say `../docs/simulation.html`): set `ROOT` in `serve.py` to
+  the common parent folder, otherwise they are not reachable.
+- `still="assets/simulation.png"`: still image for print and export; it replaces the demo
+  there. Without `still` the export shows the demo as it looks right after loading.
+- **Theme to demos:** the engine sends every demo
+  `{alexplain: true, type: 'theme', theme: 'grey'|'dark'|'light'}` via `postMessage`, on load
+  and on every change. A demo may listen to it, but need not.
 
-## Export: PDF und PPTX
+## Export: PDF and PPTX
 
 ```
-python export.py                 PDF und PPTX nach export/ (Run-Button geht auch)
-python export.py --pdf           nur PDF
-python export.py --theme light   in einem anderen Theme, etwa hell zum Ausdrucken
-python export.py --scale 2       PPTX-Bilder in 3840 × 2160 statt 1920 × 1080
-python export.py --log --json    Meldungen zusätzlich nach export/<vortrag>.log und .json
+python export.py                 PDF and PPTX into export/ (the Run button works too)
+python export.py --pdf           PDF only
+python export.py --theme light   in another theme, say light for printing
+python export.py --scale 2       PPTX images in 3840 × 2160 instead of 1920 × 1080
+python export.py --log --json    messages additionally to export/<talk>.log and .json
 ```
 
-- Braucht Chrome oder Edge (läuft unsichtbar im Hintergrund), sonst nichts.
-- Jede Folie wird eine Seite, so wie sie aussieht, wenn man auf ihr steht: mit Parallax-Bändern
-  an ihrer Stelle, Fußzeile und Fortschrittsbalken. Übergänge und Morph gibt es auf Papier nicht.
-- **PDF:** Text, SVG, Diagramme und Streudiagramme bleiben Vektoren (scharf, Text durchsuchbar).
-- **PPTX:** jede Folie ein Bild, nicht editierbar. Gedacht für fremde Rechner, auf denen nur
-  PowerPoint läuft. Die Bilder liegen zusätzlich als PNG in `export/png/`.
-- Demos: `still` setzen, wenn der Zustand direkt nach dem Laden nichts zeigt.
-- Tabellen mit Scrollbalken erscheinen so, wie sie auf der Folie stehen: nur der sichtbare Teil.
-  Für den Export lieber `rows` setzen.
-- **Meldungen:** Am Ende nennt `export.py` Fehler und Warnungen aus dem Vortrag, mit
-  Foliennummer: unbekannte Tags, unbekannte oder falsch geschriebene Attribute an den
-  alexplain-Tags, ungültige Werte (`layout="splt"`), Pfeile zu Kästen, die es nicht gibt,
-  fehlende Datenspalten. Dieselben Meldungen stehen in der Browser-Konsole. `--log` schreibt sie
-  eine pro Zeile in eine Datei (ohne Umbrüche des Terminals), `--json` dazu Titel, Folienzahl
-  und Ausgabepfade als JSON; beides wahlweise mit eigenem Dateinamen (`--log meldungen.txt`).
-  Die Ausgabe ist immer UTF-8, auch in PowerShell.
-- **Folien ansehen ohne Browser** (etwa als KI-Assistent): `python export.py --pptx` schreibt
-  jede Folie als `export/png/001.png` usw. und dauert nur Sekunden. Übergänge und Morph zeigt
-  das nicht, nur den Zustand jeder Folie.
-- Strg+P im Browser druckt dieselbe Ansicht. Dort fehlen aber Demos, die noch nie geladen
-  wurden; `export.py` wartet auf alles.
-- `export/` gehört nicht ins Repo des Vortrags (die Vorlage bringt eine `.gitignore` mit).
+- Needs Chrome or Edge (runs invisibly in the background), nothing else.
+- Every slide becomes one page, as it looks when you stand on it: with parallax bands in
+  their place, footer and progress bar. Transitions and morph do not exist on paper.
+- **PDF:** text, SVG, diagrams and scatter plots stay vectors (sharp, text searchable).
+- **PPTX:** every slide one image, not editable. Meant for other people's machines on which
+  only PowerPoint runs. The images are additionally available as PNG in `export/png/`.
+- Demos: set `still` if the state right after loading shows nothing.
+- Tables with scroll bars appear as they stand on the slide: only the visible part. For the
+  export, prefer setting `rows`.
+- **Messages:** at the end `export.py` lists errors and warnings from the talk, with slide
+  number: unknown tags, unknown or misspelt attributes on alexplain tags, invalid values
+  (`layout="splt"`), arrows to boxes that do not exist, missing data columns. The same
+  messages appear in the browser console. `--log` writes them one per line into a file
+  (without the terminal's line breaks), `--json` additionally title, slide count and output
+  paths as JSON; both optionally with a custom file name (`--log messages.txt`). The output
+  is always UTF-8, also in PowerShell.
+- **Viewing slides without a browser** (say as an AI assistant): `python export.py --pptx`
+  writes every slide as `export/png/001.png` etc. and takes only seconds. It does not show
+  transitions and morph, only the state of every slide.
+- Ctrl+P in the browser prints the same view. There, however, demos that have never been
+  loaded are missing; `export.py` waits for everything.
+- `export/` does not belong in the talk's repo (the template ships a `.gitignore`).
 
-## Tasten beim Vortrag
+## Importing PowerPoint
 
-| Taste | Wirkung |
+```
+python pptx_import.py SOURCE.pptx                  all slides
+python pptx_import.py SOURCE.pptx --slides 3,5-7   a selection
+python pptx_import.py SOURCE.pptx --list           only list the slides
+```
+
+- Standard library only. Without arguments (Run button) a dialog asks for the `.pptx`.
+- The result is a rough draft for reworking, not a finished deck: `pptx-NAME.html` holds only the
+  imported slides (view it via `python serve.py`, then `/pptx-NAME.html`), `assets/pptx-NAME/` the
+  images and chart data (CSV) from the file. Copy slides one by one into `index.html` and rework them.
+- Drawn shapes become inline SVG, colours become theme variables, text in shapes becomes
+  `<foreignObject>`, titles `<h1>`, text placeholders `<p>`/`<ul>`. Charts arrive as CSV data plus a
+  placeholder and a hint which tag to rebuild them with (`<bars>`, `<pie>`, `<lines>`, `<scatter>`).
+  Whatever cannot be carried over is left as a hint in the result and in the output.
+- Example: `examples/pptx/` in the framework repo (`source.pptx` and its import `pptx-source.html`).
+
+## Keys during the talk
+
+| Key | Effect |
 |---|---|
-| → ↓ Bild↓ Leertaste Enter | nächste Folie |
-| ← ↑ Bild↑ Umschalt+Leertaste | vorige Folie |
-| Pos1 / Ende | erste / letzte Folie |
-| Zahl, dann Enter | zu dieser Folie springen |
-| T | Theme wechseln |
-| F | Vollbild an/aus (F11 geht auch) |
-| B oder . | Bild aus (leere Fläche), nochmal: wieder an |
-| P | Player auf dieser Folie: Start/Pause |
-| M | alle Töne stumm, nochmal: wieder an |
-| Esc | Tastatur aus einer Demo oder einem Filterfeld zurückholen |
-| H oder ? | Tastenhilfe |
+| → ↓ PgDn Space Enter | next slide |
+| ← ↑ PgUp Shift+Space | previous slide |
+| Home / End | first / last slide |
+| number, then Enter | jump to that slide |
+| T | switch theme |
+| F | fullscreen on/off (F11 works too) |
+| B or . | blank screen (empty canvas), again: back on |
+| P | player on this slide: play/pause |
+| M | mute all sounds, again: unmute |
+| Esc | take the keyboard back from a demo or a filter field |
+| H or ? | key help |
 
-Effekte-Module (`<deck fx>`) können weitere Buchstabentasten belegen; sie stehen dann mit in der
-Tastenhilfe. Solche Tasten wirken auch in einer Demo, solange dort kein Bedienelement den Fokus
-hat (nicht bei `keys="demo"`).
+Effects modules (`<deck fx>`) can assign further letter keys; they then appear in the key help
+as well. Such keys also work in a demo as long as no control there has focus (not with
+`keys="demo"`).
 
-Im Vollbild lädt F5 die Seite **nicht** neu, weil Clicker F5 als „Start“ senden; außerhalb des
-Vollbilds wie gewohnt. Sprünge über mehr als eine Folie sind harte Schnitte, Einzelschritte
-fahren über die Fläche.
+In fullscreen F5 does **not** reload the page, because clickers send F5 as "start"; outside
+fullscreen as usual. Jumps over more than one slide are hard cuts, single steps travel across
+the canvas.
 
-## Für Skripte und Demos: `window.alexplain`
+## For scripts and demos: `window.alexplain`
 
 `alexplain.index`, `.total`, `.theme`, `.go(i)`, `.next()`, `.prev()`, `.setTheme(name)`,
-`.sounds` (Liste `{src, slide, paused, volume, muted}` aller Töne und Player).
-Bei jedem Folienwechsel feuert `document` das Ereignis `alexplain:slide` mit
-`detail = {index, slide}`. `alexplain.ready` ist ein Promise, das erfüllt ist, wenn Schriften,
-Daten und Bilder geladen sind.
+`.sounds` (list `{src, slide, paused, volume, muted}` of all sounds and players).
+On every slide change `document` fires the event `alexplain:slide` with
+`detail = {index, slide}`. `alexplain.ready` is a promise that resolves when fonts, data and
+images are loaded.
 
-Adresszusätze: `?theme=light` startet in diesem Theme, `?print` zeigt die Druckansicht (alle
-Folien untereinander, wie im Export), `?print=5` nur Folie 5.
+URL parameters: `?theme=light` starts in that theme, `?print` shows the print view (all slides
+one below the other, as in the export), `?print=5` only slide 5.
 
-## Noch nicht vorhanden (nicht benutzen)
+## Not yet available (do not use)
 
-Gebogene Pfeile, editierbarer PPTX-Export.
-Sie kommen in späteren Engine-Versionen und werden dann hier beschrieben.
+Curved arrows, editable PPTX export.
+They will come in later engine versions and will then be described here.

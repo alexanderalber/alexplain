@@ -13,12 +13,12 @@ import { seriesColor, mixRgb } from './chart.js';
 
 // parseNewick('((A:0.2,B:0.2):0.5,C:0.7);') -> { name, length, children }.
 // A missing length is 1. Names may hold spaces and umlauts; with commas,
-// parentheses or colons in them, quote them: 'Süß, sauer'. Throws with the
+// parentheses or colons in them, quote them: 'Sweet, sour'. Throws with the
 // character position.
 export function parseNewick(text) {
   const s = String(text ?? '');
   let i = 0;
-  const err = msg => { throw new Error(`Zeichen ${i + 1}: ${msg}`); };
+  const err = msg => { throw new Error(`character ${i + 1}: ${msg}`); };
   const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; };
   const name = () => {
     ws();
@@ -26,7 +26,7 @@ export function parseNewick(text) {
       i++;
       let out = '';
       for (;;) {
-        if (i >= s.length) err("schließendes ' fehlt");
+        if (i >= s.length) err("closing ' missing");
         if (s[i] === "'") { if (s[i + 1] === "'") { out += "'"; i += 2; continue; } i++; break; }
         out += s[i++];
       }
@@ -41,9 +41,9 @@ export function parseNewick(text) {
     if (s[i] !== ':') return 1;
     i++; ws();
     const m = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/.exec(s.slice(i));
-    if (!m) err('Zahl nach ":" erwartet');
+    if (!m) err('number expected after ":"');
     const v = Number(m[0]);
-    if (v < 0) err('eine Astlänge darf nicht negativ sein');
+    if (v < 0) err('a branch length must not be negative');
     i += m[0].length;
     return v;
   };
@@ -55,22 +55,22 @@ export function parseNewick(text) {
       node.children.push(subtree());
       ws();
       while (s[i] === ',') { i++; node.children.push(subtree()); ws(); }
-      if (s[i] !== ')') err(i >= s.length ? '")" fehlt' : `")" oder "," erwartet, nicht "${s[i]}"`);
+      if (s[i] !== ')') err(i >= s.length ? '")" missing' : `")" or "," expected, not "${s[i]}"`);
       i++;
     }
     node.name = name();
-    if (!node.children.length && !node.name) err(i >= s.length ? 'Name eines Blattes fehlt' : `Name eines Blattes fehlt vor "${s[i]}"`);
+    if (!node.children.length && !node.name) err(i >= s.length ? 'leaf name missing' : `leaf name missing before "${s[i]}"`);
     node.length = length();
     return node;
   };
   ws();
-  if (i >= s.length) throw new Error('kein Baum; Newick-Text wie ((A:1,B:1):2,C:3); erwartet');
+  if (i >= s.length) throw new Error('no tree; Newick text like ((A:1,B:1):2,C:3); expected');
   const root = subtree();
   ws();
   if (s[i] === ';') i++;
   ws();
-  if (i < s.length) err(`nach dem Baum steht noch "${s.slice(i, i + 12)}"`);
-  if (!root.children.length) throw new Error('ein Baum braucht mindestens zwei Blätter');
+  if (i < s.length) err(`trailing text after the tree: "${s.slice(i, i + 12)}"`);
+  if (!root.children.length) throw new Error('a tree needs at least two leaves');
   return root;
 }
 
@@ -109,17 +109,17 @@ export function layoutDendrogram(text, spec, box, opts = {}) {
     return it;
   };
   const top = visit(root, null);
-  if (leaves.length < 2) throw new Error('ein Baum braucht mindestens zwei Blätter');
+  if (leaves.length < 2) throw new Error('a tree needs at least two leaves');
   const H = top.h;
-  if (!(H > 0)) throw new Error('alle Astlängen sind 0; ein Baum braucht Längen wie A:0.5');
+  if (!(H > 0)) throw new Error('all branch lengths are 0; a tree needs lengths like A:0.5');
   // Rounded input (two or three decimals) is the normal case: a tenth of a
   // percent of the tree height still counts as equal.
   const uneven = unevenBy > 1e-3 * H;
-  if (uneven) problems.push('die Äste sind ungleich lang: die Blätter stehen trotzdem alle unten, jeder Knoten auf der Höhe seines längsten Wegs');
+  if (uneven) problems.push('the branches differ in length: the leaves still all sit at the bottom, each node at the height of its longest path');
 
   // Clusters below the cut, in leaf order, coloured from --ax-series.
   const cut = spec.cut !== null && spec.cut !== undefined ? spec.cut : null;
-  if (cut !== null && (cut <= 0 || cut >= H)) problems.push(`cut="${cut}" liegt nicht zwischen 0 und der Höhe des Baums (${formatNumber(H, { locale })})`);
+  if (cut !== null && (cut <= 0 || cut >= H)) problems.push(`cut="${cut}" is not between 0 and the height of the tree (${formatNumber(H, { locale })})`);
   const roots = cut === null ? [] : nodes.filter(n => n.h < cut && (!n.parent || n.parent.h >= cut)).sort((a, b) => a.u - b.u);
   roots.forEach((r, i) => { const mark = n => { n.cluster = i; n.children.forEach(mark); }; mark(r); });
   const clusters = roots.length;

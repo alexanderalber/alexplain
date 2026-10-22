@@ -924,13 +924,13 @@ test('mixPaint: none fades, colours blend', () => {
 
 test('checkAttrs: typos and bad values warn, known and global attributes do not', () => {
   assert.deepEqual(checkAttrs('slide', [['id', 'a'], ['bare', ''], ['layout', 'split'], ['class', 'x'], ['data-x', '1']]), []);
-  assert.deepEqual(checkAttrs('slide', [['layuot', 'split']]), ['<slide>: unbekanntes Attribut layuot (gemeint: layout?)']);
-  assert.deepEqual(checkAttrs('slide', [['layout', 'splt']]), ['<slide layout="splt">: erlaubt sind full, split']);
-  assert.deepEqual(checkAttrs('arrow', [['colour', 'x']]), ['<arrow>: unbekanntes Attribut colour']);
-  assert.deepEqual(checkAttrs('scatter', [['x-lable', 'a']]), ['<scatter>: unbekanntes Attribut x-lable (gemeint: x-label?)']);
+  assert.deepEqual(checkAttrs('slide', [['layuot', 'split']]), ['<slide>: unknown attribute layuot (did you mean layout?)']);
+  assert.deepEqual(checkAttrs('slide', [['layout', 'splt']]), ['<slide layout="splt">: allowed are full, split']);
+  assert.deepEqual(checkAttrs('arrow', [['colour', 'x']]), ['<arrow>: unknown attribute colour']);
+  assert.deepEqual(checkAttrs('scatter', [['x-lable', 'a']]), ['<scatter>: unknown attribute x-lable (did you mean x-label?)']);
   assert.deepEqual(checkAttrs('p', [['whatever', '1']]), [], 'plain HTML is not checked');
   assert.deepEqual(checkAttrs('slide', [['texture', 'red']]), []);
-  assert.deepEqual(checkAttrs('deck', [['texture', 'folds']]), ['<deck>: texture gibt es nicht mehr, die Textur steht jetzt pro Folie: <slide texture>']);
+  assert.deepEqual(checkAttrs('deck', [['texture', 'folds']]), ['<deck>: texture no longer exists, the texture is now set per slide: <slide texture>']);
   assert.equal(closest('slied', ['slide', 'deck']), 'slide');
   assert.equal(closest('banana', ['slide', 'deck']), null);
 });
@@ -941,8 +941,8 @@ test('extendTags: effect modules add tags, attributes and value lists', () => {
   assert.equal(TAGS.probetag, undefined);
   extendTags('probetag', ['spokes'], { mode: ['a', 'b'] });
   assert.deepEqual(checkAttrs('probetag', [['spokes', '8'], ['mode', 'a']]), []);
-  assert.deepEqual(checkAttrs('probetag', [['mode', 'c']]), ['<probetag mode="c">: erlaubt sind a, b']);
-  assert.deepEqual(checkAttrs('probetag', [['spoke', '8']]), ['<probetag>: unbekanntes Attribut spoke (gemeint: spokes?)']);
+  assert.deepEqual(checkAttrs('probetag', [['mode', 'c']]), ['<probetag mode="c">: allowed are a, b']);
+  assert.deepEqual(checkAttrs('probetag', [['spoke', '8']]), ['<probetag>: unknown attribute spoke (did you mean spokes?)']);
   extendTags('slide', ['probeattr']);
   extendTags('slide', ['probeattr']);
   assert.equal(TAGS.slide.filter(a => a === 'probeattr').length, 1, 'no duplicates');
@@ -959,7 +959,7 @@ test('parseFontSources: paths with bold, italic or a weight; typos are reported'
     { src: 'd.ttf', weight: '300', style: 'normal' },
   ], problems: [] });
   assert.deepEqual(parseFontSources(null), { faces: [], problems: [] });
-  assert.deepEqual(parseFontSources('a.woff2 fett').problems, ['sans-src: unbekannte Angabe "fett" bei a.woff2, erlaubt sind bold, italic oder 100 bis 900']);
+  assert.deepEqual(parseFontSources('a.woff2 fett').problems, ['sans-src: unknown term "fett" at a.woff2, allowed are bold, italic or 100 to 900']);
   assert.deepEqual(checkAttrs('deck', [['sans-src', 'a.woff2']]), []);
 });
 
@@ -968,10 +968,10 @@ test('parseSceneParams: name and number pairs over the known parameters; typos a
   assert.deepEqual(parseSceneParams(' cell 720,angle -0.3 ,, quarter .15', known), { params: { cell: 720, angle: -0.3, quarter: 0.15 }, problems: [] });
   assert.deepEqual(parseSceneParams(null, known), { params: {}, problems: [] });
   assert.deepEqual(parseSceneParams('zelle 5, cell, angle x, quarter 1 2', known).problems, [
-    'texture-params: unbekannter Parameter "zelle", erlaubt sind cell, angle, quarter',
-    'texture-params: "cell" ist kein Paar aus Name und Zahl',
-    'texture-params: "angle x" ist kein Paar aus Name und Zahl',
-    'texture-params: "quarter 1 2" ist kein Paar aus Name und Zahl',
+    'texture-params: unknown parameter "zelle", allowed are cell, angle, quarter',
+    'texture-params: "cell" is not a pair of name and number',
+    'texture-params: "angle x" is not a pair of name and number',
+    'texture-params: "quarter 1 2" is not a pair of name and number',
   ]);
   assert.deepEqual(checkAttrs('deck', [['texture-params', 'cell 720']]), []);
 });
@@ -1155,9 +1155,9 @@ test('makePieBlend: ends match, new slices grow from nothing, every frame fits',
 
 test('checkAttrs: bars and pie', () => {
   assert.deepEqual(checkAttrs('bars', [['data', 'd'], ['stack', 'a b'], ['orient', 'v'], ['x-label', '']]), []);
-  assert.deepEqual(checkAttrs('bars', [['orient', 'x']]), ['<bars orient="x">: erlaubt sind h, v']);
+  assert.deepEqual(checkAttrs('bars', [['orient', 'x']]), ['<bars orient="x">: allowed are h, v']);
   assert.deepEqual(checkAttrs('pie', [['hole', '0.6'], ['turn', ''], ['center', '{sum}']]), []);
-  assert.deepEqual(checkAttrs('pie', [['hloe', '0.6']]), ['<pie>: unbekanntes Attribut hloe (gemeint: hole?)']);
+  assert.deepEqual(checkAttrs('pie', [['hloe', '0.6']]), ['<pie>: unknown attribute hloe (did you mean hole?)']);
   assert.deepEqual(checkAttrs('pie', [['levels', 'a b'], ['focus', 'x']]), []);
 });
 
@@ -1235,8 +1235,8 @@ test('layoutSunburst: tree, shares, focus, errors', () => {
   assert.equal(S.maxDepth, 2);
   assert.equal(layoutSunburst(BUD, sspec({ focus: 'Essen' }), BOX).focus.key, 'Essen');
   assert.equal(layoutSunburst(BUD, sspec({ levels: ['bereich', 'posten', 'betrag'], focus: 'Essen / Markt' }), BOX).focus.key, 'Essen\u0001Markt');
-  assert.throws(() => layoutSunburst(BUD, sspec({ focus: 'Nichts' }), BOX), /fehlt/);
-  assert.throws(() => layoutSunburst(BUD, sspec({ focus: 'Miete' }), BOX), /keine Unterteilung/);
+  assert.throws(() => layoutSunburst(BUD, sspec({ focus: 'Nichts' }), BOX), /missing/);
+  assert.throws(() => layoutSunburst(BUD, sspec({ focus: 'Miete' }), BOX), /no subdivision/);
   assert.equal(layoutSunburst(BUD, sspec({ value: null }), BOX).nodes[0].value, 6, 'without value= rows count');
   assert.deepEqual(ringAt(-1, 2, 30, 100), [0, 0]);
   assert.deepEqual(ringAt(0, 2, 30, 100), [0, 30]);
@@ -1326,7 +1326,7 @@ test('buildModel: inner join, columns, keys from <data key>, pivot groups', () =
   assert.deepEqual(M.pivot.names, ['Schoko', 'Gummi', 'Lolli']);
   assert.deepEqual(M.pivot.groups.map(g => g.rows.length), [2, 1, 3]);
   assert.throws(() => buildModel(JOIN_SRC(), jspec('joined', { on: [['haus', 'gibtsnicht'], null] })), /gibtsnicht/);
-  assert.throws(() => buildModel(JOIN_SRC(), jspec('wide', { pivot: 'sorte' })), /zwei Spalten/);
+  assert.throws(() => buildModel(JOIN_SRC(), jspec('wide', { pivot: 'sorte' })), /two columns/);
   const W = buildModel(JOIN_SRC(), jspec('joined', { where: [{ col: 'sorte', op: '=', value: 'Schoko' }], highlight: ['H2'] }));
   assert.equal(W.rows.length, 4);
   assert.deepEqual(W.rows.map(r => r.hl), [false, false, true, true]);
@@ -1348,7 +1348,7 @@ test('layoutJoin: one font size for every step, header line shared, numbers righ
   assert.deepEqual(W.cells.filter(c => c.ri === -1).map(c => c.text), ['haus', 'strasse', 'besuch', 'kostuem', 'Schoko', 'Gummi', 'Lolli']);
   assert.deepEqual(cell(J, 'H1').rgb, JTHEME.accent2, 'keys in accent-2');
   const tiny = layoutJoin(JOIN_SRC(), jspec('joined'), { w: 300, h: 200 }, { fs: 33.6 });
-  assert.ok(tiny.fs < MIN_FS && tiny.problems.some(p => p.includes('Schrift')), String(tiny.fs));
+  assert.ok(tiny.fs < MIN_FS && tiny.problems.some(p => p.includes('font only')), String(tiny.fs));
   assert.throws(() => layoutJoin(JOIN_SRC(), jspec('wide', { pivot: null }), { w: 900, h: 600 }), /pivot/);
 });
 
@@ -1478,7 +1478,7 @@ test('diagonal: by name, by position only when square, else none and a warning',
   assert.ok(!ds.none && ds(1, 1) && !ds(1, 2));
   const S = layoutSankey(rect, skspec({ label: 'haus', color: 'correct' }), FBOX, { fs: 31 });
   assert.ok(S.links.every(l => l.color === 'faint'));
-  assert.match(S.problems[0], /gleiche Namen/);
+  assert.match(S.problems[0], /same names/);
   assert.deepEqual(layoutSankey(rect, skspec({ label: 'haus', color: 'class' }), FBOX, { fs: 31 }).problems, []);
   assert.deepEqual(layoutSankey(KOST(), skspec({ color: 'correct' }), FBOX, { fs: 31 }).problems, []);
 });
@@ -1516,8 +1516,8 @@ test('makeFlowBlend: ends are the still frames for every pair, backwards is forw
 
 test('checkAttrs: matrix and sankey', () => {
   assert.deepEqual(checkAttrs('matrix', [['data', 'k'], ['norm', 'row'], ['x-label', 'a'], ['cmap', 'viridis']]), []);
-  assert.match(checkAttrs('matrix', [['norm', 'zeile']])[0], /erlaubt sind none, row, col, all/);
-  assert.match(checkAttrs('sankey', [['colour', 'class']])[0], /gemeint: color/);
+  assert.match(checkAttrs('matrix', [['norm', 'zeile']])[0], /allowed are none, row, col, all/);
+  assert.match(checkAttrs('sankey', [['colour', 'class']])[0], /did you mean color/);
   assert.match(checkAttrs('sankey', [['color', 'rot']])[0], /class, correct/);
 });
 
@@ -1543,7 +1543,7 @@ test('readSets: exclusive regions, set sizes, value= and where=', () => {
   assert.deepEqual(P.counts, [0, 14, 0, 3.5]);
   assert.equal(P.digits, 1);
   assert.ok(member(1) && member('x') && member('Ja') && !member(0) && !member('') && !member(null));
-  assert.throws(() => readSets(KIDS, vspec({ sets: ['Süßes'] })), /weniger als zwei/);
+  assert.throws(() => readSets(KIDS, vspec({ sets: ['Süßes'] })), /fewer than two/);
   assert.throws(() => readSets(KIDS, vspec({ sets: ['Süßes', 'Gruselig'] })), /Gruselig/);
   assert.deepEqual(parseHighlight(['Saures', 'Süßes & Kostüm', 'Zombie'], SETS3), { masks: [2, 5], unknown: ['Zombie'] });
   assert.equal(degree(7), 3);
@@ -1641,7 +1641,7 @@ test('checkAttrs: venn and upset', () => {
   assert.deepEqual(checkAttrs('venn', [['data', 'k'], ['sets', 'a b'], ['highlight', 'a'], ['where', 'x > 1']]), []);
   assert.deepEqual(checkAttrs('upset', [['sort', 'degree'], ['value', 'n']]), []);
   assert.match(checkAttrs('upset', [['sort', 'groesse']])[0], /desc, degree/);
-  assert.match(checkAttrs('venn', [['set', 'a b']])[0], /gemeint: sets/);
+  assert.match(checkAttrs('venn', [['set', 'a b']])[0], /did you mean sets/);
 });
 
 // --- Radar, histogram (0.19.0) and the Halloween geometry (engine/fx/spooky.js) ---
@@ -1670,8 +1670,8 @@ test('layoutRadar: axes without where columns, round domain, colours by first ap
   const H = rlay({ where: parseWhere('jahr = 2'), highlight: ['Spinne'] });
   assert.deepEqual(H.polys.map(p => p.color), ['faint', 'accent', 'faint']);
   assert.deepEqual(rlay({ where: parseWhere('jahr = 2'), range: [0, 20] }).domain, [0, 20]);
-  assert.throws(() => layoutRadar(PETS(), rspec({ of: ['Grusel', 'Beine'] }), RBOX), /mindestens drei Achsen/);
-  assert.throws(() => layoutRadar(PETS(), rspec({ where: parseWhere('jahr = 9') }), RBOX), /keine Zeile/);
+  assert.throws(() => layoutRadar(PETS(), rspec({ of: ['Grusel', 'Beine'] }), RBOX), /at least three axes/);
+  assert.throws(() => layoutRadar(PETS(), rspec({ where: parseWhere('jahr = 9') }), RBOX), /leaves no row/);
 });
 
 test('makeRadarBlend: e = 0 and 1 are the still charts, rows come and go, other axes do not morph', () => {
@@ -1722,14 +1722,14 @@ test('parseNewick: order, lengths, missing length is 1, quoting, umlauts, errors
   assert.deepEqual(leafNames(parseNewick("(('Süß, sauer':1,Saure Gurke:1)innen:2,'it''s':3)")), ['Süß, sauer', 'Saure Gurke', "it's"]);
   assert.equal(parseNewick('(A,B)').children[0].length, 1);
   assert.deepEqual(leafNames(parseNewick(' \n ((A:1,\n B:1):1, C:2); \n')), ['A', 'B', 'C']);
-  assert.throws(() => parseNewick('((A:1,B:1:2,C:3);'), /Zeichen 10/);
-  assert.throws(() => parseNewick('(A:1,B:1'), /"\)" fehlt/);
-  assert.throws(() => parseNewick('(A:x,B:1)'), /Zeichen 4.*Zahl/);
-  assert.throws(() => parseNewick('(A:1,B:1);C'), /nach dem Baum/);
-  assert.throws(() => parseNewick('(A:-1,B:1)'), /negativ/);
-  assert.throws(() => parseNewick(''), /kein Baum/);
-  assert.throws(() => parseNewick('A:1;'), /zwei Blätter/);
-  assert.throws(() => parseNewick('(A:1,:1)'), /Name eines Blattes/);
+  assert.throws(() => parseNewick('((A:1,B:1:2,C:3);'), /character 10/);
+  assert.throws(() => parseNewick('(A:1,B:1'), /"\)" missing/);
+  assert.throws(() => parseNewick('(A:x,B:1)'), /character 4.*number/);
+  assert.throws(() => parseNewick('(A:1,B:1);C'), /trailing text after the tree/);
+  assert.throws(() => parseNewick('(A:-1,B:1)'), /negative/);
+  assert.throws(() => parseNewick(''), /no tree/);
+  assert.throws(() => parseNewick('A:1;'), /two leaves/);
+  assert.throws(() => parseNewick('(A:1,:1)'), /leaf name missing/);
 });
 
 const TBOX = { w: 1600, h: 800 };
@@ -1758,11 +1758,11 @@ test('layoutDendrogram: leaves on the baseline, heights from the longest way, ke
   assert.deepEqual(D.labels.map(l => [l.key, l.text]), [['A', 'A'], ['A#2', 'A'], ['B', 'B']]);
   const U = trLay('((A:1,B:2):1,C:2);');
   assert.equal(U.H, 3);
-  assert.match(U.problems[0], /ungleich lang/);
+  assert.match(U.problems[0], /differ in length/);
   // Rounded lengths (a tenth of a percent off) are still "equal".
   assert.deepEqual(trLay('((A:0.333,B:0.333):0.667,C:1.0);').problems, []);
   assert.deepEqual(trLay('((A:0.333,B:0.334):0.667,C:1.001);').problems, []);
-  assert.throws(() => layoutDendrogram('(A:0,B:0);', trSpec(), TBOX), /Astlängen sind 0/);
+  assert.throws(() => layoutDendrogram('(A:0,B:0);', trSpec(), TBOX), /branch lengths are 0/);
 });
 
 test('layoutDendrogram: cut colours the clusters in leaf order, highlight marks the way to the root, orient h and label turning', () => {
@@ -1877,11 +1877,11 @@ test('spooky: the fly-by crosses the screen and is over', () => {
 test('checkAttrs: radar and histogram; halloween attributes only after extendTags', () => {
   assert.deepEqual(checkAttrs('radar', [['data', 'd'], ['of', 'a b c'], ['range', '0 10'], ['highlight', 'x'], ['where', 'j = 1']]), []);
   assert.deepEqual(checkAttrs('histogram', [['data', 'd'], ['x', 'g'], ['bins', '12'], ['where', 'a > 1'], ['values', ''], ['x-label', 'G']]), []);
-  assert.match(checkAttrs('histogram', [['bin', '12']])[0], /gemeint: bins/);
+  assert.match(checkAttrs('histogram', [['bin', '12']])[0], /did you mean bins/);
   assert.deepEqual(checkAttrs('dendrogram', [['orient', 'h'], ['cut', '0.5'], ['highlight', 'A, B'], ['y-label', 'Abstand'], ['morph', 'x']]), []);
-  assert.match(checkAttrs('dendrogram', [['orient', 'x']])[0], /erlaubt sind v, up, h/);
-  assert.match(checkAttrs('dendrogram', [['data', 'd']])[0], /unbekanntes Attribut data/);
-  assert.match(checkAttrs('deck', [['cobwebs', '']])[0], /unbekanntes Attribut cobwebs/);
+  assert.match(checkAttrs('dendrogram', [['orient', 'x']])[0], /allowed are v, up, h/);
+  assert.match(checkAttrs('dendrogram', [['data', 'd']])[0], /unknown attribute data/);
+  assert.match(checkAttrs('deck', [['cobwebs', '']])[0], /unknown attribute cobwebs/);
 });
 
 test('sound: leave gain, volume, time', () => {
@@ -1898,8 +1898,8 @@ test('sound: leave gain, volume, time', () => {
   assert.equal(formatTime(3723), '1:02:03');
   assert.equal(formatTime(NaN), '–:––');
   assert.deepEqual(checkAttrs('player', [['src', 'a.mp3'], ['volume', '0.5'], ['leave', 'duck']]), []);
-  assert.match(checkAttrs('player', [['leave', 'fade']])[0], /erlaubt sind keep, duck, stop/);
-  assert.match(checkAttrs('player', [['volum', '1']])[0], /gemeint: volume/);
+  assert.match(checkAttrs('player', [['leave', 'fade']])[0], /allowed are keep, duck, stop/);
+  assert.match(checkAttrs('player', [['volum', '1']])[0], /did you mean volume/);
   assert.deepEqual(checkAttrs('slide', [['sound', 'a.mp3'], ['sound-volume', '50%'], ['sound-leave', 'stop']]), []);
 });
 
@@ -2131,12 +2131,12 @@ test('lines: wide data, one series per column, gaps skipped, band pair per serie
   assert.deepEqual(L.series.map(s => s.key), ['Hokkaido', 'Butternut']);
   assert.deepEqual(L.series[1].pts.map(p => p.x), [1, 3, 4]);
   assert.equal(L.y.title, null);
-  assert.match(readLines(WIDE, lspec({ x: 'monat', y: ['Hokkaido', 'Butternut'], band: [['Hokkaido', 'Butternut']] })).problems[0], /ein Paar pro Spalte/);
-  assert.throws(() => layoutLines(WIDE, lspec({ x: 'monat', y: ['Kürbis'] }), LBOX), /Spalte "Kürbis" fehlt/);
-  assert.throws(() => layoutLines(WIDE, lspec({ y: ['Hokkaido'] }), LBOX), /x= fehlt/);
-  assert.throws(() => layoutLines(WIDE, lspec({ x: 'monat' }), LBOX), /y= oder density= fehlt/);
-  assert.throws(() => layoutLines(RUNS, lspec({ x: 'methode', y: ['minuten'] }), LBOX), /muss Zahlen enthalten/);
-  assert.throws(() => layoutLines(tableFromCSV('t,a,b\n1,1,\n2,2,'), lspec({ x: 't', y: ['a', 'b'] }), LBOX), /keine Zahlen in der Spalte "b"/);
+  assert.match(readLines(WIDE, lspec({ x: 'monat', y: ['Hokkaido', 'Butternut'], band: [['Hokkaido', 'Butternut']] })).problems[0], /one pair per column expected/);
+  assert.throws(() => layoutLines(WIDE, lspec({ x: 'monat', y: ['Kürbis'] }), LBOX), /column "Kürbis" missing/);
+  assert.throws(() => layoutLines(WIDE, lspec({ y: ['Hokkaido'] }), LBOX), /x= missing/);
+  assert.throws(() => layoutLines(WIDE, lspec({ x: 'monat' }), LBOX), /y= or density= missing/);
+  assert.throws(() => layoutLines(RUNS, lspec({ x: 'methode', y: ['minuten'] }), LBOX), /must contain numbers/);
+  assert.throws(() => layoutLines(tableFromCSV('t,a,b\n1,1,\n2,2,'), lspec({ x: 't', y: ['a', 'b'] }), LBOX), /no numbers in column "b"/);
 });
 
 test('lines: highlight, x-range clips with interpolated ends, range fixes y', () => {
@@ -2154,7 +2154,7 @@ test('lines: density per series, area 1 on the grid, y from 0, fill from the bas
   assert.equal(L.series.length, 2);
   assert.equal(L.series[0].pts.length, DENSITY_STEPS + 1);
   assert.equal(L.y.domain[0], 0);
-  assert.equal(L.y.title, 'Dichte');
+  assert.equal(L.y.title, 'Density');
   assert.equal(L.x.title, 'minuten');
   for (const s of L.series) {
     const step = s.pts[1].x - s.pts[0].x;
@@ -2264,9 +2264,9 @@ test('lines: scatter points fall onto the curves', () => {
 test('checkAttrs: lines', () => {
   assert.deepEqual(checkAttrs('lines', [['data', 'd'], ['x', 'runde'], ['y', 'minuten'], ['series', 'm'], ['band', 'a b'], ['fill', ''],
     ['reveal', ''], ['legend', 'off'], ['x-range', '0 1'], ['bandwidth', '2'], ['density', 'v'], ['morph', 'k']]), []);
-  assert.match(checkAttrs('lines', [['reveal', 'slow']])[0], /erlaubt sind , on, off/);
-  assert.match(checkAttrs('lines', [['bands', 'a b']])[0], /gemeint: band/);
+  assert.match(checkAttrs('lines', [['reveal', 'slow']])[0], /allowed are , on, off/);
+  assert.match(checkAttrs('lines', [['bands', 'a b']])[0], /did you mean band/);
 });
 
-if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }
-console.log('\nalle Tests ok');
+if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }
+console.log('\nall tests ok');

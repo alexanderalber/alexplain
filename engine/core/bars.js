@@ -24,9 +24,9 @@ export function layoutBars(table, spec, box, opts = {}) {
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const { mode, series } = spec;
   const err = spec.err || [];
-  if (!series.length) throw new Error('value, stack oder group fehlt');
+  if (!series.length) throw new Error('value, stack or group missing');
   for (const c of [spec.label, ...series, ...err.flat()]) {
-    if (c && !table.columns.includes(c)) throw new Error(`Spalte "${c}" fehlt in den Daten`);
+    if (c && !table.columns.includes(c)) throw new Error(`column "${c}" missing in the data`);
   }
   const num = (row, c) => (typeof row[c] === 'number' && Number.isFinite(row[c]) ? row[c] : 0);
 
@@ -166,7 +166,7 @@ export function sortBars(rows, sort, metric, table, locale = 'de') {
   let get, desc;
   if (!col) { get = metric; desc = dir === 'desc'; }
   else if (table.columns.includes(col)) { get = r => r.row[col]; desc = explicit ? dir === 'desc' : table.types[col] === 'number'; }
-  else throw new Error(`sort="${sort}": Spalte "${col}" fehlt in den Daten`);
+  else throw new Error(`sort="${sort}": column "${col}" missing in the data`);
   const collator = new Intl.Collator(locale, { numeric: true });
   return rows.map((r, i) => [r, i]).sort(([a, i], [b, j]) => {
     const va = get(a), vb = get(b);

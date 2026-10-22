@@ -25,7 +25,7 @@ export function layoutSunburst(table, spec, box, opts = {}) {
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const levels = spec.levels;
   for (const c of [...levels, spec.value]) {
-    if (c && !table.columns.includes(c)) throw new Error(`Spalte "${c}" fehlt in den Daten`);
+    if (c && !table.columns.includes(c)) throw new Error(`column "${c}" missing in the data`);
   }
   const cell = (row, c) => (row[c] === null || row[c] === undefined || String(row[c]).trim() === '' ? null : String(row[c]));
 
@@ -75,8 +75,8 @@ export function layoutSunburst(table, spec, box, opts = {}) {
     focus = parts.length > 1
       ? parts.reduce((n, name) => n?.kids.get(name) ?? null, root)
       : nodes.find(n => n.depth > 0 && n.name === parts[0]) ?? null;
-    if (!focus) throw new Error(`focus="${spec.focus}" fehlt in den Daten`);
-    if (focus.leaf) throw new Error(`focus="${spec.focus}" hat keine Unterteilung`);
+    if (!focus) throw new Error(`focus="${spec.focus}" missing in the data`);
+    if (focus.leaf) throw new Error(`focus="${spec.focus}" has no subdivision`);
   }
 
   const rad = d => d * Math.PI / 180;

@@ -28,7 +28,7 @@ const CAP = 1.5;            // caption above a source table
 const SEP = '\u0001';
 const ref = (T, r, c) => T + SEP + r + SEP + c;
 
-// "haeuser = Häuser, besuche, beute" or "haeuser besuche beute" -> [{ id, title }].
+// "houses = Houses, visits, loot" or "houses visits loot" -> [{ id, title }].
 export function parseTables(str) {
   const s = String(str || '').trim();
   if (!s) return [];
@@ -59,7 +59,7 @@ const keyOf = v => (v === null || v === undefined || v === '' ? null : String(v)
 // pivot, columns, where, highlight }. Throws on unknown tables and columns.
 export function buildModel(sources, spec) {
   const n = sources.length, problems = [];
-  if (n < 2) throw new Error('tables= braucht mindestens zwei Tabellen');
+  if (n < 2) throw new Error('tables= needs at least two tables');
   const on = spec.on || [];
   const links = [];
   for (let i = 0; i < n - 1; i++) {
@@ -68,11 +68,11 @@ export function buildModel(sources, spec) {
     if (!left) {
       left = right = up.table.key;
       if (!left || !down.table.columns.includes(left)) {
-        throw new Error(`on= fehlt: über welche Spalte hängen ${up.id} und ${down.id} zusammen?`);
+        throw new Error(`on= missing: which column links ${up.id} and ${down.id}?`);
       }
     }
-    if (!up.table.columns.includes(left)) throw new Error(`on: Spalte "${left}" fehlt in ${up.id}`);
-    if (!down.table.columns.includes(right)) throw new Error(`on: Spalte "${right}" fehlt in ${down.id}`);
+    if (!up.table.columns.includes(left)) throw new Error(`on: column "${left}" missing in ${up.id}`);
+    if (!down.table.columns.includes(right)) throw new Error(`on: column "${right}" missing in ${down.id}`);
     const index = new Map();
     let dup = 0;
     up.table.rows.forEach((row, r) => {
@@ -80,7 +80,7 @@ export function buildModel(sources, spec) {
       if (k === null) return;
       if (index.has(k)) dup++; else index.set(k, r);
     });
-    if (dup) problems.push(`${up.id}: ${dup} doppelte Werte in "${left}", es gilt jeweils die erste Zeile`);
+    if (dup) problems.push(`${up.id}: ${dup} duplicate values in "${left}", the first row wins in each case`);
     links.push({ left, right, index });
   }
 
@@ -132,10 +132,10 @@ export function buildModel(sources, spec) {
   let pivot = null;
   if (spec.pivot) {
     const { cols: pc, unknown } = splitColumns(spec.pivot, cols.map(c => c.name));
-    if (unknown.length) throw new Error(`pivot: Spalte "${unknown.join('", "')}" gibt es nicht`);
-    if (pc.length !== 2) throw new Error('pivot= braucht zwei Spalten: Namen, dann Werte (pivot="sorte menge")');
+    if (unknown.length) throw new Error(`pivot: column "${unknown.join('", "')}" does not exist`);
+    if (pc.length !== 2) throw new Error('pivot= needs two columns: names, then values (pivot="kind amount")');
     const [pn, pv] = pc.map(c => byName.get(c));
-    if (pn.T !== pv.T || pn.T === 0) throw new Error('pivot: beide Spalten müssen aus derselben Tabelle unter einer anderen stammen');
+    if (pn.T !== pv.T || pn.T === 0) throw new Error('pivot: both columns must come from the same table below another one');
     const k = pn.T, names = [];
     for (const row of rows) {
       const nm = keyOf(row.values[pn.name]);
@@ -288,8 +288,8 @@ export function layoutJoin(sources, spec, box, opts = {}) {
   const M = buildModel(sources, spec);
   M.spec = spec;
   const step = spec.step || 'sources';
-  if (!STEPS.includes(step)) throw new Error(`step="${step}": erlaubt sind ${STEPS.join(', ')}`);
-  if (step === 'wide' && !M.pivot) throw new Error('step="wide" braucht pivot= (Namensspalte, Wertspalte)');
+  if (!STEPS.includes(step)) throw new Error(`step="${step}": allowed are ${STEPS.join(', ')}`);
+  if (step === 'wide' && !M.pivot) throw new Error('step="wide" needs pivot= (name column, value column)');
   const steps = STEPS.filter(s => s !== 'wide' || M.pivot);
   const all = Object.fromEntries(steps.map(s => [s, stepBlocks(M, s, mu, locale)]));
   const widthOf = bl => bl.reduce((a, b) => a + b.w, 0) + GAP * (bl.length - 1);
@@ -300,7 +300,7 @@ export function layoutJoin(sources, spec, box, opts = {}) {
   let fs = Math.min(fs0, ...steps.map(s => box.h / heightOf(s)), ...steps.map(s => box.w / widthOf(all[s])));
   fs = Math.max(1, Math.floor(fs * 10) / 10);
   const problems = [...M.problems];
-  if (fs < MIN_FS) problems.push(`Schrift nur ${Math.round(fs)} px: weniger Zeilen oder Spalten zeigen (where=, columns=)`);
+  if (fs < MIN_FS) problems.push(`font only ${Math.round(fs)} px: show fewer rows or columns (where=, columns=)`);
 
   const blocks = all[step];
   const tallest = Math.max(...steps.flatMap(s => all[s].map(b => b.h)));

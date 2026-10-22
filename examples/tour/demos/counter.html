@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Zähler-Demo</title>
+<title>Counter demo</title>
 <style>
   :root { --bg: #55595f; --fg: #fff; --accent: #6fe3d2; }
   :root[data-theme="light"] { --bg: #fff; --fg: #1b1e23; --accent: #0f8f80; }
@@ -18,7 +18,7 @@
 <div class="box">
   <output id="n">0</output>
   <button id="plus">+1</button>
-  <p>Knopf anklicken, dann zählen ← und → statt zu blättern.<br>Daneben klicken, Esc oder Maus raus: Tasten gehen zurück an die Präsentation.</p>
+  <p>Click the button, then ← and → count instead of paging.<br>Click beside it, press Esc or move the mouse out: the keys go back to the presentation.</p>
 </div>
 <script>
   let n = 0;
@@ -29,7 +29,7 @@
     if (e.key === 'ArrowRight') set(n + 1);
     if (e.key === 'ArrowLeft') set(n - 1);
   });
-  // alexplain sagt Bescheid, wenn das Theme wechselt.
+  // alexplain lets us know when the theme changes.
   addEventListener('message', e => {
     if (e.data && e.data.alexplain && e.data.type === 'theme') {
       document.documentElement.dataset.theme = e.data.theme === 'light' ? 'light' : 'dark';

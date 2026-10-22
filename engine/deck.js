@@ -19,25 +19,25 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.34.1';
+export const VERSION = '0.35.0';
 
 const HELP = [
-  ['→ ↓ Bild↓ Leertaste', 'nächste Folie'],
-  ['← ↑ Bild↑', 'vorige Folie'],
-  ['Pos1 / Ende', 'erste / letzte Folie'],
-  ['Zahl + Enter', 'zu Folie springen'],
-  ['T', 'Theme wechseln'],
-  ['F', 'Vollbild'],
-  ['B oder .', 'Bild aus (leere Fläche)'],
-  ['P', 'Player auf dieser Folie: Start/Pause'],
-  ['M', 'alle Töne stumm / wieder an'],
-  ['Esc', 'Tastatur aus Demo oder Filterfeld zurückholen'],
-  ['H oder ?', 'diese Hilfe'],
+  ['→ ↓ PgDn Space', 'next slide'],
+  ['← ↑ PgUp', 'previous slide'],
+  ['Home / End', 'first / last slide'],
+  ['number + Enter', 'go to slide'],
+  ['T', 'switch theme'],
+  ['F', 'fullscreen'],
+  ['B or .', 'blank screen'],
+  ['P', 'player on this slide: play/pause'],
+  ['M', 'mute / unmute all sounds'],
+  ['Esc', 'take the keyboard back from a demo or filter field'],
+  ['H or ?', 'this help'],
 ];
 
 export function boot() {
   const deck = document.querySelector('deck');
-  if (!deck) return showError('alexplain: kein <deck>-Element gefunden.');
+  if (!deck) return showError('alexplain: no <deck> element found.');
   // <deck fx="name">: effect modules from engine/fx/ (or a path to a module
   // of the deck's own) are loaded first, so their tags count as known.
   const names = (deck.getAttribute('fx') || '').split(/[\s,]+/).filter(Boolean);
@@ -50,15 +50,15 @@ async function loadEffects(names) {
   const out = [];
   for (const name of names) {
     const own = /\.m?js$/i.test(name) || name.includes('/');
-    if (!own && !/^[a-z][a-z0-9-]*$/.test(name)) { warn(`<deck fx="${name}">: ungültiger Name eines Effekte-Moduls`); continue; }
+    if (!own && !/^[a-z][a-z0-9-]*$/.test(name)) { warn(`<deck fx="${name}">: invalid name of an effects module`); continue; }
     const url = own ? new URL(name, document.baseURI).href : new URL(`./fx/${name}.js`, import.meta.url).href;
     try {
       const mod = await import(url);
-      if (typeof mod.setup !== 'function') warn(`<deck fx="${name}">: Modul hat keine Funktion setup(api)`);
+      if (typeof mod.setup !== 'function') warn(`<deck fx="${name}">: module has no function setup(api)`);
       else out.push({ name, mod });
     } catch (e) {
-      warn(own ? `<deck fx="${name}">: Modul lässt sich nicht laden (${e.message})`
-        : `<deck fx="${name}">: unbekanntes Effekte-Modul ${name} (engine/fx/${name}.js fehlt oder hat einen Fehler: ${e.message})`);
+      warn(own ? `<deck fx="${name}">: module cannot be loaded (${e.message})`
+        : `<deck fx="${name}">: unknown effects module ${name} (engine/fx/${name}.js is missing or has an error: ${e.message})`);
     }
   }
   return out;
@@ -67,7 +67,7 @@ async function loadEffects(names) {
 function build(deck, effects) {
   const slides = [...deck.querySelectorAll(':scope > slide')];
   const backdrops = [...deck.querySelectorAll(':scope > backdrop')];
-  if (!slides.length) return showError('alexplain: <deck> enthält keine <slide>.');
+  if (!slides.length) return showError('alexplain: <deck> contains no <slide>.');
   const ids = slides.map(s => s.id || '');
   const total = slides.length;
   const duration = Number(deck.getAttribute('speed') || 1200);
@@ -111,20 +111,20 @@ function build(deck, effects) {
     get theme() { return document.documentElement.dataset.axTheme || 'grey'; },
     get printing() { return printed !== null; },
     on(name, fn) {
-      if (!hooks[name]) throw new Error(`alexplain fx: unbekanntes Ereignis ${name} (${Object.keys(hooks).join(', ')})`);
+      if (!hooks[name]) throw new Error(`alexplain fx: unknown event ${name} (${Object.keys(hooks).join(', ')})`);
       hooks[name].push(fn);
     },
     waitFor(promise) { fxWaits.push(Promise.resolve(promise).catch(e => console.error(e))); },
     get charts() { return chartsReady; },
     chart: chartLayout, colors: themeColors, markup, scatter: scatterPlot,
     warn, extendTags, registerMorph,
-    // key('g', fn, 'Gespenster'): fn({ index, slide }) runs on that key, never
+    // key('g', fn, 'ghosts'): fn({ index, slide }) runs on that key, never
     // in print. Letters and punctuation only; the engine's own keys and the
     // digits (slide numbers) stay reserved. The first module to claim a key keeps it.
     key(k, fn, help = '') {
       k = String(k ?? '').trim().toLowerCase();
-      if (k.length !== 1 || /[0-9\s]/.test(k) || RESERVED.has(k)) { warn(`api.key("${k}"): Taste ist belegt oder keine einzelne Buchstaben-/Satzzeichentaste`); return false; }
-      if (moduleKeys.has(k)) { warn(`api.key("${k}"): Taste schon von einem Modul belegt`); return false; }
+      if (k.length !== 1 || /[0-9\s]/.test(k) || RESERVED.has(k)) { warn(`api.key("${k}"): key is reserved or not a single letter or punctuation key`); return false; }
+      if (moduleKeys.has(k)) { warn(`api.key("${k}"): key already taken by a module`); return false; }
       moduleKeys.set(k, fn);
       helpRows.push([k.toUpperCase(), help]);
       return true;
@@ -138,7 +138,7 @@ function build(deck, effects) {
     return true;
   };
   for (const { name, mod } of effects) {
-    try { mod.setup(api); } catch (e) { warn(`<deck fx="${name}">: setup ist fehlgeschlagen: ${e.message}`); }
+    try { mod.setup(api); } catch (e) { warn(`<deck fx="${name}">: setup failed: ${e.message}`); }
   }
   checkDeck(deck);
   layer.append(overlay);
@@ -162,7 +162,7 @@ function build(deck, effects) {
   const bands = [];
   for (const node of backdrops) {
     const f = parseLayer(node.getAttribute('layer') || 'bg', factors);
-    if (f === null || f === 1) { warn(`ungültiges layer="${node.getAttribute('layer')}"`, node); node.remove(); continue; }
+    if (f === null || f === 1) { warn(`invalid layer="${node.getAttribute('layer')}"`, node); node.remove(); continue; }
     let lay = layers.find(l => l.f === f);
     if (!lay) { lay = { el: el('div', 'ax-layer'), f }; layers.push(lay); }
     lay.el.append(node);
@@ -217,7 +217,7 @@ function build(deck, effects) {
   // Boxes in a <diagram> count at= in grid cells, see diagram.js.
   for (const node of layer.querySelectorAll('[at]:not(diagram > *)')) {
     const at = parseAt(node.getAttribute('at'));
-    if (!at) { warn(`ungültiges at="${node.getAttribute('at')}"`, node); continue; }
+    if (!at) { warn(`invalid at="${node.getAttribute('at')}"`, node); continue; }
     Object.assign(node.style, { left: at.x + 'px', top: at.y + 'px' });
     if (at.w !== undefined) Object.assign(node.style, { width: at.w + 'px', height: at.h + 'px' });
   }
@@ -502,7 +502,7 @@ function build(deck, effects) {
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) {
       // A field on a slide (the filter of a table) keeps its keys, except the
       // ones a talk depends on: Esc hands the keyboard back to the deck,
-      // Bild↑/↓ (the clicker) always turn the page.
+      // PageUp/PageDown (the clicker) always turn the page.
       if (!layer.contains(t)) return;
       if (k === 'Escape') t.blur();
       else if (k === 'PageDown' || k === 'PageUp') go(current + (k === 'PageDown' ? 1 : -1));
@@ -571,7 +571,7 @@ function build(deck, effects) {
   markVisible();
   camera.moveTo(poses[current], { instant: true });
   update();
-  console.info(`alexplain ${VERSION}: ${total} Folien`);
+  console.info(`alexplain ${VERSION}: ${total} slides`);
 
   window.alexplain = {
     version: VERSION,
@@ -613,7 +613,7 @@ function setupSans(deck) {
     document.fonts.add(face);
     return face.load().catch(() => {
       document.fonts.delete(face);
-      warn(`sans-src: Schriftdatei ${src} lässt sich nicht laden (Pfad oder Format prüfen: woff2, woff, ttf, otf)`);
+      warn(`sans-src: font file ${src} cannot be loaded (check path or format: woff2, woff, ttf, otf)`);
     });
   }));
 }

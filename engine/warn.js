@@ -9,10 +9,10 @@ export function warn(msg, node) {
   else console.warn(`alexplain: ${msg}`);
 }
 
-// "Folie 3: " for a node on the third slide, "" outside slides.
+// "Slide 3: " for a node on the third slide, "" outside slides.
 export function slideOf(node) {
   const i = node?.closest?.('slide')?.dataset.axIndex;
-  return i !== undefined ? `Folie ${Number(i) + 1}: ` : '';
+  return i !== undefined ? `Slide ${Number(i) + 1}: ` : '';
 }
 
 // Unknown tags and unknown or misspelt attributes on alexplain's own tags.
@@ -23,7 +23,7 @@ export function checkDeck(deck) {
     const tag = node.localName;
     if (node instanceof HTMLUnknownElement && !names.includes(tag)) {
       const near = closest(tag, names);
-      warn(`unbekanntes Tag <${tag}>` + (near ? ` (gemeint: <${near}>?)` : ''), node);
+      warn(`unknown tag <${tag}>` + (near ? ` (did you mean <${near}>?)` : ''), node);
       continue;
     }
     for (const msg of checkAttrs(tag, [...node.attributes].map(a => [a.name, a.value]))) warn(msg, node);

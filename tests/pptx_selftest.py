@@ -1,14 +1,14 @@
-"""Prüft engine/pptx_import.py an einer selbst gebauten PowerPoint-Datei.
+"""Checks engine/pptx_import.py against a hand-built PowerPoint file.
 
     python tests/pptx_selftest.py
 
-Baut examples/pptx/quelle.pptx (Wasserkreislauf, frei erfunden) von Hand als
-OOXML, übernimmt sie nach examples/pptx/ und prüft das Ergebnis. Die .pptx
-enthält absichtlich alles, was der Import können soll: Titel und Aufzählung als
-Platzhalter, Standardformen mit Stellwerten, eigene Pfade mit Bögen, Gruppen mit
-Skalierung, Drehung, Spiegelung, Pfeilspitzen, Strichmuster, Verlauf, Bild mit
-Zuschnitt, Tabelle, Diagramm, Notizen, Animation und einen Morph-Übergang.
-Nur Standardbibliothek. Ansehen: python examples/pptx/serve.py, dann /examples/pptx/pptx-quelle.html.
+Builds examples/pptx/source.pptx (water cycle, made up) by hand as OOXML,
+imports it into examples/pptx/ and checks the result. The .pptx deliberately
+contains everything the import is supposed to handle: title and bullet list as
+placeholders, preset shapes with adjust values, custom paths with arcs, groups
+with scaling, rotation, flipping, arrowheads, dash patterns, gradient, cropped
+picture, table, chart, notes, animation and a morph transition.
+Standard library only. View: python examples/pptx/serve.py, then /examples/pptx/pptx-source.html.
 """
 import pathlib
 import re
@@ -22,7 +22,7 @@ sys.path.insert(0, str(REPO / "engine"))
 import pptx_import  # noqa: E402
 
 DECK = REPO / "examples" / "pptx"
-SOURCE = DECK / "quelle.pptx"
+SOURCE = DECK / "source.pptx"
 
 NS = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
@@ -30,7 +30,7 @@ NS = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
 REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 CT = "application/vnd.openxmlformats-officedocument"
 XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-EMU = 6350          # ein Folienpixel (1920 breit) in EMU
+EMU = 6350          # one slide pixel (1920 wide) in EMU
 
 
 def rels(items):
@@ -40,7 +40,7 @@ def rels(items):
 
 
 def png(w, h):
-    """Ein kleines PNG: waagrechter Verlauf von Blau nach Grün (ein „Foto“)."""
+    """A small PNG: horizontal gradient from blue to green (a "photo")."""
     raw = b"".join(b"\0" + bytes(v for x in range(w) for v in (40, 80 + 150 * x // w, 200 - 120 * x // w)) for _ in range(h))
     def chunk(t, d):
         return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
@@ -78,12 +78,12 @@ def line(color, w=3, dash=None, head=None, tail=None):
 
 
 def text(paras, anchor="ctr", size=18, wrap=True, color=None):
-    """paras: Liste von (Text, Ausrichtung) oder Text."""
+    """paras: list of (text, alignment) or text."""
     out = []
     for p in paras:
         t, algn = (p, "ctr") if isinstance(p, str) else p
         c = solid(color) if color else ""
-        out.append(f'<a:p><a:pPr algn="{algn}"/><a:r><a:rPr lang="de-DE" sz="{size * 100}">{c}</a:rPr>'
+        out.append(f'<a:p><a:pPr algn="{algn}"/><a:r><a:rPr lang="en-US" sz="{size * 100}">{c}</a:rPr>'
                    f"<a:t>{t}</a:t></a:r></a:p>")
     w = "" if wrap else ' wrap="none"'
     return f'<p:txBody><a:bodyPr anchor="{anchor}"{w}/><a:lstStyle/>{"".join(out)}</p:txBody>'
@@ -119,7 +119,7 @@ class Slide:
     def ph(self, typ, paras, idx=None):
         i = f' idx="{idx}"' if idx is not None else ""
         t = "" if typ == "body" else f' type="{typ}"'
-        body = "".join(f'<a:p><a:pPr lvl="{lvl}"/><a:r><a:rPr lang="de-DE"/><a:t>{s}</a:t></a:r></a:p>' for s, lvl in paras)
+        body = "".join(f'<a:p><a:pPr lvl="{lvl}"/><a:r><a:rPr lang="en-US"/><a:t>{s}</a:t></a:r></a:p>' for s, lvl in paras)
         return (f'<p:sp><p:nvSpPr><p:cNvPr id="{self.nid()}" name="{typ} {self.id}"/><p:cNvSpPr/><p:nvPr><p:ph{t}{i}/></p:nvPr>'
                 f"</p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>{body}</p:txBody></p:sp>")
 
@@ -136,7 +136,7 @@ class Slide:
                 f"<a:graphic>{data}</a:graphic></p:graphicFrame>")
 
 
-# Eigener Pfad: Berg mit runder Kuppe (Bogen) und Welle (Bézier), in einem 400×300-Raster.
+# Custom path: mountain with a round top (arc) and a wave (Bezier), in a 400x300 grid.
 MOUNTAIN = ('<a:custGeom><a:avLst/><a:gdLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="400" h="300">'
             '<a:moveTo><a:pt x="0" y="300"/></a:moveTo><a:lnTo><a:pt x="170" y="60"/></a:lnTo>'
             '<a:arcTo wR="40" hR="40" stAng="10800000" swAng="10800000"/>'
@@ -152,24 +152,24 @@ GRADIENT = ('<a:gradFill><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:
 
 
 def cycle(s, sun):
-    """Die Zeichnung des Wasserkreislaufs; sun = (x, y, d) der Sonne."""
+    """The water cycle drawing; sun = (x, y, d) of the sun."""
     return [
-        s.sp("!!Sonne", (sun[0], sun[1], sun[2], sun[2]), "ellipse", fill="accent1", ln=None),
-        s.sp("Wolke", (820, 220, 360, 200), "cloud", fill=None, ln="tx1", txt=text(["Wolke"], size=20)),
-        s.sp("Berg", (1280, 480, 400, 300), cust=MOUNTAIN, fill="tx1:50000", ln="tx1"),
-        s.sp("Meer", (180, 820, 600, 100), cust=WAVE, fill=None, ln=line("accent1", 4)),
-        s.sp("Verdunstung", (330, 520, 380, 120), "upArrow", fill=None, ln="accent1", adj={"adj1": 40000}, rot=90,
-             txt=text(["Verdunstung"], size=18, color="accent1")),
-        s.cxn("Regen", (1180, 420, 160, 180), line("tx1", 3, dash="dash", tail="triangle")),
-        s.cxn("Abfluss", (780, 860, 480, 0), line("tx1", 3, head="oval", tail="stealth"), flip="h"),
-        s.group("Legende", (1500, 900, 300, 60), (0, 0, 600, 120), [
-            s.sp("Legende Kasten", (0, 0, 120, 120), "rect", fill="accent2", ln=None),
-            s.sp("Legende Text", (140, 0, 460, 120), "rect", fill=None, ln=None,
-                 txt=text([("Sonne treibt an", "l")], anchor="ctr", size=14, wrap=False, color="#A6A6A6")),
+        s.sp("!!Sun", (sun[0], sun[1], sun[2], sun[2]), "ellipse", fill="accent1", ln=None),
+        s.sp("Cloud", (820, 220, 360, 200), "cloud", fill=None, ln="tx1", txt=text(["Cloud"], size=20)),
+        s.sp("Mountain", (1280, 480, 400, 300), cust=MOUNTAIN, fill="tx1:50000", ln="tx1"),
+        s.sp("Sea", (180, 820, 600, 100), cust=WAVE, fill=None, ln=line("accent1", 4)),
+        s.sp("Evaporation", (330, 520, 380, 120), "upArrow", fill=None, ln="accent1", adj={"adj1": 40000}, rot=90,
+             txt=text(["Evaporation"], size=18, color="accent1")),
+        s.cxn("Rain", (1180, 420, 160, 180), line("tx1", 3, dash="dash", tail="triangle")),
+        s.cxn("Runoff", (780, 860, 480, 0), line("tx1", 3, head="oval", tail="stealth"), flip="h"),
+        s.group("Legend", (1500, 900, 300, 60), (0, 0, 600, 120), [
+            s.sp("Legend box", (0, 0, 120, 120), "rect", fill="accent2", ln=None),
+            s.sp("Legend text", (140, 0, 460, 120), "rect", fill=None, ln=None,
+                 txt=text([("Sun drives it", "l")], anchor="ctr", size=14, wrap=False, color="#A6A6A6")),
         ]),
-        s.sp("Himmel", (0, 0, 1920, 140), "rect", fill=None, ln=None) .replace("<a:noFill/>", GRADIENT, 1),
-        s.sp("Kasten mit Stil", (1560, 200, 220, 120), "roundRect", style=True, txt=text(["Stil"], size=18)),
-        s.sp("Würfel", (1640, 520, 160, 160), "cube", fill="bg1", ln="tx1", flip="h"),
+        s.sp("Sky", (0, 0, 1920, 140), "rect", fill=None, ln=None) .replace("<a:noFill/>", GRADIENT, 1),
+        s.sp("Styled box", (1560, 200, 220, 120), "roundRect", style=True, txt=text(["Style"], size=18)),
+        s.sp("Cube", (1640, 520, 160, 160), "cube", fill="bg1", ln="tx1", flip="h"),
     ]
 
 
@@ -189,23 +189,23 @@ ANIMATION = ('<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="
              '</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>')
 TABLE = ('<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/>'
          '<a:tblGrid><a:gridCol w="1905000"/><a:gridCol w="1905000"/></a:tblGrid>'
-         + "".join('<a:tr h="370840">' + "".join(f'<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="de-DE"/><a:t>{c}</a:t>'
+         + "".join('<a:tr h="370840">' + "".join(f'<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>{c}</a:t>'
                                                   '</a:r></a:p></a:txBody><a:tcPr/></a:tc>' for c in row) + "</a:tr>"
-                   for row in (("Speicher", "Anteil in %"), ("Ozeane", "96,5"), ("Eis", "1,7"), ("Grundwasser", "1,7")))
+                   for row in (("Reservoir", "Share in %"), ("Oceans", "96.5"), ("Ice", "1.7"), ("Groundwater", "1.7")))
          + "</a:tbl></a:graphicData>")
 CHART_REF = ('<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">'
              '<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId3"/></a:graphicData>')
 
 
 def chart_xml():
-    months = ["Jan", "Feb", "Mär", "Apr"]
+    months = ["Jan", "Feb", "Mar", "Apr"]
     rain = [60, 52, 48, 55]
     cat = "".join(f'<c:pt idx="{i}"><c:v>{m}</c:v></c:pt>' for i, m in enumerate(months))
     val = "".join(f'<c:pt idx="{i}"><c:v>{v}</c:v></c:pt>' for i, v in enumerate(rain))
     return (XML + '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" '
             'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:plotArea><c:barChart>'
             '<c:barDir val="col"/><c:ser><c:idx val="0"/><c:order val="0"/>'
-            '<c:tx><c:strRef><c:f>Tabelle1!$B$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Niederschlag in mm</c:v></c:pt></c:strCache></c:strRef></c:tx>'
+            '<c:tx><c:strRef><c:f>Tabelle1!$B$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Precipitation in mm</c:v></c:pt></c:strCache></c:strRef></c:tx>'
             f'<c:cat><c:strRef><c:f>Tabelle1!$A$2:$A$5</c:f><c:strCache><c:ptCount val="4"/>{cat}</c:strCache></c:strRef></c:cat>'
             f'<c:val><c:numRef><c:f>Tabelle1!$B$2:$B$5</c:f><c:numCache><c:ptCount val="4"/>{val}</c:numCache></c:numRef></c:val>'
             '</c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>')
@@ -249,28 +249,28 @@ def master_xml():
 
 
 def build(path):
-    """Die Testdatei: dunkle Vorlage (bg1 = dk1), Akzent aus dem Office-Standard, eine Farbe von Hand."""
+    """The test file: dark template (bg1 = dk1), accent from the Office default, one colour set by hand."""
     slides = []
     s = Slide()
-    slides.append((slide_xml([s.ph("ctrTitle", [("Der Wasserkreislauf", 0)]), s.ph("subTitle", [("Ein Beispiel für den Import", 0)], 1)]), [], ""))
+    slides.append((slide_xml([s.ph("ctrTitle", [("The Water Cycle", 0)]), s.ph("subTitle", [("An example for the import", 0)], 1)]), [], ""))
     s = Slide()
-    slides.append((slide_xml([s.ph("title", [("Kreislauf", 0)])] + cycle(s, (160, 180, 180))), [], "Die Sonne verdunstet Wasser.\nZweite Zeile der Notizen."))
+    slides.append((slide_xml([s.ph("title", [("Cycle", 0)])] + cycle(s, (160, 180, 180))), [], "The sun evaporates water.\nSecond line of the notes."))
     s = Slide()
-    slides.append((slide_xml([s.ph("title", [("Kreislauf", 0)])] + cycle(s, (1600, 60, 120)), MORPH + ANIMATION), [], ""))
+    slides.append((slide_xml([s.ph("title", [("Cycle", 0)])] + cycle(s, (1600, 60, 120)), MORPH + ANIMATION), [], ""))
     s = Slide()
-    slides.append((slide_xml([s.ph("title", [("Speicher", 0)]), s.ph("body", [("Ozeane", 0), ("Salzwasser", 1), ("Eis und Schnee", 0), ("Grundwasser", 0)], 1)]), [], ""))
+    slides.append((slide_xml([s.ph("title", [("Reservoirs", 0)]), s.ph("body", [("Oceans", 0), ("Salt water", 1), ("Ice and snow", 0), ("Groundwater", 0)], 1)]), [], ""))
     s = Slide()
-    slides.append((slide_xml([s.pic("Foto", (0, 0, 1920, 1080), "rId2")]), [("rId2", "image", "../media/image1.png")], ""))
+    slides.append((slide_xml([s.pic("Photo", (0, 0, 1920, 1080), "rId2")]), [("rId2", "image", "../media/image1.png")], ""))
     s = Slide()
-    slides.append((slide_xml([s.ph("title", [("Zahlen", 0)]), s.frame("Tabelle 1", (120, 300, 600, 240), TABLE),
-                              s.frame("Diagramm 1", (900, 300, 800, 500), CHART_REF),
-                              s.pic("Ausschnitt", (120, 640, 400, 300), "rId2", crop=(25000, 0, 25000, 0))]),
+    slides.append((slide_xml([s.ph("title", [("Numbers", 0)]), s.frame("Table 1", (120, 300, 600, 240), TABLE),
+                              s.frame("Chart 1", (900, 300, 800, 500), CHART_REF),
+                              s.pic("Crop", (120, 640, 400, 300), "rId2", crop=(25000, 0, 25000, 0))]),
                    [("rId2", "image", "../media/image1.png"), ("rId3", "chart", "../charts/chart1.xml")], ""))
     n = len(slides)
     z = zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED)
 
     def put(name, data):
-        # Feste Zeitstempel: dieselbe Datei bei jedem Lauf, kein Rauschen im Repo.
+        # Fixed timestamps: the same file on every run, no noise in the repo.
         info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
         info.compress_type = zipfile.ZIP_DEFLATED
         z.writestr(info, data)
@@ -300,7 +300,7 @@ def build(path):
     put("ppt/slideMasters/slideMaster1.xml", master_xml())
     put("ppt/slideMasters/_rels/slideMaster1.xml.rels", rels(
         [("rId1", f"{REL}/slideLayout", "../slideLayouts/slideLayout1.xml"), ("rId2", f"{REL}/theme", "../theme/theme1.xml")]))
-    put("ppt/slideLayouts/slideLayout1.xml", XML + f'<p:sldLayout {NS} type="obj" preserve="1"><p:cSld name="Titel und Inhalt">'
+    put("ppt/slideLayouts/slideLayout1.xml", XML + f'<p:sldLayout {NS} type="obj" preserve="1"><p:cSld name="Title and Content">'
                '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree>'
                '</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>')
     put("ppt/slideLayouts/_rels/slideLayout1.xml.rels", rels([("rId1", f"{REL}/slideMaster", "../slideMasters/slideMaster1.xml")]))
@@ -315,14 +315,14 @@ def build(path):
             paras = "".join(f"<a:p><a:r><a:t>{t}</a:t></a:r></a:p>" for t in notes.split("\n"))
             put(f"ppt/notesSlides/notesSlide{i}.xml", XML + f'<p:notes {NS}><p:cSld><p:spTree>'
                        '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>'
-                       '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notizen"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>'
+                       '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>'
                        f'<p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>{paras}</p:txBody></p:sp></p:spTree></p:cSld></p:notes>')
             put(f"ppt/notesSlides/_rels/notesSlide{i}.xml.rels", rels([("rId1", f"{REL}/slide", f"../slides/slide{i}.xml")]))
         put(f"ppt/slides/_rels/slide{i}.xml.rels", rels(items))
     z.close()
 
 
-# --- Prüfungen ----------------------------------------------------------------
+# --- Checks -------------------------------------------------------------------
 
 failed = 0
 
@@ -348,74 +348,74 @@ def main():
     page = out.read_text(encoding="utf-8")
     s1, s2, s3, s4, s5, s6 = (slide(page, n) for n in range(1, 7))
 
-    check("alle Folien übernommen", numbers == [1, 2, 3, 4, 5, 6] and all((s1, s2, s3, s4, s5, s6)))
-    check("keine festen Farben", not re.search(r"#[0-9a-fA-F]{6}\b(?![^<]*-->)", re.sub(r"<!--.*?-->", "", page, flags=re.S)))
-    check("Titelfolie: <h2>", "<h2" in s1 and "Der Wasserkreislauf" in s1)
-    check("Titel als <h1>", re.search(r"<h1[^>]*>Kreislauf</h1>", s2) is not None)
-    check("Zeichnung als SVG mit at und viewBox", re.search(r'<svg at="[\d ]+" viewBox="[\d ]+"', s2) is not None)
-    check("Hintergrund (bg1) wird --ax-bg, Vordergrund (tx1) --ax-line", re.search(r"<!-- Würfel -->\s*<path[^>]*fill:var\(--ax-bg\)", s2) is not None
+    check("all slides imported", numbers == [1, 2, 3, 4, 5, 6] and all((s1, s2, s3, s4, s5, s6)))
+    check("no hard-coded colours", not re.search(r"#[0-9a-fA-F]{6}\b(?![^<]*-->)", re.sub(r"<!--.*?-->", "", page, flags=re.S)))
+    check("title slide: <h2>", "<h2" in s1 and "The Water Cycle" in s1)
+    check("title as <h1>", re.search(r"<h1[^>]*>Cycle</h1>", s2) is not None)
+    check("drawing as SVG with at and viewBox", re.search(r'<svg at="[\d ]+" viewBox="[\d ]+"', s2) is not None)
+    check("background (bg1) becomes --ax-bg, foreground (tx1) --ax-line", re.search(r"<!-- Cube -->\s*<path[^>]*fill:var\(--ax-bg\)", s2) is not None
           and "stroke:var(--ax-line)" in s2)
-    check("halbe Helligkeit wird --ax-muted", re.search(r"<!-- Berg -->\s*<path[^>]*fill:var\(--ax-muted\)", s2) is not None)
-    check("häufigste bunte Farbe wird Akzent", "fill:var(--ax-accent)" in s2)
-    check("Wolke ist eine Standardform mit Bögen (C-Kurven)", re.search(r"<!-- Wolke -->\s*<path[^>]* d=\"M[^\"]*C", s2) is not None)
-    check("eigener Pfad mit Bogen", re.search(r"<!-- Berg -->\s*<path[^>]* d=\"M[^\"]*L[^\"]*C[^\"]*Z", s2) is not None)
-    check("offene Welle ohne Füllung", re.search(r"<!-- Meer -->\s*<path[^>]* d=\"[^\"]*\" style=\"fill:none;stroke:var\(--ax-accent\)", s2) is not None)
-    check("Strichmuster", "stroke-dasharray" in s2)
-    check("Pfeilspitzen an Verbindern", all(k in s2 for k in ('morph="regen-ende"', 'morph="abfluss-anfang"', 'morph="abfluss-ende"')))
-    check("Gruppe als <g> mit Kommentar", "<g><!-- Legende -->" in s2)
-    check("Text in Formen als foreignObject", "<foreignObject" in s2 and ">Wolke<" in s2)
-    check("gedrehte Form: Text gedreht", re.search(r'<foreignObject[^>]*transform="rotate\(90', s2) is not None)
-    check("Verlauf als linearGradient mit Variablen", re.search(r'<linearGradient id="pptx2-v\d+"[^>]*><stop[^>]*var\(--ax-', s2) is not None)
-    check("grauer Text wird .muted", 'class="muted"' in s2)
-    check("Stilverweis (p:style) ergibt Füllung", re.search(r"<!-- Kasten mit Stil -->\s*<path[^>]* d=\"[^\"]*\" style=\"fill:var", s2) is not None)
-    check("Würfel mit abgedunkelter Seite", "brightness(" in s2)
-    check("Notizen als Kommentar", "Notizen: Die Sonne verdunstet Wasser." in page)
-    check("Morph: gleichnamige Formen auf beiden Folien", 'morph="sonne"' in s2 and 'morph="sonne"' in s3
-          and 'morph="titel"' in s3)
-    check("Morph nur mit PowerPoint-Übergang Morphen", 'morph=' not in s4 and 'morph=' not in s1)
-    check("Animation gemeldet", "Animationseffekte" in page)
-    check("Textplatzhalter als verschachtelte Liste", re.search(r"<ul><li>Ozeane<ul><li>Salzwasser</li></ul></li><li>Eis", s4) is not None)
-    check("Bild über die ganze Folie: <img at>, nicht randlos", 'layout="full"' not in s5
-          and '<img src="assets/pptx-quelle/image1.png" at="0 0 1920 1080">' in s5 and 'randlos (mit Anschnitt) layout="full"' in page)
-    check("Bild kopiert", (DECK / "assets" / "pptx-quelle" / "image1.png").exists())
-    check("Tabelle als <table> mit Kopfzeile", "<th>Speicher</th>" in s6 and "<td>96,5</td>" in s6)
-    csv = DECK / "assets" / "pptx-quelle" / "diagramm-6-1.csv"
-    check("Diagrammdaten als CSV", csv.exists() and csv.read_text(encoding="utf-8").splitlines()[:2]
-          == ["kategorie,Niederschlag in mm", "Jan,60"])
-    check("Zuschnitt als verschachteltes SVG", 'viewBox="0.2500 0.0000 0.5000 1.0000"' in s6)
-    check("Bericht nennt Farbzuordnung", any("--ax-accent" in r for r in report))
+    check("half brightness becomes --ax-muted", re.search(r"<!-- Mountain -->\s*<path[^>]*fill:var\(--ax-muted\)", s2) is not None)
+    check("most frequent chromatic colour becomes the accent", "fill:var(--ax-accent)" in s2)
+    check("cloud is a preset shape with arcs (C curves)", re.search(r"<!-- Cloud -->\s*<path[^>]* d=\"M[^\"]*C", s2) is not None)
+    check("custom path with arc", re.search(r"<!-- Mountain -->\s*<path[^>]* d=\"M[^\"]*L[^\"]*C[^\"]*Z", s2) is not None)
+    check("open wave without fill", re.search(r"<!-- Sea -->\s*<path[^>]* d=\"[^\"]*\" style=\"fill:none;stroke:var\(--ax-accent\)", s2) is not None)
+    check("dash pattern", "stroke-dasharray" in s2)
+    check("arrowheads on connectors", all(k in s2 for k in ('morph="rain-end"', 'morph="runoff-start"', 'morph="runoff-end"')))
+    check("group as <g> with comment", "<g><!-- Legend -->" in s2)
+    check("text in shapes as foreignObject", "<foreignObject" in s2 and ">Cloud<" in s2)
+    check("rotated shape: text rotated", re.search(r'<foreignObject[^>]*transform="rotate\(90', s2) is not None)
+    check("gradient as linearGradient with variables", re.search(r'<linearGradient id="pptx2-v\d+"[^>]*><stop[^>]*var\(--ax-', s2) is not None)
+    check("grey text becomes .muted", 'class="muted"' in s2)
+    check("style reference (p:style) yields a fill", re.search(r"<!-- Styled box -->\s*<path[^>]* d=\"[^\"]*\" style=\"fill:var", s2) is not None)
+    check("cube with darkened side", "brightness(" in s2)
+    check("notes as comment", "Notes: The sun evaporates water." in page)
+    check("morph: shapes of the same name on both slides", 'morph="sun"' in s2 and 'morph="sun"' in s3
+          and 'morph="title"' in s3)
+    check("morph only with the PowerPoint transition Morph", 'morph=' not in s4 and 'morph=' not in s1)
+    check("animation reported", "animation effects" in page)
+    check("text placeholder as nested list", re.search(r"<ul><li>Oceans<ul><li>Salt water</li></ul></li><li>Ice", s4) is not None)
+    check("picture over the whole slide: <img at>, not edge to edge", 'layout="full"' not in s5
+          and '<img src="assets/pptx-source/image1.png" at="0 0 1920 1080">' in s5 and 'edge to edge (with cropping) set layout="full"' in page)
+    check("picture copied", (DECK / "assets" / "pptx-source" / "image1.png").exists())
+    check("table as <table> with header row", "<th>Reservoir</th>" in s6 and "<td>96.5</td>" in s6)
+    csv = DECK / "assets" / "pptx-source" / "chart-6-1.csv"
+    check("chart data as CSV", csv.exists() and csv.read_text(encoding="utf-8").splitlines()[:2]
+          == ["category,Precipitation in mm", "Jan,60"])
+    check("crop as nested SVG", 'viewBox="0.2500 0.0000 0.5000 1.0000"' in s6)
+    check("report names the colour mapping", any("--ax-accent" in r for r in report))
 
-    # Einpassen im Browser (nur mit Chrome/Edge): verkleinert höchstens, Seite bleibt gültig
+    # Fitting in the browser (only with Chrome/Edge): shrinks at most, page stays valid
     n = pptx_import.fit_text(out, DECK)
     if n is None:
-        print("--   Einpassen übersprungen: kein Chrome/Edge")
+        print("--   fitting skipped: no Chrome/Edge")
     else:
         fitted = out.read_text(encoding="utf-8")
         sizes = [float(x) for x in re.findall(r'<foreignObject style="font-size:([\d.]+)em"', fitted)]
-        check("Einpassen: Größen gültig, Zahl der Textfelder gleich", fitted.count("<foreignObject") == page.count("<foreignObject")
+        check("fitting: sizes valid, number of text boxes unchanged", fitted.count("<foreignObject") == page.count("<foreignObject")
               and all(0.2 < x < 3 for x in sizes))
 
-    # Geometrie: Formeln der Standardformen und Bögen
+    # Geometry: formulas of the preset shapes and arcs
     defn = pptx_import.PRESETS["rightArrow"]
     paths, rect = pptx_import.build_geometry(defn, 1000, 400, {})
     xs = [p[0] for sub in paths[0]["subs"] for seg in sub for p in seg[1:]]
-    check("rightArrow füllt die Box", abs(min(xs)) < 1e-6 and abs(max(xs) - 1000) < 1e-6)
+    check("rightArrow fills the box", abs(min(xs)) < 1e-6 and abs(max(xs) - 1000) < 1e-6)
     segs, end = pptx_import.arc_points(100, 50, 50, 50, 10800000, 10800000)
-    check("Halbkreis-Bogen endet gegenüber", abs(end[0] - 200) < 1e-6 and abs(end[1] - 50) < 1e-6, str(end))
+    check("semicircle arc ends opposite", abs(end[0] - 200) < 1e-6 and abs(end[1] - 50) < 1e-6, str(end))
     segs, end = pptx_import.arc_points(200, 100, 200, 100, 0, 5400000)
-    check("Ellipsenbogen mit sichtbaren Winkeln", abs(end[0]) < 1e-6 and abs(end[1] - 200) < 1e-6, str(end))
+    check("elliptical arc with visible angles", abs(end[0]) < 1e-6 and abs(end[1] - 200) < 1e-6, str(end))
     for name in pptx_import.PRESETS:
         if name.startswith("_"):
             continue
         try:
             pptx_import.build_geometry(pptx_import.PRESETS[name], 1000, 600, {})
         except Exception as e:     # noqa: BLE001
-            check(f"Standardform {name} lässt sich berechnen", False, repr(e))
+            check(f"preset shape {name} can be computed", False, repr(e))
             break
     else:
-        check(f"alle {len(pptx_import.PRESETS) - 1} Standardformen lassen sich berechnen", True)
+        check(f"all {len(pptx_import.PRESETS) - 1} preset shapes can be computed", True)
 
-    print(f"{'Alles gut' if not failed else f'{failed} Fehler'}. Ansehen: python examples/pptx/serve.py, dann /examples/pptx/pptx-quelle.html")
+    print(f"{'All good' if not failed else f'{failed} failures'}. View: python examples/pptx/serve.py, then /examples/pptx/pptx-source.html")
     sys.exit(1 if failed else 0)
 
 

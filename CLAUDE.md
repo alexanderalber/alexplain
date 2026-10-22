@@ -1,125 +1,129 @@
-# CLAUDE.md: alexplain (Framework-Repo)
+# CLAUDE.md: alexplain (framework repo)
 
-Präsentationsframework im Browser. Dieses Repo ist das **Framework**; Vorträge liegen woanders
-und bekommen per `new_deck.py` eine Kopie von `engine/`. Wer an einem Vortrag arbeitet, ist
-im falschen Repo und sollte `engine/REFERENCE.md` im Vortragsordner lesen.
+Presentation framework in the browser. This repo is the **framework**; talks live elsewhere
+and get a copy of `engine/` via `new_deck.py`. Whoever is working on a talk is in the wrong
+repo and should read `engine/REFERENCE.md` in the talk folder.
 
-Öffentliches Repo (github.com/alexanderalber/alexplain). Keine Vortragsinhalte,
-keine privaten Daten, keine Fotos Dritter hier einchecken.
+Public repo (github.com/alexanderalber/alexplain). No talk content, no private data, no
+photos of third parties checked in here.
 
-## Stand und Plan
+## Status and plan
 
-Aktueller Stand, offene Punkte und nächste Schritte: **`HANDOFF.md`** (gilt vor diesem Abschnitt;
-liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
+Current status, open points and next steps: **`HANDOFF.md`** (takes precedence over this
+section; lives only locally, deliberately kept out of the repo via `.gitignore`).
 
-- M1 (Kern) fertig: Fläche und Kamera, Navigation, Themes, Skalierung, `<demo>` mit
-  Fokus-Regeln, Footer/Fortschritt, `at`-Platzierung, zwei Schriften.
-- M2 fertig: Parallax-Bänder (`<backdrop>`, endlos gekachelt), Übergänge `travel`/`stay`/`cut`, Morph per `morph="name"`.
-- M3 fertig: Streudiagramme (`<data>`, `<scatter>`), Morph Punkt für Punkt, Beeswarm, Colormaps.
-- M4 fertig: Diagramme (`<diagram>`, `<box>`, `<arrow>` auf Raster, Morph Kasten für Kasten)
-  und Tabellen (`<table>`-Stil, `<datatable>` mit Sortierung und Live-Filter).
-- M5 Export fertig: Druckansicht (`?print`, Strg+P), `engine/export.py` für PDF und Bild-PPTX.
-- M5 Farbschemata fertig: Themes grey/light/dark mit zweitem Akzent, Colormap pro Theme,
-  Textur nur auf Zwischenfolien (`<slide texture>`, rot oder schwarz, statische Falten mit Parallax; alternativ Bild), `<img grade>` gleicht
-  Fotos an die Theme-Palette an (portiert aus `alexanderalber.github.io/miscellaneous/tools/color-grading.html`).
-- M6 fertig: Pfad-Morph (`morph` auf SVG-Formen, manim-Ansatz), `engine/core/path.js` und `engine/shape.js`.
-- M7 Session 1 fertig (0.12.0): `<bars>` (einfach, gestapelt, gruppiert, Fehlerbalken) und `<pie>`
-  (Torte, Donut, Halbkreis), Morph innerhalb der Art, Farben aus `--ax-series`.
-- M7 Session 2 fertig (0.13.0): Morph zwischen Arten (Abwickeln `<pie>`↔`<bars>` in
-  `core/unroll.js`, Punkte → Keile `<scatter>`↔`<pie>` in `core/dots.js`), Sunburst
-  (`<pie levels>`, Zoom per `focus`, Umgruppieren) in `core/sunburst.js`.
-- Klick-Zoom im Sunburst fertig (0.14.0): `<pie levels zoom>`, Treffer in `core/sunburst.js`, flüchtig.
-  Freie 2D-Anordnung und 3D-Maus nur bei Bedarf.
-- 0.15.0 fertig: Glas (`.glass`/`.frost`, Theme-Variablen `--ax-glass`/`--ax-frost`/`--ax-glass-blur`,
-  im Druck dichter getönt statt unscharf), `<slide sound>` (`engine/sound.js`) und Erweiterungspunkte
-  für Effekte-Module: `<deck fx="name">` lädt `engine/fx/name.js` und ruft `setup(api)`,
-  `registerMorph` in `engine/morph.js`, `extendTags` in `core/check.js`. Doku für Modul-Autoren:
-  `engine/fx/README.md`; Testmodul `tests/fixtures/fx/`.
-- 0.16.0 fertig: `<join>` (Tabellen verbinden in drei Stufen `sources`/`joined`/`wide`, Morph mit Fan-out
-  und Fan-in, Schlüssel in `--ax-accent-2`) in `core/join.js`; Morph-Stellvertreter dürfen eine
-  eigene Dauer verlangen (`duration`, `startTransition`).
-- Halloween-Modul, Schritt 1 bis 3: Glas und Ton (0.15.0), `<join>` (0.16.0), `<matrix>` und `<sankey>`
-  mit Morph Zelle → Band (0.17.0, `core/matrix.js`, `core/sankey.js`).
-- Halloween-Modul, Schritt 4: Korrekturen Hash-Sprung und Titel bei langen Morphs (0.17.1), `<venn>` und
-  `<upset>` mit Morph Region → Balken (0.18.0, `core/venn.js`, `core/upset.js`).
-- Halloween-Modul, Schritt 5: `color="correct"` nur mit Diagonale (0.18.1); `<radar>` und `<histogram>`
-  im Kern (0.19.0, `core/radar.js`, `core/histogram.js`, DOM in `engine/radar.js`); Modul `engine/fx/halloween.js`
-  (+ `.css`, Geometrie DOM-frei in `engine/fx/spooky.js`): `<spiderweb>`, `<ghost>`, `<deck cobwebs>`,
-  `<slide ghost>`, Morphs Radar → Netz und Histogramm → Gespenst. Beispiel `examples/halloween/`.
-- Halloween-Modul, Schritt 6: Histogramm → Gespenst neu (0.19.1, Mitte wird glatt, dann Gespenst, `ghostCore` in
-  `engine/fx/spooky.js`); Glas 2 (0.20.0): dichtere Tönung mit eigener Tönungs- und Textfarbe, Verlauf,
-  Körnung (feTurbulence als data-URL), Lichtkante und Schlagschatten, alles auf dem Element selbst
-  (Variablen `--ax-glass-*` in allen drei Themes), Beispielfolie `#glas-formen` im Rundgang.
-- 0.21.0 fertig: Szene der Textur pro Vortrag per `<deck texture-params>` (`core/scene.js`), Raster
-  drehbar (`angle`); Standard jetzt schräge gewölbte Felder ohne Kreise. Eigene Szenen und Farbrampen
-  gehören in den Vortrag, nicht als Standard oder Beispiel ins Repo.
-- 0.22.0 fertig: Glas 3, zwei Banner-Tafeln neben `.glass`/`.frost`: `.smoke` (dunkel, fast klar, starker
-  Weichzeichner, dünne helle Kante) und `.milk` (fast weiß), themenunabhängig (Variablen `--ax-smoke-*`/`--ax-milk-*`
-  in `:root`), `.accent` darauf per relativer Farbe aufgehellt bzw. abgedunkelt. Morph zwischen allen vier
-  Klassen fließend (`mixLayers` in `core/morph.js` für Schatten, Verlauf, Filter, Radius). Rundgang: `#rauchglas`,
-  `#milchtafel`, `#glas-vier`, `#glas-formen` mit vier Tafeln.
-- 0.22.1 fertig: `.smoke`/`.milk` deutlich durchsichtiger (40 %/65 % Tönung), dafür stärkerer Weichzeichner
-  und `brightness()` im `backdrop-filter`; Deckung pro Tafel per `style="--ax-smoke: 30%"`.
-- 0.23.0 fertig: `<player>` (Start/Pause, Zeit, Balken zum Springen, Lautstärkeregler; Datei als Blob geladen,
-  damit Springen auch ohne Range-Requests geht), `leave="keep|duck|stop"` (Player-Standard `stop`) und
-  `<slide sound-volume sound-leave>` (Standard `keep`), Tasten P (Player der Folie) und M (alles stumm).
-  Logik in `core/sound.js`, Prüfdeck `tests/fixtures/player/`.
-- 0.24.0 fertig: `api.key(taste, fn, hilfe)` für Effekte-Module (steht in der H-Hilfe, gilt auch in ruhenden
-  Demos), `<datatable>`-Zeilen tragen `data-key`.
-- 0.25.0 fertig: `<scatter alive>` im Halloween-Modul (zuckende Punkte), Engine-Zugriff `api.scatter(el)`,
+- M1 (core) done: canvas and camera, navigation, themes, scaling, `<demo>` with focus rules,
+  footer/progress, `at` placement, two fonts.
+- M2 done: parallax bands (`<backdrop>`, tiled endlessly), transitions `travel`/`stay`/`cut`, morph via `morph="name"`.
+- M3 done: scatter plots (`<data>`, `<scatter>`), morph point by point, beeswarm, colormaps.
+- M4 done: diagrams (`<diagram>`, `<box>`, `<arrow>` on a grid, morph box by box)
+  and tables (`<table>` style, `<datatable>` with sorting and live filter).
+- M5 export done: print view (`?print`, Ctrl+P), `engine/export.py` for PDF and image PPTX.
+- M5 colour schemes done: themes grey/light/dark with a second accent, colormap per theme,
+  texture only on section slides (`<slide texture>`, red or black, static folds with parallax; alternatively an image), `<img grade>` matches
+  photos to the theme palette (ported from `alexanderalber.github.io/miscellaneous/tools/color-grading.html`).
+- M6 done: path morph (`morph` on SVG shapes, manim approach), `engine/core/path.js` and `engine/shape.js`.
+- M7 session 1 done (0.12.0): `<bars>` (simple, stacked, grouped, error bars) and `<pie>`
+  (pie, donut, half circle), morph within a kind, colours from `--ax-series`.
+- M7 session 2 done (0.13.0): morph between kinds (unrolling `<pie>`↔`<bars>` in
+  `core/unroll.js`, points → wedges `<scatter>`↔`<pie>` in `core/dots.js`), sunburst
+  (`<pie levels>`, zoom via `focus`, regrouping) in `core/sunburst.js`.
+- Click zoom in the sunburst done (0.14.0): `<pie levels zoom>`, hit testing in `core/sunburst.js`, transient.
+  Free 2D arrangement and 3D mouse only on demand.
+- 0.15.0 done: glass (`.glass`/`.frost`, theme variables `--ax-glass`/`--ax-frost`/`--ax-glass-blur`,
+  denser tint instead of blur in print), `<slide sound>` (`engine/sound.js`) and extension points
+  for effects modules: `<deck fx="name">` loads `engine/fx/name.js` and calls `setup(api)`,
+  `registerMorph` in `engine/morph.js`, `extendTags` in `core/check.js`. Docs for module authors:
+  `engine/fx/README.md`; test module `tests/fixtures/fx/`.
+- 0.16.0 done: `<join>` (joining tables in three steps `sources`/`joined`/`wide`, morph with fan-out
+  and fan-in, keys in `--ax-accent-2`) in `core/join.js`; morph proxies may demand their own
+  duration (`duration`, `startTransition`).
+- Halloween module, steps 1 to 3: glass and sound (0.15.0), `<join>` (0.16.0), `<matrix>` and `<sankey>`
+  with morph cell → band (0.17.0, `core/matrix.js`, `core/sankey.js`).
+- Halloween module, step 4: fixes for hash jump and title during long morphs (0.17.1), `<venn>` and
+  `<upset>` with morph region → bar (0.18.0, `core/venn.js`, `core/upset.js`).
+- Halloween module, step 5: `color="correct"` only with a diagonal (0.18.1); `<radar>` and `<histogram>`
+  in the core (0.19.0, `core/radar.js`, `core/histogram.js`, DOM in `engine/radar.js`); module `engine/fx/halloween.js`
+  (+ `.css`, DOM-free geometry in `engine/fx/spooky.js`): `<spiderweb>`, `<ghost>`, `<deck cobwebs>`,
+  `<slide ghost>`, morphs radar → web and histogram → ghost. Example `examples/halloween/`.
+- Halloween module, step 6: histogram → ghost redone (0.19.1, the middle smooths out, then the ghost, `ghostCore` in
+  `engine/fx/spooky.js`); glass 2 (0.20.0): denser tint with its own tint and text colour, gradient,
+  grain (feTurbulence as a data URL), light edge and drop shadow, all on the element itself
+  (variables `--ax-glass-*` in all three themes), example slide `#glass-shapes` in the tour.
+- 0.21.0 done: texture scene per talk via `<deck texture-params>` (`core/scene.js`), grid
+  rotatable (`angle`); default now tilted curved cells without circles. Custom scenes and colour ramps
+  belong in the talk, not in the repo as a default or example.
+- 0.22.0 done: glass 3, two banner panels next to `.glass`/`.frost`: `.smoke` (dark, almost clear, strong
+  blur, thin bright edge) and `.milk` (almost white), theme-independent (variables `--ax-smoke-*`/`--ax-milk-*`
+  in `:root`), `.accent` on them lightened or darkened via relative colour. Morph between all four
+  classes smooth (`mixLayers` in `core/morph.js` for shadow, gradient, filter, radius). Tour: `#smoke`,
+  `#milk`, `#glass-four`, `#glass-shapes` with four panels.
+- 0.22.1 done: `.smoke`/`.milk` clearly more transparent (40 %/65 % tint), stronger blur
+  and `brightness()` in the `backdrop-filter` to compensate; opacity per panel via `style="--ax-smoke: 30%"`.
+- 0.23.0 done: `<player>` (play/pause, time, bar for seeking, volume slider; file loaded as a blob
+  so that seeking works without range requests), `leave="keep|duck|stop"` (player default `stop`) and
+  `<slide sound-volume sound-leave>` (default `keep`), keys P (player of the slide) and M (mute all).
+  Logic in `core/sound.js`, test deck `tests/fixtures/player/`.
+- 0.24.0 done: `api.key(key, fn, help)` for effects modules (listed in the H help overlay, also works in idle
+  demos), `<datatable>` rows carry `data-key`.
+- 0.25.0 done: `<scatter alive>` in the Halloween module (twitching points), engine access `api.scatter(el)`,
   `rng` in `core/random.js`.
-- 0.26.0 fertig: `<dendrogram>` (Newick-Text im Tag, `orient`, `cut` mit Clusterfarben, `highlight`, Morph Kante für
-  Kante nach Blattmengen) in `core/dendrogram.js`, Spec `engine/dendrogram.js`; Diagrammarten können ihre Daten
-  aus dem Tag lesen (`kind.inline`); `line`-Primitive mit `dash`.
-- 0.27.0 fertig: `<lines>` (Kurven lang oder breit, mehrere x pro Serie gemittelt, verschachtelte Bänder aus
-  Spaltenpaaren, Kerndichte per `density=` mit `fill`, `reveal` wächst beim Ankommen) in `core/lines.js`, Spec
-  `engine/lines.js`; Morph `<lines>` ↔ `<lines>` nach Serien, `<scatter>` → `<lines>`: Punkte fallen auf die Kurven
+- 0.26.0 done: `<dendrogram>` (Newick text in the tag, `orient`, `cut` with cluster colours, `highlight`, morph edge by
+  edge by leaf sets) in `core/dendrogram.js`, spec `engine/dendrogram.js`; chart kinds can read their data
+  from the tag (`kind.inline`); `line` primitive with `dash`.
+- 0.27.0 done: `<lines>` (curves long or wide, several x per series averaged, nested bands from
+  column pairs, kernel density via `density=` with `fill`, `reveal` grows on arrival) in `core/lines.js`, spec
+  `engine/lines.js`; morph `<lines>` ↔ `<lines>` by series, `<scatter>` → `<lines>`: points fall onto the curves
   (`makeFallBlend`, `prepareFallMorph` in `chart.js`).
-- 0.28.0 fertig: Halloween-Geheimtasten `<deck ghost-key lightning-key lightning-sound>`, `<slide lightning>` (Blitz
-  über allem, `lightningPattern` in `fx/spooky.js`), `flicker` an jedem Textelement; Prüfdeck `tests/fixtures/halloween/`.
-- 0.29.0 fertig: `<datatable haunted>` (spukende Zeilen über `data-key`), `<slide flashlight>` (Taschenlampe an der Maus);
-  `.ax-blank`/`.ax-help` liegen jetzt über den HUD-Effekten (z-index 8).
-- 0.30.0 fertig: `<graveyard>` im Halloween-Modul, Morph waagrechter `<bars>` → Grabsteine; Engine liefert `barRects` (`core/bars.js`).
-- 0.31.0 fertig: `<deadtree>` im Halloween-Modul (toter Baum mit Fledermäusen, `flip="off"` hängend), Morph `<dendrogram>` →
-  Baum: dreht sich, Kanten werden Äste; Geometrie in `fx/spooky.js` aus `dendrogramPoints`.
-- 0.32.0 fertig: `<dendrogram orient="up">` (Wurzel unten); toter Baum ohne Drehung (wächst in Richtung des Dendrogramms),
-  Zweige, schlankere Fledermäuse; `<graveyard>` mit Mond und vorbeifliegender Fledermaus (`moon`, `bat`); Blitz mit
-  sichtbarem Strahl (`boltLines`); Taschenlampe per `transform` statt Maske (ruckelte).
-- 0.33.0 fertig: `<ghost>` und der Morph `<histogram>` → Gespenst entfernt (Nutzer: Konzept überzeugt nicht). Der
-  Gespenster-Vorbeiflug (`<slide ghost>`, `ghost-key`) bleibt.
-- 0.34.0 fertig: Dendrogramm-Warnung toleranter (ein Promille), `<bars value-label>`
-  (Alias zu `x-label`), Namen bei vielen Balken ausgedünnt, `export.py --log`/`--json` und immer UTF-8, Doku zu
-  negativen Balken, Serien-Warnung und `font-size` in SVG. 0.34.1: Zahl eines negativen Balkens
-  jenseits des Fehlerbalkens, Namen rücken dafür nach außen.
-- Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
-  Auto-Layout für Graphen.
+- 0.28.0 done: Halloween secret keys `<deck ghost-key lightning-key lightning-sound>`, `<slide lightning>` (lightning
+  above everything, `lightningPattern` in `fx/spooky.js`), `flicker` on any text element; test deck `tests/fixtures/halloween/`.
+- 0.29.0 done: `<datatable haunted>` (haunted rows via `data-key`), `<slide flashlight>` (flashlight on the mouse);
+  `.ax-blank`/`.ax-help` now lie above the HUD effects (z-index 8).
+- 0.30.0 done: `<graveyard>` in the Halloween module, morph horizontal `<bars>` → gravestones; engine provides `barRects` (`core/bars.js`).
+- 0.31.0 done: `<deadtree>` in the Halloween module (dead tree with bats, `flip="off"` hanging), morph `<dendrogram>` →
+  tree: rotates, edges become branches; geometry in `fx/spooky.js` from `dendrogramPoints`.
+- 0.32.0 done: `<dendrogram orient="up">` (root at the bottom); dead tree without rotation (grows in the direction of the dendrogram),
+  twigs, slimmer bats; `<graveyard>` with moon and passing bat (`moon`, `bat`); lightning with a
+  visible bolt (`boltLines`); flashlight via `transform` instead of a mask (stuttered).
+- 0.33.0 done: `<ghost>` and the morph `<histogram>` → ghost removed (user: the concept does not convince). The
+  ghost fly-past (`<slide ghost>`, `ghost-key`) stays.
+- 0.34.0 done: dendrogram warning more tolerant (one per mille), `<bars value-label>`
+  (alias of `x-label`), names thinned out with many bars, `export.py --log`/`--json` and always UTF-8, docs on
+  negative bars, series warning and `font-size` in SVG. 0.34.1: number of a negative bar
+  beyond the error bar, names move outwards to make room.
+- 0.35.0 done: whole repo in English (engine strings and help overlay, REFERENCE.md, examples with
+  English ids, data and asset names, Python tools, tests). Example folders renamed: `charts`, `tour`,
+  `landscape`; `examples/pptx/source.pptx`. README GIFs without Halloween (donut to bars, dots to
+  wedges, sunburst regroup). Number format follows the page's `lang` attribute.
+- Non-goals: editable PPTX export, presenter view, running-text layouts, web fonts/CDNs,
+  auto-layout for graphs.
 
-## Regeln
+## Rules
 
-- Kein Build-Schritt, kein Bundler, keine npm-Abhängigkeiten. Vanilla-JS als ES-Module.
-- **Jede Farbe ist eine CSS-Variable** (`--ax-*`). Nichts, was Farbe hat, darf daran vorbei.
-  Einzige Ausnahme: Datenfarben aus Colormaps (`engine/core/colormaps.js`).
-  Die Theme-Blöcke in `alexplain.css` setzen auch `--ax-cmap`, `--ax-series` (Serienfarben für
-  `<bars>`/`<pie>`), `--ax-grade` (Palette für
-  `<img grade>`), `--ax-texture` (Standardfarbe von `<slide texture>`: `red`/`black`) und `--ax-shadow`
-  (Schatten unter Scatter-Punkten oder `none`). Die Farbrampen der Textur stehen themenunabhängig
+- No build step, no bundler, no npm dependencies. Vanilla JS as ES modules.
+- **Every colour is a CSS variable** (`--ax-*`). Nothing that has colour may bypass this.
+  Only exception: data colours from colormaps (`engine/core/colormaps.js`).
+  The theme blocks in `alexplain.css` also set `--ax-cmap`, `--ax-series` (series colours for
+  `<bars>`/`<pie>`), `--ax-grade` (palette for
+  `<img grade>`), `--ax-texture` (default colour of `<slide texture>`: `red`/`black`) and `--ax-shadow`
+  (shadow under scatter points or `none`). The texture's colour ramps are theme-independent
   in `--ax-texture-red`/`--ax-texture-black`.
-- Gestaltungsregel Textur: nur Zwischenfolien, nie hinter Bildern oder komplexem Inhalt, statisch
-  (keine Animation außer der Parallax beim Blättern), nur rot und schwarz.
-- DOM-freie Logik gehört nach `engine/core/`, damit `tests/_selftest.mjs` sie prüfen kann.
-- **`engine/REFERENCE.md` ist die einzige Autoren-Doku** (für Menschen, Claude, Copilot).
-  Jede sichtbare Änderung an Tags, Attributen oder Tasten dort nachziehen, im selben Commit.
-  `skill/SKILL.md` und `template/AGENTS.md` verweisen nur darauf und bleiben dünn.
-- Bei Änderungen an der Engine `engine/VERSION` und `VERSION` in `engine/deck.js` gemeinsam hochzählen.
-- Export: `python engine/export.py examples/grafiken` (braucht Chrome/Edge).
-- Python-Skripte nur Standardbibliothek (kein venv nötig), ohne Argumente lauffähig.
+- Design rule for texture: only section slides, never behind images or complex content, static
+  (no animation except the parallax while paging), only red and black.
+- DOM-free logic belongs in `engine/core/` so that `tests/_selftest.mjs` can check it.
+- **`engine/REFERENCE.md` is the only author documentation** (for humans, Claude, Copilot).
+  Every visible change to tags, attributes or keys must be reflected there, in the same commit.
+  `skill/SKILL.md` and `template/AGENTS.md` only point to it and stay thin.
+- On changes to the engine, bump `engine/VERSION` and `VERSION` in `engine/deck.js` together.
+- Export: `python engine/export.py examples/charts` (needs Chrome/Edge).
+- Python scripts standard library only (no venv needed), runnable without arguments.
 
 ## Tests
 
-- `node tests/_selftest.mjs`: reine Logik.
-- `python tests/pptx_selftest.py`: PowerPoint-Import (`engine/pptx_import.py`). Baut
-  `examples/pptx/quelle.pptx` von Hand und übernimmt sie nach `examples/pptx/pptx-quelle.html`;
-  beides danach mit committen. Bilder zum Ansehen: `python engine/export.py examples/pptx --pptx --page pptx-quelle.html`.
-- `node tests/browser_check.mjs`: startet eigenen Static-Server und Headless-Chrome/Edge per
-  DevTools-Protokoll, prüft Navigation, Theme, Demo-Fokus, Parallax, Morph, Pfad-Morph, Streudiagramme, Balken und Torten, Diagramme, Tabellen, Matrix und Sankey, Venn und UpSet, Player und Ton, Druckansicht, Konsolenfehler; Screenshots nach
-  `tests/_shots/` (gitignored). Screenshots nach Layout-Änderungen ansehen.
+- `node tests/_selftest.mjs`: pure logic.
+- `python tests/pptx_selftest.py`: PowerPoint import (`engine/pptx_import.py`). Builds
+  `examples/pptx/source.pptx` by hand and imports it to `examples/pptx/pptx-source.html`;
+  commit both afterwards. Images to look at: `python engine/export.py examples/pptx --pptx --page pptx-source.html`.
+- `node tests/browser_check.mjs`: starts its own static server and headless Chrome/Edge via the
+  DevTools protocol, checks navigation, theme, demo focus, parallax, morph, path morph, scatter plots, bars and pies, diagrams, tables, matrix and Sankey, Venn and UpSet, player and sound, print view, console errors; screenshots go to
+  `tests/_shots/` (gitignored). Look at the screenshots after layout changes.

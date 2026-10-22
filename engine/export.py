@@ -1,18 +1,18 @@
-"""Exportiert einen alexplain-Vortrag als PDF und als PPTX (ein Bild pro Folie).
+"""Exports an alexplain deck as PDF and as PPTX (one image per slide).
 
-    python export.py [VORTRAGSORDNER] [--pdf] [--pptx] [--theme light] [--scale 2] [--page NAME.html]
+    python export.py [DECK_FOLDER] [--pdf] [--pptx] [--theme light] [--scale 2] [--page NAME.html]
 
-Ohne Argumente (Run-Button) exportiert es den Vortrag, in dem diese Engine-Kopie
-liegt, in beiden Formaten nach export/ im Vortragsordner. Im Framework-Repo ist
-das examples/rundgang.
+Without arguments (Run button) it exports the deck that holds this engine copy,
+in both formats, to export/ inside the deck folder. In the framework repo that
+is examples/tour.
 
-Braucht Chrome oder Edge, sonst nur die Standardbibliothek. Der Browser läuft
-unsichtbar (headless) und zeigt die Seite mit ?print: dieselbe Druckansicht,
-die auch Strg+P im Browser benutzt. Der Server kommt aus serve.py des Vortrags,
-eine dort geänderte ROOT gilt also auch hier.
+Needs Chrome or Edge, otherwise only the standard library. The browser runs
+invisibly (headless) and shows the page with ?print: the same print view that
+Ctrl+P uses in the browser. The server comes from the deck's serve.py, so a
+ROOT changed there applies here as well.
 
-PDF: Text und Diagramme bleiben Vektoren, Streudiagramme auch.
-PPTX: jede Folie ein Bild, nicht editierbar (bewusst, siehe REFERENCE.md).
+PDF: text and diagrams stay vectors, scatter plots too.
+PPTX: every slide is an image, not editable (on purpose, see REFERENCE.md).
 """
 import argparse
 import base64
@@ -53,7 +53,7 @@ def default_deck():
     deck = ENGINE.parent
     if (deck / "index.html").exists():
         return deck
-    return ENGINE.parent / "examples" / "rundgang"   # Framework-Repo
+    return ENGINE.parent / "examples" / "tour"   # framework repo
 
 
 def find_browser():
@@ -63,13 +63,13 @@ def find_browser():
             return p
         if not os.path.isabs(p) and shutil.which(p):
             return shutil.which(p)
-    raise SystemExit("Kein Chrome oder Edge gefunden. Export braucht einen der beiden.")
+    raise SystemExit("No Chrome or Edge found. Export needs one of the two.")
 
 
 # --- Server -------------------------------------------------------------------
 
 def start_server(deck, page="index.html"):
-    """Server wie in serve.py des Vortrags (ROOT, MIME-Typen), auf freiem Port."""
+    """Server as in the deck's serve.py (ROOT, MIME types), on a free port."""
     root, handler = deck, http.server.SimpleHTTPRequestHandler
     serve = deck / "serve.py"
     if serve.exists():
@@ -88,7 +88,7 @@ def start_server(deck, page="index.html"):
     return server, f"http://127.0.0.1:{server.server_address[1]}/{rel}"
 
 
-# --- DevTools-Protokoll über einen minimalen WebSocket-Client -----------------
+# --- DevTools protocol over a minimal WebSocket client ------------------------
 
 class CDP:
     def __init__(self, ws_url):
@@ -102,11 +102,11 @@ class CDP:
         while b"\r\n\r\n" not in data:
             chunk = self.sock.recv(4096)
             if not chunk:
-                raise RuntimeError("DevTools-Verbindung abgelehnt")
+                raise RuntimeError("DevTools connection refused")
             data += chunk
         head, self.buf = data.split(b"\r\n\r\n", 1)
         if b" 101 " not in head.split(b"\r\n")[0]:
-            raise RuntimeError("DevTools-Verbindung abgelehnt: " + head.split(b"\r\n")[0].decode())
+            raise RuntimeError("DevTools connection refused: " + head.split(b"\r\n")[0].decode())
         self.seq = 0
         self.errors = []
         self.warnings = []
@@ -115,7 +115,7 @@ class CDP:
         while len(self.buf) < n:
             chunk = self.sock.recv(max(65536, n - len(self.buf)))
             if not chunk:
-                raise RuntimeError("DevTools-Verbindung beendet")
+                raise RuntimeError("DevTools connection ended")
             self.buf += chunk
         out, self.buf = self.buf[:n], self.buf[n:]
         return out
@@ -148,7 +148,7 @@ class CDP:
                 self._send(payload, 10)
                 continue
             if opcode == 8:
-                raise RuntimeError("DevTools-Verbindung geschlossen")
+                raise RuntimeError("DevTools connection closed")
             if opcode in (0, 1, 2):
                 parts.append(payload)
                 if b0 & 0x80:
@@ -205,17 +205,17 @@ def open_browser(exe, profile):
                 pass
         time.sleep(0.1)
     proc.kill()
-    raise SystemExit("Browser startet nicht (keine DevTools-Verbindung).")
+    raise SystemExit("Browser does not start (no DevTools connection).")
 
 
-# --- PPTX: ein Bild pro Folie ---------------------------------------------------
+# --- PPTX: one image per slide --------------------------------------------------
 
 NS = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
       'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"')
 REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 CT = "application/vnd.openxmlformats-officedocument"
-EMU_W, EMU_H = 12192000, 6858000   # 16:9, 13,333 × 7,5 Zoll
+EMU_W, EMU_H = 12192000, 6858000   # 16:9, 13.333 x 7.5 inches
 XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 EMPTY_TREE = ('<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
               '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/>'
@@ -288,11 +288,11 @@ def write_pptx(path, pngs, title):
     z.writestr("ppt/slideMasters/_rels/slideMaster1.xml.rels", rels(
         [("rId1", f"{REL}/slideLayout", "../slideLayouts/slideLayout1.xml"), ("rId2", f"{REL}/theme", "../theme/theme1.xml")]))
     z.writestr("ppt/slideLayouts/slideLayout1.xml", XML + f'<p:sldLayout {NS} type="blank" preserve="1">'
-               f'<p:cSld name="Leer">{EMPTY_TREE.format("")}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>')
+               f'<p:cSld name="Blank">{EMPTY_TREE.format("")}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>')
     z.writestr("ppt/slideLayouts/_rels/slideLayout1.xml.rels", rels(
         [("rId1", f"{REL}/slideMaster", "../slideMasters/slideMaster1.xml")]))
     for i, png in enumerate(pngs, 1):
-        pic = (f'<p:pic><p:nvPicPr><p:cNvPr id="2" name="Folie {i}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/>'
+        pic = (f'<p:pic><p:nvPicPr><p:cNvPr id="2" name="Slide {i}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/>'
                '</p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch>'
                f'</p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{EMU_W}" cy="{EMU_H}"/></a:xfrm>'
                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>')
@@ -305,15 +305,15 @@ def write_pptx(path, pngs, title):
     z.close()
 
 
-# --- Ablauf -------------------------------------------------------------------------
+# --- Flow ---------------------------------------------------------------------------
 
 def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html", log=None, json_out=None):
     deck = deck.resolve()
     if not (deck / page).exists():
-        raise SystemExit(f"Abbruch: {deck} enthält keine {page}.")
+        raise SystemExit(f"Aborted: {deck} contains no {page}.")
     out = deck / "export"
     out.mkdir(exist_ok=True)
-    # Eine andere Seite als index.html (etwa ein PowerPoint-Import) bekommt eigene Namen.
+    # A page other than index.html (for example a PowerPoint import) gets its own names.
     name = deck.name if page == "index.html" else pathlib.Path(page).stem
     # --log / --json without a file name: next to the output.
     log = out / f"{name}.log" if log is True else pathlib.Path(log) if log else None
@@ -332,11 +332,11 @@ def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html", 
                 break
             time.sleep(0.1)
         else:
-            raise SystemExit(f"Vortrag lädt nicht: {url}")
+            raise SystemExit(f"Deck does not load: {url}")
         cdp.js("window.alexplain.ready")
         total = cdp.js("window.alexplain.total")
         title = cdp.js("document.title") or name
-        print(f"{name}: {total} Folien")
+        print(f"{name}: {total} slides")
         if pdf:
             r = cdp.call("Page.printToPDF", printBackground=True, preferCSSPageSize=True,
                          marginTop=0, marginBottom=0, marginLeft=0, marginRight=0)
@@ -358,19 +358,19 @@ def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html", 
             cdp.js("window.alexplain.printOnly(null)")
             target = out / f"{name}.pptx"
             write_pptx(target, pngs, title)
-            print(f"  PPTX: {target}  (Bilder in {pngdir})")
+            print(f"  PPTX: {target}  (images in {pngdir})")
         errors, warnings = list(dict.fromkeys(cdp.errors)), list(dict.fromkeys(cdp.warnings))
         for e in errors:
-            print("  Fehler im Vortrag:", e, file=sys.stderr)
+            print("  Error in deck:", e, file=sys.stderr)
         for w in warnings:
-            print("  Warnung:", w, file=sys.stderr)
+            print("  Warning:", w, file=sys.stderr)
         # Machine-readable report next to the output: one line per message in
         # the log (no wrapping, no colours), everything as JSON. For sessions
         # that read the result instead of watching the terminal.
         report = {"deck": str(deck), "title": title, "slides": total, "pdf": str(out / f"{name}.pdf") if pdf else None,
                   "pptx": str(out / f"{name}.pptx") if pptx else None, "errors": errors, "warnings": warnings}
         if log:
-            lines = [f"{name}: {total} Folien"] + [f"Fehler: {e}" for e in errors] + [f"Warnung: {w}" for w in warnings]
+            lines = [f"{name}: {total} slides"] + [f"Error: {e}" for e in errors] + [f"Warning: {w}" for w in warnings]
             log.write_text("\n".join(lines) + "\n", encoding="utf-8")
             print(f"  Log:  {log}")
         if json_out:
@@ -390,15 +390,15 @@ def main():
     # in order when the output is piped (an editor task, an agent's shell).
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
-    ap = argparse.ArgumentParser(description="alexplain-Vortrag als PDF und PPTX exportieren")
-    ap.add_argument("deck", nargs="?", type=pathlib.Path, default=None, help="Vortragsordner (Standard: der eigene)")
-    ap.add_argument("--pdf", action="store_true", help="nur PDF")
-    ap.add_argument("--pptx", action="store_true", help="nur PPTX")
-    ap.add_argument("--theme", choices=["grey", "dark", "light"], help="Theme für den Export (Standard: das des Vortrags)")
-    ap.add_argument("--scale", type=float, default=1.0, help="Bildgröße für PPTX: 1 = 1920×1080, 2 = 3840×2160")
-    ap.add_argument("--page", default="index.html", help="andere Seite im Vortragsordner, etwa pptx-quelle.html (Bilder nach export/pptx-quelle-png/)")
-    ap.add_argument("--log", nargs="?", const=True, metavar="DATEI", help="Meldungen zusätzlich als Textdatei, eine pro Zeile (ohne Namen: export/<vortrag>.log)")
-    ap.add_argument("--json", nargs="?", const=True, metavar="DATEI", help="Ergebnis und Meldungen als JSON (ohne Namen: export/<vortrag>.json)")
+    ap = argparse.ArgumentParser(description="Export an alexplain deck as PDF and PPTX")
+    ap.add_argument("deck", nargs="?", type=pathlib.Path, default=None, help="deck folder (default: the one holding this engine)")
+    ap.add_argument("--pdf", action="store_true", help="PDF only")
+    ap.add_argument("--pptx", action="store_true", help="PPTX only")
+    ap.add_argument("--theme", choices=["grey", "dark", "light"], help="theme for the export (default: the deck's own)")
+    ap.add_argument("--scale", type=float, default=1.0, help="image size for PPTX: 1 = 1920x1080, 2 = 3840x2160")
+    ap.add_argument("--page", default="index.html", help="another page in the deck folder, e.g. pptx-source.html (images go to export/pptx-source-png/)")
+    ap.add_argument("--log", nargs="?", const=True, metavar="FILE", help="also write the messages to a text file, one per line (without a name: export/<deck>.log)")
+    ap.add_argument("--json", nargs="?", const=True, metavar="FILE", help="result and messages as JSON (without a name: export/<deck>.json)")
     a = ap.parse_args()
     both = not a.pdf and not a.pptx
     export(a.deck or default_deck(), pdf=a.pdf or both, pptx=a.pptx or both, theme=a.theme, scale=a.scale, page=a.page,

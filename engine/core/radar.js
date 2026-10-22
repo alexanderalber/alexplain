@@ -21,13 +21,13 @@ export function layoutRadar(table, spec, box, opts = {}) {
   const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const nameCol = spec.label || table.key;
-  if (spec.label && !table.columns.includes(spec.label)) throw new Error(`Spalte "${spec.label}" fehlt in den Daten`);
+  if (spec.label && !table.columns.includes(spec.label)) throw new Error(`column "${spec.label}" missing in the data`);
   // Without of=, all number columns except the name and the columns of where=
   // (where="jahr = 2024" is not an axis).
   const filterCols = new Set((spec.where || []).map(w => w.col));
   const axes = spec.of?.length ? spec.of : table.columns.filter(c => c !== nameCol && !filterCols.has(c) && table.types[c] === 'number');
-  for (const c of axes) if (!table.columns.includes(c)) throw new Error(`Spalte "${c}" fehlt in den Daten`);
-  if (axes.length < 3) throw new Error(`ein Radar braucht mindestens drei Achsen (Zahlenspalten), hier ${axes.length}; sonst <bars> nehmen`);
+  for (const c of axes) if (!table.columns.includes(c)) throw new Error(`column "${c}" missing in the data`);
+  if (axes.length < 3) throw new Error(`a radar needs at least three axes (numeric columns), here ${axes.length}; use <bars> otherwise`);
   const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
   // Rows: named by the label column, duplicates get a suffix.
@@ -44,7 +44,7 @@ export function layoutRadar(table, spec, box, opts = {}) {
     seen.set(r.name, n + 1);
     r.key = n ? `${r.name}#${n + 1}` : r.name;
   }
-  if (!rows.length) throw new Error(all.length ? 'where= lässt keine Zeile übrig' : 'keine Zeilen in den Daten');
+  if (!rows.length) throw new Error(all.length ? 'where= leaves no row' : 'no rows in the data');
 
   // Value domain: from 0 (or below, for negative values) to a round number;
   // the outer ring is its end. range= fixes it.

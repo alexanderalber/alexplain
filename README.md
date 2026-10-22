@@ -3,20 +3,19 @@
 A presentation framework for the browser. Slides are HTML. Live demos run inside the slide.
 No build step, no dependencies, no internet connection needed.
 
-![Horizontal bars morph into gravestones](docs/readme/bars-to-graveyard.gif)
-
-Horizontal bars (`<bars>`) turn into gravestones (`<graveyard>`, effect module `halloween`).
-
-![A dendrogram morphs into a dead tree](docs/readme/dendrogram-to-deadtree.gif)
-
-A dendrogram (`<dendrogram>`) grows into a dead tree (`<deadtree>`, same module).
-
 ![A donut chart unrolls into stacked bars](docs/readme/pie-to-bars.gif)
 
-A donut (`<pie>`) unrolls into stacked bars (`<bars>`), part of the core engine.
+A donut (`<pie>`) unrolls into stacked bars (`<bars>`).
 
-**Try it:** `cd examples/halloween && python serve.py` for the two Halloween morphs,
-`cd examples/grafiken && python serve.py` for the charts. Then use the arrow keys in the browser.
+![Scatter dots gather into a donut chart](docs/readme/scatter-to-pie.gif)
+
+Every dot of a scatter plot (`<scatter>`) becomes part of a wedge (`<pie>`), one row of data per dot.
+
+![A sunburst regroups its levels](docs/readme/sunburst-regroup.gif)
+
+A sunburst (`<pie levels>`) swaps its inner and outer level; every wedge finds its new place.
+
+**Try it:** `cd examples/charts && python serve.py`, then use the arrow keys in the browser.
 The GIFs are recorded with `node tests/readme_gifs.mjs` (headless Chrome/Edge plus ffmpeg).
 
 The style is fixed on purpose: one text size, one statement per slide, white on grey by
@@ -82,19 +81,19 @@ keeps running with the engine copy it was built with. To bring in a newer engine
 `python export.py` in the talk folder writes two files: `export/<name>.pdf` (vectors,
 searchable text) and `export/<name>.pptx` (one image per slide, for machines that only have
 PowerPoint). Needs Chrome or Edge. In the framework repo, `python engine/export.py
-examples/grafiken` exports an example.
+examples/charts` exports an example.
 
 ## Documentation
 
 - [engine/REFERENCE.md](engine/REFERENCE.md): all tags, attributes, keys and style rules
-  (in German, like the example slides).
-- [examples/rundgang/](examples/rundgang/): one slide per basic feature (layouts, fonts,
+  (in English, like the example slides).
+- [examples/tour/](examples/tour/): one slide per basic feature (layouts, fonts,
   demos, morph), plus path morph, colours and themes, texture slides. Start with
-  `python examples/rundgang/serve.py`. `tune.html` next to it has sliders for the texture.
-- [examples/grafiken/](examples/grafiken/): scatter plots, bars and pies, boxes and arrows,
-  tables with live filter. Start with `python examples/grafiken/serve.py`.
-- [examples/landschaft/](examples/landschaft/): parallax bands and morph in a small talk.
-  Start with `python examples/landschaft/serve.py`. A separate example because the bands run
+  `python examples/tour/serve.py`. `tune.html` next to it has sliders for the texture.
+- [examples/charts/](examples/charts/): scatter plots, bars and pies, boxes and arrows,
+  tables with live filter. Start with `python examples/charts/serve.py`.
+- [examples/landscape/](examples/landscape/): parallax bands and morph in a small talk.
+  Start with `python examples/landscape/serve.py`. A separate example because the bands run
   behind every slide of the talk.
 - [examples/halloween/](examples/halloween/): the effect module `fx="halloween"` (spider
   webs, ghosts, radar turning into a web, bars into gravestones, dendrogram into a dead tree).

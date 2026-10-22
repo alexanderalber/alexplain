@@ -37,7 +37,7 @@ class Diagram {
     this.svg.setAttribute('class', 'ax-diagram-lines');
     el.prepend(this.svg);
     this.drawnKey = '';
-    for (const b of this.boxes) if (!parseCells(b.getAttribute('at'))) warn(`<box> ohne gültiges at= (${b.textContent.trim() || b.getAttribute('name')})`, b);
+    for (const b of this.boxes) if (!parseCells(b.getAttribute('at'))) warn(`<box> without a valid at= (${b.textContent.trim() || b.getAttribute('name')})`, b);
     this.warned = new Set();
   }
 
@@ -73,7 +73,7 @@ class Diagram {
       const a = byIndex.get(i);
       if (!a && !this.warned.has(el)) {
         this.warned.add(el);
-        warn(`<arrow from="${el.getAttribute('from')}" to="${el.getAttribute('to')}">: kein Kasten mit diesem name und kein Rasterpunkt`, el);
+        warn(`<arrow from="${el.getAttribute('from')}" to="${el.getAttribute('to')}">: no box with this name and no grid point`, el);
       }
       el.style.visibility = a?.at ? '' : 'hidden';
       if (a?.at) Object.assign(el.style, { left: a.at.x + 'px', top: a.at.y + 'px' });

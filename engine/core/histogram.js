@@ -54,11 +54,11 @@ export function binCounts(xs, edges) {
 export function layoutHistogram(table, spec, box, opts = {}) {
   const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
-  if (!spec.x) throw new Error('x= fehlt: die Spalte mit den Werten');
-  if (!table.columns.includes(spec.x)) throw new Error(`Spalte "${spec.x}" fehlt in den Daten`);
+  if (!spec.x) throw new Error('x= missing: the column with the values');
+  if (!table.columns.includes(spec.x)) throw new Error(`column "${spec.x}" missing in the data`);
   const val = row => (typeof row[spec.x] === 'number' && Number.isFinite(row[spec.x]) ? row[spec.x] : null);
   const all = table.rows.map(val).filter(v => v !== null);
-  if (!all.length) throw new Error(`keine Zahlen in der Spalte "${spec.x}"`);
+  if (!all.length) throw new Error(`no numbers in column "${spec.x}"`);
   const { edges, step } = binEdges(all, { bins: spec.bins, range: spec.range });
   const xs = table.rows.filter(r => matchWhere(r, spec.where || [])).map(val).filter(v => v !== null);
   const counts = binCounts(xs, edges);

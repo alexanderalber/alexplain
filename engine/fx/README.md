@@ -1,53 +1,53 @@
-# Effekte-Module (`engine/fx/`)
+# Effect modules (`engine/fx/`)
 
-Für Leute, die ein Modul schreiben. Autoren von Vorträgen lesen `engine/REFERENCE.md`.
+For people writing a module. Authors of talks read `engine/REFERENCE.md`.
 
-`<deck fx="name">` lädt beim Start `engine/fx/name.js` per `import()`, mehrere Namen durch
-Leerzeichen getrennt. Ein Wert mit `/` oder auf `.js` ist ein Pfad relativ zu `index.html`
-(ein Modul des Vortrags selbst; so prüft `tests/fixtures/fx/` die Erweiterungspunkte).
-Ohne `fx` lädt die Engine nichts davon. Fehlt ein Modul oder hat es einen Fehler, gibt es eine
-Warnung `alexplain:` und der Vortrag läuft ohne.
+`<deck fx="name">` loads `engine/fx/name.js` via `import()` at startup; several names are separated
+by spaces. A value containing `/` or ending in `.js` is a path relative to `index.html`
+(a module of the talk itself; this is how `tests/fixtures/fx/` checks the extension points).
+Without `fx` the engine loads none of this. If a module is missing or has an error, there is a
+warning `alexplain:` and the talk runs without it.
 
-Ein Modul exportiert `setup(api)`. Es läuft einmal, nachdem die Folien in der Ebene liegen und
-bevor die Engine die Tags prüft, Diagramme zeichnet und die erste Folie zeigt. Eigene CSS-Dateien
-lädt das Modul selbst (`<link>` mit `new URL('./name.css', import.meta.url)`), jede Farbe als
-`--ax-*`-Variable.
+A module exports `setup(api)`. It runs once, after the slides are laid out on the plane and
+before the engine checks the tags, draws the charts and shows the first slide. The module loads its
+own CSS files itself (`<link>` with `new URL('./name.css', import.meta.url)`), every colour as an
+`--ax-*` variable.
 
 | `api.` | |
 |---|---|
-| `version` | Engine-Version |
-| `deck`, `slides` | das `<deck>` und die Liste der `<slide>` |
-| `hud` | die HUD-Ebene über allem (1920 × 1080, Randstreifen über `--ax-bleed-x/-y`); im Druck ausgeblendet |
-| `overlay` | Ebene der Morph-Stellvertreter, in Weltkoordinaten |
-| `index`, `theme`, `printing` | aktuelle Folie, aktuelles Theme, ob die Druckansicht aktiv ist |
-| `on(name, fn)` | Ereignisse, siehe unten |
-| `waitFor(promise)` | `alexplain.ready` (und damit `export.py`) wartet zusätzlich darauf; nur in `setup` aufrufen |
-| `extendTags(tag, attrs, values)` | eigene Tags und Attribute für die Prüfung beim Start, siehe `core/check.js`: `extendTags('spiderweb', ['spokes'])`, `extendTags('slide', ['ghost'])`, `extendTags('x', ['mode'], { mode: ['a', 'b'] })` |
-| `charts` | Promise, erfüllt, wenn alle Diagramme gezeichnet sind (für `waitFor`, wenn ein eigenes Tag ein Diagramm befragt) |
-| `scatter(el)` | ein gezeichnetes `<scatter>`: `{ points, repaint(points) }` mit den Punkten des aktuellen Bilds (`{x, y, r, ...}` in Folienpixeln relativ zur Box) und einer Funktion, die das Diagramm mit anderen Punkten (oder ohne Argument: wieder normal) neu malt; `null`, solange es nicht gezeichnet ist oder im Druck |
-| `chart(el)` | Layout eines gezeichneten Diagramms (`<radar>`, `<histogram>`, ...) mit aufgelösten Farben (`L.ink`), oder `null`; Aufbau siehe `engine/core/<art>.js`. Ausgangspunkt für einen Morph von einem Diagramm zu einem eigenen Tag |
-| `colors(el)` | Theme-Farben als `[r, g, b]` dort, wo `el` sitzt (`fg`, `bg`, `muted`, `faint`, `line`, `accent`, `accent2`, `series`) |
-| `markup(frame)` | SVG-Markup aus einem Frame von Zeichen-Primitiven (`rect`, `path`, `band`, `line`, `text`, siehe `engine/chart.js`), wie es die Diagramme zeichnen |
-| `registerMorph(tagA, tagB, prepare)` | Morph zwischen zwei Tags, siehe `morph.js`; wird vor den eingebauten Fällen gefragt und gilt rückwärts mit |
-| `warn(msg, node)` | Warnung mit Foliennummer |
-| `key(taste, fn, hilfe)` | belegt eine Buchstaben- oder Satzzeichentaste: `fn({ index, slide })` läuft beim Druck der Taste, nie in der Druckansicht; `hilfe` steht in der H-Tastenhilfe. Tasten der Engine (`T F B . H ? P M`, Ziffern, Enter, Esc, Leer) und schon belegte Tasten lehnt sie mit Warnung ab (gibt `false`). Gilt auch in einer Demo, solange dort kein Bedienelement den Fokus hat und sie nicht `keys="demo"` hat |
+| `version` | engine version |
+| `deck`, `slides` | the `<deck>` and the list of `<slide>` elements |
+| `hud` | the HUD layer above everything (1920 × 1080, bleed strips via `--ax-bleed-x/-y`); hidden in print |
+| `overlay` | layer of the morph stand-ins, in world coordinates |
+| `index`, `theme`, `printing` | current slide, current theme, whether the print view is active |
+| `on(name, fn)` | events, see below |
+| `waitFor(promise)` | `alexplain.ready` (and with it `export.py`) additionally waits for it; call only in `setup` |
+| `extendTags(tag, attrs, values)` | own tags and attributes for the check at startup, see `core/check.js`: `extendTags('spiderweb', ['spokes'])`, `extendTags('slide', ['ghost'])`, `extendTags('x', ['mode'], { mode: ['a', 'b'] })` |
+| `charts` | promise, fulfilled when all charts are drawn (for `waitFor`, when an own tag asks a chart) |
+| `scatter(el)` | a drawn `<scatter>`: `{ points, repaint(points) }` with the points of the current frame (`{x, y, r, ...}` in slide pixels relative to the box) and a function that repaints the chart with other points (or, without an argument, normally again); `null` while it is not drawn or in print |
+| `chart(el)` | layout of a drawn chart (`<radar>`, `<histogram>`, ...) with resolved colours (`L.ink`), or `null`; structure see `engine/core/<kind>.js`. Starting point for a morph from a chart to an own tag |
+| `colors(el)` | theme colours as `[r, g, b]` where `el` sits (`fg`, `bg`, `muted`, `faint`, `line`, `accent`, `accent2`, `series`) |
+| `markup(frame)` | SVG markup from a frame of drawing primitives (`rect`, `path`, `band`, `line`, `text`, see `engine/chart.js`), as the charts draw it |
+| `registerMorph(tagA, tagB, prepare)` | morph between two tags, see `morph.js`; asked before the built-in cases and applies in reverse too |
+| `warn(msg, node)` | warning with slide number |
+| `key(key, fn, help)` | binds a letter or punctuation key: `fn({ index, slide })` runs when the key is pressed, never in the print view; `help` appears in the H key help. Keys of the engine (`T F B . H ? P M`, digits, Enter, Esc, Space) and keys already taken are refused with a warning (returns `false`). Also applies inside a demo as long as no control there has the focus and it does not have `keys="demo"` |
 
-Ereignisse für `api.on`:
+Events for `api.on`:
 
-| Name | Argument | wann |
+| Name | Argument | when |
 |---|---|---|
-| `slide` | `{ index, slide, from, step, jump }` | nach jedem Folienwechsel und einmal beim Start (`from` null, `step` 0). `step` 1 und `jump` false ist ein Einzelschritt vorwärts |
-| `theme` | Name des Themes | beim Start und bei jedem Wechsel |
-| `fit` | | nach jeder Größenänderung des Fensters |
-| `print` | `{ printing: true, add(i, node) }` bzw. `{ printing: false }` | Druckansicht an (`add` hängt einen Knoten an Seite i, er wird danach wieder entfernt) bzw. aus |
+| `slide` | `{ index, slide, from, step, jump }` | after every slide change and once at startup (`from` null, `step` 0). `step` 1 and `jump` false is a single step forward |
+| `theme` | name of the theme | at startup and on every change |
+| `fit` | | after every resize of the window |
+| `print` | `{ printing: true, add(i, node) }` or `{ printing: false }` | print view on (`add` appends a node to page i; it is removed again afterwards) or off |
 
-`prepare(a, b, A, B, overlay)` für `registerMorph` bekommt die beiden Elemente, ihre Boxen in
-Weltpixeln (`{x, y, w, h}`) und die Overlay-Ebene. Es gibt `{ render(e), restore() }` zurück
-(e von 0 = a bis 1 = b; `restore` räumt die Stellvertreter weg und macht die Originale wieder
-sichtbar) oder `null`, dann blenden die Folien nur über. Braucht der Morph mehr Zeit als `speed`, gibt
-es zusätzlich `duration` in ms an; der Übergang dauert dann so lange (wie bei `<join>`).
+`prepare(a, b, A, B, overlay)` for `registerMorph` receives the two elements, their boxes in
+world pixels (`{x, y, w, h}`) and the overlay layer. It returns `{ render(e), restore() }`
+(e from 0 = a to 1 = b; `restore` removes the stand-ins and makes the originals visible
+again) or `null`, in which case the slides only cross-fade. If the morph needs more time than `speed`, it
+additionally states `duration` in ms; the transition then lasts that long (as with `<join>`).
 
-Beispiel: `halloween.js` (mit der Geometrie in `spooky.js`, DOM-frei und von `tests/_selftest.mjs`
-geprüft). Es zeichnet seine Tags in SVG mit Klassen statt Farben (Farben in `halloween.css` aus
-`--ax-*`), damit ein Theme-Wechsel ohne Neuzeichnen geht, und seine Morphs in rgb aus denselben
-Variablen, damit das letzte Bild des Morphs gleich dem Standbild ist.
+Example: `halloween.js` (with the geometry in `spooky.js`, DOM-free and checked by `tests/_selftest.mjs`).
+It draws its tags in SVG with classes instead of colours (colours in `halloween.css` from
+`--ax-*`), so that a theme switch works without redrawing, and its morphs in rgb from the same
+variables, so that the last frame of the morph equals the still image.

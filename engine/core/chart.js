@@ -49,7 +49,7 @@ export function parseErr(str, columns) {
   const pairs = [], problems = [];
   for (const part of String(str || '').split(',').map(p => p.trim()).filter(Boolean)) {
     const { cols, unknown } = splitColumns(part, columns);
-    if (unknown.length) problems.push(...unknown.map(u => `Spalte "${u}" fehlt in den Daten`));
+    if (unknown.length) problems.push(...unknown.map(u => `column "${u}" missing in the data`));
     else if (cols.length !== 2) problems.push(`err="${part}": zwei Spalten erwartet (unten oben)`);
     else pairs.push(cols);
   }

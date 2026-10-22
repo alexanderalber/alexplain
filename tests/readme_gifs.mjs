@@ -22,9 +22,9 @@ const WIDTH = 960;         // 1920 x 1080 scaled by 0.5
 
 // deck, slide before the morph, file name. Theme: the example's own.
 const CLIPS = [
-  { deck: 'halloween', from: 'kuerbis-balken', name: 'bars-to-graveyard' },
-  { deck: 'halloween', from: 'monster-baum', name: 'dendrogram-to-deadtree' },
-  { deck: 'grafiken', from: 'abwickeln-ring', name: 'pie-to-bars' },
+  { deck: 'charts', from: 'unroll-ring', name: 'pie-to-bars' },
+  { deck: 'charts', from: 'dots', name: 'scatter-to-pie' },
+  { deck: 'charts', from: 'by-region', name: 'sunburst-regroup' },
 ];
 
 const BROWSERS = [
@@ -51,7 +51,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 
 // --- browser ----------------------------------------------------------------
 const exe = BROWSERS.find(p => existsSync(p));
-if (!exe) { console.log('Kein Chrome/Edge gefunden.'); process.exit(2); }
+if (!exe) { console.log('No Chrome/Edge found.'); process.exit(2); }
 const profile = join(tmpdir(), 'alexplain-cdp-gif-' + process.pid);
 const port = 9300 + (process.pid % 500);
 const browser = spawn(exe, [`--headless=new`, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
@@ -117,7 +117,7 @@ async function record({ deck, from, name }) {
   await sleep(150);
   const last = await frame();
   const end = shots[shots.length - 1].t;
-  console.log(`${name}: ${shots.length} Bilder in ${end.toFixed(2)} s (${(shots.length / end).toFixed(1)} fps aufgenommen)`);
+  console.log(`${name}: ${shots.length} frames in ${end.toFixed(2)} s (${(shots.length / end).toFixed(1)} fps captured)`);
 
   // Resample: for every GIF frame the latest shot at or before its time.
   const dir = join(WORK, name);
@@ -140,7 +140,7 @@ async function record({ deck, from, name }) {
     '-vf', 'split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle',
     '-loop', '0', gif], { stdio: 'inherit' });
   const size = (await stat(gif)).size;
-  console.log(`  -> docs/readme/${name}.gif, ${frames.length} Bilder, ${(size / 1024).toFixed(0)} kB`);
+  console.log(`  -> docs/readme/${name}.gif, ${frames.length} frames, ${(size / 1024).toFixed(0)} kB`);
   return size;
 }
 

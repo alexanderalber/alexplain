@@ -1,208 +1,208 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>alexplain · Halloween</title>
-  <!-- Lädt die Engine direkt aus dem Repo. Die Daten sind erfunden. -->
+  <!-- Loads the engine straight from the repo. All data is made up. -->
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="../../engine/alexplain.css">
   <script type="module" src="../../engine/alexplain.js"></script>
 </head>
 <body>
-<!-- fx="halloween" lädt engine/fx/halloween.js: <spiderweb>, <graveyard>, <deadtree>, cobwebs, <slide ghost>.
-     Geheimtasten: G schickt Gespenster vorbei, L lässt es blitzen (stehen in der H-Hilfe).
-     Mit Donner: lightning-sound="assets/donner.mp3" dazuschreiben (eigene Datei mitbringen). -->
+<!-- fx="halloween" loads engine/fx/halloween.js: <spiderweb>, <graveyard>, <deadtree>, cobwebs, <slide ghost>.
+     Secret keys: G sends ghosts flying past, L makes lightning strike (both listed in the H help).
+     With thunder: add lightning-sound="assets/thunder.mp3" (bring your own file). -->
 <deck fx="halloween" cobwebs ghost-key="g" lightning-key="l" footer="alexplain · Halloween | {n} / {total}" progress>
 
-  <!-- Radar: eine Zeile pro Polygon, eine Spalte pro Achse (Noten 0 bis 10). -->
-  <data id="haustiere" key="tier">
-tier,Grusel,Beine,Netzbau,Nachtaktiv,Kuschelig,Leise
-Katze,4,4,0,8,9,8
-Fledermaus,7,2,0,10,3,9
-Spinne,9,10,10,7,1,10
+  <!-- Radar: one row per polygon, one column per axis (scores 0 to 10). -->
+  <data id="pets" key="animal">
+animal,Scary,Legs,Webs,Nocturnal,Cuddly,Quiet
+Cat,4,4,0,8,9,8
+Bat,7,2,0,10,3,9
+Spider,9,10,10,7,1,10
   </data>
-  <!-- Streudiagramm: was im Keller krabbelt (72 Tiere, vier Arten). -->
-  <data id="keller">
-art,groesse_mm,tempo_cm_s
-Spinne,8.4,2.81
-Spinne,8.5,2.31
-Spinne,7.0,2.37
-Spinne,11.4,2.75
-Spinne,11.3,2.65
-Spinne,9.9,2.61
-Spinne,5.3,3.01
-Spinne,10.1,2.80
-Spinne,5.3,1.45
-Spinne,7.0,2.22
-Spinne,9.7,2.47
-Spinne,10.1,2.11
-Spinne,9.7,2.74
-Spinne,7.5,3.53
-Spinne,10.2,3.22
-Spinne,7.6,2.06
-Spinne,8.2,2.44
-Spinne,10.4,2.65
-Assel,5.0,0.51
-Assel,4.9,1.17
-Assel,4.2,0.87
-Assel,6.9,0.35
-Assel,6.1,1.19
-Assel,2.0,0.70
-Assel,5.8,0.55
-Assel,7.1,0.78
-Assel,2.8,1.05
-Assel,7.5,1.08
-Assel,9.2,0.91
-Assel,6.3,0.41
-Assel,7.4,0.62
-Assel,5.0,0.42
-Assel,3.9,0.64
-Assel,8.8,0.20
-Assel,2.8,0.87
-Assel,9.2,0.97
-Silberfisch,5.8,1.49
-Silberfisch,10.8,2.91
-Silberfisch,7.5,4.28
-Silberfisch,12.4,3.63
-Silberfisch,10.5,3.85
-Silberfisch,13.5,4.00
-Silberfisch,11.1,3.94
-Silberfisch,6.5,4.53
-Silberfisch,12.1,3.92
-Silberfisch,5.7,2.99
-Silberfisch,11.9,2.05
-Silberfisch,9.6,4.32
-Silberfisch,7.1,4.79
-Silberfisch,11.2,3.38
-Silberfisch,10.7,4.02
-Silberfisch,10.3,4.42
-Silberfisch,8.5,3.17
-Silberfisch,12.3,3.52
-Käfer,10.1,1.97
-Käfer,15.2,1.28
-Käfer,9.0,1.43
-Käfer,11.7,1.35
-Käfer,15.1,0.99
-Käfer,14.8,0.87
-Käfer,10.3,1.82
-Käfer,14.5,1.93
-Käfer,12.8,1.57
-Käfer,12.3,1.79
-Käfer,11.6,1.64
-Käfer,13.3,1.50
-Käfer,13.7,1.78
-Käfer,16.4,1.66
-Käfer,11.1,1.31
-Käfer,12.0,1.96
-Käfer,11.3,1.69
-Käfer,16.0,0.22
+  <!-- Scatter plot: what crawls in the cellar (72 animals, four species). -->
+  <data id="cellar">
+species,size_mm,speed_cm_s
+Spider,8.4,2.81
+Spider,8.5,2.31
+Spider,7.0,2.37
+Spider,11.4,2.75
+Spider,11.3,2.65
+Spider,9.9,2.61
+Spider,5.3,3.01
+Spider,10.1,2.80
+Spider,5.3,1.45
+Spider,7.0,2.22
+Spider,9.7,2.47
+Spider,10.1,2.11
+Spider,9.7,2.74
+Spider,7.5,3.53
+Spider,10.2,3.22
+Spider,7.6,2.06
+Spider,8.2,2.44
+Spider,10.4,2.65
+Woodlouse,5.0,0.51
+Woodlouse,4.9,1.17
+Woodlouse,4.2,0.87
+Woodlouse,6.9,0.35
+Woodlouse,6.1,1.19
+Woodlouse,2.0,0.70
+Woodlouse,5.8,0.55
+Woodlouse,7.1,0.78
+Woodlouse,2.8,1.05
+Woodlouse,7.5,1.08
+Woodlouse,9.2,0.91
+Woodlouse,6.3,0.41
+Woodlouse,7.4,0.62
+Woodlouse,5.0,0.42
+Woodlouse,3.9,0.64
+Woodlouse,8.8,0.20
+Woodlouse,2.8,0.87
+Woodlouse,9.2,0.97
+Silverfish,5.8,1.49
+Silverfish,10.8,2.91
+Silverfish,7.5,4.28
+Silverfish,12.4,3.63
+Silverfish,10.5,3.85
+Silverfish,13.5,4.00
+Silverfish,11.1,3.94
+Silverfish,6.5,4.53
+Silverfish,12.1,3.92
+Silverfish,5.7,2.99
+Silverfish,11.9,2.05
+Silverfish,9.6,4.32
+Silverfish,7.1,4.79
+Silverfish,11.2,3.38
+Silverfish,10.7,4.02
+Silverfish,10.3,4.42
+Silverfish,8.5,3.17
+Silverfish,12.3,3.52
+Beetle,10.1,1.97
+Beetle,15.2,1.28
+Beetle,9.0,1.43
+Beetle,11.7,1.35
+Beetle,15.1,0.99
+Beetle,14.8,0.87
+Beetle,10.3,1.82
+Beetle,14.5,1.93
+Beetle,12.8,1.57
+Beetle,12.3,1.79
+Beetle,11.6,1.64
+Beetle,13.3,1.50
+Beetle,13.7,1.78
+Beetle,16.4,1.66
+Beetle,11.1,1.31
+Beetle,12.0,1.96
+Beetle,11.3,1.69
+Beetle,16.0,0.22
   </data>
 
-  <!-- Tabelle: die Gäste der Party (key = gast, für haunted). -->
-  <data id="gaeste" key="gast">
-gast,kostuem,suessigkeiten,ankunft
-Anna,Hexe,14,19:05
-Ben,Vampir,9,19:20
-Carla,Kürbis,21,19:12
-Dario,Mumie,6,19:41
-Ella,Skelett,17,19:03
-Finn,Fledermaus,11,19:33
+  <!-- Table: the party guests (key = guest, for haunted). -->
+  <data id="guests" key="guest">
+guest,costume,sweets,arrival
+Anna,Witch,14,19:05
+Ben,Vampire,9,19:20
+Carla,Pumpkin,21,19:12
+Dario,Mummy,6,19:41
+Ella,Skeleton,17,19:03
+Finn,Bat,11,19:33
 Greta,Zombie,8,19:58
-Hugo,Gespenst,0,00:00
-Ida,Katze,19,19:15
-Jonas,Werwolf,12,19:27
+Hugo,Ghost,0,00:00
+Ida,Cat,19,19:15
+Jonas,Werewolf,12,19:27
   </data>
 
-  <!-- Balken: woran die Kürbisse vom letzten Jahr eingegangen sind. -->
-  <data id="kuerbisse" key="ursache">
-ursache,kuerbisse
-Schimmel,14
+  <!-- Bars: what killed last year's pumpkins. -->
+  <data id="pumpkins" key="cause">
+cause,pumpkins
+Mold,14
 Frost,9
-Eichhörnchen,7
-Schnitzunfall,5
-Kerze,3
+Squirrels,7
+Carving accident,5
+Candle,3
   </data>
 
-  <slide id="titel" bare texture>
+  <slide id="title" bare texture>
     <h2>Halloween</h2>
-    <p class="muted">Spinnen, Gespenster und ein paar Daten</p>
+    <p class="muted">Spiders, ghosts and a bit of data</p>
   </slide>
 
-  <slide id="haustiere">
-    <h1 morph="titel">Das gruseligste Haustier?</h1>
-    <radar morph="tier" data="haustiere" range="0 10"></radar>
+  <slide id="pets">
+    <h1 morph="title">The creepiest pet?</h1>
+    <radar morph="animal" data="pets" range="0 10"></radar>
   </slide>
 
-  <slide id="sieger">
-    <h1 morph="titel">Klarer Sieger</h1>
-    <radar morph="tier" data="haustiere" range="0 10" highlight="Spinne"></radar>
+  <slide id="winner">
+    <h1 morph="title">A clear winner</h1>
+    <radar morph="animal" data="pets" range="0 10" highlight="Spider"></radar>
   </slide>
 
-  <!-- Gleicher morph-Name: das Radar wird zum Netz, das hervorgehobene Polygon zur Spinne. -->
-  <slide id="netz">
-    <h1 morph="titel">Und so wohnt sie</h1>
-    <spiderweb morph="tier"></spiderweb>
+  <!-- Same morph name: the radar becomes a web, the highlighted polygon the spider. -->
+  <slide id="web">
+    <h1 morph="title">And this is where it lives</h1>
+    <spiderweb morph="animal"></spiderweb>
   </slide>
 
-  <!-- Beim Ankommen per Schritt vorwärts fliegen zwei Gespenster vorbei.
-       Mit Ton: sound="assets/buh.mp3" dazuschreiben (eigene Datei mitbringen). -->
-  <slide id="buh" ghost="2">
-    <h2>Buh!</h2>
+  <!-- On arriving by a step forward, two ghosts fly past.
+       With sound: add sound="assets/boo.mp3" (bring your own file). -->
+  <slide id="boo" ghost="2">
+    <h2>Boo!</h2>
   </slide>
 
-  <!-- lightning: beim Ankommen per Schritt vorwärts blitzt es. flicker geht an jedem Textelement. -->
-  <slide id="gewitter" lightning>
-    <h2 flicker>Gewitter über dem Keller</h2>
+  <!-- lightning: on arriving by a step forward, lightning strikes. flicker works on any text element. -->
+  <slide id="thunderstorm" lightning>
+    <h2 flicker>Thunderstorm over the cellar</h2>
   </slide>
 
-  <!-- alive: ab und zu zuckt ein Punkt, wie ein Insekt. -->
-  <slide id="keller">
-    <h1 morph="titel">Was im Keller krabbelt</h1>
-    <scatter data="keller" x="groesse_mm" y="tempo_cm_s" color="art" x-label="Größe in mm" y-label="Tempo in cm/s" color-label="" alive></scatter>
+  <!-- alive: now and then a dot twitches, like an insect. -->
+  <slide id="cellar">
+    <h1 morph="title">What crawls in the cellar</h1>
+    <scatter data="cellar" x="size_mm" y="speed_cm_s" color="species" x-label="Size in mm" y-label="Speed in cm/s" color-label="" alive></scatter>
   </slide>
 
-  <!-- haunted: diese Zeilen (Werte der key-Spalte) spuken ab und zu; auch nach dem Umsortieren. -->
-  <slide id="gaeste">
-    <h1 morph="titel">Wer war auf der Party?</h1>
-    <datatable data="gaeste" sort="ankunft" haunted="Hugo"
-      columns="gast = Gast, kostuem = Kostüm, suessigkeiten = Süßigkeiten, ankunft = Ankunft"></datatable>
+  <!-- haunted: these rows (values of the key column) haunt now and then; also after re-sorting. -->
+  <slide id="guests">
+    <h1 morph="title">Who was at the party?</h1>
+    <datatable data="guests" sort="arrival" haunted="Hugo"
+      columns="guest = Guest, costume = Costume, sweets = Sweets, arrival = Arrival"></datatable>
   </slide>
 
-  <!-- flashlight: die Folie liegt im Dunkeln, die Maus ist die Taschenlampe (Radius in Pixeln). -->
-  <slide id="dachboden" flashlight="300">
-    <h1 morph="titel">Wer wohnt auf dem Dachboden?</h1>
-    <scatter data="keller" x="groesse_mm" y="tempo_cm_s" color="art" x-label="Größe in mm" y-label="Tempo in cm/s" color-label=""></scatter>
+  <!-- flashlight: the slide lies in the dark, the mouse is the flashlight (radius in pixels). -->
+  <slide id="attic" flashlight="300">
+    <h1 morph="title">Who lives in the attic?</h1>
+    <scatter data="cellar" x="size_mm" y="speed_cm_s" color="species" x-label="Size in mm" y-label="Speed in cm/s" color-label=""></scatter>
   </slide>
 
-  <slide id="kuerbis-balken">
-    <h1 morph="titel">Woran die Kürbisse eingingen</h1>
-    <bars morph="kuerbis" data="kuerbisse" label="ursache" value="kuerbisse" orient="h" values x-label="Kürbisse"></bars>
+  <slide id="pumpkin-bars">
+    <h1 morph="title">What killed the pumpkins</h1>
+    <bars morph="pumpkin" data="pumpkins" label="cause" value="pumpkins" orient="h" values x-label="Pumpkins"></bars>
   </slide>
 
-  <!-- Gleicher morph-Name: die Balken werden zu Grabsteinen, die Namen zu Inschriften. -->
-  <slide id="friedhof">
-    <h1 morph="titel">Ruhet in Frieden</h1>
-    <graveyard morph="kuerbis"></graveyard>
+  <!-- Same morph name: the bars become gravestones, the names inscriptions. -->
+  <slide id="graveyard">
+    <h1 morph="title">Rest in peace</h1>
+    <graveyard morph="pumpkin"></graveyard>
   </slide>
 
-  <slide id="monster-baum">
-    <h1 morph="titel">Welche Monster sich ähneln</h1>
-    <dendrogram morph="monster" orient="up" y-label="Abstand" cut="0.5" highlight="Vampir">
-      (((Vampir:0.2,Fledermaus:0.2):0.35,Werwolf:0.55):0.35,
-       ((Zombie:0.15,Mumie:0.15):0.25,Skelett:0.4):0.5,
-       (Hexe:0.3,Gespenst:0.3):0.6);
+  <slide id="monster-tree">
+    <h1 morph="title">Which monsters resemble each other</h1>
+    <dendrogram morph="monster" orient="up" y-label="Distance" cut="0.5" highlight="Vampire">
+      (((Vampire:0.2,Bat:0.2):0.35,Werewolf:0.55):0.35,
+       ((Zombie:0.15,Mummy:0.15):0.25,Skeleton:0.4):0.5,
+       (Witch:0.3,Ghost:0.3):0.6);
     </dendrogram>
   </slide>
 
-  <!-- Gleicher morph-Name: das Dendrogramm (orient="up", Wurzel unten) wird ein toter Baum,
-       die Namen hängen an den Spitzen, Fledermäuse am Ast (bats="off" ohne). -->
-  <slide id="toter-baum">
-    <h1 morph="titel">Der Stammbaum der Monster</h1>
+  <!-- Same morph name: the dendrogram (orient="up", root at the bottom) becomes a dead tree,
+       the names hang from the tips, bats from the branches (bats="off" for none). -->
+  <slide id="dead-tree">
+    <h1 morph="title">The monsters' family tree</h1>
     <deadtree morph="monster"></deadtree>
   </slide>
 
-  <slide id="ende" bare texture>
-    <h2>Ende</h2>
+  <slide id="end" bare texture>
+    <h2>End</h2>
   </slide>
 
 </deck>

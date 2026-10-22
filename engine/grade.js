@@ -71,7 +71,7 @@ export function setupGrading(deck) {
       if (img.dataset.axWant === key) continue;
       img.dataset.axWant = key;
       if (!j.spec || !j.palette) {
-        console.warn('alexplain: grade=', img.getAttribute('grade'), j.spec ? 'ohne Palette (--ax-grade)' : 'unverständlich', img);
+        console.warn('alexplain: grade=', img.getAttribute('grade'), j.spec ? 'without a palette (--ax-grade)' : 'not understood', img);
         done(src);
         continue;
       }

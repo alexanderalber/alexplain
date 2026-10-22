@@ -10,13 +10,13 @@ import { parseList, parseWhere } from './core/scatter.js';
 // The attributes both read.
 function common(el, table, problems) {
   const a = n => el.getAttribute(n);
-  if (!el.hasAttribute('sets')) throw new Error('sets= fehlt: die Spalten der Mengen (je 0 oder 1)');
+  if (!el.hasAttribute('sets')) throw new Error('sets= missing: the columns of the sets (0 or 1 each)');
   const { cols, unknown } = splitColumns(a('sets'), table.columns);
-  if (unknown.length) throw new Error(`sets: Spalte "${unknown.join('", "')}" fehlt in den Daten`);
+  if (unknown.length) throw new Error(`sets: column "${unknown.join('", "')}" missing in the data`);
   let value = null;
   if (el.hasAttribute('value')) {
     if (table.columns.includes(a('value'))) value = a('value');
-    else problems.push(`value="${a('value')}": Spalte fehlt in den Daten, es wird gezählt`);
+    else problems.push(`value="${a('value')}": column missing in the data, counting instead`);
   }
   return {
     sets: cols, value,
@@ -57,7 +57,7 @@ export const UPSET = {
   ...shared,
   spec(el, table) {
     const problems = [], sort = el.getAttribute('sort') || 'desc';
-    if (!SORTS.includes(sort)) problems.push(`sort="${sort}": erlaubt sind ${SORTS.join(', ')}`);
+    if (!SORTS.includes(sort)) problems.push(`sort="${sort}": allowed are ${SORTS.join(', ')}`);
     return { spec: { ...common(el, table, problems), sort }, problems };
   },
   layout: layoutUpset,

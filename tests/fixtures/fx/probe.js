@@ -2,14 +2,14 @@
 // Not an effect: it records what the engine hands it in window.__fx.
 export function setup(api) {
   const log = window.__fx = { events: [], renders: [], version: api.version, waited: false };
-  api.extendTags('funke', ['farbe'], { farbe: ['rot', 'blau'] });
-  api.extendTags('stern');
-  api.extendTags('slide', ['wackel']);
+  api.extendTags('spark', ['tint'], { tint: ['red', 'blue'] });
+  api.extendTags('star');
+  api.extendTags('slide', ['wobble']);
   // Module keys: x is free, t belongs to the engine (warning), y twice (warning).
-  api.key('x', d => log.events.push('key x ' + d.index), 'Probe-Taste');
-  api.key('t', () => log.events.push('key t'), 'belegt');
+  api.key('x', d => log.events.push('key x ' + d.index), 'Probe key');
+  api.key('t', () => log.events.push('key t'), 'taken');
   api.key('y', () => log.events.push('key y'), 'Probe');
-  api.key('y', () => log.events.push('key y2'), 'doppelt');
+  api.key('y', () => log.events.push('key y2'), 'duplicate');
 
   const badge = document.createElement('div');
   badge.className = 'probe-hud';
@@ -30,9 +30,9 @@ export function setup(api) {
     });
   });
 
-  // funke -> stern: a plain box glides from one to the other. stern -> funke
+  // spark -> star: a plain box glides from one to the other. star -> spark
   // (slides b to c) uses the same morph backwards.
-  api.registerMorph('funke', 'stern', (a, b, A, B, overlay) => {
+  api.registerMorph('spark', 'star', (a, b, A, B, overlay) => {
     const d = document.createElement('div');
     d.className = 'probe-morph';
     overlay.append(d);

@@ -1,21 +1,21 @@
-"""Übernimmt Folien aus einer PowerPoint-Datei (.pptx) als alexplain-Folien.
+"""Imports slides from a PowerPoint file (.pptx) as alexplain slides.
 
-    python pptx_import.py QUELLE.pptx [--slides 3,5-7] [--deck ORDNER]
-    python pptx_import.py QUELLE.pptx --list
+    python pptx_import.py SOURCE.pptx [--slides 3,5-7] [--deck FOLDER]
+    python pptx_import.py SOURCE.pptx --list
 
-Ohne Argumente (Run-Button) fragt ein Dialog nach der .pptx. Ziel ist der
-Vortrag, in dem diese Engine-Kopie liegt (im Framework-Repo examples/pptx).
+Without arguments (Run button) a dialog asks for the .pptx. The target is the
+deck that holds this engine copy (in the framework repo: examples/pptx).
 
-Ergebnis ist eine Rohfassung zum Nacharbeiten, kein fertiger Vortrag:
-  pptx-NAME.html          ein Vortrag nur mit den übernommenen Folien, zum
-                          Ansehen (python serve.py, dann /pptx-NAME.html) und
-                          zum Herauskopieren nach index.html
-  assets/pptx-NAME/       Bilder und Diagrammdaten (CSV) aus der Datei
+The result is a rough draft for reworking, not a finished deck:
+  pptx-NAME.html          a deck with only the imported slides, for viewing
+                          (python serve.py, then /pptx-NAME.html) and for
+                          copying out into index.html
+  assets/pptx-NAME/       images and chart data (CSV) from the file
 
-Gezeichnete Formen werden Inline-SVG, Farben werden Theme-Variablen, Text in
-Formen wird <foreignObject>, Titel <h1>, Textplatzhalter <p>/<ul>. Was nicht
-übertragbar ist, steht als Hinweis im Ergebnis und in der Ausgabe.
-Nur Standardbibliothek. Autorensicht: REFERENCE.md, „PowerPoint übernehmen“.
+Drawn shapes become inline SVG, colours become theme variables, text in shapes
+becomes <foreignObject>, titles <h1>, text placeholders <p>/<ul>. Whatever cannot
+be carried over is left as a hint in the result and in the output.
+Standard library only. Author's view: REFERENCE.md, "Importing PowerPoint".
 """
 import argparse
 import colorsys
@@ -33,7 +33,7 @@ ENGINE = pathlib.Path(__file__).resolve().parent
 PRESETS = json.loads((ENGINE / "pptx_presets.json").read_text(encoding="utf-8"))
 R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 W, H = 1920, 1080
-FS = 56                  # --ax-fs in alexplain.css: die eine Textgröße, in Folienpixeln
+FS = 56                  # --ax-fs in alexplain.css: the one text size, in slide pixels
 EMU_PT = 12700
 PICTURE_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".bmp"}
 
@@ -43,7 +43,7 @@ def ln(el):
 
 
 def kid(el, *path):
-    """Erstes Kind nach lokalem Namen, auch über mehrere Stufen: kid(sp, 'spPr', 'xfrm')."""
+    """First child by local name, also across several levels: kid(sp, 'spPr', 'xfrm')."""
     for name in path:
         if el is None:
             return None
@@ -78,10 +78,10 @@ def esc(s):
 
 def slug(name):
     s = re.sub(r"[^0-9a-zA-ZäöüÄÖÜß]+", "-", name.strip().lower()).strip("-")
-    return s or "form"
+    return s or "shape"
 
 
-# --- Paket ------------------------------------------------------------------------
+# --- Package ----------------------------------------------------------------------
 
 class Package:
     def __init__(self, path):
@@ -101,7 +101,7 @@ class Package:
         return self.cache[part]
 
     def rels(self, part):
-        """{rId: (Typ-Ende, Zielteil)} der Beziehungen eines Teils."""
+        """{rId: (type suffix, target part)} of a part's relationships."""
         key = ("rels", part)
         if key not in self.cache:
             folder, name = posixpath.split(part)
@@ -119,7 +119,7 @@ class Package:
         return next((t for k, t in self.rels(part).values() if k == kind), None)
 
 
-# --- Farben -----------------------------------------------------------------------
+# --- Colours ----------------------------------------------------------------------
 
 PRESET_COLORS = {"black": "000000", "white": "FFFFFF", "red": "FF0000", "green": "008000", "blue": "0000FF",
                  "yellow": "FFFF00", "gray": "808080", "grey": "808080", "darkGray": "A9A9A9",
@@ -157,11 +157,11 @@ def oklab(c):
 class Color:
     def __init__(self, rgb, alpha=1.0, scheme=None, source=None):
         self.rgb, self.alpha, self.scheme = rgb, alpha, scheme
-        self.source = source or rgb_hex(rgb)   # für den Bericht: Wert vor den Modifikatoren
+        self.source = source or rgb_hex(rgb)   # for the report: value before the modifiers
 
 
 def modify(c, mods):
-    """Farbmodifikatoren von DrawingML (lumMod, tint, shade, alpha ...) anwenden."""
+    """Apply DrawingML colour modifiers (lumMod, tint, shade, alpha ...)."""
     rgb, alpha = list(c.rgb), c.alpha
     for m in mods:
         name, v = ln(m), num(m.get("val"), 0) / 100000
@@ -199,22 +199,23 @@ def modify(c, mods):
 
 
 class Palette:
-    """Farben der Quelle und ihre Zuordnung zu den Theme-Variablen von alexplain."""
+    """Colours of the source and their mapping to alexplain's theme variables."""
 
     def __init__(self, scheme, clrmap):
         self.scheme, self.clrmap = scheme, clrmap
         self.bg = hex_rgb(scheme.get(clrmap.get("bg1", "lt1"), "FFFFFF"))
         self.fg = hex_rgb(scheme.get(clrmap.get("tx1", "dk1"), "000000"))
         self.accents = [hex_rgb(scheme.get("accent1", "6FE3D2")), hex_rgb(scheme.get("accent2", "0F8F80"))]
-        self.used = {}      # (Quelle, Schema, Variable) -> Anzahl
+        self.used = {}      # (source, scheme, variable) -> count
         self.guessed = set()
 
     def settle(self, bg, roots):
-        """Hintergrund festlegen und Vordergrund und Akzente aus den tatsächlich benutzten Farben ableiten.
+        """Fix the background and derive foreground and accents from the colours actually used.
 
-        Viele Vorlagen färben alles von Hand; die Schemafarben sagen dann wenig. Vordergrund ist
-        die der beiden Grundfarben (dk1/lt1), die sich stärker vom Hintergrund abhebt. Akzent und
-        zweiter Akzent sind die zwei häufigsten bunten Farben der Folien.
+        Many templates colour everything by hand; the scheme colours then say little. The
+        foreground is whichever of the two base colours (dk1/lt1) contrasts more with the
+        background. Accent and second accent are the two most frequent chromatic colours
+        on the slides.
         """
         self.bg = bg
         dark, light = hex_rgb(self.scheme.get("dk1", "000000")), hex_rgb(self.scheme.get("lt1", "FFFFFF"))
@@ -223,7 +224,7 @@ class Palette:
         clusters = []     # [lab, rgb, count]
 
         def colors(el):
-            # Stilverweise (<p:style>) nennen fast immer accent1, auch wenn die Form eigene Farben hat.
+            # Style references (<p:style>) almost always name accent1, even when the shape has its own colours.
             for c in el:
                 if ln(c) == "style":
                     continue
@@ -250,17 +251,17 @@ class Palette:
         for i, k in enumerate(clusters[:2]):
             self.accents[i] = k[1]
         if len(clusters) == 1:
-            self.accents[1] = (-9, -9, -9)     # nichts wird zum zweiten Akzent
+            self.accents[1] = (-9, -9, -9)     # nothing becomes the second accent
 
     def resolve(self, el, ph=None):
-        """Farbe aus einem Element, das ein Farbelement enthält (solidFill, lnRef, ...)."""
+        """Colour from an element that contains a colour element (solidFill, lnRef, ...)."""
         for c in list_of(el):
             if ln(c) in COLOR_TAGS:
                 return self.resolve_one(c, ph)
         return None
 
     def resolve_one(self, c, ph=None):
-        """Ein Farbelement (srgbClr, schemeClr, ...) samt Modifikatoren."""
+        """One colour element (srgbClr, schemeClr, ...) including its modifiers."""
         name, scheme = ln(c), None
         if name == "srgbClr":
             base = hex_rgb(c.get("val"))
@@ -283,7 +284,7 @@ class Palette:
         return modify(Color(tuple(base), 1.0, scheme), list(c))
 
     def role(self, color):
-        """'fg', 'muted', 'faint', 'bg', 'accent' oder 'accent-2'."""
+        """'fg', 'muted', 'faint', 'bg', 'accent' or 'accent-2'."""
         lab = oklab(color.rgb)
         chroma = math.hypot(lab[1], lab[2])
         if chroma > 0.045:
@@ -304,7 +305,7 @@ class Palette:
         return "fg" if t >= 0.72 else "muted" if t >= 0.4 else "faint" if t >= 0.12 else "bg"
 
     def css(self, color, kind):
-        """CSS-Wert für fill/stroke (kind 'fill' oder 'stroke')."""
+        """CSS value for fill/stroke (kind 'fill' or 'stroke')."""
         r = self.role(color)
         var = {"fg": "--ax-line" if kind == "stroke" else "--ax-fg", "muted": "--ax-muted", "faint": "--ax-faint",
                "bg": "--ax-bg", "accent": "--ax-accent", "accent-2": "--ax-accent-2"}[r]
@@ -312,7 +313,7 @@ class Palette:
         return f"var({var})"
 
     def text(self, color):
-        """(Klasse, Stil) für Textfarbe; Vordergrund bleibt ohne Angabe."""
+        """(class, style) for a text colour; the foreground stays unspecified."""
         r = self.role(color)
         if r == "fg":
             self.note(color, "Text")
@@ -329,7 +330,7 @@ class Palette:
         self.used[key] = self.used.get(key, 0) + 1
 
 
-# --- Formeln und Geometrie --------------------------------------------------------
+# --- Formulas and geometry --------------------------------------------------------
 
 def builtins(w, h):
     g = {"l": 0, "t": 0, "r": w, "b": h, "w": w, "h": h, "hc": w / 2, "vc": h / 2,
@@ -370,7 +371,7 @@ def formula(f, g):
 
 
 def cust_definition(cust):
-    """<a:custGeom> in dasselbe Format wie pptx_presets.json."""
+    """<a:custGeom> into the same format as pptx_presets.json."""
     def pt(p):
         return [p.get("x"), p.get("y")]
     d = {"av": [[g.get("name"), g.get("fmla")] for g in kids(kid(cust, "avLst"), "gd")],
@@ -400,7 +401,7 @@ def cust_definition(cust):
 
 
 def arc_points(x0, y0, wr, hr, st, sw):
-    """arcTo ab (x0, y0) als kubische Béziers. Winkel in DrawingML sind sichtbare Winkel auf der Ellipse."""
+    """arcTo from (x0, y0) as cubic Beziers. Angles in DrawingML are visible angles on the ellipse."""
     if wr == 0 or hr == 0:
         return [], (x0, y0)
     def param(a):
@@ -430,7 +431,7 @@ def arc_points(x0, y0, wr, hr, st, sw):
 
 
 def build_geometry(defn, w, h, adjust):
-    """Pfade einer Form in lokalen EMU: [{'subs': [[(op, punkte...)]], 'fill':, 'stroke':}], Textrechteck."""
+    """Paths of a shape in local EMU: [{'subs': [[(op, points...)]], 'fill':, 'stroke':}], text rectangle."""
     g = builtins(w, h)
     for name, f in defn.get("av", []):
         g[name] = formula(adjust.get(name, f), g)
@@ -445,7 +446,7 @@ def build_geometry(defn, w, h, adjust):
         pw, ph = p.get("w"), p.get("h")
         sx = w / pw if pw else 1.0
         sy = h / ph if ph else 1.0
-        # In Pfadeinheiten rechnen, erst beim Ablegen skalieren: Bogenwinkel gelten im Pfadraster.
+        # Compute in path units, scale only when storing: arc angles apply in the path grid.
         S = lambda q: (q[0] * sx, q[1] * sy)
         subs, cur, pos = [], None, (0.0, 0.0)
         for c in p["cmds"]:
@@ -484,7 +485,7 @@ def build_geometry(defn, w, h, adjust):
     return paths, text
 
 
-# --- Affine Abbildungen (a, b, c, d, e, f) wie in SVG ------------------------------
+# --- Affine maps (a, b, c, d, e, f) as in SVG ----------------------------------------
 
 def mul(m, n):
     a, b, c, d, e, f = m
@@ -522,7 +523,7 @@ class Box:
             if cho is not None and che is not None else None
 
     def matrix(self):
-        """Lokale Koordinaten (0..w, 0..h) auf die des Elternelements."""
+        """Local coordinates (0..w, 0..h) to those of the parent element."""
         cx, cy = self.w / 2, self.h / 2
         m = translate(self.x + cx, self.y + cy)
         m = mul(m, rotate(self.rot))
@@ -539,7 +540,7 @@ class Box:
         return m
 
 
-# --- Folie -> SVG und HTML --------------------------------------------------------
+# --- Slide -> SVG and HTML --------------------------------------------------------
 
 DASHES = {"dot": [1, 3], "dash": [4, 3], "lgDash": [8, 3], "dashDot": [4, 3, 1, 3], "lgDashDot": [8, 3, 1, 3],
           "lgDashDotDot": [8, 3, 1, 3, 1, 3], "sysDash": [3, 1], "sysDot": [1, 1], "sysDashDot": [3, 1, 1, 1],
@@ -604,12 +605,12 @@ class SlideReader:
         self.notes, self.defs, self.gid, self.sizes = [], [], 0, []
         self.ph_in_svg = False
         self.names = {}
-        self.media = {}          # Zielname -> Teil im Paket
+        self.media = {}          # target name -> part in the package
         self.charts = []
         self.bbox = [math.inf, math.inf, -math.inf, -math.inf]
         self.m0 = (deck.s, 0, 0, deck.s, deck.ox, deck.oy)
 
-    # Hinweise für den Autor, gesammelt pro Folie
+    # Hints for the author, collected per slide
     def warn(self, msg):
         if msg not in self.notes:
             self.notes.append(msg)
@@ -637,9 +638,9 @@ class SlideReader:
             return col
         return None
 
-    # --- Platzhalter aus Layout und Master ---
+    # --- Placeholders from layout and master ---
     def placeholder_chain(self, ph):
-        """Passende Platzhalter-Formen in Layout und Master (für Lage und Textstil)."""
+        """Matching placeholder shapes in layout and master (for position and text style)."""
         out = []
         typ, idx = ph.get("type", "body"), ph.get("idx")
         for root in (self.layout_xml, self.master_xml):
@@ -660,7 +661,7 @@ class SlideReader:
                 out.append(found)
         return out
 
-    # --- Füllung und Linie ---
+    # --- Fill and line ---
     def style_ref(self, style, name):
         return kid(style, name) if style is not None else None
 
@@ -699,7 +700,7 @@ class SlideReader:
             return ("grad", sorted(stops, key=lambda s: s[0]), num(lin.get("ang")) / 60000 if lin is not None else 90,
                     kid(el, "path") is not None) if stops else None
         if n == "pattFill":
-            self.warn("Musterfüllung als einfarbige Fläche übernommen")
+            self.warn("pattern fill imported as a solid area")
             c = self.pal.resolve(kid(el, "fgClr"), ph)
             return ("solid", c) if c else None
         if n == "blipFill":
@@ -756,7 +757,7 @@ class SlideReader:
                 heads[end] = (e.get("type"), HEAD_SIZE.get(e.get("w", "med"), 3), HEAD_SIZE.get(e.get("len", "med"), 3))
         return {"color": color, "width": width, "dash": dash, "cap": cap, "join": join, "heads": heads}
 
-    # --- Ausgabe-Helfer ---
+    # --- Output helpers ---
     def grow(self, x, y, pad=0.0):
         b = self.bbox
         b[0], b[1] = min(b[0], x - pad), min(b[1], y - pad)
@@ -818,9 +819,9 @@ class SlideReader:
         self.names[name] = n
         return name if n == 1 else f"{name}-{n}"
 
-    # --- Elemente ---
+    # --- Elements ---
     def shapes(self, tree, m, group_fill=None, out=None, depth=0):
-        """Alle gezeichneten Elemente eines spTree (auch Gruppen) als SVG-Zeilen."""
+        """All drawn elements of an spTree (including groups) as SVG lines."""
         out = [] if out is None else out
         for el in tree:
             n = ln(el)
@@ -836,7 +837,7 @@ class SlideReader:
             name = c_nv.get("name", n) if c_nv is not None else n
             ph = kid(nv, "nvPr", "ph") if nv is not None else None
             if ph is not None and depth == 0 and n == "sp":
-                # Titel werden <h1>; Textplatzhalter nur auf Folien mit Zeichnung Teil davon.
+                # Titles become <h1>; text placeholders join the drawing only on slides that have one.
                 if ph.get("type", "body") in ("title", "ctrTitle", "dt", "ftr", "sldNum", "hdr") or not self.ph_in_svg:
                     continue
             if n == "grpSp":
@@ -856,12 +857,12 @@ class SlideReader:
             elif n == "graphicFrame":
                 out.extend(self.frame(el, m, name))
             elif n == "contentPart":
-                self.warn("Freihandzeichnung (Ink) nicht übernommen")
+                self.warn("freehand drawing (ink) not imported")
         return out
 
     def box_of(self, el, ph):
         pr = next((c for c in el if ln(c) in ("spPr", "grpSpPr")), None)
-        xfrm = kid(pr, "xfrm") if pr is not None else kid(el, "xfrm")     # graphicFrame: p:xfrm direkt
+        xfrm = kid(pr, "xfrm") if pr is not None else kid(el, "xfrm")     # graphicFrame: p:xfrm directly
         if xfrm is None and ph is not None:
             for base in self.placeholder_chain(ph):
                 xfrm = kid(base, "spPr", "xfrm")
@@ -882,14 +883,14 @@ class SlideReader:
             kind = prst.get("prst", "rect") if prst is not None else "rect"
             defn = PRESETS.get(kind)
             if defn is None:
-                self.warn(f"unbekannte Form „{kind}“ als Rechteck übernommen")
+                self.warn(f"unknown shape \"{kind}\" imported as a rectangle")
                 defn = PRESETS["rect"]
             adjust = {g.get("name"): g.get("fmla") for g in kids(kid(prst, "avLst"), "gd")}
         paths, text_rect = build_geometry(defn, box.w, box.h, adjust)
         fill = self.fill_of(sp_pr, style, group_fill)
         line = self.line_of(sp_pr, style)
         if kid(sp_pr, "effectLst") is not None and len(kid(sp_pr, "effectLst")) or kid(sp_pr, "scene3d") is not None:
-            self.warn("Schatten und Effekte weggelassen")
+            self.warn("shadows and effects dropped")
         out = []
         key = self.morph_key(slug(name[2:] if name.startswith("!!") else name))
         pad = line["width"] / 2 if line else 0
@@ -917,7 +918,7 @@ class SlideReader:
                 out.extend(self.heads(open_subs, local, line, key))
         tx = kid(el, "txBody")
         if tx is not None:
-            # Textfeld: als solches angelegt oder ohne Füllung und Linie, also nur Text.
+            # Text box: created as one, or without fill and line, so text only.
             auto = (kid(el, "nvSpPr", "cNvSpPr") is not None and kid(el, "nvSpPr", "cNvSpPr").get("txBox") in ("1", "true"))                 or (not k and not clip)
             out.extend(self.text_box(tx, local, box, text_rect, style, ph, auto))
         if out:
@@ -942,7 +943,7 @@ class SlideReader:
             L = math.hypot(ux, uy)
             ux, uy = ux / L, uy / L
             nx, ny = -uy, ux
-            size = max(w, 4)      # dünne Linien bekommen Spitzen wie bei 2 pt
+            size = max(w, 4)      # thin lines get heads as for 2 pt
             hl, hw = fl * size, fw * size
 
             def P(a, b):
@@ -964,11 +965,11 @@ class SlideReader:
                 style = f"fill:{color}"
             else:
                 d, style = f"M{P(0, 0)}L{P(hl, hw / 2)}L{P(hl, -hw / 2)}Z", f"fill:{color}"
-            out.append(f'<path\x00{key}-{"anfang" if at_start else "ende"}\x00 d="{d}" style="{style}"/>')
+            out.append(f'<path\x00{key}-{"start" if at_start else "end"}\x00 d="{d}" style="{style}"/>')
         return out
 
     def image_fill(self, rid, paths, m, box):
-        """Bildfüllung einer Form: das Bild in der Box der Form, beschnitten auf ihren Umriss."""
+        """Image fill of a shape: the image in the shape's box, clipped to its outline."""
         href = self.media_ref(rid)
         if href is None:
             return []
@@ -979,7 +980,7 @@ class SlideReader:
         return self.image_elements(href, m, None, cid, box=(box.w, box.h))
 
     def image_elements(self, href, m, crop, clip=None, box=None):
-        """<image> für ein Bild, das die lokale Box (0..w, 0..h) füllt; crop (l, t, r, b) in Anteilen."""
+        """<image> for a picture filling the local box (0..w, 0..h); crop (l, t, r, b) as fractions."""
         w, h = box if box else (1, 1)
         corners = [apply(m, p) for p in ((0, 0), (w, 0), (0, h), (w, h))]
         for p in corners:
@@ -1002,7 +1003,7 @@ class SlideReader:
                     f'viewBox="{l:.4f} {t:.4f} {vw:.4f} {vh:.4f}" preserveAspectRatio="none">'
                     f'<image href="{href}" width="1" height="1" preserveAspectRatio="none"/></svg>']
         if clip:
-            # Bildfüllung einer Form: Clip in Folienkoordinaten, Bild in der Box der Form.
+            # Image fill of a shape: clip in slide coordinates, image in the shape's box.
             return [f'<g{cp}><image href="{href}" x="{fmt(x0)}" y="{fmt(y0)}" width="{fmt(ww)}" height="{fmt(hh)}"{tr} preserveAspectRatio="none"/></g>']
         return [f'<image href="{href}" x="{fmt(x0)}" y="{fmt(y0)}" width="{fmt(ww)}" height="{fmt(hh)}"{tr} preserveAspectRatio="none"/>']
 
@@ -1014,7 +1015,7 @@ class SlideReader:
         name = posixpath.basename(target)
         ext = posixpath.splitext(name)[1].lower()
         if ext not in PICTURE_TYPES:
-            self.warn(f"Bild {name} hat ein Format, das Browser nicht zeigen ({ext}); in PowerPoint als PNG oder SVG speichern und ersetzen")
+            self.warn(f"image {name} has a format browsers do not show ({ext}); save it as PNG or SVG in PowerPoint and replace it")
         self.media[name] = target
         return f"{{ASSETS}}/{name}"
 
@@ -1034,9 +1035,9 @@ class SlideReader:
                 svg_rid = ext.get(R + "embed")
         if kid(kid(el, "nvPicPr"), "nvPr", "videoFile") is not None or \
                 any(ln(x) in ("videoFile", "audioFile", "media") for x in el.iter()):
-            self.warn(f"Video oder Ton „{name}“: nur das Vorschaubild übernommen; Video als <video> einbauen")
+            self.warn(f"video or audio \"{name}\": only the poster image imported; embed the video as <video>")
         if any(ln(x) in ("duotone", "grayscl", "clrChange", "biLevel", "lum") for x in blip):
-            self.warn(f"Bildeffekte an „{name}“ (Umfärben, Helligkeit) weggelassen")
+            self.warn(f"image effects on \"{name}\" (recolouring, brightness) dropped")
         href = self.media_ref(rid, svg_rid)
         if href is None:
             return []
@@ -1060,12 +1061,12 @@ class SlideReader:
             return self.smartart(data, mul(m, translate(box.x, box.y)), name)
         pic = next((x for x in data.iter() if ln(x) == "pic"), None) if data is not None else None
         if pic is not None:
-            self.warn(f"eingebettetes Objekt „{name}“ als Vorschaubild übernommen")
+            self.warn(f"embedded object \"{name}\" imported as its preview image")
             blip = kid(pic, "blipFill", "blip")
             href = self.media_ref(blip.get(R + "embed")) if blip is not None else None
             return self.image_elements(href, local, None, box=(box.w, box.h)) if href else []
-        self.warn(f"Objekt „{name}“ ({uri.rsplit('/', 1)[-1] or 'unbekannt'}) nicht übernommen")
-        return self.placeholder(local, box, f"nicht übernommen: {name}")
+        self.warn(f"object \"{name}\" ({uri.rsplit('/', 1)[-1] or 'unknown'}) not imported")
+        return self.placeholder(local, box, f"not imported: {name}")
 
     def placeholder(self, m, box, label):
         corners = [apply(m, p) for p in ((0, 0), (box.w, 0), (box.w, box.h), (0, box.h))]
@@ -1083,7 +1084,7 @@ class SlideReader:
         part = self.pkg.rels(self.part).get(rid, (None, None))[1]
         root = self.pkg.xml(part) if part else None
         if root is None:
-            return self.placeholder(m, box, f"Diagramm „{name}“")
+            return self.placeholder(m, box, f"Chart \"{name}\"")
         plot = next((x for x in root.iter() if ln(x) == "plotArea"), None)
         kinds = [ln(c) for c in plot if ln(c).endswith("Chart")] if plot is not None else []
         columns, header = {}, []
@@ -1100,30 +1101,30 @@ class SlideReader:
         first = None
         for ser in (x for x in root.iter() if ln(x) == "ser"):
             title = "".join(t.text or "" for t in kid(ser, "tx").iter() if ln(t) == "v") if kid(ser, "tx") is not None else ""
-            title = title or f"reihe{len(header) + 1}"
+            title = title or f"series{len(header) + 1}"
             cat = cache(kid(ser, "cat")) or cache(kid(ser, "xVal"))
             vals = cache(kid(ser, "val")) or cache(kid(ser, "yVal"))
             if first is None and cat:
                 first = cat
-                header.append("kategorie" if kid(ser, "cat") is not None else "x")
+                header.append("category" if kid(ser, "cat") is not None else "x")
                 columns[header[-1]] = cat
             header.append(title)
             columns[title] = vals
         self.charts.append(1)
-        csv_name = f"diagramm-{self.number}-{len(self.charts)}.csv"
+        csv_name = f"chart-{self.number}-{len(self.charts)}.csv"
         rows = max((len(v) for v in columns.values()), default=0)
         lines = [",".join(csv_cell(h) for h in header)]
         for i in range(rows):
             lines.append(",".join(csv_cell(columns[h][i] if i < len(columns[h]) else "") for h in header))
         self.csv[csv_name] = "\n".join(lines) + "\n"
         kind = ", ".join(kinds) or "?"
-        hint = f"Diagramm „{name}“ ({kind}): Daten in {{ASSETS}}/{csv_name}"
+        hint = f"chart \"{name}\" ({kind}): data in {{ASSETS}}/{csv_name}"
         if "scatterChart" in kinds:
-            hint += "; als <data> und <scatter> neu bauen"
+            hint += "; rebuild as <data> and <scatter>"
         else:
-            hint += "; alexplain hat nur Streudiagramme, als <scatter> (kategoriale Achse), <datatable> oder Bild neu bauen"
+            hint += "; rebuild as <bars>, <pie>, <lines>, <scatter> (categorical axis), <datatable> or an image"
         self.warn(hint)
-        return self.placeholder(m, box, f"Diagramm: {csv_name}")
+        return self.placeholder(m, box, f"Chart: {csv_name}")
 
     def smartart(self, data, m, name):
         dm = next((c.get(R + "dm") for c in data if ln(c) == "relIds"), None)
@@ -1135,9 +1136,9 @@ class SlideReader:
                 drawing = self.pkg.rels(self.part).get(ext.get("relId"), (None, None))[1]
         root = self.pkg.xml(drawing) if drawing else None
         if root is None:
-            self.warn(f"SmartArt „{name}“ ohne gespeicherte Zeichnung, nicht übernommen")
+            self.warn(f"SmartArt \"{name}\" without a stored drawing, not imported")
             return []
-        self.warn(f"SmartArt „{name}“ in Einzelformen zerlegt")
+        self.warn(f"SmartArt \"{name}\" split into individual shapes")
         tree = kid(root, "spTree")
         out = []
         self.shapes(tree, m, None, out, 1)
@@ -1145,7 +1146,7 @@ class SlideReader:
 
     # --- Text ---
     def level_styles(self, lvl, tx, ph, kind):
-        """Liste von lvlNpPr-Elementen, vom speziellsten zum allgemeinsten."""
+        """List of lvlNpPr elements, from the most specific to the most general."""
         tag = f"lvl{lvl + 1}pPr"
         chain = [kid(tx, "lstStyle", tag)]
         if ph is not None:
@@ -1159,7 +1160,7 @@ class SlideReader:
         return [c for c in chain if c is not None]
 
     def paragraphs(self, tx, style, ph, kind="other"):
-        """Absätze als Dicts: runs [(text, fett, kursiv, unterstrichen, hoch/tief, Farbe, Größe)], Aufzählung, Ausrichtung, Ebene."""
+        """Paragraphs as dicts: runs [(text, bold, italic, underlined, super/subscript, colour, size)], bullet, alignment, level."""
         font_color = self.pal.resolve(kid(style, "fontRef")) if style is not None else None
         scale_ = 1.0
         fit = kid(tx, "bodyPr", "normAutofit")
@@ -1183,7 +1184,7 @@ class SlideReader:
             defaults = [kid(c, "defRPr") for c in chain if kid(c, "defRPr") is not None]
 
             def spacing(name):
-                # (Anteil einer Zeile, Punkte) aus lnSpc/spcBef/spcAft
+                # (fraction of a line, points) from lnSpc/spcBef/spcAft
                 el = first(lambda c: kid(c, name))
                 if el is None:
                     return None
@@ -1246,15 +1247,15 @@ class SlideReader:
                 elif style:
                     s = f'<span style="{style}">{s}</span>'
                 elif base_cls and not cls:
-                    s = f'<span style="color:var(--ax-fg)">{s}</span>'     # Vordergrund in bunter Umgebung
+                    s = f'<span style="color:var(--ax-fg)">{s}</span>'     # foreground inside coloured surroundings
             out.append(s)
         return "".join(out)
 
     def blocks_html(self, paras, base_algn=None, base_cls="", px=None):
-        """Absätze zu <p>, <ul>, <ol> (verschachtelt nach Ebene).
+        """Paragraphs to <p>, <ul>, <ol> (nested by level).
 
-        px (Schriftgröße in Folienpixeln) nur für Text in Grafiken: dann kommen Einzug und
-        Absatzabstände aus PowerPoint mit, sonst gilt der Stil der Engine.
+        px (font size in slide pixels) only for text in drawings: then indent and paragraph
+        spacing come along from PowerPoint, otherwise the engine's style applies.
         """
         def gaps(p):
             if px is None:
@@ -1267,7 +1268,7 @@ class SlideReader:
                     if d > 0.5:
                         out.append(f"{css}:{fmt(d)}px")
             return ";".join(out)
-        out, stack = [], []      # stack: [Listentag, <li> offen]
+        out, stack = [], []      # stack: [list tag, <li> open]
 
         def close():
             tag, open_li = stack.pop()
@@ -1276,7 +1277,7 @@ class SlideReader:
         for p in paras:
             content = self.runs_html(p["runs"], base_cls) or "<br>"
             if p["bullet"]:
-                # Tiefere Ebenen stehen in der offenen <li> der Ebene darüber.
+                # Deeper levels sit inside the open <li> of the level above.
                 depth = p["lvl"] + 1
                 while len(stack) > depth:
                     close()
@@ -1284,7 +1285,7 @@ class SlideReader:
                     out.append("</li>")
                 while len(stack) < depth:
                     stack.append([p["bullet"], False])
-                    # Einzug aus PowerPoint: die Aufzählungszeichen stehen im linken Rand (marL).
+                    # Indent from PowerPoint: the bullets sit in the left margin (marL).
                     pad = f' style="padding-left:{fmt(p["marL"])}px"' if px is not None and len(stack) == 1 and p["marL"] else ""
                     out.append(f"<{p['bullet']}{pad}>")
                 g = gaps(p)
@@ -1310,7 +1311,7 @@ class SlideReader:
             return []
         body = kid(tx, "bodyPr")
         if ph is not None:
-            # Platzhalter erben Ränder und Verankerung von Layout und Master.
+            # Placeholders inherit insets and anchoring from layout and master.
             merged = ET.Element("bodyPr")
             for src in [body] + [kid(b, "txBody", "bodyPr") for b in self.placeholder_chain(ph)]:
                 for k, v in (src.attrib.items() if src is not None else []):
@@ -1335,19 +1336,19 @@ class SlideReader:
         if vert in ("vert", "eaVert", "vert270"):
             ang += 90 if vert != "vert270" else -90
             ww, hh = hh, ww
-            self.warn("senkrechter Text als gedrehter Text übernommen")
+            self.warn("vertical text imported as rotated text")
         x0, y0 = c[0] - ww / 2, c[1] - hh / 2
         for p in ((x0, y0), (x0 + ww, y0 + hh)):
             self.grow(*p)
-        # Größe: eine pro Textfeld. Text in Grafiken ist Teil der Zeichnung, er behält seine
-        # Größe (in em der Folienschrift); nahe an 1em oder .label wird es die Engine-Größe.
+        # Size: one per text box. Text in drawings is part of the drawing, it keeps its size
+        # (in em of the slide font); close to 1em or .label it becomes the engine size.
         sizes = {}
         for p in paras:
             for run in p["runs"]:
                 sizes[run[6]] = sizes.get(run[6], 0) + len(run[0])
         pt = max(sizes, key=sizes.get) if sizes else 18
         if len([s for s in sizes if s and abs(s - pt) / pt > 0.25]) > 0:
-            self.warn("Textfeld mit mehreren Schriftgrößen auf eine Größe gebracht")
+            self.warn("text box with several font sizes reduced to one size")
         ratio = (pt or 18) * EMU_PT * self.deck.s / FS
         cls, size_style = "", ""
         if abs(ratio - 0.75) <= 0.06:
@@ -1370,7 +1371,7 @@ class SlideReader:
             styles.append("justify-content:" + ("flex-end" if anchor == "b" else "flex-start"))
         if base_algn != "ctr":
             styles.append("text-align:" + {"l": "left", "r": "right"}.get(base_algn, "justify"))
-        # Ein einzeiliges Textfeld bleibt einzeilig, auch wenn die Folienschrift breiter läuft.
+        # A single-line text box stays single-line, even if the slide font runs wider.
         auto = auto or (body is not None and kid(body, "spAutoFit") is not None)
         one_line = auto and len(paras) == 1 and not any(r[0] == "\n" for r in paras[0]["runs"]) \
             and hh < 1.6 * (pt or 18) * EMU_PT * self.deck.s * 1.2
@@ -1408,11 +1409,11 @@ class SlideReader:
         out.append("</table>")
         return out
 
-    # --- ganze Folie ---
+    # --- whole slide ---
     def slide_html(self):
         self.tables, self.csv = [], {}
         tree = kid(self.root, "cSld", "spTree")
-        # Platzhalter mit Text (Titel, Textkörper) werden HTML, alles andere SVG.
+        # Placeholders with text (title, body) become HTML, everything else SVG.
         title, bodies, pictures = None, [], []
         for el in tree:
             if ln(el) != "sp":
@@ -1429,8 +1430,8 @@ class SlideReader:
                 title = (typ, paras)
             elif paras:
                 bodies.append((el, ph, paras))
-        # Hat die Folie eine Zeichnung, gehören Textplatzhalter mit hinein (Lage, Größe wie in
-        # PowerPoint); sonst werden sie Text in der Folienschrift.
+        # If the slide has a drawing, text placeholders belong inside it (position and size as
+        # in PowerPoint); otherwise they become text in the slide font.
         self.ph_in_svg = any(ln(el) in ("pic", "grpSp", "cxnSp", "graphicFrame", "AlternateContent", "contentPart")
                              or (ln(el) == "sp" and kid(el, "nvSpPr", "nvPr", "ph") is None) for el in tree)
         if self.ph_in_svg:
@@ -1441,11 +1442,11 @@ class SlideReader:
         lines = []
         bg = self.background(self.root) or self.background(self.layout_xml)
         if bg is not None and self.pal.role(bg) != "bg":
-            self.warn("eigener Folienhintergrund nicht übernommen")
+            self.warn("custom slide background not imported")
         if title:
             text = "<br>".join(self.runs_html(p["runs"]) for p in title[1])
             tag = "h2" if title[0] == "ctrTitle" else "h1"
-            lines.append(f"<{tag}\x00titel\x00>{text}</{tag}>")
+            lines.append(f"<{tag}\x00title\x00>{text}</{tag}>")
         placed = bool(items) or bool(self.tables)
         for el, ph, paras in bodies:
             html_ = self.blocks_html(paras)
@@ -1460,13 +1461,13 @@ class SlideReader:
                 lines.append(f'<div{at} style="text-align:left">{html_}</div>' if at else html_)
         full = False
         if len(items) == 1 and single and not self.defs:
-            # Nur ein Bild: als <img>, randlos bei (fast) voller Folie.
+            # Only one image: as <img>, edge to edge if it (almost) fills the slide.
             m = re.search(r'href="([^"]+)" x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)"(.*)/>', single[0])
             if m and "transform" not in m.group(6):
                 x, y, w, h = (float(m.group(i)) for i in range(2, 6))
                 if w * h >= 0.9 * W * H:
-                    # Nicht layout="full": das schneidet an, wenn das Fenster nicht 16:9 ist.
-                    self.warn('Bild füllt die Folie; für randlos (mit Anschnitt) layout="full" setzen und at weglassen')
+                    # Not layout="full": that crops when the window is not 16:9.
+                    self.warn('image fills the slide; for edge to edge (with cropping) set layout="full" and drop at')
                     lines.insert(0, f'<img src="{m.group(1)}" at="{fmt(x)} {fmt(y)} {fmt(w)} {fmt(h)}">')
                 else:
                     lines.append(f'<img src="{m.group(1)}"' + (f' at="{fmt(x)} {fmt(y)} {fmt(w)} {fmt(h)}"' if title or bodies else "") + ">")
@@ -1526,7 +1527,7 @@ def csv_cell(v):
     return f'"{v.replace(chr(34), chr(34) * 2)}"' if any(c in v for c in ',"\n') else v
 
 
-# --- Ablauf --------------------------------------------------------------------------
+# --- Flow ----------------------------------------------------------------------------
 
 def parse_range(spec, total):
     if not spec:
@@ -1540,13 +1541,13 @@ def parse_range(spec, total):
             out.append(int(part))
     bad = [n for n in out if not 1 <= n <= total]
     if bad:
-        raise SystemExit(f"Abbruch: Folie {bad[0]} gibt es nicht (1 bis {total}).")
+        raise SystemExit(f"Aborted: there is no slide {bad[0]} (1 to {total}).")
     return list(dict.fromkeys(out))
 
 
 def listing(deck):
     cache = {}
-    print(f"{deck.path.name}: {len(deck.slides)} Folien")
+    print(f"{deck.path.name}: {len(deck.slides)} slides")
     for i in range(1, len(deck.slides) + 1):
         r = SlideReader(deck, i, cache)
         tree = kid(r.root, "cSld", "spTree")
@@ -1558,12 +1559,12 @@ def listing(deck):
         parts = [f"{v} {k}" for k, v in counts.items()]
         anim = r.animations()
         if anim:
-            parts.append(f"{anim} Animationen")
+            parts.append(f"{anim} animations")
         tr = r.transition()
         if tr:
-            parts.append(f"Übergang {tr}")
-        hidden = " (ausgeblendet)" if r.root.get("show") in ("0", "false") else ""
-        print(f"  {i:3d}{hidden}  {r.title_text()[:50] or '(ohne Titel)':50s}  {', '.join(parts)}")
+            parts.append(f"transition {tr}")
+        hidden = " (hidden)" if r.root.get("show") in ("0", "false") else ""
+        print(f"  {i:3d}{hidden}  {r.title_text()[:50] or '(no title)':50s}  {', '.join(parts)}")
 
 
 def convert(source, deck_dir, spec=None):
@@ -1578,7 +1579,7 @@ def convert(source, deck_dir, spec=None):
         r = SlideReader(deck, n, cache)
         lines, full = r.slide_html()
         readers.append((n, r, lines, full))
-    # Morph: auf Folien mit PowerPoint-Übergang „Morphen“ gleichnamige Formen paaren.
+    # Morph: on slides with the PowerPoint transition "Morph", pair shapes of the same name.
     keys = []
     for n, r, lines, full in readers:
         keys.append(set(re.findall(r"\x00([^\x00]+)\x00", "\n".join(lines))))
@@ -1602,14 +1603,14 @@ def convert(source, deck_dir, spec=None):
             attrs.append('transition="stay"')
         anim = r.animations()
         if anim:
-            r.warn(f"{anim} Animationseffekte in PowerPoint; in alexplain als Folge von Folien mit Morph bauen")
-        head = [f"<!-- PowerPoint-Folie {n}" + (" (in PowerPoint ausgeblendet)" if r.root.get("show") in ("0", "false") else "")
-                + (f", Übergang {tr}" if tr else "") + " -->"]
+            r.warn(f"{anim} animation effects in PowerPoint; build them in alexplain as a sequence of slides with morph")
+        head = [f"<!-- PowerPoint slide {n}" + (" (hidden in PowerPoint)" if r.root.get("show") in ("0", "false") else "")
+                + (f", transition {tr}" if tr else "") + " -->"]
         notes = r.notes_text()
         if notes:
-            head.append("<!-- Notizen: " + html.escape(notes, quote=False).replace("--", "- -").replace("\n", "\n     ") + " -->")
+            head.append("<!-- Notes: " + html.escape(notes, quote=False).replace("--", "- -").replace("\n", "\n     ") + " -->")
         for w in r.notes:
-            head.append("<!-- Hinweis: " + html.escape(w.replace("{ASSETS}", assets_rel), quote=False).replace("--", "- -") + " -->")
+            head.append("<!-- Hint: " + html.escape(w.replace("{ASSETS}", assets_rel), quote=False).replace("--", "- -") + " -->")
             notes_all.append((n, w.replace("{ASSETS}", assets_rel)))
         body = "\n".join("  " + x for x in text.split("\n"))
         blocks.append("\n".join("  " + x for x in head) + f"\n  <slide {' '.join(attrs)}>\n" + "\n".join("  " + x for x in body.split("\n")) + "\n  </slide>")
@@ -1631,21 +1632,21 @@ def convert(source, deck_dir, spec=None):
             rows.setdefault(target, []).append((count, label))
         for target in sorted(rows):
             items = sorted(rows[target], reverse=True)
-            report.append(f"Farbe {target:12s} " + ", ".join(f"{label} {c}×" for c, label in items[:6])
-                          + (f" und {len(items) - 6} weitere" if len(items) > 6 else ""))
+            report.append(f"Colour {target:12s} " + ", ".join(f"{label} {c}x" for c, label in items[:6])
+                          + (f" and {len(items) - 6} more" if len(items) > 6 else ""))
         sizes = [x for _, r, _, _ in readers for x in r.sizes]
         if sizes:
-            span = f"{min(sizes):.2f}" + (f" bis {max(sizes):.2f}" if max(sizes) - min(sizes) > 0.005 else "")
-            report.append(f"Text in Grafiken behält seine Größe: {span} em "
-                          f"(1em ist die Folienschrift, .label 0,75em)")
+            span = f"{min(sizes):.2f}" + (f" to {max(sizes):.2f}" if max(sizes) - min(sizes) > 0.005 else "")
+            report.append(f"Text in drawings keeps its size: {span} em "
+                          f"(1em is the slide font, .label 0.75em)")
         if pal.guessed:
-            report.append("Farbe geraten (keine passende Theme-Farbe): " + ", ".join("#" + g for g in sorted(pal.guessed)))
+            report.append("Colour guessed (no matching theme colour): " + ", ".join("#" + g for g in sorted(pal.guessed)))
     version = (ENGINE / "VERSION").read_text(encoding="utf-8").strip()
     engine_rel = posixpath.relpath((ENGINE).as_posix(), deck_dir.as_posix()) if ENGINE.drive == deck_dir.drive else ENGINE.as_posix()
     out = deck_dir / f"pptx-{stem}.html"
     summary = "\n".join("    " + x for x in report)
     page = f"""<!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>Import: {esc(source.name)}</title>
@@ -1655,34 +1656,34 @@ def convert(source, deck_dir, spec=None):
 </head>
 <body>
 <!--
-  Rohimport aus {esc(source.name)} (Folien {esc(spec or 'alle')}), engine/pptx_import.py, alexplain {version}.
-  Nicht direkt vortragen: Folien einzeln nach index.html kopieren und nacharbeiten,
-  siehe engine/REFERENCE.md, Abschnitt „PowerPoint übernehmen“.
-  Farben der Quelle und was daraus wurde:
+  Raw import from {esc(source.name)} (slides {esc(spec or 'all')}), engine/pptx_import.py, alexplain {version}.
+  Do not present this directly: copy slides one by one into index.html and rework them,
+  see engine/REFERENCE.md, section "Importing PowerPoint".
+  Colours of the source and what they became:
 {summary}
 -->
-<deck themes="grey light dark" footer="Import: {esc(source.name)} | PowerPoint-Folie {{n}}">
+<deck themes="grey light dark" footer="Import: {esc(source.name)} | PowerPoint slide {{n}}">
 {chr(10).join(blocks)}
 </deck>
 </body>
 </html>
 """
     if len(numbers) != len(deck.slides) or numbers != list(range(1, len(deck.slides) + 1)):
-        page = page.replace("PowerPoint-Folie {n}", "{n} von {total}")
+        page = page.replace("PowerPoint slide {n}", "{n} of {total}")
     out.write_text(page, encoding="utf-8")
     return out, numbers, notes_all, report, media
 
 
-# --- Text einpassen ------------------------------------------------------------------
-# Die Folienschrift (Inter) läuft breiter als Aptos, Calibri oder Arial. Ohne Anpassung
-# bricht Text öfter um und quillt aus seinen Kästen. Deshalb wird das Ergebnis einmal im
-# Browser (Chrome/Edge, wie export.py) gemessen und Text, der nicht passt, verkleinert:
-# höchstens auf FIT_MIN der Größe aus PowerPoint.
+# --- Fitting text --------------------------------------------------------------------
+# The slide font (Inter) runs wider than Aptos, Calibri or Arial. Without adjustment,
+# text wraps more often and spills out of its boxes. So the result is measured once in
+# the browser (Chrome/Edge, as in export.py) and text that does not fit is shrunk: at
+# most down to FIT_MIN of the size from PowerPoint.
 
 FIT_MIN = 0.7
 FIT_JS = """(async () => {
   const out = [], fos = [...document.querySelectorAll('slide foreignObject')];
-  // Erst messen, wenn die Schrift wirklich geladen ist: mit der Ersatzschrift passt mehr in eine Zeile.
+  // Measure only once the font has really loaded: with the fallback font more fits on a line.
   const text = fos.map(fo => fo.textContent).join(' ');
   for (const family of new Set(fos.map(fo => getComputedStyle(fo).fontFamily)))
     for (const style of ['', 'bold ', 'italic ']) await document.fonts.load(style + '16px ' + family, text);
@@ -1690,8 +1691,8 @@ FIT_JS = """(async () => {
   for (const fo of fos) {
     const div = fo.firstElementChild;
     if (!div) { out.push(1); continue; }
-    // Oben ausrichten, damit Überstand nur nach unten geht und scrollHeight ihn sieht. Die Breite
-    // zählt an den Kindern: einzeiliger Text, der mittig über beide Ränder hinausragt.
+    // Align to the top so overflow only goes downwards and scrollHeight sees it. Width is
+    // measured on the children: single-line text that sticks out over both edges when centred.
     const keep = div.style.justifyContent;
     div.style.justifyContent = 'flex-start';
     const fs0 = parseFloat(getComputedStyle(fo).fontSize);
@@ -1707,8 +1708,8 @@ FIT_JS = """(async () => {
 
 
 def fit_text(page_path, deck_dir):
-    """Misst die Seite im Browser und verkleinert überquellenden Text. Gibt die Zahl der
-    verkleinerten Textfelder zurück oder None, wenn kein Browser da ist."""
+    """Measures the page in the browser and shrinks overflowing text. Returns the number of
+    shrunk text boxes, or None if there is no browser."""
     import shutil
     import tempfile
     import time
@@ -1739,7 +1740,7 @@ def fit_text(page_path, deck_dir):
     tags = list(re.finditer(r"<foreignObject [^>]*>", text))
     if len(tags) != len(factors):
         return 0
-    # Gleich große Texte einer Folie bleiben gleich groß: alle bekommen den kleinsten Faktor.
+    # Equally sized texts on a slide stay equally sized: all get the smallest factor.
     def size_key(tag):
         fs = re.search(r'style="font-size:([\d.]+)em"', tag)
         return fs.group(1) if fs else "label" if 'class="label"' in tag else "1"
@@ -1757,7 +1758,7 @@ def fit_text(page_path, deck_dir):
             if fs:
                 size = float(fs.group(1))
             tag = re.sub(r' class="label"| style="font-size:[\d.]+em"', "", tag)
-            tag = tag.replace("<foreignObject ", f'<foreignObject style="font-size:{math.floor(size * k * 0.98 * 1000) / 1000:g}em" ', 1)   # abgerundet, mit Luft: sonst kippt ein Umbruch
+            tag = tag.replace("<foreignObject ", f'<foreignObject style="font-size:{math.floor(size * k * 0.98 * 1000) / 1000:g}em" ', 1)   # rounded down, with slack: otherwise a line break flips
             changed += 1
         parts.append(text[last:m.start()] + tag)
         last = m.end()
@@ -1770,7 +1771,7 @@ def ask_file():
     from tkinter import filedialog
     root = tkinter.Tk()
     root.withdraw()
-    path = filedialog.askopenfilename(title="PowerPoint-Datei übernehmen", filetypes=[("PowerPoint", "*.pptx")])
+    path = filedialog.askopenfilename(title="Import PowerPoint file", filetypes=[("PowerPoint", "*.pptx")])
     root.destroy()
     return pathlib.Path(path) if path else None
 
@@ -1779,47 +1780,47 @@ def default_deck():
     deck = ENGINE.parent
     if (deck / "index.html").exists():
         return deck
-    return ENGINE.parent / "examples" / "pptx"      # Framework-Repo
+    return ENGINE.parent / "examples" / "pptx"      # framework repo
 
 
 def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if not stream.isatty():
             stream.reconfigure(encoding="utf-8", line_buffering=True)
-    ap = argparse.ArgumentParser(description="Folien aus einer .pptx als alexplain-Rohfassung übernehmen")
-    ap.add_argument("pptx", nargs="?", type=pathlib.Path, help="PowerPoint-Datei (ohne: Dateidialog)")
-    ap.add_argument("--slides", help="nur diese Folien, etwa 3,5-7 (Standard: alle)")
-    ap.add_argument("--deck", type=pathlib.Path, help="Vortragsordner für das Ergebnis (Standard: der eigene)")
-    ap.add_argument("--list", action="store_true", help="nur auflisten, was in der Datei steckt")
-    ap.add_argument("--no-fit", action="store_true", help="Text nicht im Browser einpassen (sonst mit Chrome/Edge)")
+    ap = argparse.ArgumentParser(description="Import slides from a .pptx as an alexplain rough draft")
+    ap.add_argument("pptx", nargs="?", type=pathlib.Path, help="PowerPoint file (without: file dialog)")
+    ap.add_argument("--slides", help="only these slides, e.g. 3,5-7 (default: all)")
+    ap.add_argument("--deck", type=pathlib.Path, help="deck folder for the result (default: the one holding this engine)")
+    ap.add_argument("--list", action="store_true", help="only list what the file contains")
+    ap.add_argument("--no-fit", action="store_true", help="do not fit text in the browser (otherwise done with Chrome/Edge)")
     a = ap.parse_args(argv)
     source = a.pptx or ask_file()
     if source is None:
-        print("Keine Datei gewählt, nichts übernommen.")
+        print("No file chosen, nothing imported.")
         return
     if not source.exists():
-        raise SystemExit(f"Abbruch: {source} gibt es nicht.")
+        raise SystemExit(f"Aborted: {source} does not exist.")
     if a.list:
         listing(Deck(source))
         return
     target = a.deck or default_deck()
     out, numbers, notes, report, media = convert(source, target, a.slides)
-    print(f"{source.name}: {len(numbers)} {'Folie' if len(numbers) == 1 else 'Folien'} übernommen nach {out}")
+    print(f"{source.name}: {len(numbers)} {'slide' if len(numbers) == 1 else 'slides'} imported to {out}")
     if media:
-        print(f"  {len(media)} Bilder nach {out.parent / ('assets/pptx-' + slug(source.stem))}")
+        print(f"  {len(media)} images to {out.parent / ('assets/pptx-' + slug(source.stem))}")
     for line in report:
         print(" ", line)
     if not a.no_fit:
         n = fit_text(out, target)
-        print("  Text nicht eingepasst: kein Chrome/Edge gefunden" if n is None else
-              f"  Text in {n} Feldern verkleinert, damit er in seine Kästen passt (die Folienschrift läuft breiter)"
-              if n else "  Text passt überall in seine Kästen")
-    grouped = {}          # derselbe Hinweis auf vielen Folien: eine Zeile
+        print("  Text not fitted: no Chrome/Edge found" if n is None else
+              f"  Text in {n} boxes shrunk so it fits its boxes (the slide font runs wider)"
+              if n else "  Text fits its boxes everywhere")
+    grouped = {}          # the same hint on many slides: one line
     for n, msg in notes:
         grouped.setdefault(msg, []).append(n)
     for msg, ns in grouped.items():
-        print(f"  Hinweis {'Folie' if len(ns) == 1 else 'Folien'} {', '.join(map(str, ns))}: {msg}")
-    print(f"Ansehen: python serve.py, dann /{out.name}; als Bilder: python export.py --pptx --page {out.name}")
+        print(f"  Hint, {'slide' if len(ns) == 1 else 'slides'} {', '.join(map(str, ns))}: {msg}")
+    print(f"View: python serve.py, then /{out.name}; as images: python export.py --pptx --page {out.name}")
 
 
 if __name__ == "__main__":

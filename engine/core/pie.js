@@ -22,7 +22,7 @@ export function layoutPie(table, spec, box, opts = {}) {
   const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   for (const c of [spec.label, spec.value, ...(spec.of || [])]) {
-    if (c && !table.columns.includes(c)) throw new Error(`Spalte "${c}" fehlt in den Daten`);
+    if (c && !table.columns.includes(c)) throw new Error(`column "${c}" missing in the data`);
   }
   const num = v => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0);
   const nameCol = spec.label || table.key;
@@ -30,9 +30,9 @@ export function layoutPie(table, spec, box, opts = {}) {
 
   let items;
   if (spec.of?.length) {
-    if (spec.row === null || spec.row === undefined) throw new Error('of= braucht row= (welche Zeile)');
+    if (spec.row === null || spec.row === undefined) throw new Error('of= needs row= (which row)');
     const hit = all.find(r => r.name === spec.row);
-    if (!hit) throw new Error(`Zeile "${spec.row}" fehlt in den Daten`);
+    if (!hit) throw new Error(`row "${spec.row}" missing in the data`);
     items = spec.of.map((col, s) => ({ key: col, name: col, value: num(hit.row[col]), color: s, rows: [hit.row] }));
   } else {
     // Colour by category over all rows, so it survives a where= between slides.
@@ -46,7 +46,7 @@ export function layoutPie(table, spec, box, opts = {}) {
         return { key: n ? `${r.name}#${n + 1}` : r.name, name: r.name, value: num(r.row[spec.value]), color: cats.indexOf(r.name), rows: [r.row] };
       });
     } else {
-      if (!spec.label) throw new Error('label oder value fehlt');
+      if (!spec.label) throw new Error('label or value missing');
       const count = new Map();
       for (const r of rows) { if (!count.has(r.name)) count.set(r.name, []); count.get(r.name).push(r.row); }
       items = cats.filter(c => count.has(c)).map(c => ({ key: c, name: c, value: count.get(c).length, color: cats.indexOf(c), rows: count.get(c) }));

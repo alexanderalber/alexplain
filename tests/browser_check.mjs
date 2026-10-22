@@ -41,9 +41,9 @@ function tinyWav(n = 800) {
 
 // --- static server ---------------------------------------------------------
 const server = createServer(async (req, res) => {
-  if (req.url.split('?')[0] === '/tests/fixtures/fx/ton.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(tinyWav()); return; }
-  if (req.url.split('?')[0] === '/tests/fixtures/halloween/donner.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(tinyWav()); return; }
-  if (req.url.split('?')[0] === '/tests/fixtures/player/lang.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(tinyWav(8000 * 20)); return; }
+  if (req.url.split('?')[0] === '/tests/fixtures/fx/tone.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(tinyWav()); return; }
+  if (req.url.split('?')[0] === '/tests/fixtures/halloween/thunder.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(tinyWav()); return; }
+  if (req.url.split('?')[0] === '/tests/fixtures/player/long.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(tinyWav(8000 * 20)); return; }
   const path = join(REPO, decodeURIComponent(new URL(req.url, 'http://x').pathname));
   try {
     const body = await readFile(path);
@@ -56,7 +56,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 
 // --- browser ----------------------------------------------------------------
 const exe = BROWSERS.find(p => existsSync(p));
-if (!exe) { console.log('Kein Chrome/Edge gefunden.'); process.exit(2); }
+if (!exe) { console.log('No Chrome/Edge found.'); process.exit(2); }
 const profile = join(tmpdir(), 'alexplain-cdp-' + process.pid);
 const port = 9300 + (process.pid % 500);
 const browser = spawn(exe, [`--headless=new`, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
@@ -128,36 +128,36 @@ try {
   // Headless pages are not "focused"; without this :focus-within never matches.
   await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-  // Tour (examples/rundgang): basics, demos, morph, path morph, themes, texture.
-  await open('rundgang');
+  // Tour (examples/tour): basics, demos, morph, path morph, themes, texture.
+  await open('tour');
 
   const total = await js('window.alexplain.total');
-  check('Deck geladen', total > 5, `total=${total}`);
-  check('Theme grey als Start', (await js('document.documentElement.dataset.axTheme')) === 'grey');
+  check('deck loaded', total > 5, `total=${total}`);
+  check('theme grey at start', (await js('document.documentElement.dataset.axTheme')) === 'grey');
 
   // Every slide, screenshot.
   for (let i = 0; i < total; i++) {
     await js(`window.alexplain.go(${i})`); await settle(); await sleep(150);
     const id = await js(`document.querySelectorAll('slide')[${i}].id || ''`);
-    await shot('rundgang-' + String(i + 1).padStart(2, '0') + (id ? '-' + id : ''));
+    await shot('tour-' + String(i + 1).padStart(2, '0') + (id ? '-' + id : ''));
   }
 
   await key('Home'); await settle();
-  check('Pos1 -> erste Folie', (await js('window.alexplain.index')) === 0);
+  check('Home -> first slide', (await js('window.alexplain.index')) === 0);
   await key('ArrowRight'); await settle();
-  check('Pfeil rechts -> Folie 2', (await js('window.alexplain.index')) === 1);
-  check('Hash folgt', (await js('location.hash')) === '#ueberschrift');
+  check('arrow right -> slide 2', (await js('window.alexplain.index')) === 1);
+  check('hash follows', (await js('location.hash')) === '#heading');
   await key('ArrowLeft'); await settle();
-  check('Pfeil links -> Folie 1', (await js('window.alexplain.index')) === 0);
+  check('arrow left -> slide 1', (await js('window.alexplain.index')) === 0);
   await key('1'); await key('0'); await key('Enter'); await settle();
-  check('10 + Enter -> Folie 10', (await js('window.alexplain.index')) === 9);
+  check('10 + Enter -> slide 10', (await js('window.alexplain.index')) === 9);
 
   // Rapid presses: retargeting must end exactly on the last target.
   await key('Home'); await settle();
   for (let i = 0; i < 4; i++) await key('ArrowRight');
   await settle();
   const pose = await js(`getComputedStyle(document.querySelector('.ax-main')).transform`);
-  check('schnelles Blättern landet auf Folie 5', (await js('window.alexplain.index')) === 4 && pose.includes('-7680'), pose);
+  check('rapid paging lands on slide 5', (await js('window.alexplain.index')) === 4 && pose.includes('-7680'), pose);
 
   // Theme toggle.
   await toggleTheme();
@@ -166,7 +166,7 @@ try {
   await toggleTheme();
   check('T -> dark', (await js('document.documentElement.dataset.axTheme')) === 'dark');
   await toggleTheme();
-  check('T -> zurück zu grey', (await js('document.documentElement.dataset.axTheme')) === 'grey');
+  check('T -> back to grey', (await js('document.documentElement.dataset.axTheme')) === 'grey');
 
   // Demo focus.
   await js(`window.alexplain.go(${await js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === 'demo')`)})`);
@@ -180,49 +180,49 @@ try {
   await click(btn[0], btn[1]);
   await sleep(300);
   const before = Number(await js(counter));
-  check('Klick in Demo gibt ihr den Fokus', (await js(`document.activeElement.tagName`)) === 'IFRAME');
+  check('click in demo gives it the focus', (await js(`document.activeElement.tagName`)) === 'IFRAME');
   const frame = await js(`[document.querySelector('slide#demo demo').classList.contains('ax-has-keys'), getComputedStyle(document.querySelector('slide#demo demo'), '::after').borderTopColor, document.hasFocus()].join(' ')`);
-  check('Akzentrahmen sichtbar', frame.startsWith('true') && !frame.includes('rgba(0, 0, 0, 0)'), frame);
+  check('accent frame visible', frame.startsWith('true') && !frame.includes('rgba(0, 0, 0, 0)'), frame);
   await key('ArrowRight'); await sleep(100);
-  check('Pfeil in Demo blättert nicht', (await js('window.alexplain.index')) === demoIdx);
-  check('Pfeil in Demo zählt', (await js(counter)) === String(before + 1));
+  check('arrow in demo does not page', (await js('window.alexplain.index')) === demoIdx);
+  check('arrow in demo counts', (await js(counter)) === String(before + 1));
   await key('Escape'); await sleep(100);
-  check('Esc holt Fokus zurück', (await js(`document.activeElement.tagName`)) !== 'IFRAME');
-  check('Akzentrahmen wieder weg', !(await js(`document.querySelector('slide#demo demo').classList.contains('ax-has-keys')`)));
+  check('Esc takes the focus back', (await js(`document.activeElement.tagName`)) !== 'IFRAME');
+  check('accent frame gone again', !(await js(`document.querySelector('slide#demo demo').classList.contains('ax-has-keys')`)));
   await key('ArrowRight'); await settle();
-  check('danach blättert Pfeil wieder', (await js('window.alexplain.index')) === demoIdx + 1);
+  check('afterwards the arrow pages again', (await js('window.alexplain.index')) === demoIdx + 1);
   await key('ArrowLeft'); await settle(); await sleep(100);
   await click(btn[0], btn[1]); await sleep(100);
   await key('PageDown'); await settle();
-  check('Bild↓ in Demo blättert trotzdem', (await js('window.alexplain.index')) === demoIdx + 1);
+  check('PgDn in demo pages anyway', (await js('window.alexplain.index')) === demoIdx + 1);
   await key('ArrowLeft'); await settle(); await sleep(100);
   await click(btn[0], btn[1]); await sleep(100);
   await click(300, 900); await sleep(100);   // empty demo background
-  check('Klick auf Demo-Hintergrund: Rahmen weg', !(await js(`document.querySelector('slide#demo demo').classList.contains('ax-has-keys')`)));
+  check('click on demo background: frame gone', !(await js(`document.querySelector('slide#demo demo').classList.contains('ax-has-keys')`)));
   await key('ArrowRight'); await settle();
-  check('Klick neben Bedienelemente: Pfeil blättert wieder', (await js('window.alexplain.index')) === demoIdx + 1);
+  check('click beside controls: arrow pages again', (await js('window.alexplain.index')) === demoIdx + 1);
 
   // Demo learned the theme.
   await toggleTheme(); await sleep(200);
-  check('Demo bekommt Theme per postMessage', (await js(`document.querySelector('slide#demo iframe').contentDocument.documentElement.dataset.theme`)) === 'light');
+  check('demo receives the theme via postMessage', (await js(`document.querySelector('slide#demo iframe').contentDocument.documentElement.dataset.theme`)) === 'light');
   await themeTo('grey');
 
   // Ultra-wide window: the full-bleed picture fills the strips, the
   // neighbours stay out of sight.
   await cdp('Emulation.setDeviceMetricsOverride', { width: 2560, height: 1080, deviceScaleFactor: 1, mobile: false });
   await sleep(300);
-  await js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === 'bild'))`); await settle(); await sleep(200);
+  await js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === 'image'))`); await settle(); await sleep(200);
   const wide = await js(`(() => {
-    const img = document.querySelector('slide#bild img').getBoundingClientRect();
-    const next = document.querySelector('slide#bild-mit-titel').getBoundingClientRect();
-    const prev = document.querySelector('slide#liste').getBoundingClientRect();
+    const img = document.querySelector('slide#image img').getBoundingClientRect();
+    const next = document.querySelector('slide#image-with-title').getBoundingClientRect();
+    const prev = document.querySelector('slide#list').getBoundingClientRect();
     return { l: img.left, r: img.right, t: img.top, b: img.bottom, next: next.left, prev: prev.right };
   })()`);
-  check('Ultrabreit: Bild füllt Streifen', wide.l <= 0 && wide.r >= 2560 && wide.t <= 0 && wide.b >= 1080, JSON.stringify(wide));
-  check('Ultrabreit: Nachbarn unsichtbar', wide.next >= 2560 && wide.prev <= 0, JSON.stringify(wide));
-  await shot('ultrabreit-vollbild');
-  await js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === 'ueberschrift'))`); await settle(); await sleep(200);
-  await shot('ultrabreit-text');
+  check('ultra-wide: picture fills the strips', wide.l <= 0 && wide.r >= 2560 && wide.t <= 0 && wide.b >= 1080, JSON.stringify(wide));
+  check('ultra-wide: neighbours invisible', wide.next >= 2560 && wide.prev <= 0, JSON.stringify(wide));
+  await shot('ultrawide-full');
+  await js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === 'heading'))`); await settle(); await sleep(200);
+  await shot('ultrawide-text');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
   await sleep(300);
 
@@ -238,103 +238,103 @@ try {
   const mainA = await tx('.ax-main');
   await key('ArrowRight'); await sleep(300);
   const midStay = { cam: await tx('.ax-main'), box: await js(boxLeft), n: await js(`document.querySelector('.ax-morph').children.length`), moving: await js('window.alexplain.moving') };
-  check('Morph stay: Kamera schneidet sofort', midStay.cam !== mainA && midStay.moving, JSON.stringify(midStay));
-  check('Morph stay: Box gleitet', midStay.box > 210 && midStay.box < 1110 && midStay.n >= 3, JSON.stringify(midStay));
-  await shot('morph-stay-mitte');
+  check('morph stay: camera cuts at once', midStay.cam !== mainA && midStay.moving, JSON.stringify(midStay));
+  check('morph stay: box glides', midStay.box > 210 && midStay.box < 1110 && midStay.n >= 3, JSON.stringify(midStay));
+  await shot('morph-stay-mid');
   await settle();
-  check('Morph stay: danach aufgeräumt', (await js(clean)) === '0 0 0', await js(clean));
+  check('morph stay: cleaned up afterwards', (await js(clean)) === '0 0 0', await js(clean));
   const endBox = await js(`document.querySelector('slide#morph-b [morph=box]').getBoundingClientRect().left`);
-  check('Morph stay: Box am Ziel', Math.abs(endBox - 1120) < 1, String(endBox));
+  check('morph stay: box at its target', Math.abs(endBox - 1120) < 1, String(endBox));
 
   // Morph, travel: camera moves, the stand-in rides along.
   await key('ArrowRight'); await sleep(300);
   const midTravel = { moving: await js('window.alexplain.moving'), n: await js(`document.querySelector('.ax-morph').children.length`), box: await js(boxLeft) };
-  check('Morph travel: Fahrt mit Stellvertreter', midTravel.moving && midTravel.n === 1 && midTravel.box > 170 && midTravel.box < 1110, JSON.stringify(midTravel));
-  await shot('morph-travel-mitte');
+  check('morph travel: ride with stand-in', midTravel.moving && midTravel.n === 1 && midTravel.box > 170 && midTravel.box < 1110, JSON.stringify(midTravel));
+  await shot('morph-travel-mid');
   await settle();
-  check('Morph travel: danach aufgeräumt', (await js(clean)) === '0 0 0', await js(clean));
+  check('morph travel: cleaned up afterwards', (await js(clean)) === '0 0 0', await js(clean));
 
   // Hammering the keys through morphs must leave nothing behind.
   await js(`window.alexplain.go(${await idx('morph-a')})`); await settle();
   await key('ArrowRight'); await sleep(60); await key('ArrowRight'); await sleep(60); await key('ArrowLeft'); await sleep(60); await key('ArrowLeft');
   await settle(); await sleep(100);
-  check('Morph: schnelles Blättern hinterlässt nichts', (await js(clean)) === '0 0 0' && (await js('window.alexplain.index')) === await idx('morph-a'), await js(clean));
+  check('morph: rapid paging leaves nothing behind', (await js(clean)) === '0 0 0' && (await js('window.alexplain.index')) === await idx('morph-a'), await js(clean));
   const placed = await js(`[...document.querySelectorAll('slide')].every((s, i, all) => i === 0 || parseFloat(s.style.left) > parseFloat(all[i - 1].style.left))`);
-  check('Morph: alle Folien wieder an ihrem Platz', placed);
+  check('morph: every slide back in its place', placed);
 
   // Glass: panels over a full picture blur what lies behind them, lie above
   // the picture, and the morph from .glass to .frost blends the blur.
-  await js(`window.alexplain.go(${await idx('glas')})`); await settle(); await sleep(150);
+  await js(`window.alexplain.go(${await idx('glass')})`); await settle(); await sleep(150);
   const glass = await js(`(() => {
-    const g = document.querySelector('slide#glas .glass'), r = g.getBoundingClientRect();
+    const g = document.querySelector('slide#glass .glass'), r = g.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + 20, r.top + 20);
     const cs = getComputedStyle(g);
     return [cs.backdropFilter, g.contains(hit), cs.backgroundColor].join(' | ');
   })()`);
-  check('Glas: Unschärfe, liegt über dem Vollbild', /^blur\(12px\) saturate\(1\.8\) brightness\(1\) \| true \|/.test(glass), glass);
+  check('glass: blur, lies above the full picture', /^blur\(12px\) saturate\(1\.8\) brightness\(1\) \| true \|/.test(glass), glass);
   // Glass 2: grain and sheen as background images, light edge and drop shadow in one box-shadow,
   // all on the element itself (a morph clone copies them).
-  const look = await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glas .glass'));
+  const look = await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glass .glass'));
     return [cs.backgroundImage.startsWith('url("data:image/svg+xml') && cs.backgroundImage.includes('linear-gradient'),
       (cs.boxShadow.match(/inset/g) || []).length === 2 && cs.boxShadow.split('px').length > 10].join(' '); })()`);
-  check('Glas: Körnung, Verlauf, Lichtkante und Schatten', look === 'true true', look);
+  check('glass: grain, gradient, light edge and shadow', look === 'true true', look);
   await key('ArrowRight'); await sleep(500);
   const glassMid = await js(`(() => {
     const c = document.querySelector('.ax-morph > div');
-    return c ? [c.style.backdropFilter, c.style.boxShadow.includes('inset'), document.querySelector('slide#glas').style.opacity !== ''].join(' | ') : 'kein Klon';
+    return c ? [c.style.backdropFilter, c.style.boxShadow.includes('inset'), document.querySelector('slide#glass').style.opacity !== ''].join(' | ') : 'no clone';
   })()`);
   const blur = Number((/blur\(([\d.]+)px\)/.exec(glassMid) || [])[1]);
-  check('Glas-Morph: Klon mischt die Unschärfe, Folien blenden über', blur > 12 && blur < 30 && glassMid.endsWith('true | true'), glassMid);
-  await shot('glas-morph-mitte');
+  check('glass morph: clone mixes the blur, slides cross-fade', blur > 12 && blur < 30 && glassMid.endsWith('true | true'), glassMid);
+  await shot('glass-morph-mid');
   await settle(); await sleep(100);
-  await shot('glas-milchglas');
+  await shot('glass-frost');
   await key('ArrowRight'); await settle(); await sleep(150);
   const titleGlass = await js(`(() => {
-    const p = document.querySelector('slide#glas-titel p.frost'), r = p.getBoundingClientRect();
+    const p = document.querySelector('slide#glass-title p.frost'), r = p.getBoundingClientRect();
     return p.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
   })()`);
-  check('Glas: Kind ohne at liegt über dem Vollbild', titleGlass);
+  check('glass: child without at lies above the full picture', titleGlass);
 
   // Glass 3: .smoke and .milk do not follow the theme, and morph into each
   // other with blur, corners and shadow gliding.
-  await js(`window.alexplain.go(${await idx('rauchglas')})`); await settle(); await sleep(150);
-  const banner = () => js(`(() => { const s = getComputedStyle(document.querySelector('slide#rauchglas .smoke')), m = getComputedStyle(document.querySelector('slide#milchtafel .milk'));
+  await js(`window.alexplain.go(${await idx('smoke')})`); await settle(); await sleep(150);
+  const banner = () => js(`(() => { const s = getComputedStyle(document.querySelector('slide#smoke .smoke')), m = getComputedStyle(document.querySelector('slide#milk .milk'));
     return [s.backdropFilter, s.borderRadius, s.backgroundColor, s.color, m.backdropFilter, m.borderRadius, m.backgroundColor, m.color].join(' | '); })()`);
   const bannerGrey = await banner();
   const theme0 = await js('document.documentElement.dataset.axTheme || ""');
   await js(`document.documentElement.dataset.axTheme = 'light'`);
   const bannerLight = await banner();
   await js(`document.documentElement.dataset.axTheme = ${JSON.stringify(theme0)}`);
-  check('Glas 3: smoke und milk, unabhängig vom Theme', bannerGrey === bannerLight && /^blur\(40px\) saturate\(1\.2\) brightness\(0\.85\) \| 12px \| color\(srgb 0 0 0 \/ 0\.4\) \|.*\| blur\(36px\) saturate\(1\.4\) brightness\(1\.1\) \| 20px \| color\(srgb 1 1 1 \/ 0\.65\) \|/.test(bannerGrey), bannerGrey + ' / ' + bannerLight);
-  const accents = await js(`(() => { const a = document.querySelectorAll('slide#glas-formen .accent'); return [...a].map(e => getComputedStyle(e).color).join(' | '); })()`);
-  const ownTint = await js(`(() => { const e = document.querySelector('slide#rauchglas .smoke'); e.style.setProperty('--ax-smoke', '25%');
+  check('glass 3: smoke and milk, independent of the theme', bannerGrey === bannerLight && /^blur\(40px\) saturate\(1\.2\) brightness\(0\.85\) \| 12px \| color\(srgb 0 0 0 \/ 0\.4\) \|.*\| blur\(36px\) saturate\(1\.4\) brightness\(1\.1\) \| 20px \| color\(srgb 1 1 1 \/ 0\.65\) \|/.test(bannerGrey), bannerGrey + ' / ' + bannerLight);
+  const accents = await js(`(() => { const a = document.querySelectorAll('slide#glass-shapes .accent'); return [...a].map(e => getComputedStyle(e).color).join(' | '); })()`);
+  const ownTint = await js(`(() => { const e = document.querySelector('slide#smoke .smoke'); e.style.setProperty('--ax-smoke', '25%');
     const c = getComputedStyle(e).backgroundColor; e.style.removeProperty('--ax-smoke'); return c; })()`);
-  check('Glas 3: Deckung pro Tafel per --ax-smoke', ownTint === 'color(srgb 0 0 0 / 0.25)', ownTint);
-  check('Glas 3: Akzent auf smoke heller, auf milk dunkler', (([a, b]) => a && b && a !== b)(accents.split(' | ')), accents);
+  check('glass 3: opacity per panel via --ax-smoke', ownTint === 'color(srgb 0 0 0 / 0.25)', ownTint);
+  check('glass 3: accent lighter on smoke, darker on milk', (([a, b]) => a && b && a !== b)(accents.split(' | ')), accents);
   await key('ArrowRight'); await sleep(450);
   const bannerMid = await js(`(() => { const c = document.querySelector('.ax-morph > div');
-    return c ? [c.style.backdropFilter, c.style.borderRadius, c.style.boxShadow].join(' | ') : 'kein Klon'; })()`);
+    return c ? [c.style.backdropFilter, c.style.borderRadius, c.style.boxShadow].join(' | ') : 'no clone'; })()`);
   const bBlur = Number((/blur\(([\d.]+)px\)/.exec(bannerMid) || [])[1]), bRad = Number((/\| ([\d.]+)px \|/.exec(bannerMid) || [])[1]);
-  check('Glas-3-Morph: Unschärfe und Ecken gleiten', bBlur > 36 && bBlur < 40 && bRad > 12 && bRad < 20 && bannerMid.includes('inset'), bannerMid);
-  await shot('glas-banner-morph-mitte');
+  check('glass 3 morph: blur and corners glide', bBlur > 36 && bBlur < 40 && bRad > 12 && bRad < 20 && bannerMid.includes('inset'), bannerMid);
+  await shot('glass-banner-morph-mid');
   await settle(); await sleep(100);
-  await shot('glas-milchtafel');
+  await shot('glass-milk');
 
   // Deep link.
-  await open('rundgang', '#serif');
-  check('Deep-Link #serif', (await js('document.querySelectorAll("slide")[window.alexplain.index].id')) === 'serif');
+  await open('tour', '#serif');
+  check('deep link #serif', (await js('document.querySelectorAll("slide")[window.alexplain.index].id')) === 'serif');
 
-  // Path morph (rundgang, Formen): SVG shapes turn into each other, curve by curve.
+  // Path morph (tour, shapes): SVG shapes turn into each other, curve by curve.
   const formIdx = idx;
   const formClean = `[document.querySelectorAll('.ax-shape-morph').length, document.querySelector('.ax-morph').children.length,
     [...document.querySelectorAll('[morph]')].filter(e => e.style.visibility !== '').length].join(' ')`;
   // The stand-in starts exactly on the shape it leaves: checks the mapping
   // from user units (viewBox, transform) to world pixels, in both directions.
   const startsOn = step => js(`(() => {
-    const own = document.querySelectorAll('slide')[window.alexplain.index].querySelector('[morph=form]').getBoundingClientRect();
+    const own = document.querySelectorAll('slide')[window.alexplain.index].querySelector('[morph=shape]').getBoundingClientRect();
     window.alexplain.${step}();
     const p = document.querySelector('.ax-shape-morph path');
-    if (!p) return 'kein Stellvertreter';
+    if (!p) return 'no stand-in';
     const r = p.getBoundingClientRect();
     const mid = Math.max(Math.abs(r.left + r.width / 2 - own.left - own.width / 2), Math.abs(r.top + r.height / 2 - own.top - own.height / 2));
     return (mid > 0.5 ? 999 : Math.max(own.width - r.width, own.height - r.height)).toFixed(2);
@@ -342,68 +342,68 @@ try {
   // The browser's box of the turned square is that of the square without its
   // round corners, wider by 2 * rx * (sqrt 2 - 1), rx = 6 units of 4.8 px.
   const loose = 2 * 6 * 4.8 * (Math.SQRT2 - 1);
-  for (const [id, step, extra] of [['dreieck', 'next', 0], ['kreis', 'next', 0], ['quadrat', 'prev', loose], ['ring', 'prev', 0]]) {
+  for (const [id, step, extra] of [['triangle', 'next', 0], ['circle', 'next', 0], ['square', 'prev', loose], ['ring', 'prev', 0]]) {
     await js(`window.alexplain.go(${await formIdx(id)})`); await settle(); await sleep(100);
     const off = await startsOn(step);
-    check(`Pfad-Morph: Start genau auf der Form (${id}, ${step})`, Math.abs(Number(off) - extra) < 0.6, off);
+    check(`path morph: starts exactly on the shape (${id}, ${step})`, Math.abs(Number(off) - extra) < 0.6, off);
     await settle();
   }
-  await js(`window.alexplain.go(${await formIdx('dreieck')})`); await settle(); await sleep(100);
+  await js(`window.alexplain.go(${await formIdx('triangle')})`); await settle(); await sleep(100);
   await key('ArrowRight'); await sleep(500);
   const formMid = await js(`[document.querySelectorAll('.ax-shape-morph').length,
-    [...document.querySelectorAll('[morph=form], [morph=punkt]')].filter(e => e.style.visibility === 'hidden').length,
+    [...document.querySelectorAll('[morph=shape], [morph=dot]')].filter(e => e.style.visibility === 'hidden').length,
     (document.querySelector('.ax-shape-morph path').getAttribute('d').match(/C/g) || []).length,
     window.alexplain.moving].join(' ')`);
-  check('Pfad-Morph: zwei Stellvertreter, Originale verborgen, zwölf Kurven', formMid === '2 4 12 true', formMid);
-  await shot('formen-morph-dreieck-kreis');
+  check('path morph: two stand-ins, originals hidden, twelve curves', formMid === '2 4 12 true', formMid);
+  await shot('shapes-morph-triangle-circle');
   await settle();
-  check('Pfad-Morph: danach aufgeräumt', (await js(formClean)) === '0 0 0', await js(formClean));
-  await js(`window.alexplain.go(${await formIdx('stern')})`); await settle(); await sleep(100);
+  check('path morph: cleaned up afterwards', (await js(formClean)) === '0 0 0', await js(formClean));
+  await js(`window.alexplain.go(${await formIdx('star')})`); await settle(); await sleep(100);
   await key('ArrowRight'); await sleep(500);
   const ringMid = await js(`document.querySelector('.ax-shape-morph path').getAttribute('d').split('M').length - 1`);
-  check('Pfad-Morph: Ring hat mitten im Morph zwei Teilpfade', ringMid === 2, String(ringMid));
-  await shot('formen-morph-stern-ring');
+  check('path morph: ring has two subpaths mid-morph', ringMid === 2, String(ringMid));
+  await shot('shapes-morph-star-ring');
   await settle();
   await key('ArrowRight'); await sleep(500);
-  await shot('formen-morph-ring-welle');
+  await shot('shapes-morph-ring-wave');
   await settle();
   await key('ArrowRight'); await sleep(400);
   const lineMid = await js(`[window.alexplain.moving, document.querySelectorAll('.ax-shape-morph').length, document.querySelector('.ax-shape-morph path').style.strokeDasharray].join(' ')`);
-  check('Pfad-Morph travel: Fahrt mit Stellvertreter', /^true 1 /.test(lineMid), lineMid);
-  await shot('formen-morph-welle-linie');
+  check('path morph travel: ride with stand-in', /^true 1 /.test(lineMid), lineMid);
+  await shot('shapes-morph-wave-line');
   await settle();
-  await js(`window.alexplain.go(${await formIdx('dreieck')})`); await settle();
+  await js(`window.alexplain.go(${await formIdx('triangle')})`); await settle();
   for (const k of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowRight']) { await key(k); await sleep(70); }
   await settle(); await sleep(100);
-  check('Pfad-Morph: schnelles Blättern hinterlässt nichts', (await js(formClean)) === '0 0 0', await js(formClean));
+  check('path morph: rapid paging leaves nothing behind', (await js(formClean)) === '0 0 0', await js(formClean));
   await themeTo('light'); await sleep(200);
-  await js(`window.alexplain.go(${await formIdx('dreieck')})`); await settle(); await sleep(100);
+  await js(`window.alexplain.go(${await formIdx('triangle')})`); await settle(); await sleep(100);
   await key('ArrowRight'); await sleep(500);
-  await shot('formen-morph-light');
+  await shot('shapes-morph-light');
   await settle();
   await themeTo('grey'); await sleep(100);
 
-  // Themes (rundgang, Farben): graded pictures and colormap follow T.
+  // Themes (tour, colours): graded pictures and colormap follow T.
   await js('window.alexplain.ready');
   const gradedSrcs = () => js(`[...document.querySelectorAll('slide img[grade]')].map(i => i.hasAttribute('data-ax-graded') && i.src.startsWith('blob:') ? i.src : 'x').join(' ')`);
   const cmapTop = () => js(`(document.querySelector('slide#colormap scatter stop')?.getAttribute('stop-color') || '').replace(/\s/g, '')`);
   await js(`window.alexplain.go(${await idx('colormap')})`); await settle(); await sleep(200);
   const grey = await gradedSrcs(), cmGrey = await cmapTop();
-  check('Theme grey: Bilder angeglichen, Colormap ax-teal', !grey.includes('x') && cmGrey === 'rgb(200,245,238)', `${grey} ${cmGrey}`);
+  check('theme grey: pictures graded, colormap ax-teal', !grey.includes('x') && cmGrey === 'rgb(200,245,238)', `${grey} ${cmGrey}`);
   await toggleTheme(); await js('window.alexplain.ready'); await sleep(300);
   const light = await gradedSrcs(), cmLight = await cmapTop();
-  check('T auf light: neu angeglichen, Colormap ax-red', !light.includes('x') && light !== grey && cmLight === 'rgb(125,0,8)', `${light} ${cmLight}`);
+  check('T to light: graded anew, colormap ax-red', !light.includes('x') && light !== grey && cmLight === 'rgb(125,0,8)', `${light} ${cmLight}`);
   await toggleTheme(); await sleep(300);
   for (let i = 0; i < 100 && (await gradedSrcs()) === light; i++) await sleep(50);
-  check('T auf dark: Bilder neu', (await js('document.documentElement.dataset.axTheme')) === 'dark' && !(await gradedSrcs()).includes('x'));
-  for (let i = await idx('farben'), last = await idx('diagramm'); i <= last; i++) {
+  check('T to dark: pictures anew', (await js('document.documentElement.dataset.axTheme')) === 'dark' && !(await gradedSrcs()).includes('x'));
+  for (let i = await idx('colors'), last = await idx('diagram'); i <= last; i++) {
     await js(`window.alexplain.go(${i})`); await settle(); await sleep(200);
-    await shot('farben-dark-' + String(i + 1).padStart(2, '0') + '-' + (await js(`document.querySelectorAll('slide')[${i}].id`)));
+    await shot('colors-dark-' + String(i + 1).padStart(2, '0') + '-' + (await js(`document.querySelectorAll('slide')[${i}].id`)));
   }
   await toggleTheme(); await sleep(300);
-  check('T zurück auf grey: Angleichung aus dem Cache', (await gradedSrcs()) === grey);
+  check('T back to grey: grading from the cache', (await gradedSrcs()) === grey);
 
-  // Texture (rundgang, Textur): only on textured slides, red or black, still, parallax.
+  // Texture (tour, texture): only on textured slides, red or black, still, parallax.
   await themeTo('light');
   const texIdx = idx;
   // Pixel (x, y) of the screen, from a screenshot, as [r, g, b].
@@ -418,163 +418,163 @@ try {
   let px;
   await goSettle(0);
   px = await pixel(300, 300);
-  check('Textur: normale Folie weiß in light', String(px) === '255,255,255', String(px));
-  await goSettle(await texIdx('kapitel'));
+  check('texture: normal slide white in light', String(px) === '255,255,255', String(px));
+  await goSettle(await texIdx('chapter'));
   const red1 = await pixel(300, 300);
-  check('Textur: <slide texture> in light rot, Canvas hinter der Bühne', isRed(red1) && await js(`(() => { const t = document.querySelector('.ax-texture.ax-on'); return !!t && t.parentElement.tagName === 'DECK'
+  check('texture: <slide texture> red in light, canvas behind the stage', isRed(red1) && await js(`(() => { const t = document.querySelector('.ax-texture.ax-on'); return !!t && t.parentElement.tagName === 'DECK'
     && !!(t.compareDocumentPosition(document.querySelector('.ax-stage')) & Node.DOCUMENT_POSITION_FOLLOWING); })()`), String(red1));
-  check('Textur: Schrift und Fußzeile hell', await js(`getComputedStyle(document.querySelector('slide#kapitel h2')).color === 'rgb(255, 255, 255)'
+  check('texture: type and footer light', await js(`getComputedStyle(document.querySelector('slide#chapter h2')).color === 'rgb(255, 255, 255)'
     && document.querySelector('.ax-hud').dataset.axTexture === 'red'`));
   const texShot = `document.querySelector('.ax-texture canvas').toDataURL()`;
   const still1 = await js(texShot); await sleep(1000);
-  check('Textur: steht still', still1 === (await js(texShot)));
-  await shot('textur-light-02');
-  await goSettle(await texIdx('kapitel-2'));
+  check('texture: stands still', still1 === (await js(texShot)));
+  await shot('texture-light-02');
+  await goSettle(await texIdx('chapter-2'));
   const red2 = await pixel(300, 300);
-  check('Textur: Parallax, zwei rote Folien zeigen verschiedene Stellen', isRed(red2) && String(red1) !== String(red2), `${red1} ${red2}`);
-  await js(`window.alexplain.go(${await texIdx('kapitel')})`); await sleep(500);
+  check('texture: parallax, two red slides show different spots', isRed(red2) && String(red1) !== String(red2), `${red1} ${red2}`);
+  await js(`window.alexplain.go(${await texIdx('chapter')})`); await sleep(500);
   px = await pixel(960, 540);
-  check('Textur: zwischen zwei roten Folien auch mitten in der Fahrt rot', isRed(px), String(px));
+  check('texture: red between two red slides even mid-ride', isRed(px), String(px));
   await settle();
-  await js(`window.alexplain.go(${await texIdx('textur')})`); await sleep(550);
-  await shot('textur-light-fahrt');
+  await js(`window.alexplain.go(${await texIdx('texture')})`); await sleep(550);
+  await shot('texture-light-ride');
   await settle();
-  await goSettle(await texIdx('schwarz'));
+  await goSettle(await texIdx('black'));
   px = await pixel(300, 300);
-  check('Textur: texture="black" grau in light', isGrey(px) && px[0] < 160, String(px));
-  await goSettle(await texIdx('textur-bild'));
-  check('Textur: Bild hinter der Folie', await js(`!!document.querySelector('slide#textur-bild > img.ax-texture-picture') && document.querySelector('slide#textur-bild').dataset.axTexture === 'picture'`));
+  check('texture: texture="black" grey in light', isGrey(px) && px[0] < 160, String(px));
+  await goSettle(await texIdx('texture-image'));
+  check('texture: picture behind the slide', await js(`!!document.querySelector('slide#texture-image > img.ax-texture-picture') && document.querySelector('slide#texture-image').dataset.axTexture === 'picture'`));
   await themeTo('dark'); await sleep(200);
-  await goSettle(await texIdx('kapitel'));
+  await goSettle(await texIdx('chapter'));
   px = await pixel(300, 300);
-  check('Textur: <slide texture> in dark schwarz', isGrey(px), String(px));
-  await goSettle(await texIdx('rot'));
+  check('texture: <slide texture> black in dark', isGrey(px), String(px));
+  await goSettle(await texIdx('red'));
   px = await pixel(300, 300);
-  check('Textur: texture="red" auch in dark rot', isRed(px), String(px));
+  check('texture: texture="red" red even in dark', isRed(px), String(px));
   await goSettle(0);
   px = await pixel(300, 300);
-  check('Textur: normale Folie in dark #0c0c0c', String(px) === '12,12,12', String(px));
+  check('texture: normal slide in dark #0c0c0c', String(px) === '12,12,12', String(px));
   await themeTo('grey');
 
-  // Parallax bands (examples/landschaft): one layer per factor, sorted by
+  // Parallax bands (examples/landscape): one layer per factor, sorted by
   // depth, each shifted by factor * camera; the bands cover the screen on
   // the first and the last slide, also on an ultra-wide screen; during a
   // stay morph the camera cuts but the bands glide.
-  await cdp('Page.navigate', { url: `${base}/examples/landschaft/index.html` });
+  await cdp('Page.navigate', { url: `${base}/examples/landscape/index.html` });
   for (let i = 0; i < 50; i++) { if (await js('!!window.alexplain').catch(() => false)) break; await sleep(100); }
   await js('document.fonts.ready.then(() => true)');
   const factors = await js(`[...document.querySelector('.ax-world').children].map(l => l.classList.contains('ax-main') ? 1 : Number(l.querySelector('backdrop').getAttribute('layer').replace('bg', 0.15).replace('fg', 1.3))).join(' ')`);
-  check('Bänder: Ebenen nach Tiefe sortiert', factors === '0.02 0.06 0.15 1 1.3', factors);
+  check('bands: layers sorted by depth', factors === '0.02 0.06 0.15 1 1.3', factors);
   const layerTx = () => js(`[...document.querySelectorAll('.ax-layer:not(.ax-main)')].map(l => new DOMMatrix(getComputedStyle(l).transform).e)`);
   await js('window.alexplain.go(2)'); await settle();
   const mainX = await tx('.ax-main'), lx = await layerTx();
-  check('Bänder: Verschiebung = Faktor × Kamera', [0.02, 0.06, 0.15, 1.3].every((ff, n) => Math.abs(lx[n] - ff * mainX) < 1), `${mainX} ${lx}`);
+  check('bands: shift = factor x camera', [0.02, 0.06, 0.15, 1.3].every((ff, n) => Math.abs(lx[n] - ff * mainX) < 1), `${mainX} ${lx}`);
   const covered = w => js(`[...document.querySelectorAll('backdrop')].every(b => { const r = b.getBoundingClientRect(); return r.left <= 0 && r.right >= ${w}; })`);
   await js('window.alexplain.go(0)'); await settle();
-  check('Bänder: decken erste Folie', await covered(1920));
+  check('bands: cover the first slide', await covered(1920));
   await js('window.alexplain.go(window.alexplain.total - 1)'); await settle();
-  check('Bänder: decken letzte Folie', await covered(1920));
+  check('bands: cover the last slide', await covered(1920));
   await cdp('Emulation.setDeviceMetricsOverride', { width: 2560, height: 1080, deviceScaleFactor: 1, mobile: false });
   await sleep(300); await settle();
-  check('Bänder: decken letzte Folie ultrabreit', await covered(2560));
+  check('bands: cover the last slide ultra-wide', await covered(2560));
   await js('window.alexplain.go(0)'); await settle();
-  check('Bänder: decken erste Folie ultrabreit', await covered(2560));
-  await shot('landschaft-ultrabreit');
+  check('bands: cover the first slide ultra-wide', await covered(2560));
+  await shot('landscape-ultrawide');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
   await sleep(300); await settle();
   await js('window.alexplain.go(1)'); await settle();
   await key('ArrowRight'); await sleep(350);
-  await shot('landschaft-unterwegs');
+  await shot('landscape-on-the-way');
   await settle();
-  await js(`window.alexplain.go(${await idx('punkt-klein')})`); await settle();
+  await js(`window.alexplain.go(${await idx('dot-small')})`); await settle();
   const bandBefore = (await layerTx())[2];
   await key('ArrowRight'); await sleep(350);
   const mid = (await layerTx())[2], camMid = await tx('.ax-main');
-  await shot('landschaft-morph-mitte');
+  await shot('landscape-morph-mid');
   await settle();
   const after = (await layerTx())[2], camEnd = await tx('.ax-main');
-  check('Bänder: bei stay schneidet die Kamera, das Band gleitet', camMid === camEnd && mid < bandBefore && mid > after && Math.abs(after - 0.15 * camEnd) < 1, `${bandBefore} ${mid} ${after} ${camMid} ${camEnd}`);
+  check('bands: with stay the camera cuts, the band glides', camMid === camEnd && mid < bandBefore && mid > after && Math.abs(after - 0.15 * camEnd) < 1, `${bandBefore} ${mid} ${after} ${camMid} ${camEnd}`);
   for (let i = 0; i < 8; i++) { await js('window.alexplain.go(0)'); await js('window.alexplain.go(1)'); }
   await key('End'); await settle();
   const slideShots = await js('window.alexplain.total');
   for (let i = 0; i < slideShots; i++) {
     await js(`window.alexplain.go(${i})`); await settle(); await sleep(100);
-    await shot('landschaft-' + String(i + 1).padStart(2, '0'));
+    await shot('landscape-' + String(i + 1).padStart(2, '0'));
   }
 
-  // Editing only the hash of an open deck (#3 -> #join-quellen) is a fragment
+  // Editing only the hash of an open deck (#3 -> #join-sources) is a fragment
   // navigation: the browser scrolls <deck> to the element with that id and
   // the picture went blank. The deck must hold its frame at scroll 0.
-  await open('grafiken', '#3');
+  await open('charts', '#3');
   await js('window.alexplain.ready');
-  await cdp('Page.navigate', { url: `${base}/examples/grafiken/index.html#join-quellen` });
+  await cdp('Page.navigate', { url: `${base}/examples/charts/index.html#join-sources` });
   await sleep(400); await settle(); await sleep(100);
-  const hashJump = await js(`JSON.stringify({ i: window.alexplain.index, want: [...document.querySelectorAll('slide')].findIndex(s => s.id === 'join-quellen'),
+  const hashJump = await js(`JSON.stringify({ i: window.alexplain.index, want: [...document.querySelectorAll('slide')].findIndex(s => s.id === 'join-sources'),
     scroll: [document.scrollingElement, ...document.querySelectorAll('deck, .ax-stage, .ax-world, .ax-layer, slide')].reduce((m, n) => m + Math.abs(n.scrollLeft) + Math.abs(n.scrollTop), 0),
-    seen: (() => { const r = document.querySelector('slide#join-quellen').getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); })() })`);
+    seen: (() => { const r = document.querySelector('slide#join-sources').getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); })() })`);
   const hj = JSON.parse(hashJump);
-  check('Adresse auf #id geändert: richtige Folie, kein Scroll-Versatz', hj.i === hj.want && hj.scroll === 0 && hj.seen === '0,0', hashJump);
-  await shot('hash-sprung');
+  check('address changed to #id: right slide, no scroll offset', hj.i === hj.want && hj.scroll === 0 && hj.seen === '0,0', hashJump);
+  await shot('hash-jump');
 
-  // Charts (examples/grafiken): scatter plots, bars and pies, diagrams, tables.
-  await open('grafiken');
+  // Charts (examples/charts): scatter plots, bars and pies, diagrams, tables.
+  await open('charts');
   await js('window.alexplain.ready');
   const nGraphics = await js('window.alexplain.total');
   for (let i = 0; i < nGraphics; i++) {
     await js(`window.alexplain.go(${i})`); await settle(); await sleep(250);
-    await shot('grafiken-' + String(i + 1).padStart(2, '0') + '-' + (await js(`document.querySelectorAll('slide')[${i}].id`)));
+    await shot('charts-' + String(i + 1).padStart(2, '0') + '-' + (await js(`document.querySelectorAll('slide')[${i}].id`)));
   }
 
   // Scatter plots: drawn on every slide, morph point by point, tooltip on
   // hover, redraw on theme change.
   const drawn = await js(`[...document.querySelectorAll('scatter')].map(s => [s.closest('slide').id, s.dataset.axError || '',
     s.querySelector('canvas').width, s.querySelectorAll('svg text').length].join(':')).join(' ')`);
-  check('Scatter: alle gezeichnet, ohne Fehler', drawn.split(' ').every(d => { const [, err, w, n] = d.split(':'); return !err && w > 0 && n > 0; }), drawn);
+  check('scatter: all drawn, no errors', drawn.split(' ').every(d => { const [, err, w, n] = d.split(':'); return !err && w > 0 && n > 0; }), drawn);
   const swarm = await js(`(() => { const s = document.querySelector('slide#region scatter'); return s.querySelectorAll('svg text').length; })()`);
-  check('Scatter: kategoriale Achse beschriftet', swarm >= 5, String(swarm));
+  check('scatter: categorical axis labelled', swarm >= 5, String(swarm));
 
   const scIdx = idx;
   const morphClean = `[document.querySelectorAll('.ax-scatter-morph').length, [...document.querySelectorAll('scatter')].filter(e => e.style.visibility !== '').length].join(' ')`;
-  await js(`window.alexplain.go(${await scIdx('farbe')})`); await settle(); await sleep(100);
+  await js(`window.alexplain.go(${await scIdx('color')})`); await settle(); await sleep(100);
   await key('ArrowRight'); await sleep(500);
   const scMid = await js(`[document.querySelectorAll('.ax-scatter-morph').length, document.querySelector('slide#region scatter').style.visibility, window.alexplain.moving].join(' ')`);
-  check('Scatter-Morph: Stellvertreter läuft', scMid === '1 hidden true', scMid);
-  await shot('scatter-morph-beeswarm-mitte');
+  check('scatter morph: stand-in running', scMid === '1 hidden true', scMid);
+  await shot('scatter-morph-beeswarm-mid');
   await settle();
-  check('Scatter-Morph: danach aufgeräumt', (await js(morphClean)) === '0 0', await js(morphClean));
-  await js(`window.alexplain.go(${await scIdx('wolke-a')})`); await settle(); await sleep(100);
+  check('scatter morph: cleaned up afterwards', (await js(morphClean)) === '0 0', await js(morphClean));
+  await js(`window.alexplain.go(${await scIdx('cloud-a')})`); await settle(); await sleep(100);
   await key('ArrowRight'); await sleep(450);
-  await shot('scatter-morph-wolke-mitte');
+  await shot('scatter-morph-cloud-mid');
   await settle();
-  check('Scatter-Morph 5000 Punkte: aufgeräumt', (await js(morphClean)) === '0 0', await js(morphClean));
+  check('scatter morph 5000 points: cleaned up', (await js(morphClean)) === '0 0', await js(morphClean));
 
   // Density: beeswarm to violins, points to cloud, cloud to cloud with other
   // axes. The density is recomputed in every frame of the morph.
   const densityParts = id => js(`(() => { const s = document.querySelector('slide#${id} scatter');
     return [s.dataset.axError || '', s.querySelector('canvas').width > 0, s.querySelectorAll('svg text.ax-scatter-label').length].join(':'); })()`);
-  check('Dichte: Violinen gezeichnet, Beschriftung der Hervorhebungen', (await densityParts('violine')) === ':true:2', await densityParts('violine'));
-  check('Dichte: Wolke gezeichnet', (await densityParts('wolke-dichte')) === ':true:0', await densityParts('wolke-dichte'));
-  for (const [from, name] of [['region', 'violinen'], ['wolke-b', 'wolke-punkte-dichte'], ['wolke-dichte', 'wolke-dichte-achsen']]) {
+  check('density: violins drawn, highlights labelled', (await densityParts('violins')) === ':true:2', await densityParts('violins'));
+  check('density: cloud drawn', (await densityParts('cloud-density')) === ':true:0', await densityParts('cloud-density'));
+  for (const [from, name] of [['region', 'violins'], ['cloud-b', 'cloud-points-density'], ['cloud-density', 'cloud-density-axes']]) {
     await js(`window.alexplain.go(${await scIdx(from)})`); await settle(); await sleep(100);
     await key('ArrowRight'); await sleep(450);
-    await shot('scatter-morph-' + name + '-mitte');
+    await shot('scatter-morph-' + name + '-mid');
     await settle();
-    check(`Dichte-Morph ${name}: aufgeräumt`, (await js(morphClean)) === '0 0', await js(morphClean));
+    check(`density morph ${name}: cleaned up`, (await js(morphClean)) === '0 0', await js(morphClean));
   }
 
   // Hover: sweep the mouse across the plot until the tooltip shows.
-  await js(`window.alexplain.go(${await scIdx('strecke')})`); await settle(); await sleep(100);
+  await js(`window.alexplain.go(${await scIdx('distance')})`); await settle(); await sleep(100);
   let tip = '';
   for (let y = 300; y < 900 && !tip; y += 23) {
     for (let x = 300; x < 1800 && !tip; x += 9) {
       await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
-      if (x % 90 === 30) tip = await js(`(() => { const t = document.querySelector('slide#strecke .ax-scatter-tip'); return t.classList.contains('ax-on') ? t.textContent : ''; })()`);
+      if (x % 90 === 30) tip = await js(`(() => { const t = document.querySelector('slide#distance .ax-scatter-tip'); return t.classList.contains('ax-on') ? t.textContent : ''; })()`);
     }
   }
-  check('Scatter: Tooltip beim Überfahren', /^W\d{3}Strecke in km: [\d,]+Höhenmeter: \d+$/.test(tip), tip);
+  check('scatter: tooltip on hover', /^W\d{3}Distance in km: [\d.,]+Elevation in m: [\d,]+$/.test(tip), tip);
   await shot('scatter-tooltip');
   await key('ArrowRight'); await settle();
-  check('Scatter: Tooltip weg nach Folienwechsel', !(await js(`document.querySelector('slide#strecke .ax-scatter-tip').classList.contains('ax-on')`)));
+  check('scatter: tooltip gone after slide change', !(await js(`document.querySelector('slide#distance .ax-scatter-tip').classList.contains('ax-on')`)));
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
 
   await toggleTheme(); await sleep(200);
@@ -585,142 +585,142 @@ try {
   const dia = await js(`[...document.querySelectorAll('diagram')].map(d => [d.closest('slide').id,
     [...d.querySelectorAll(':scope > box')].every(b => b.style.display === 'none' || parseFloat(b.style.width) > 0),
     d.querySelectorAll('.ax-arrow').length, d.querySelectorAll(':scope > arrow').length].join(':')).join(' ')`);
-  check('Diagramm: Kästen platziert, jeder Pfeil gezeichnet', dia.split(' ').every(x => { const [, ok, n, m] = x.split(':'); return ok === 'true' && n === m; }), dia);
-  // The arrow korn -> mehl runs level between the two boxes and stops short of them.
-  const gapKette = await js(`(() => { const d = document.querySelector('slide#kette diagram');
-    const k = d.querySelector('[name=korn]').getBoundingClientRect(), m = d.querySelector('[name=mehl]').getBoundingClientRect();
+  check('diagram: boxes placed, every arrow drawn', dia.split(' ').every(x => { const [, ok, n, m] = x.split(':'); return ok === 'true' && n === m; }), dia);
+  // The arrow grain -> flour runs level between the two boxes and stops short of them.
+  const gapChain = await js(`(() => { const d = document.querySelector('slide#chain diagram');
+    const k = d.querySelector('[name=grain]').getBoundingClientRect(), m = d.querySelector('[name=flour]').getBoundingClientRect();
     const p = d.querySelector('.ax-arrow-line').getBoundingClientRect();
     return [p.left - k.right, m.left - p.right, Math.abs((p.top + p.bottom) / 2 - (k.top + k.bottom) / 2)].map(v => Math.round(v)).join(' '); })()`);
-  const [g1, g2, dy] = gapKette.split(' ').map(Number);
-  check('Diagramm: Pfeil dockt waagrecht an beide Kästen an', g1 >= 0 && g1 < 30 && g2 >= 0 && g2 < 40 && dy <= 2, gapKette);
-  const label = await js(`(() => { const d = document.querySelector('slide#kette diagram');
+  const [g1, g2, dy] = gapChain.split(' ').map(Number);
+  check('diagram: arrow docks level onto both boxes', g1 >= 0 && g1 < 30 && g2 >= 0 && g2 < 40 && dy <= 2, gapChain);
+  const label = await js(`(() => { const d = document.querySelector('slide#chain diagram');
     const a = d.querySelector('arrow').getBoundingClientRect(), p = d.querySelector('.ax-arrow-line').getBoundingClientRect();
-    return a.bottom <= p.top && a.left > d.querySelector('[name=korn]').getBoundingClientRect().right - 40; })()`);
-  check('Diagramm: Beschriftung über dem Pfeil', label);
+    return a.bottom <= p.top && a.left > d.querySelector('[name=grain]').getBoundingClientRect().right - 40; })()`);
+  check('diagram: label above the arrow', label);
 
   const diaClean = `[document.querySelectorAll('.ax-diagram-morph').length, [...document.querySelectorAll('diagram')].filter(e => e.style.visibility !== '').length].join(' ')`;
   const diaIdx = idx;
-  await js(`window.alexplain.go(${await diaIdx('aufbau-1')})`); await settle(); await sleep(100);
+  await js(`window.alexplain.go(${await diaIdx('build-1')})`); await settle(); await sleep(100);
   await key('ArrowRight'); await sleep(500);
   const diaMid = await js(`(() => { const m = document.querySelector('.ax-diagram-morph');
-    if (!m) return 'kein Stellvertreter';
-    const hefe = [...m.children].find(c => c.textContent === 'Hefe');
-    return [m.querySelectorAll('.ax-arrow').length, hefe ? Number(hefe.style.opacity).toFixed(1) : '-', window.alexplain.moving].join(' '); })()`);
-  check('Diagramm-Morph: Stellvertreter, neuer Kasten blendet ein', /^[34] 0\.[1-9] true$/.test(diaMid), diaMid);
-  await shot('diagramm-morph-mitte');
+    if (!m) return 'no stand-in';
+    const yeast = [...m.children].find(c => c.textContent === 'Yeast');
+    return [m.querySelectorAll('.ax-arrow').length, yeast ? Number(yeast.style.opacity).toFixed(1) : '-', window.alexplain.moving].join(' '); })()`);
+  check('diagram morph: stand-in, new box fades in', /^[34] 0\.[1-9] true$/.test(diaMid), diaMid);
+  await shot('diagram-morph-mid');
   await settle();
-  check('Diagramm-Morph: danach aufgeräumt', (await js(diaClean)) === '0 0', await js(diaClean));
+  check('diagram morph: cleaned up afterwards', (await js(diaClean)) === '0 0', await js(diaClean));
   await key('ArrowRight'); await sleep(500);
-  await shot('diagramm-morph-mitte-2');
+  await shot('diagram-morph-mid-2');
   await settle();
   await key('ArrowLeft'); await sleep(80); await key('ArrowLeft'); await sleep(80); await key('ArrowRight');
   await settle(); await sleep(100);
-  check('Diagramm-Morph: schnelles Blättern hinterlässt nichts', (await js(diaClean)) === '0 0' && (await js(clean)) === '0 0 0', (await js(diaClean)) + ' / ' + (await js(clean)));
+  check('diagram morph: rapid paging leaves nothing behind', (await js(diaClean)) === '0 0' && (await js(clean)) === '0 0 0', (await js(diaClean)) + ' / ' + (await js(clean)));
   await toggleTheme(); await sleep(200);
-  await js(`window.alexplain.go(${await diaIdx('linien')})`); await settle(); await sleep(100);
-  await shot('diagramm-light');
+  await js(`window.alexplain.go(${await diaIdx('lines')})`); await settle(); await sleep(100);
+  await shot('diagram-light');
   await toggleTheme(); await sleep(100);
 
   // Tables: rows from <data>, live filter, sorting, keys inside the filter field.
   const rows = sel => js(`document.querySelectorAll('${sel} tbody tr').length`);
-  check('Tabelle: alle Zeilen', (await rows('slide#alle')) === 300, String(await rows('slide#alle')));
-  check('Tabelle: jede Zeile trägt data-key', await js(`[...document.querySelectorAll('slide#alle tbody tr')].every(tr => tr.dataset.key) && new Set([...document.querySelectorAll('slide#alle tbody tr')].map(tr => tr.dataset.key)).size === 300`));
-  check('Tabelle: rows= begrenzt', (await rows('slide#top')) === 10 && (await js(`document.querySelector('slide#top .ax-table-count').textContent`)) === '10 von 300');
-  check('Tabelle: absteigend sortiert, Hervorhebung', await js(`(() => { const v = [...document.querySelectorAll('slide#top tbody tr td:nth-child(3)')].map(td => parseFloat(td.textContent.replace(',', '.')));
+  check('table: all rows', (await rows('slide#all')) === 300, String(await rows('slide#all')));
+  check('table: every row carries data-key', await js(`[...document.querySelectorAll('slide#all tbody tr')].every(tr => tr.dataset.key) && new Set([...document.querySelectorAll('slide#all tbody tr')].map(tr => tr.dataset.key)).size === 300`));
+  check('table: rows= limits', (await rows('slide#top')) === 10 && (await js(`document.querySelector('slide#top .ax-table-count').textContent`)) === '10 of 300');
+  check('table: sorted descending, highlight', await js(`(() => { const v = [...document.querySelectorAll('slide#top tbody tr td:nth-child(3)')].map(td => parseFloat(td.textContent.replace(',', '.')));
     return v.every((x, i) => !i || x <= v[i - 1]) && document.querySelector('slide#top th.ax-sorted-desc') !== null; })()`));
-  check('Tabelle: Zahlen rechtsbündig, auch von Hand', await js(`getComputedStyle(document.querySelector('slide#alle td.ax-num')).textAlign === 'right' && document.querySelectorAll('slide#hand td.ax-num').length === 8`));
-  check('Tabelle: where und Start-Filter', await js(`(() => { const t = [...document.querySelectorAll('slide#alpen tbody tr')].map(r => r.textContent);
-    return t.length > 0 && t.length <= 8 && t.every(x => x.includes('Sommer')); })()`));
+  check('table: numbers right-aligned, also by hand', await js(`getComputedStyle(document.querySelector('slide#all td.ax-num')).textAlign === 'right' && document.querySelectorAll('slide#by-hand td.ax-num').length === 8`));
+  check('table: where and initial filter', await js(`(() => { const t = [...document.querySelectorAll('slide#alps tbody tr')].map(r => r.textContent);
+    return t.length > 0 && t.length <= 8 && t.every(x => x.includes('Summer')); })()`));
 
-  await js(`window.alexplain.go(${await js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === 'alle')`)})`); await settle();
-  const alle = await js('window.alexplain.index');
-  const field = await js(`(() => { const r = document.querySelector('slide#alle .ax-filter').getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; })()`);
+  await js(`window.alexplain.go(${await js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === 'all')`)})`); await settle();
+  const all = await js('window.alexplain.index');
+  const field = await js(`(() => { const r = document.querySelector('slide#all .ax-filter').getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; })()`);
   await click(field[0], field[1]); await sleep(100);
-  check('Filter: Klick gibt Fokus', await js(`document.activeElement.classList.contains('ax-filter')`));
-  for (const ch of 'Alpen') await key(ch);
+  check('filter: click gives focus', await js(`document.activeElement.classList.contains('ax-filter')`));
+  for (const ch of 'Alps') await key(ch);
   await key('ArrowRight'); await sleep(200);
-  const nAlpen = await rows('slide#alle');
-  check('Filter: Tippen filtert, Pfeil blättert nicht', nAlpen > 0 && nAlpen < 300 && (await js('window.alexplain.index')) === alle, String(nAlpen));
-  await shot('tabellen-filter-text');
-  await js(`(() => { const f = document.querySelector('slide#alle .ax-filter'); f.value = ''; f.dispatchEvent(new Event('input')); })()`);
-  for (const ch of 'strecke in km > 25') await key(ch, ch === ' ' ? 'Space' : undefined);
+  const nAlps = await rows('slide#all');
+  check('filter: typing filters, arrow does not page', nAlps > 0 && nAlps < 300 && (await js('window.alexplain.index')) === all, String(nAlps));
+  await shot('tables-filter-text');
+  await js(`(() => { const f = document.querySelector('slide#all .ax-filter'); f.value = ''; f.dispatchEvent(new Event('input')); })()`);
+  for (const ch of 'distance in km > 25') await key(ch, ch === ' ' ? 'Space' : undefined);
   await sleep(100);
-  check('Filter: Bedingung mit Spaltentitel', await js(`(() => { const v = [...document.querySelectorAll('slide#alle tbody tr td:nth-child(4)')].map(td => parseFloat(td.textContent.replace(',', '.')));
-    return v.length > 0 && v.length < 300 && v.every(x => x > 25); })()`), String(await rows('slide#alle')));
-  await shot('tabellen-filter-bedingung');
+  check('filter: condition with column title', await js(`(() => { const v = [...document.querySelectorAll('slide#all tbody tr td:nth-child(4)')].map(td => parseFloat(td.textContent.replace(',', '.')));
+    return v.length > 0 && v.length < 300 && v.every(x => x > 25); })()`), String(await rows('slide#all')));
+  await shot('tables-filter-condition');
   await key('Escape'); await sleep(100);
-  check('Filter: Esc gibt Tasten zurück, Filter bleibt', !(await js(`document.activeElement.classList.contains('ax-filter')`)) && (await rows('slide#alle')) < 300);
+  check('filter: Esc returns the keys, filter stays', !(await js(`document.activeElement.classList.contains('ax-filter')`)) && (await rows('slide#all')) < 300);
   await click(field[0], field[1]); await sleep(100);
   await key('PageDown'); await settle();
-  check('Filter: Bild↓ blättert trotzdem', (await js('window.alexplain.index')) === alle + 1 && !(await js(`document.activeElement.classList.contains('ax-filter')`)));
+  check('filter: PgDn pages anyway', (await js('window.alexplain.index')) === all + 1 && !(await js(`document.activeElement.classList.contains('ax-filter')`)));
   await key('ArrowLeft'); await settle();
-  const th = await js(`(() => { const r = document.querySelector('slide#alle th[data-col=hoehenmeter]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  const th = await js(`(() => { const r = document.querySelector('slide#all th[data-col=elevation_m]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   const widthOf = sel => js(`document.querySelector('${sel} table').getBoundingClientRect().width`);
-  const wBefore = await widthOf('slide#alle');
+  const wBefore = await widthOf('slide#all');
   await click(th[0], th[1]); await sleep(100);
-  check('Tabelle: Sortieren ändert die Breite nicht', Math.abs((await widthOf('slide#alle')) - wBefore) < 0.5, `${wBefore} ${await widthOf('slide#alle')}`);
-  check('Tabelle: Klick auf Spaltentitel sortiert', await js(`(() => { const v = [...document.querySelectorAll('slide#alle tbody tr td:nth-child(5)')].map(td => Number(td.textContent.replace(/\\D/g, '')));
-    return v.length > 1 && v.every((x, i) => !i || x >= v[i - 1]) && !!document.querySelector('slide#alle th.ax-sorted-asc'); })()`));
+  check('table: sorting does not change the width', Math.abs((await widthOf('slide#all')) - wBefore) < 0.5, `${wBefore} ${await widthOf('slide#all')}`);
+  check('table: click on column title sorts', await js(`(() => { const v = [...document.querySelectorAll('slide#all tbody tr td:nth-child(5)')].map(td => Number(td.textContent.replace(/\\D/g, '')));
+    return v.length > 1 && v.every((x, i) => !i || x >= v[i - 1]) && !!document.querySelector('slide#all th.ax-sorted-asc'); })()`));
   // Top list: the rows shown change with the sort order, the width must not.
   const top = await js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === 'top')`);
   await js(`window.alexplain.go(${top})`); await settle();
   const wTop = await widthOf('slide#top');
   await js(`document.querySelector('slide#top th[data-col=region]').click()`); await sleep(100);
-  check('Tabelle mit rows=: Sortieren ändert die Breite nicht', Math.abs((await widthOf('slide#top')) - wTop) < 0.5, `${wTop} ${await widthOf('slide#top')}`);
-  await js(`window.alexplain.go(${alle})`); await settle();
-  await js(`(() => { const f = document.querySelector('slide#alle .ax-filter'); f.value = ''; f.dispatchEvent(new Event('input')); document.querySelector('slide#alle .ax-table-scroll').scrollTop = 237; })()`);
+  check('table with rows=: sorting does not change the width', Math.abs((await widthOf('slide#top')) - wTop) < 0.5, `${wTop} ${await widthOf('slide#top')}`);
+  await js(`window.alexplain.go(${all})`); await settle();
+  await js(`(() => { const f = document.querySelector('slide#all .ax-filter'); f.value = ''; f.dispatchEvent(new Event('input')); document.querySelector('slide#all .ax-table-scroll').scrollTop = 237; })()`);
   await sleep(100);
-  const stick = await js(`(() => { const s = document.querySelector('slide#alle .ax-table-scroll').getBoundingClientRect(), h = document.querySelector('slide#alle th').getBoundingClientRect(); return h.top - s.top; })()`);
-  check('Tabelle: Kopfzeile klebt oben am Scrollbereich', Math.abs(stick) < 0.5, String(stick));
-  await shot('tabellen-gescrollt');
+  const stick = await js(`(() => { const s = document.querySelector('slide#all .ax-table-scroll').getBoundingClientRect(), h = document.querySelector('slide#all th').getBoundingClientRect(); return h.top - s.top; })()`);
+  check('table: header sticks to the top of the scroll area', Math.abs(stick) < 0.5, String(stick));
+  await shot('tables-scrolled');
   await toggleTheme(); await sleep(200);
-  await shot('tabellen-light');
+  await shot('tables-light');
   await toggleTheme(); await sleep(100);
 
   // Bar charts and pies: drawn on every slide, the morph stand-in starts
   // exactly on the old chart, redraw on theme change.
   const chartsDrawn = await js(`[...document.querySelectorAll('bars, pie')].map(c => [c.closest('slide').id, c.dataset.axError || '',
     c.querySelectorAll('svg rect, svg path').length].join(':')).filter(s => !/^[^:]+::[1-9]/.test(s)).join(' ')`);
-  check('Balken und Torten: alle gezeichnet, keine Fehler', chartsDrawn === '', chartsDrawn);
+  check('bars and pies: all drawn, no errors', chartsDrawn === '', chartsDrawn);
   // Boxes of the visible rects and paths of an SVG, in page pixels, sorted.
   const boxesOf = sel => `[...document.querySelector('${sel}').querySelectorAll('rect, path')].filter(e => e.getAttribute('opacity') !== '0')
     .map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(v => Math.round(v)).join(','); }).sort().join(' ')`;
-  for (const [from, to] of [['hervorheben', 'frueher'], ['gestapelt', 'gestapelt-sortiert'], ['donut', 'drehen'], ['drehen', 'halbkreis'],
-    ['abwickeln-ring', 'abwickeln-balken'], ['aufstellen-torte', 'aufstellen-balken'], ['sunburst', 'sunburst-essen'], ['nach-region', 'nach-typ']]) {
+  for (const [from, to] of [['highlight', 'earlier'], ['stacked', 'stacked-sorted'], ['donut', 'turn'], ['turn', 'half-circle'],
+    ['unroll-ring', 'unroll-bars'], ['stand-up-pie', 'stand-up-bars'], ['sunburst', 'sunburst-food'], ['by-region', 'by-type']]) {
     await js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === '${from}'))`); await settle(); await sleep(100);
     const still = await js(boxesOf(`slide#${from} svg.ax-chart`));
     // go() draws frame 0 of the stand-in synchronously.
     const start = await js(`(() => { window.alexplain.next(); return ${boxesOf('.ax-chart-morph')}; })()`);
-    check(`Balken/Torten-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, start === still, `\n  ${still}\n  ${start}`);
+    check(`bars/pie morph ${from} -> ${to}: stand-in congruent at t=0`, start === still, `\n  ${still}\n  ${start}`);
     await sleep(550);
-    await shot(`balken-morph-${to}-mitte`);
+    await shot(`bars-morph-${to}-mid`);
     await settle();
-    check(`Balken/Torten-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
+    check(`bars/pie morph ${from} -> ${to}: cleaned up`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
       && [...document.querySelectorAll('bars, pie')].every(e => e.style.visibility === '')`));
   }
   // Back from bars to the pie: the strip rolls up again.
   const goId = id => js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === '${id}'))`);
-  await goId('aufstellen-balken'); await settle();
-  check('Balken → Torte: Stellvertreter', await js(`(() => { window.alexplain.prev(); return document.querySelectorAll('.ax-chart-morph').length === 1; })()`));
+  await goId('stand-up-bars'); await settle();
+  check('bars -> pie: stand-in', await js(`(() => { window.alexplain.prev(); return document.querySelectorAll('.ax-chart-morph').length === 1; })()`));
   await sleep(550);
-  await shot('balken-morph-aufstellen-zurueck-mitte');
+  await shot('bars-morph-stand-up-back-mid');
   await settle();
   // Scatter → pie: the points fly into their slices; at t = 0 the pie is still invisible.
-  await goId('punkte'); await settle(); await sleep(100);
-  check('Punkte → Keile: Stellvertreter mit Canvas, Torte bei t=0 unsichtbar', await js(`(() => { window.alexplain.next();
+  await goId('dots'); await settle(); await sleep(100);
+  check('dots -> wedges: stand-in with canvas, pie invisible at t=0', await js(`(() => { window.alexplain.next();
     const m = document.querySelector('.ax-scatter-morph');
     return !!m && !!m.querySelector('canvas') && m.querySelector('svg.ax-chart').querySelectorAll('path').length === 0; })()`));
   await sleep(700);
-  await shot('balken-morph-keile-mitte');
+  await shot('bars-morph-wedges-mid');
   await settle();
-  check('Punkte → Keile: aufgeräumt', await js(`document.querySelectorAll('.ax-scatter-morph').length === 0
+  check('dots -> wedges: cleaned up', await js(`document.querySelectorAll('.ax-scatter-morph').length === 0
     && [...document.querySelectorAll('scatter, pie')].every(e => e.style.visibility === '')`));
-  const firstFill = () => js(`document.querySelector('slide#gestapelt svg.ax-chart rect').getAttribute('fill')`);
-  await js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === 'gestapelt'))`); await settle();
+  const firstFill = () => js(`document.querySelector('slide#stacked svg.ax-chart rect').getAttribute('fill')`);
+  await js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === 'stacked'))`); await settle();
   const fillGrey = await firstFill();
   await toggleTheme(); await sleep(100);
-  check('Balken: Farben folgen dem Theme', (await firstFill()) !== fillGrey && (await firstFill()) === 'rgb(250,0,15)', `${fillGrey} -> ${await firstFill()}`);
-  await shot('balken-gestapelt-light');
+  check('bars: colours follow the theme', (await firstFill()) !== fillGrey && (await firstFill()) === 'rgb(250,0,15)', `${fillGrey} -> ${await firstFill()}`);
+  await shot('bars-stacked-light');
   await toggleTheme();
   // Sunburst with zoom: a click zooms in place, the disc zooms out, the next
   // slide morphs from what is on screen, leaving the slide resets.
@@ -731,77 +731,77 @@ try {
   const sunMiddle = () => js(`(() => { const r = document.querySelector('slide#sunburst pie').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   const zoomSpeed = await js(`Number(document.querySelector('deck').getAttribute('speed') || 1200)`);
   const paths0 = await sunPaths();
-  await click(...await sunText('Essen')); await sleep(zoomSpeed / 2);
-  await shot('balken-zoom-mitte');
+  await click(...await sunText('Food')); await sleep(zoomSpeed / 2);
+  await shot('bars-zoom-mid');
   await sleep(zoomSpeed / 2 + 150);
-  await shot('balken-zoom-essen');
-  const essen = await sunText('Essen'), sunMid = await sunMiddle();
-  check('Sunburst-Klick: zoomt in Essen, Name in der Mitte', paths0 === 17 && (await sunPaths()) === 4 && !!essen
-    && Math.abs(essen[0] - sunMid[0]) < 5, `${paths0} -> ${await sunPaths()} ${essen} ${sunMid}`);
+  await shot('bars-zoom-food');
+  const food = await sunText('Food'), sunMid = await sunMiddle();
+  check('sunburst click: zooms into Food, name in the centre', paths0 === 17 && (await sunPaths()) === 4 && !!food
+    && Math.abs(food[0] - sunMid[0]) < 5, `${paths0} -> ${await sunPaths()} ${food} ${sunMid}`);
   await click(...sunMid); await sleep(zoomSpeed + 150);
-  check('Sunburst-Klick auf die Mitte: zurück', (await sunPaths()) === 17);
-  await click(...await sunText('Supermarkt')); await sleep(zoomSpeed + 150);
-  check('Sunburst-Klick auf ein Blatt: zoomt in den Elternknoten', (await sunPaths()) === 4 && !!(await sunText('Essen')));
-  await click(...await sunText('Supermarkt')); await sleep(zoomSpeed + 150);
-  check('Sunburst-Klick auf ein Blatt des Fokus: nichts', (await sunPaths()) === 4);
-  await goId('nach-region'); await settle();
+  check('sunburst click on the centre: back', (await sunPaths()) === 17);
+  await click(...await sunText('Groceries')); await sleep(zoomSpeed + 150);
+  check('sunburst click on a leaf: zooms into the parent', (await sunPaths()) === 4 && !!(await sunText('Food')));
+  await click(...await sunText('Groceries')); await sleep(zoomSpeed + 150);
+  check('sunburst click on a leaf of the focus: nothing', (await sunPaths()) === 4);
+  await goId('by-region'); await settle();
   await goId('sunburst'); await settle(); await sleep(100);
-  check('Sunburst: Folie verlassen setzt den Zoom zurück', (await sunPaths()) === 17);
-  await click(...await sunText('Wohnen')); await sleep(zoomSpeed + 150);
+  check('sunburst: leaving the slide resets the zoom', (await sunPaths()) === 17);
+  await click(...await sunText('Housing')); await sleep(zoomSpeed + 150);
   const zoomed = await js(boxesOf('slide#sunburst svg.ax-chart'));
   const zoomStart = await js(`(() => { window.alexplain.next(); return ${boxesOf('.ax-chart-morph')}; })()`);
-  check('Sunburst: Morph zur nächsten Folie startet vom Klick-Zoom', zoomStart === zoomed, `\n  ${zoomed}\n  ${zoomStart}`);
+  check('sunburst: morph to the next slide starts from the click zoom', zoomStart === zoomed, `\n  ${zoomed}\n  ${zoomStart}`);
   await settle(); await sleep(100);
   await js('window.alexplain.prev()'); await settle(); await sleep(100);
-  check('Sunburst: nach dem Zurückblättern wieder der Stand aus dem HTML', (await sunPaths()) === 17);
+  check('sunburst: after paging back, the state from the HTML again', (await sunPaths()) === 17);
 
   // <join>: drawn on every step with one font size, the stand-in starts
   // exactly on the old step, takes longer than speed, plays backwards, keys in accent-2.
   const joins = await js(`[...document.querySelectorAll('join')].map(j => [j.closest('slide').id, j.dataset.axError || '',
     j.querySelectorAll('svg text').length, j.querySelector('svg text')?.getAttribute('font-size')].join(':')).join(' ')`);
   const joinSizes = new Set(joins.split(' ').map(s => s.split(':')[3]));
-  check('Join: alle Stufen gezeichnet, eine Schriftgröße', joins.split(' ').length === 4 && joins.split(' ').every(s => { const [, err, n] = s.split(':'); return !err && n > 20; })
+  check('join: every step drawn, one font size', joins.split(' ').length === 4 && joins.split(' ').every(s => { const [, err, n] = s.split(':'); return !err && n > 20; })
     && joinSizes.size === 1 && Number([...joinSizes][0]) >= 16, joins);
   const textsOf = sel => `[...document.querySelector('${sel}').querySelectorAll('text')].filter(e => e.getAttribute('opacity') !== '0')
     .map(e => { const r = e.getBoundingClientRect(); return e.textContent + '@' + [r.left, r.top].map(v => Math.round(v)).join(','); }).sort().join(' ')`;
-  const keyFill = await js(`(() => { const t = [...document.querySelectorAll('slide#join-lang join svg text')].find(e => e.textContent === 'B1');
-    const p = document.createElement('span'); p.style.color = getComputedStyle(document.querySelector('slide#join-lang')).getPropertyValue('--ax-accent-2'); document.body.append(p);
+  const keyFill = await js(`(() => { const t = [...document.querySelectorAll('slide#join-long join svg text')].find(e => e.textContent === 'B1');
+    const p = document.createElement('span'); p.style.color = getComputedStyle(document.querySelector('slide#join-long')).getPropertyValue('--ax-accent-2'); document.body.append(p);
     const c = getComputedStyle(p).color.replace(/\\s/g, ''); p.remove(); return t.getAttribute('fill') + ' ' + c; })()`);
-  check('Join: Schlüssel in --ax-accent-2', keyFill.split(' ')[0] === keyFill.split(' ')[1], keyFill);
-  for (const [from, to, dir] of [['join-quellen', 'join-lang', 'next'], ['join-lang', 'join-breit', 'next'], ['join-breit', 'join-lang', 'prev']]) {
+  check('join: keys in --ax-accent-2', keyFill.split(' ')[0] === keyFill.split(' ')[1], keyFill);
+  for (const [from, to, dir] of [['join-sources', 'join-long', 'next'], ['join-long', 'join-wide', 'next'], ['join-wide', 'join-long', 'prev']]) {
     await goId(from); await settle(); await sleep(100);
     const still = await js(textsOf(`slide#${from} join svg.ax-chart`));
     const start = await js(`(() => { window.alexplain.${dir}(); return ${textsOf('.ax-join-morph')}; })()`);
-    check(`Join-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, start === still, `\n  ${still.slice(0, 300)}\n  ${start.slice(0, 300)}`);
+    check(`join morph ${from} -> ${to}: stand-in congruent at t=0`, start === still, `\n  ${still.slice(0, 300)}\n  ${start.slice(0, 300)}`);
     await sleep(zoomSpeed * 1.5);
-    await shot(`join-morph-${from}-${to}-mitte`);
-    check(`Join-Morph ${from} → ${to}: dauert länger als speed`, await js('window.alexplain.moving && document.querySelectorAll(".ax-join-morph").length === 1'));
+    await shot(`join-morph-${from}-${to}-mid`);
+    check(`join morph ${from} -> ${to}: takes longer than speed`, await js('window.alexplain.moving && document.querySelectorAll(".ax-join-morph").length === 1'));
     for (let i = 0; i < 80 && await js('window.alexplain.moving'); i++) await sleep(50);
-    check(`Join-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-join-morph').length === 0
+    check(`join morph ${from} -> ${to}: cleaned up`, await js(`document.querySelectorAll('.ax-join-morph').length === 0
       && [...document.querySelectorAll('join')].every(e => e.style.visibility === '')`));
   }
   // Within one step (highlight=) the morph takes speed, as any other.
-  await goId('join-breit'); await settle();
+  await goId('join-wide'); await settle();
   await js('window.alexplain.next()'); await sleep(zoomSpeed + 250);
-  const fillOf = id => js(`[...document.querySelectorAll('slide#${id} join svg text')].find(e => e.textContent === 'Ahornweg 3').getAttribute('fill')`);
-  check('Join: Hervorheben in derselben Stufe in speed', !(await js('window.alexplain.moving')) && (await fillOf('join-haus')) !== (await fillOf('join-breit')));
+  const fillOf = id => js(`[...document.querySelectorAll('slide#${id} join svg text')].find(e => e.textContent === '3 Maple Lane').getAttribute('fill')`);
+  check('join: highlight within the same step in speed', !(await js('window.alexplain.moving')) && (await fillOf('join-house')) !== (await fillOf('join-wide')));
 
   // <matrix> and <sankey>: drawn, the stand-in starts exactly on the old
   // chart, matrix to sankey takes longer and plays backwards, colours follow the theme.
   const flows = await js(`[...document.querySelectorAll('matrix, sankey')].map(c => [c.closest('slide').id, c.dataset.axError || '',
     c.querySelectorAll('svg path').length].join(':')).join(' ')`);
-  check('Matrix und Sankey: alle gezeichnet, 16 Zellen bzw. 14 Bänder (zwei Nullen)', flows.split(' ').length === 5 && flows.split(' ').every(s => /^matrix[^:]*::16$|^sankey[^:]*::14$/.test(s)), flows);
-  for (const [from, to, dir, long] of [['matrix', 'matrix-anteil', 'next', false], ['matrix-anteil', 'sankey', 'next', true],
-    ['sankey', 'sankey-richtig', 'next', false], ['sankey-richtig', 'sankey-vampir', 'next', false], ['sankey', 'matrix-anteil', 'prev', true]]) {
+  check('matrix and sankey: all drawn, 16 cells or 14 bands (two zeros)', flows.split(' ').length === 5 && flows.split(' ').every(s => /^matrix[^:]*::16$|^sankey[^:]*::14$/.test(s)), flows);
+  for (const [from, to, dir, long] of [['matrix', 'matrix-share', 'next', false], ['matrix-share', 'sankey', 'next', true],
+    ['sankey', 'sankey-correct', 'next', false], ['sankey-correct', 'sankey-vampire', 'next', false], ['sankey', 'matrix-share', 'prev', true]]) {
     await goId(from); await settle(); await sleep(100);
     const still = (await js(boxesOf(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
     const start = await js(`(() => { window.alexplain.${dir}(); return ${boxesOf('.ax-flow-morph')} + ' | ' + ${textsOf('.ax-flow-morph')}; })()`);
-    check(`Matrix/Sankey-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, start === still, `\n  ${still.slice(0, 300)}\n  ${start.slice(0, 300)}`);
+    check(`matrix/sankey morph ${from} -> ${to}: stand-in congruent at t=0`, start === still, `\n  ${still.slice(0, 300)}\n  ${start.slice(0, 300)}`);
     await sleep(long ? zoomSpeed * 1.5 : zoomSpeed / 2);
-    await shot(`flow-morph-${from}-${to}-mitte`);
-    if (long) check(`Matrix/Sankey-Morph ${from} → ${to}: dauert länger als speed`, await js('window.alexplain.moving && document.querySelectorAll(".ax-flow-morph").length === 1'));
+    await shot(`flow-morph-${from}-${to}-mid`);
+    if (long) check(`matrix/sankey morph ${from} -> ${to}: takes longer than speed`, await js('window.alexplain.moving && document.querySelectorAll(".ax-flow-morph").length === 1'));
     for (let i = 0; i < 100 && await js('window.alexplain.moving'); i++) await sleep(50);
-    check(`Matrix/Sankey-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-flow-morph').length === 0
+    check(`matrix/sankey morph ${from} -> ${to}: cleaned up`, await js(`document.querySelectorAll('.ax-flow-morph').length === 0
       && [...document.querySelectorAll('matrix, sankey')].every(e => e.style.visibility === '')`));
   }
   await goId('matrix'); await settle();
@@ -809,9 +809,9 @@ try {
   const cellGrey = await cellFill();
   await shot('flow-matrix-grey');
   await themeTo('light'); await sleep(100);
-  check('Matrix: Colormap folgt dem Theme (ax-red in light)', (await cellFill()) !== cellGrey && (await cellFill()) === 'rgb(125,0,8)', `${cellGrey} -> ${await cellFill()}`);
-  await goId('sankey-richtig'); await settle();
-  await shot('flow-sankey-richtig-light');
+  check('matrix: colormap follows the theme (ax-red in light)', (await cellFill()) !== cellGrey && (await cellFill()) === 'rgb(125,0,8)', `${cellGrey} -> ${await cellFill()}`);
+  await goId('sankey-correct'); await settle();
+  await shot('flow-sankey-correct-light');
   await themeTo('grey'); await sleep(100);
 
   // <venn> and <upset>: drawn (7 regions, 6 combinations), the stand-in
@@ -819,30 +819,30 @@ try {
   // backwards, within one kind in speed.
   const setCharts = await js(`[...document.querySelectorAll('venn, upset')].map(c => [c.closest('slide').id, c.dataset.axError || '',
     c.localName === 'venn' ? c.querySelectorAll('svg path').length : c.querySelectorAll('svg line').length].join(':')).join(' ')`);
-  check('Venn und UpSet: alle gezeichnet, 7 Regionen + 3 Kreise bzw. Linien der Punktmatrix',
+  check('venn and upset: all drawn, 7 regions + 3 circles or lines of the dot matrix',
     setCharts.split(' ').length === 7 && setCharts.split(' ').every(s => /^venn[^:]*::10$|^upset[^:]*::[1-9]\d*$/.test(s)), setCharts);
-  for (const [from, to, dir, long] of [['venn', 'upset', 'next', true], ['upset', 'upset-grad', 'next', false],
-    ['upset-saures', 'upset-gross', 'next', false], ['upset-gross', 'venn-gross', 'next', true], ['venn-gross', 'venn-alle', 'next', false],
+  for (const [from, to, dir, long] of [['venn', 'upset', 'next', true], ['upset', 'upset-degree', 'next', false],
+    ['upset-trick', 'upset-older', 'next', false], ['upset-older', 'venn-older', 'next', true], ['venn-older', 'venn-all', 'next', false],
     ['upset', 'venn', 'prev', true]]) {
     await goId(from); await settle(); await sleep(100);
     const still = (await js(boxesOf(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
     const start = await js(`(() => { window.alexplain.${dir}(); return ${boxesOf('.ax-flow-morph')} + ' | ' + ${textsOf('.ax-flow-morph')}; })()`);
-    check(`Venn/UpSet-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, start === still, `
+    check(`venn/upset morph ${from} -> ${to}: stand-in congruent at t=0`, start === still, `
   ${still.slice(0, 300)}
   ${start.slice(0, 300)}`);
     await sleep(long ? zoomSpeed * 1.5 : zoomSpeed / 2);
-    await shot(`sets-morph-${from}-${to}-mitte`);
-    check(`Venn/UpSet-Morph ${from} → ${to}: ${long ? 'dauert länger als speed' : 'in speed'}`,
+    await shot(`sets-morph-${from}-${to}-mid`);
+    check(`venn/upset morph ${from} -> ${to}: ${long ? 'takes longer than speed' : 'in speed'}`,
       long ? await js('window.alexplain.moving && document.querySelectorAll(".ax-flow-morph").length === 1') : true);
     for (let i = 0; i < 100 && await js('window.alexplain.moving'); i++) await sleep(50);
-    check(`Venn/UpSet-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-flow-morph').length === 0
+    check(`venn/upset morph ${from} -> ${to}: cleaned up`, await js(`document.querySelectorAll('.ax-flow-morph').length === 0
       && [...document.querySelectorAll('venn, upset')].every(e => e.style.visibility === '')`));
   }
-  await goId('upset-saures'); await settle();
-  const barFills = await js(`[...new Set([...document.querySelectorAll('slide#upset-saures upset svg rect')].map(r => r.getAttribute('fill')))].length`);
-  check('UpSet: Hervorheben färbt Balken und Punkte in mehreren Farben', barFills >= 4, String(barFills));
+  await goId('upset-trick'); await settle();
+  const barFills = await js(`[...new Set([...document.querySelectorAll('slide#upset-trick upset svg rect')].map(r => r.getAttribute('fill')))].length`);
+  check('upset: highlight colours bars and dots in several colours', barFills >= 4, String(barFills));
   await themeTo('light'); await sleep(100);
-  await shot('sets-upset-saures-light');
+  await shot('sets-upset-trick-light');
   await goId('venn'); await settle();
   await shot('sets-venn-light');
   await themeTo('grey'); await sleep(100);
@@ -851,7 +851,7 @@ try {
   // chart, within the kind in speed.
   const rhCharts = await js(`[...document.querySelectorAll('radar, histogram')].map(c => [c.closest('slide').id, c.dataset.axError || '',
     c.querySelectorAll('svg path, svg rect').length].join(':')).join(' ')`);
-  check('Radar und Histogramm: alle gezeichnet', rhCharts.split(' ').length === 6 && rhCharts.split(' ').every(s => /^[^:]+::[1-9]\d*$/.test(s)), rhCharts);
+  check('radar and histogram: all drawn', rhCharts.split(' ').length === 6 && rhCharts.split(' ').every(s => /^[^:]+::[1-9]\d*$/.test(s)), rhCharts);
   const solid = sel => `[...document.querySelector('${sel}').querySelectorAll('rect, path')].filter(e => e.getAttribute('opacity') !== '0')
     .map(e => e.getBoundingClientRect()).filter(r => r.width >= 0.5 && r.height >= 0.5)
     .map(r => [r.left, r.top, r.width, r.height].map(v => Math.round(v)).join(',')).sort().join(' ')`;
@@ -862,55 +862,55 @@ try {
     const na = nums(ba), nb = nums(bb);
     return ta === tb && na.length === nb.length && na.every((v, i) => Math.abs(v - nb[i]) <= 1);
   };
-  for (const [from, to] of [['radar', 'radar-2025'], ['radar-2025', 'radar-kuerbis'], ['histogramm', 'histogramm-gross'], ['histogramm-gross', 'histogramm-fein']]) {
+  for (const [from, to] of [['radar', 'radar-2025'], ['radar-2025', 'radar-pumpkin'], ['histogram', 'histogram-older'], ['histogram-older', 'histogram-fine']]) {
     await goId(from); await settle(); await sleep(100);
     const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
     const start = await js(`(() => { window.alexplain.next(); return ${solid('.ax-chart-morph')} + ' | ' + ${textsOf('.ax-chart-morph')}; })()`);
-    check(`Radar/Histogramm-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, near(start, still), `
+    check(`radar/histogram morph ${from} -> ${to}: stand-in congruent at t=0`, near(start, still), `
   ${still.slice(0, 300)}
   ${start.slice(0, 300)}`);
     await sleep(zoomSpeed / 2);
-    await shot(`rh-morph-${from}-${to}-mitte`);
+    await shot(`rh-morph-${from}-${to}-mid`);
     for (let i = 0; i < 100 && await js('window.alexplain.moving'); i++) await sleep(50);
-    check(`Radar/Histogramm-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
+    check(`radar/histogram morph ${from} -> ${to}: cleaned up`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
       && [...document.querySelectorAll('radar, histogram')].every(e => e.style.visibility === '')`));
   }
   await themeTo('light'); await sleep(100);
-  await goId('radar-kuerbis'); await settle();
-  await shot('rh-radar-kuerbis-light');
-  await goId('histogramm-gross'); await settle();
-  await shot('rh-histogramm-gross-light');
+  await goId('radar-pumpkin'); await settle();
+  await shot('rh-radar-pumpkin-light');
+  await goId('histogram-older'); await settle();
+  await shot('rh-histogram-older-light');
   await themeTo('grey'); await sleep(100);
 
   // <dendrogram>: the Newick text is gone from the DOM, the tree is drawn, a
   // cut colours clusters, the morph follows the leaves (also across orient).
   const dnCharts = await js(`[...document.querySelectorAll('dendrogram')].map(c => [c.closest('slide').id, c.dataset.axError || '',
     c.querySelectorAll('svg path').length, c.querySelectorAll('svg text').length, [...c.childNodes].some(n => n.nodeType === 3) ? 'T' : ''].join(':')).join(' ')`);
-  check('Dendrogramm: alle gezeichnet, Newick-Text aus dem DOM', dnCharts.split(' ').length === 3 && dnCharts.split(' ').every(s => /^[^:]+::(1[0-9]|[2-9][0-9]):(1[0-9]|[2-9][0-9]):$/.test(s)), dnCharts);
-  const dnFills = await js(`[...new Set([...document.querySelectorAll('slide#dendrogramm-schnitt dendrogram svg path')].map(p => p.getAttribute('stroke')))].length`);
-  check('Dendrogramm: cut färbt drei Cluster und den Rest', dnFills === 4, String(dnFills));
-  check('Dendrogramm: Schnittlinie gestrichelt', await js(`document.querySelectorAll('slide#dendrogramm-schnitt dendrogram svg line[stroke-dasharray]').length === 1
-    && document.querySelectorAll('slide#dendrogramm dendrogram svg line[stroke-dasharray]').length === 0`));
-  const dnAccent = await js(`(() => { const s = document.querySelector('slide#dendrogramm-quer'); const t = [...s.querySelectorAll('dendrogram svg text')].find(e => e.textContent === 'Lolli');
+  check('dendrogram: all drawn, Newick text out of the DOM', dnCharts.split(' ').length === 3 && dnCharts.split(' ').every(s => /^[^:]+::(1[0-9]|[2-9][0-9]):(1[0-9]|[2-9][0-9]):$/.test(s)), dnCharts);
+  const dnFills = await js(`[...new Set([...document.querySelectorAll('slide#dendrogram-cut dendrogram svg path')].map(p => p.getAttribute('stroke')))].length`);
+  check('dendrogram: cut colours three clusters and the rest', dnFills === 4, String(dnFills));
+  check('dendrogram: cut line dashed', await js(`document.querySelectorAll('slide#dendrogram-cut dendrogram svg line[stroke-dasharray]').length === 1
+    && document.querySelectorAll('slide#dendrogram dendrogram svg line[stroke-dasharray]').length === 0`));
+  const dnAccent = await js(`(() => { const s = document.querySelector('slide#dendrogram-horizontal'); const t = [...s.querySelectorAll('dendrogram svg text')].find(e => e.textContent === 'Lollipop');
     const p = document.createElement('span'); p.style.color = getComputedStyle(s).getPropertyValue('--ax-accent'); document.body.append(p);
     const c = getComputedStyle(p).color.replace(/\\s/g, ''); p.remove(); return [t.getAttribute('fill'), c, t.getBoundingClientRect().left > s.querySelector('dendrogram svg line').getBoundingClientRect().right].join(' '); })()`);
-  check('Dendrogramm: highlight in --ax-accent, quer stehen die Namen rechts', dnAccent.split(' ')[0] === dnAccent.split(' ')[1] && dnAccent.endsWith('true'), dnAccent);
-  for (const [from, to] of [['dendrogramm', 'dendrogramm-schnitt'], ['dendrogramm-schnitt', 'dendrogramm-quer']]) {
+  check('dendrogram: highlight in --ax-accent, horizontal puts the names on the right', dnAccent.split(' ')[0] === dnAccent.split(' ')[1] && dnAccent.endsWith('true'), dnAccent);
+  for (const [from, to] of [['dendrogram', 'dendrogram-cut'], ['dendrogram-cut', 'dendrogram-horizontal']]) {
     await goId(from); await settle(); await sleep(100);
     const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
     const start = await js(`(() => { window.alexplain.next(); return ${solid('.ax-chart-morph')} + ' | ' + ${textsOf('.ax-chart-morph')}; })()`);
-    check(`Dendrogramm-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, near(start, still), `
+    check(`dendrogram morph ${from} -> ${to}: stand-in congruent at t=0`, near(start, still), `
   ${still.slice(0, 300)}
   ${start.slice(0, 300)}`);
     await sleep(zoomSpeed / 2);
-    await shot(`dn-morph-${from}-${to}-mitte`);
+    await shot(`dn-morph-${from}-${to}-mid`);
     for (let i = 0; i < 100 && await js('window.alexplain.moving'); i++) await sleep(50);
-    check(`Dendrogramm-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
+    check(`dendrogram morph ${from} -> ${to}: cleaned up`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
       && [...document.querySelectorAll('dendrogram')].every(e => e.style.visibility === '')`));
   }
   await themeTo('light'); await sleep(100);
-  await goId('dendrogramm-schnitt'); await settle();
-  await shot('dn-schnitt-light');
+  await goId('dendrogram-cut'); await settle();
+  await shot('dn-cut-light');
   await themeTo('grey'); await sleep(100);
 
   // <lines>: all drawn; reveal grows the curves when the slide comes up, not
@@ -918,8 +918,8 @@ try {
   // two <lines> morph curve by curve.
   const lnCharts = await js(`[...document.querySelectorAll('lines')].map(c => [c.closest('slide').id, c.dataset.axError || '',
     c.querySelectorAll('svg path').length, c.querySelectorAll('svg text').length].join(':')).join(' ')`);
-  check('Kurven: alle gezeichnet', lnCharts.split(' ').length === 5 && lnCharts.split(' ').every(s => /^[^:]+::[1-9]\d*:[1-9]\d*$/.test(s)), lnCharts);
-  check('Kurven: Bänder geschachtelt, vier Flächen unter zwei Kurven', await js(`(() => { const ps = [...document.querySelectorAll('slide#baender lines svg path')];
+  check('lines: all drawn', lnCharts.split(' ').length === 5 && lnCharts.split(' ').every(s => /^[^:]+::[1-9]\d*:[1-9]\d*$/.test(s)), lnCharts);
+  check('lines: bands nested, four areas under two curves', await js(`(() => { const ps = [...document.querySelectorAll('slide#bands lines svg path')];
     const fills = ps.filter(p => p.getAttribute('fill') !== 'none'), curves = ps.filter(p => p.getAttribute('fill') === 'none' && p.getBoundingClientRect().width > 200);
     return fills.length === 4 && curves.length === 2 && ps.indexOf(fills.at(-1)) < ps.indexOf(curves[0]); })()`));
   // Width of the widest curve over the length of the base line: 1 when fully drawn.
@@ -927,49 +927,49 @@ try {
     const w = Math.max(0, ...[...s.querySelectorAll('path[fill="none"]')].map(p => p.getBoundingClientRect().width));
     const base = [...s.querySelectorAll('line')].find(l => l.getAttribute('stroke-width') === '2').getBoundingClientRect().width;
     return Math.round(w / base * 100) / 100; })()`);
-  await goId('mittel'); await settle(); await sleep(100);
+  await goId('mean'); await settle(); await sleep(100);
   await js('window.alexplain.next()');
   await sleep(zoomSpeed * 0.9);
-  const grow = await span('baender');
-  await shot('ln-reveal-mitte');
+  const grow = await span('bands');
+  await shot('ln-reveal-mid');
   await js('window.alexplain.prev()'); await sleep(50);
-  const left = await span('baender');
+  const left = await span('bands');
   await settle();
   await js('window.alexplain.next()');
   await sleep(zoomSpeed * 2.2);
-  const grown = await span('baender');
-  check('Kurven reveal: wachsen beim Ankommen und sind dann ganz', grow > 0.05 && grow < 0.9 && grown === 1, `${grow} -> ${grown}`);
-  check('Kurven reveal: Verlassen mitten im Wachsen zeichnet ganz', left === 1, String(left));
+  const grown = await span('bands');
+  check('lines reveal: grow on arrival and are then complete', grow > 0.05 && grow < 0.9 && grown === 1, `${grow} -> ${grown}`);
+  check('lines reveal: leaving mid-growth draws them complete', left === 1, String(left));
   await settle();
-  for (const [from, to] of [['lernkurve', 'mittel'], ['erste-runde', 'dichte']]) {
+  for (const [from, to] of [['learning-curve', 'mean'], ['first-round', 'density']]) {
     await goId(from); await settle(); await sleep(100);
-    check(`Punkte → Kurven ${from} → ${to}: Stellvertreter mit Canvas, Kurven bei t=0 unsichtbar`, await js(`(() => { window.alexplain.next();
+    check(`dots -> lines ${from} -> ${to}: stand-in with canvas, curves invisible at t=0`, await js(`(() => { window.alexplain.next();
       const m = document.querySelector('.ax-scatter-morph');
       return !!m && !!m.querySelector('canvas') && m.querySelector('svg.ax-chart').querySelectorAll('path, line, text').length === 0; })()`));
     await sleep(zoomSpeed * 0.6);
-    await shot(`ln-fall-${to}-mitte`);
+    await shot(`ln-fall-${to}-mid`);
     await sleep(zoomSpeed * 0.2);
-    await shot(`ln-fall-${to}-spaet`);
+    await shot(`ln-fall-${to}-late`);
     await settle(); await sleep(50);
-    check(`Punkte → Kurven ${from} → ${to}: aufgeräumt, Kurven ganz (kein reveal nach dem Morph)`, await js(`document.querySelectorAll('.ax-scatter-morph').length === 0
+    check(`dots -> lines ${from} -> ${to}: cleaned up, curves complete (no reveal after the morph)`, await js(`document.querySelectorAll('.ax-scatter-morph').length === 0
       && [...document.querySelectorAll('scatter, lines')].every(e => e.style.visibility === '')`) && (await span(to)) === 1, String(await span(to)));
   }
-  for (const [from, to] of [['baender', 'baender-set'], ['dichte', 'dichte-spaet']]) {
+  for (const [from, to] of [['bands', 'bands-kit'], ['density', 'density-late']]) {
     await goId(from); await settle(); await sleep(zoomSpeed * 2.2);
     const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
     const start = await js(`(() => { window.alexplain.next(); return ${solid('.ax-chart-morph')} + ' | ' + ${textsOf('.ax-chart-morph')}; })()`);
-    check(`Kurven-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, near(start, still), `
+    check(`lines morph ${from} -> ${to}: stand-in congruent at t=0`, near(start, still), `
   ${still.slice(0, 300)}
   ${start.slice(0, 300)}`);
     await sleep(zoomSpeed / 2);
-    await shot(`ln-morph-${to}-mitte`);
+    await shot(`ln-morph-${to}-mid`);
     await settle(); await sleep(50);
-    check(`Kurven-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
+    check(`lines morph ${from} -> ${to}: cleaned up`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
       && [...document.querySelectorAll('lines')].every(e => e.style.visibility === '')`));
   }
   await themeTo('light'); await sleep(100);
-  await goId('baender-set'); await settle();
-  await shot('ln-baender-light');
+  await goId('bands-kit'); await settle();
+  await shot('ln-bands-light');
   await themeTo('grey'); await sleep(100);
 
 
@@ -980,64 +980,64 @@ try {
     await js('window.alexplain.ready');
   };
   // Ctrl+P on the live deck: beforeprint lays out every slide, afterprint restores the talk.
-  await openUrl(`${base}/examples/grafiken/index.html#farbe`);
+  await openUrl(`${base}/examples/charts/index.html#color`);
   const pdf = Buffer.from((await cdp('Page.printToPDF', { printBackground: true, preferCSSPageSize: true })).data, 'base64').toString('latin1');
   const pages = (pdf.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
   const boxes = [...new Set(pdf.match(/\/MediaBox\s*\[[^\]]*\]/g))];
-  check('Druck aus dem Vortrag: eine Seite pro Folie, 16:9', pages === (await js('window.alexplain.total')) && boxes.length === 1 && boxes[0].includes('1440 810'), `${pages} ${boxes}`);
-  check('nach dem Druck wieder Vortragsansicht', await js(`!document.documentElement.classList.contains('ax-print') && !document.querySelector('.ax-print-hud')
-    && document.querySelectorAll('slide.ax-far').length > 0 && getComputedStyle(document.querySelector('slide#farbe scatter canvas')).display !== 'none'
-    && document.querySelectorAll('slide#farbe scatter circle:not(.ax-scatter-ring)').length === 0`));
-  await openUrl(`${base}/examples/grafiken/index.html?print`);
-  check('?print: Folien untereinander, je 1080 hoch', await js(`[...document.querySelectorAll('slide')].every((s, i) => Math.abs(s.getBoundingClientRect().top - i * 1080) < 0.5)`));
-  check('?print: Schatten im Theme grey, shadow="off" schaltet ab', await js(`document.querySelectorAll('slide#farbe scatter filter').length === 1
-    && document.querySelectorAll('slide#strecke scatter filter').length === 0`));
-  check('?print: Violinen und Wolke als SVG', await js(`document.querySelectorAll('slide#violine path.ax-scatter-violin').length === 1
-    && document.querySelectorAll('slide#wolke-dichte image').length === 1 && document.querySelectorAll('slide#wolke-dichte path.ax-scatter-density').length === 1`));
-  check('?print: Punkte als SVG-Kreise', await js(`document.querySelectorAll('slide#wolke-a scatter circle').length >= 5000
+  check('print from the talk: one page per slide, 16:9', pages === (await js('window.alexplain.total')) && boxes.length === 1 && boxes[0].includes('1440 810'), `${pages} ${boxes}`);
+  check('talk view again after printing', await js(`!document.documentElement.classList.contains('ax-print') && !document.querySelector('.ax-print-hud')
+    && document.querySelectorAll('slide.ax-far').length > 0 && getComputedStyle(document.querySelector('slide#color scatter canvas')).display !== 'none'
+    && document.querySelectorAll('slide#color scatter circle:not(.ax-scatter-ring)').length === 0`));
+  await openUrl(`${base}/examples/charts/index.html?print`);
+  check('?print: slides stacked, 1080 high each', await js(`[...document.querySelectorAll('slide')].every((s, i) => Math.abs(s.getBoundingClientRect().top - i * 1080) < 0.5)`));
+  check('?print: shadow in theme grey, shadow="off" switches it off', await js(`document.querySelectorAll('slide#color scatter filter').length === 1
+    && document.querySelectorAll('slide#distance scatter filter').length === 0`));
+  check('?print: violins and cloud as SVG', await js(`document.querySelectorAll('slide#violins path.ax-scatter-violin').length === 1
+    && document.querySelectorAll('slide#cloud-density image').length === 1 && document.querySelectorAll('slide#cloud-density path.ax-scatter-density').length === 1`));
+  check('?print: points as SVG circles', await js(`document.querySelectorAll('slide#cloud-a scatter circle').length >= 5000
     && [...document.querySelectorAll('scatter canvas')].every(c => getComputedStyle(c).display === 'none')`));
   // Bare slides print without footer; the others count all slides.
-  check('?print: Fußzeile pro Folie', await js(`[...document.querySelectorAll('.ax-print-hud .ax-footer')].map(f => f.lastElementChild.textContent).join()
+  check('?print: footer per slide', await js(`[...document.querySelectorAll('.ax-print-hud .ax-footer')].map(f => f.lastElementChild.textContent).join()
     === [...document.querySelectorAll('slide')].map((s, i, all) => s.hasAttribute('bare') ? '' : (i + 1) + ' / ' + all.length).filter(Boolean).join()`),
     await js(`[...document.querySelectorAll('.ax-print-hud .ax-footer')].map(f => f.lastElementChild.textContent).join()`));
-  check('?print: Balken und Torten auf jeder Seite als SVG', await js(`[...document.querySelectorAll('bars, pie')].every(c => c.querySelectorAll('svg rect, svg path').length > 0)`));
-  check('?print: Matrix und Sankey als SVG', await js(`[...document.querySelectorAll('matrix, sankey')].every(c => c.querySelectorAll('svg path').length >= 14 && c.querySelectorAll('svg text').length > 8)`));
-  check('?print: Venn und UpSet als SVG', await js(`[...document.querySelectorAll('venn, upset')].every(c => c.querySelectorAll('svg path, svg rect').length >= 10 && c.querySelectorAll('svg text').length >= 9)`));
-  check('?print: Radar und Histogramm als SVG', await js(`[...document.querySelectorAll('radar, histogram')].every(c => c.querySelectorAll('svg path, svg rect').length >= 5 && c.querySelectorAll('svg text').length >= 5)`));
-  check('?print: Kurven als SVG, ganz gezeichnet', await js(`[...document.querySelectorAll('lines')].every(c => c.querySelectorAll('svg path').length >= 3 && c.querySelectorAll('svg text').length >= 8
+  check('?print: bars and pies on every page as SVG', await js(`[...document.querySelectorAll('bars, pie')].every(c => c.querySelectorAll('svg rect, svg path').length > 0)`));
+  check('?print: matrix and sankey as SVG', await js(`[...document.querySelectorAll('matrix, sankey')].every(c => c.querySelectorAll('svg path').length >= 14 && c.querySelectorAll('svg text').length > 8)`));
+  check('?print: venn and upset as SVG', await js(`[...document.querySelectorAll('venn, upset')].every(c => c.querySelectorAll('svg path, svg rect').length >= 10 && c.querySelectorAll('svg text').length >= 9)`));
+  check('?print: radar and histogram as SVG', await js(`[...document.querySelectorAll('radar, histogram')].every(c => c.querySelectorAll('svg path, svg rect').length >= 5 && c.querySelectorAll('svg text').length >= 5)`));
+  check('?print: lines as SVG, drawn complete', await js(`[...document.querySelectorAll('lines')].every(c => c.querySelectorAll('svg path').length >= 3 && c.querySelectorAll('svg text').length >= 8
     && Math.max(...[...c.querySelectorAll('svg path[fill="none"]')].map(p => p.getBoundingClientRect().width)) > 0.95 * [...c.querySelectorAll('svg line')].find(l => l.getAttribute('stroke-width') === '2').getBoundingClientRect().width)`));
-  check('?print: Dendrogramm als SVG', await js(`[...document.querySelectorAll('dendrogram')].every(c => c.querySelectorAll('svg path').length >= 10 && c.querySelectorAll('svg text').length >= 10)`));
-  check('?print: jede Stufe von <join> als SVG-Text', await js(`[...document.querySelectorAll('join')].every(j => j.querySelectorAll('svg text').length > 20)`));
-  await js(`window.alexplain.printOnly(${await idx('join-breit')})`); await sleep(100);
-  await shot('print-grafiken-join-breit');
-  await js(`window.alexplain.printOnly(${await idx('farbe')})`); await sleep(100);
-  check('printOnly zeigt eine Folie', await js(`[...document.querySelectorAll('slide')].filter(s => s.getBoundingClientRect().height > 0).length === 1`));
-  await shot('print-grafiken-farbe');
-  await js(`window.alexplain.printOnly(${await idx('gruppiert')})`); await sleep(100);
-  await shot('print-grafiken-gruppiert');
-  await openUrl(`${base}/examples/landschaft/index.html?print&theme=light`);
-  check('?print: Bänder in jeder Folie, ?theme=light', await js(`document.querySelectorAll('slide > .ax-print-back').length === document.querySelectorAll('slide').length
+  check('?print: dendrogram as SVG', await js(`[...document.querySelectorAll('dendrogram')].every(c => c.querySelectorAll('svg path').length >= 10 && c.querySelectorAll('svg text').length >= 10)`));
+  check('?print: every step of <join> as SVG text', await js(`[...document.querySelectorAll('join')].every(j => j.querySelectorAll('svg text').length > 20)`));
+  await js(`window.alexplain.printOnly(${await idx('join-wide')})`); await sleep(100);
+  await shot('print-charts-join-wide');
+  await js(`window.alexplain.printOnly(${await idx('color')})`); await sleep(100);
+  check('printOnly shows one slide', await js(`[...document.querySelectorAll('slide')].filter(s => s.getBoundingClientRect().height > 0).length === 1`));
+  await shot('print-charts-color');
+  await js(`window.alexplain.printOnly(${await idx('grouped')})`); await sleep(100);
+  await shot('print-charts-grouped');
+  await openUrl(`${base}/examples/landscape/index.html?print&theme=light`);
+  check('?print: bands in every slide, ?theme=light', await js(`document.querySelectorAll('slide > .ax-print-back').length === document.querySelectorAll('slide').length
     && document.documentElement.dataset.axTheme === 'light'`));
   await js('window.alexplain.printOnly(2)'); await sleep(100);
-  await shot('print-landschaft-03-light');
+  await shot('print-landscape-03-light');
 
-  await openUrl(`${base}/examples/rundgang/index.html?print&theme=light`);
-  check('?print light: Bilder angeglichen', await js(`[...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
-  check('?print: Glas ohne Unschärfe, dichter getönt', await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glas .glass')); return cs.backdropFilter === 'none' && cs.backgroundColor.includes('srgb'); })()`));
-  check('?print: smoke und milk ohne Unschärfe', await js(`[...document.querySelectorAll('slide .smoke, slide .milk')].every(e => getComputedStyle(e).backdropFilter === 'none')`));
-  const printTint = await js(`[getComputedStyle(document.querySelector('slide#rauchglas .smoke')).backgroundColor, getComputedStyle(document.querySelector('slide#milchtafel .milk')).backgroundColor].join(' | ')`);
-  check('?print: smoke und milk dichter (80 % und 92,5 %)', /[ ,]0\.8\) \|.*[ ,]0\.925\)$/.test(printTint), printTint);
+  await openUrl(`${base}/examples/tour/index.html?print&theme=light`);
+  check('?print light: pictures graded', await js(`[...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
+  check('?print: glass without blur, tinted denser', await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glass .glass')); return cs.backdropFilter === 'none' && cs.backgroundColor.includes('srgb'); })()`));
+  check('?print: smoke and milk without blur', await js(`[...document.querySelectorAll('slide .smoke, slide .milk')].every(e => getComputedStyle(e).backdropFilter === 'none')`));
+  const printTint = await js(`[getComputedStyle(document.querySelector('slide#smoke .smoke')).backgroundColor, getComputedStyle(document.querySelector('slide#milk .milk')).backgroundColor].join(' | ')`);
+  check('?print: smoke and milk denser (80 % and 92.5 %)', /[ ,]0\.8\) \|.*[ ,]0\.925\)$/.test(printTint), printTint);
   // Texture slides get a printed texture, a picture texture keeps its <img>.
   const printed = () => js(`[...document.querySelectorAll('slide')].map(s => s.querySelector(':scope > .ax-print-texture') ? 1 : 0).join('')`);
   const textured = await js(`[...document.querySelectorAll('slide')].map(s => ['', 'red', 'black'].includes(s.getAttribute('texture')) ? 1 : 0).join('')`);
-  check('?print: Textur nur auf den Texturfolien', (await printed()) === textured && textured.includes('1')
+  check('?print: texture only on the texture slides', (await printed()) === textured && textured.includes('1')
     && await js(`document.querySelector('.ax-print-texture').style.backgroundImage.startsWith('url("data:image/png')`), `${await printed()} ${textured}`);
-  await js(`window.alexplain.printOnly(${await idx('kapitel')})`); await sleep(100);
-  await shot('print-rundgang-kapitel-light');
-  await openUrl(`${base}/examples/rundgang/index.html?print&theme=dark`);
-  check('?print dark: Bilder angeglichen', await js(`[...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
-  await js(`window.alexplain.printOnly(${await idx('vergleich')})`); await sleep(100);
-  await shot('print-rundgang-vergleich-dark');
+  await js(`window.alexplain.printOnly(${await idx('chapter')})`); await sleep(100);
+  await shot('print-tour-chapter-light');
+  await openUrl(`${base}/examples/tour/index.html?print&theme=dark`);
+  check('?print dark: pictures graded', await js(`[...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
+  await js(`window.alexplain.printOnly(${await idx('comparison')})`); await sleep(100);
+  await shot('print-tour-comparison-dark');
 
   // <player> and sound-volume/sound-leave (tests/fixtures/player), real
   // playback: clicks and key presses count as the user's gesture.
@@ -1047,49 +1047,49 @@ try {
     const pl = i => st().then(s => s.filter(t => t.slide === i)[0]);
     const center = sel => js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
     const until = async (fn, ms = 2500) => { for (let t = 0; t < ms && !(await fn()); t += 100) await sleep(100); return fn(); };
-    check('player: aufgebaut, Zeit und Lautstärke', await until(() => js(`(() => { const p = document.querySelector('slide#duck player');
-      return p.querySelector('.ax-player-label').textContent === 'Leiser weiter' && p.querySelector('.ax-volume').value === '80'
+    check('player: built, time and volume', await until(() => js(`(() => { const p = document.querySelector('slide#duck player');
+      return p.querySelector('.ax-player-label').textContent === 'Quieter on leaving' && p.querySelector('.ax-volume').value === '80'
         && p.querySelector('.ax-player-time').textContent === '0:00 / 0:20'; })()`)));
     await click(...await center('slide#duck .ax-play'));
-    check('player: Klick spielt, Knopf ohne Fokus', await until(async () => !(await pl(0)).paused)
+    check('player: click plays, button without focus', await until(async () => !(await pl(0)).paused)
       && await js(`document.querySelector('slide#duck player').classList.contains('ax-playing') && !document.activeElement.closest('player')`), JSON.stringify(await pl(0)));
     check('player: volume="0.8"', (await pl(0)).volume === 0.8, JSON.stringify(await pl(0)));
-    await shot('player-spielt');
+    await shot('player-playing');
     await key('ArrowRight'); await settle();
-    check('player: leave="duck" wird leiser', await until(async () => (await pl(0)).volume === 0.2) && !(await pl(0)).paused, JSON.stringify(await pl(0)));
+    check('player: leave="duck" turns down', await until(async () => (await pl(0)).volume === 0.2) && !(await pl(0)).paused, JSON.stringify(await pl(0)));
     await key('ArrowLeft'); await settle();
-    check('player: zurück auf der Folie wieder laut', await until(async () => (await pl(0)).volume === 0.8), JSON.stringify(await pl(0)));
+    check('player: back on the slide loud again', await until(async () => (await pl(0)).volume === 0.8), JSON.stringify(await pl(0)));
     await click(...await center('slide#duck .ax-play'));
-    check('player: zweiter Klick hält an', await until(async () => (await pl(0)).paused));
+    check('player: second click pauses', await until(async () => (await pl(0)).paused));
     await key('ArrowRight'); await settle();
     await key('p');
-    check('player: P spielt den Player der Folie', await until(async () => !(await pl(1)).paused), JSON.stringify(await pl(1)));
+    check('player: P plays the player of the slide', await until(async () => !(await pl(1)).paused), JSON.stringify(await pl(1)));
     await key('ArrowRight'); await settle();
-    check('player: leave="stop" (Standard) blendet aus und hält an', await until(async () => (await pl(1)).paused), JSON.stringify(await pl(1)));
+    check('player: leave="stop" (default) fades out and stops', await until(async () => (await pl(1)).paused), JSON.stringify(await pl(1)));
     await key('p');
     await until(async () => !(await pl(2)).paused);
     await key('ArrowRight'); await settle();
     await sleep(1000);
-    const keep = await pl(2), ton = await pl(3);
-    check('player: leave="keep" läuft laut weiter', !keep.paused && keep.volume === 0.6, JSON.stringify(keep));
-    check('sound: sound-volume="50%"', !ton.paused && ton.volume === 0.5, JSON.stringify(ton));
+    const keep = await pl(2), tone = await pl(3);
+    check('player: leave="keep" keeps playing loud', !keep.paused && keep.volume === 0.6, JSON.stringify(keep));
+    check('sound: sound-volume="50%"', !tone.paused && tone.volume === 0.5, JSON.stringify(tone));
     await key('m');
-    check('M: alles stumm, Zeichen im HUD', (await st()).every(t => t.muted) && await js(`document.documentElement.classList.contains('ax-muted')
+    check('M: all muted, mark in the HUD', (await st()).every(t => t.muted) && await js(`document.documentElement.classList.contains('ax-muted')
       && getComputedStyle(document.querySelector('.ax-stage > .ax-hud'), '::after').content !== 'none'`));
     await key('m');
-    check('M: wieder an', (await st()).every(t => !t.muted));
+    check('M: on again', (await st()).every(t => !t.muted));
     await key('ArrowRight'); await settle();
-    check('sound: sound-leave="stop" hält an', await until(async () => (await pl(3)).paused), JSON.stringify(await pl(3)));
+    check('sound: sound-leave="stop" stops', await until(async () => (await pl(3)).paused), JSON.stringify(await pl(3)));
     await key('Home'); await settle();
     // Slider and bar: set the volume, jump to the middle.
     await js(`(() => { const v = document.querySelector('slide#duck .ax-volume'); v.value = '30'; v.dispatchEvent(new Event('input')); v.dispatchEvent(new Event('change')); })()`);
-    check('player: Regler setzt Lautstärke, gibt Tastatur zurück', (await pl(0)).volume === 0.3 && await js(`document.activeElement === document.body`), JSON.stringify(await pl(0)));
+    check('player: slider sets the volume, returns the keyboard', (await pl(0)).volume === 0.3 && await js(`document.activeElement === document.body`), JSON.stringify(await pl(0)));
     await click(...await center('slide#duck .ax-player-bar'));
     const t = await js(`document.querySelector('slide#duck audio').currentTime`);
-    check('player: Klick auf den Balken springt', Math.abs(t - 10) < 1, String(t));
-    await shot('player-regler');
+    check('player: click on the bar jumps', Math.abs(t - 10) < 1, String(t));
+    await shot('player-slider');
     await openUrl(`${base}/tests/fixtures/player/index.html?print`);
-    check('player: im Druck unsichtbar, kein Ton', await js(`getComputedStyle(document.querySelector('player')).visibility === 'hidden'`) && (await st()).length === 0);
+    check('player: invisible in print, no sound', await js(`getComputedStyle(document.querySelector('player')).visibility === 'hidden'`) && (await st()).length === 0);
   }
 
   // <deck fx>: effect modules and their hooks, with a test module
@@ -1099,76 +1099,76 @@ try {
   const warnFrom = warnings.length, errFrom = errors.length;
   await openUrl(`${base}/tests/fixtures/fx/index.html`);
   const fx = () => js('JSON.stringify({ e: window.__fx.events, r: window.__fx.renders, p: window.__played || [] })').then(JSON.parse);
-  check('fx: Modul geladen, setup(api) mit Version, waitFor hält ready auf', await js(`window.__fx.version === window.alexplain.version && window.__fx.waited`));
-  check('fx: HUD-Element des Moduls', await js(`!!document.querySelector('.ax-stage > .ax-hud > .probe-hud')`));
+  check('fx: module loaded, setup(api) with version, waitFor holds ready', await js(`window.__fx.version === window.alexplain.version && window.__fx.waited`));
+  check('fx: HUD element of the module', await js(`!!document.querySelector('.ax-stage > .ax-hud > .probe-hud')`));
   let f = await fx();
-  check('fx: Folienereignis beim Start', f.e.includes('slide 0 null 0 true a') && f.e.includes('theme grey'), JSON.stringify(f.e));
+  check('fx: slide event at start', f.e.includes('slide 0 null 0 true a') && f.e.includes('theme grey'), JSON.stringify(f.e));
   const ownWarn = () => warnings.slice(warnFrom);
-  check('fx: extendTags macht Tags und Attribute bekannt, Werte geprüft',
-    !ownWarn().some(w => /unbekannt(es Tag <(funke|stern)>|es Attribut wackel)/.test(w)) && ownWarn().some(w => w.includes('<funke farbe="gruen">: erlaubt sind rot, blau')), ownWarn().join('\n  '));
-  check('fx: unbekanntes Modul warnt', ownWarn().some(w => w.includes('unbekanntes Effekte-Modul gibtsnicht')), ownWarn().join('\n  '));
-  check('sound: Nachbarfolie noch nicht vorgeladen', !ownWarn().some(w => w.includes('fehlt.mp3')));
+  check('fx: extendTags registers tags and attributes, values checked',
+    !ownWarn().some(w => /unknown (tag <(spark|star)>|attribute wobble)/.test(w)) && ownWarn().some(w => w.includes('<spark tint="green">: allowed are red, blue')), ownWarn().join('\n  '));
+  check('fx: unknown module warns', ownWarn().some(w => w.includes('unknown effects module nosuchmodule')), ownWarn().join('\n  '));
+  check('sound: neighbour slide not preloaded yet', !ownWarn().some(w => w.includes('missing.mp3')));
   // api.key: x works and stands in the help, t (engine) and a second y are refused.
   await key('x'); await sleep(50);
   f = await fx();
-  check('fx: api.key löst aus, mit Folienindex', f.e.includes('key x 0'), JSON.stringify(f.e.slice(-3)));
-  check('fx: belegte und doppelte Tasten warnen', ownWarn().some(w => w.includes('api.key("t")')) && ownWarn().some(w => w.includes('api.key("y")')) && !f.e.includes('key t'), ownWarn().join('\n  '));
+  check('fx: api.key fires, with slide index', f.e.includes('key x 0'), JSON.stringify(f.e.slice(-3)));
+  check('fx: reserved and duplicate keys warn', ownWarn().some(w => w.includes('api.key("t")')) && ownWarn().some(w => w.includes('api.key("y")')) && !f.e.includes('key t'), ownWarn().join('\n  '));
   await key('y'); await sleep(50);
   f = await fx();
-  check('fx: erste Belegung einer Taste gewinnt', f.e.includes('key y') && !f.e.includes('key y2'), JSON.stringify(f.e.slice(-3)));
-  check('fx: Taste steht in der Hilfe', await js(`[...document.querySelectorAll('.ax-help td')].some(td => td.textContent === 'X') && document.querySelector('.ax-help').textContent.includes('Probe-Taste')`));
+  check('fx: first binding of a key wins', f.e.includes('key y') && !f.e.includes('key y2'), JSON.stringify(f.e.slice(-3)));
+  check('fx: key is listed in the help', await js(`[...document.querySelectorAll('.ax-help td')].some(td => td.textContent === 'X') && document.querySelector('.ax-help').textContent.includes('Probe key')`));
   await js('window.alexplain.next()');
   f = await fx();
-  check('fx: registerMorph wird vor den eingebauten Fällen gefragt', f.r[0] === 0 && await js(`!!document.querySelector('.ax-morph .probe-morph')`), JSON.stringify(f.r));
+  check('fx: registerMorph is asked before the built-in cases', f.r[0] === 0 && await js(`!!document.querySelector('.ax-morph .probe-morph')`), JSON.stringify(f.r));
   await settle(); await sleep(100);
   f = await fx();
-  check('fx: Morph läuft bis 1 und räumt auf', f.r.at(-1) === 1 && await js(`!document.querySelector('.probe-morph')`), JSON.stringify(f.r.slice(-3)));
-  check('sound: Schritt vorwärts spielt', JSON.stringify(f.p) === '["ton.wav"]', JSON.stringify(f.p));
-  check('fx: Folienereignis mit Herkunft und Schritt', f.e.at(-1) === 'slide 1 0 1 false b', JSON.stringify(f.e.at(-1)));
-  for (let i = 0; i < 20 && !ownWarn().some(w => w.includes('fehlt.mp3')); i++) await sleep(100);
-  check('sound: Nachbarfolie vorgeladen, fehlende Datei warnt', ownWarn().some(w => /Folie 3: sound="fehlt\.mp3"/.test(w)), ownWarn().join('\n  '));
+  check('fx: morph runs to 1 and cleans up', f.r.at(-1) === 1 && await js(`!document.querySelector('.probe-morph')`), JSON.stringify(f.r.slice(-3)));
+  check('sound: step forward plays', JSON.stringify(f.p) === '["tone.wav"]', JSON.stringify(f.p));
+  check('fx: slide event with origin and step', f.e.at(-1) === 'slide 1 0 1 false b', JSON.stringify(f.e.at(-1)));
+  for (let i = 0; i < 20 && !ownWarn().some(w => w.includes('missing.mp3')); i++) await sleep(100);
+  check('sound: neighbour slide preloaded, missing file warns', ownWarn().some(w => /Slide 3: sound="missing\.mp3"/.test(w)), ownWarn().join('\n  '));
   await js('window.__fx.renders.length = 0; window.alexplain.next()');
   f = await fx();
-  check('fx: andere Richtung spielt den Morph rückwärts', f.r[0] === 1, JSON.stringify(f.r));
+  check('fx: other direction plays the morph backwards', f.r[0] === 1, JSON.stringify(f.r));
   await settle();
   await js('window.alexplain.prev()'); await settle();
   await js('window.alexplain.go(0)'); await settle();
   await js('window.alexplain.go(2)'); await settle();
   f = await fx();
-  check('sound: rückwärts und Sprünge still', JSON.stringify(f.p) === '["ton.wav","fehlt.mp3"]', JSON.stringify(f.p));
+  check('sound: backwards and jumps silent', JSON.stringify(f.p) === '["tone.wav","missing.mp3"]', JSON.stringify(f.p));
   // Module keys inside a demo: forwarded while the demo is idle, not with keys="demo".
   await js('window.alexplain.go(3)'); await settle();
   for (let i = 0; i < 30 && !(await js(`[...document.querySelectorAll('slide#d iframe')].every(f => f.contentDocument?.readyState === 'complete' && f.contentDocument.body?.textContent.includes('Demo'))`)); i++) await sleep(100);
   await js(`document.querySelectorAll('slide#d iframe')[0].focus()`); await sleep(50);
-  check('fx: Demo hat den Fokus', (await js('document.activeElement.tagName')) === 'IFRAME');
+  check('fx: demo has the focus', (await js('document.activeElement.tagName')) === 'IFRAME');
   await key('x'); await sleep(50);
   f = await fx();
-  check('fx: Taste kommt aus einer ruhenden Demo an', f.e.at(-1) === 'key x 3', JSON.stringify(f.e.slice(-2)));
+  check('fx: key arrives from an idle demo', f.e.at(-1) === 'key x 3', JSON.stringify(f.e.slice(-2)));
   await js(`document.querySelectorAll('slide#d iframe')[1].focus()`); await sleep(50);
   await key('x'); await sleep(50);
   f = await fx();
-  check('fx: keys="demo" behält die Taste', f.e.filter(e => e === 'key x 3').length === 1, JSON.stringify(f.e.slice(-2)));
+  check('fx: keys="demo" keeps the key', f.e.filter(e => e === 'key x 3').length === 1, JSON.stringify(f.e.slice(-2)));
   await key('Escape'); await sleep(50);
   await js('window.alexplain.go(2)'); await settle();
   await toggleTheme();
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false }); await sleep(300);
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await sleep(300);
   f = await fx();
-  check('fx: Theme- und Größenereignis', f.e.includes('theme light') && f.e.includes('fit'), JSON.stringify(f.e.slice(-4)));
+  check('fx: theme and size event', f.e.includes('theme light') && f.e.includes('fit'), JSON.stringify(f.e.slice(-4)));
   await shot('fx-hud');
   const printWarnFrom = warnings.length;
   await openUrl(`${base}/tests/fixtures/fx/index.html?print`);
   f = await fx();
-  for (let i = 0; i < 20 && !warnings.slice(printWarnFrom).some(w => w.includes('fehlt.mp3')); i++) await sleep(100);
-  check('sound: fehlende Datei warnt auch im Export', warnings.slice(printWarnFrom).some(w => /Folie 3: sound="fehlt\.mp3"/.test(w)));
-  check('fx: Druckereignis, Knoten pro Seite, kein Ton', f.e.includes('print true') && f.p.length === 0
+  for (let i = 0; i < 20 && !warnings.slice(printWarnFrom).some(w => w.includes('missing.mp3')); i++) await sleep(100);
+  check('sound: missing file warns in the export too', warnings.slice(printWarnFrom).some(w => /Slide 3: sound="missing\.mp3"/.test(w)));
+  check('fx: print event, node per page, no sound', f.e.includes('print true') && f.p.length === 0
     && await js(`[...document.querySelectorAll('slide')].every(s => s.querySelector(':scope > .probe-print'))`), JSON.stringify(f));
   await key('x'); await sleep(50);
   f = await fx();
-  check('fx: Modultasten im Druck still', !f.e.some(e => e.startsWith('key x')), JSON.stringify(f.e.slice(-2)));
+  check('fx: module keys silent in print', !f.e.some(e => e.startsWith('key x')), JSON.stringify(f.e.slice(-2)));
   // The warnings and 404s above are wanted.
   warnings.splice(warnFrom);
-  for (let i = errors.length - 1; i >= errFrom; i--) if (/gibtsnicht|fehlt\.mp3|404/.test(errors[i])) errors.splice(i, 1);
+  for (let i = errors.length - 1; i >= errFrom; i--) if (/nosuchmodule|missing\.mp3|404/.test(errors[i])) errors.splice(i, 1);
 
   // <deck fx="halloween"> (examples/halloween): webs, ghost, corner webs, the
   // two morphs, the fly-by and print.
@@ -1178,173 +1178,173 @@ try {
     const hwSpeed = await js(`Number(document.querySelector('deck').getAttribute('speed') || 1200)`);
     const hidx = id => js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === '${id}')`);
     const hgo = async id => { await js(`window.alexplain.go(${await hidx(id)})`); await settle(); await sleep(100); };
-    check('halloween: Netz mit sechs Speichen (aus dem Radar) und Spinne am Faden',
+    check('halloween: web with six spokes (from the radar) and spider on its thread',
       await js(`document.querySelectorAll('spiderweb svg line').length === 7 && document.querySelectorAll('spiderweb svg path').length > 10`),
       await js(`document.querySelectorAll('spiderweb svg line').length + ''`));
-    check('halloween: zwei Ecknetze im HUD (rechts oben, links unten), mit Spinne', await js(`[...document.querySelectorAll('.ax-stage > .ax-hud > .axh-cobweb')].map(c => c.className).join() === 'axh-cobweb axh-tr,axh-cobweb axh-bl'
+    check('halloween: two corner webs in the HUD (top right, bottom left), with spider', await js(`[...document.querySelectorAll('.ax-stage > .ax-hud > .axh-cobweb')].map(c => c.className).join() === 'axh-cobweb axh-tr,axh-cobweb axh-bl'
       && document.querySelectorAll('.axh-cobweb .axh-dangle-spider').length === 1`));
-    check('halloween: Farben aus den Theme-Variablen', await js(`(() => { const s = document.querySelector('spiderweb svg line'), p = document.createElement('span');
-      p.style.color = 'var(--ax-muted)'; document.querySelector('slide#netz').append(p); const ok = getComputedStyle(s).stroke === getComputedStyle(p).color; p.remove(); return ok; })()`));
-    check('halloween: Friedhof mit fünf Grabsteinen, Kreuz, Inschriften aus den Balken', await js(`(() => { const g = document.querySelector('slide#friedhof graveyard svg');
+    check('halloween: colours from the theme variables', await js(`(() => { const s = document.querySelector('spiderweb svg line'), p = document.createElement('span');
+      p.style.color = 'var(--ax-muted)'; document.querySelector('slide#web').append(p); const ok = getComputedStyle(s).stroke === getComputedStyle(p).color; p.remove(); return ok; })()`));
+    check('halloween: graveyard with five tombstones, cross, inscriptions from the bars', await js(`(() => { const g = document.querySelector('slide#graveyard graveyard svg');
       const t = [...g.querySelectorAll('text')].map(e => e.textContent);
-      return g.querySelectorAll('path.axh-f-stone').length === 6 && t.includes('Schimmel') && t.includes('† 14') && t.length === 10 && !!g.querySelector('.axh-s-grass')
+      return g.querySelectorAll('path.axh-f-stone').length === 6 && t.includes('Mold') && t.includes('† 14') && t.length === 10 && !!g.querySelector('.axh-s-grass')
         && g.querySelectorAll('path.axh-f-moon').length === 5 && getComputedStyle(g.querySelector('.axh-flier')).animationName === 'axh-fly'; })()`));
-    check('halloween: toter Baum mit Ästen, Namen an den Spitzen, Fledermäusen, Boden', await js(`(() => { const g = document.querySelector('slide#toter-baum deadtree svg');
+    check('halloween: dead tree with branches, names at the tips, bats, ground', await js(`(() => { const g = document.querySelector('slide#dead-tree deadtree svg');
       const t = [...g.querySelectorAll('text')].map(e => e.textContent);
-      return g.querySelectorAll('path.axh-f-bark').length > 20 && t.length === 8 && t.includes('Vampir') && g.querySelectorAll('path.axh-f-bat').length >= 1
-        && !!g.querySelector('path.axh-f-ground') && g.querySelector('text.axh-f-tag-hl')?.textContent === 'Vampir'; })()`));
-    for (const [from, to, sel] of [['sieger', 'netz', 'radar'], ['kuerbis-balken', 'friedhof', 'bars'],
-      ['monster-baum', 'toter-baum', 'dendrogram']]) {
+      return g.querySelectorAll('path.axh-f-bark').length > 20 && t.length === 8 && t.includes('Vampire') && g.querySelectorAll('path.axh-f-bat').length >= 1
+        && !!g.querySelector('path.axh-f-ground') && g.querySelector('text.axh-f-tag-hl')?.textContent === 'Vampire'; })()`));
+    for (const [from, to, sel] of [['winner', 'web', 'radar'], ['pumpkin-bars', 'graveyard', 'bars'],
+      ['monster-tree', 'dead-tree', 'dendrogram']]) {
       await hgo(from);
       const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
       const start = await js(`(() => { window.alexplain.next(); return ${solid('.axh-morph')} + ' | ' + ${textsOf('.axh-morph')}; })()`);
-      check(`halloween: Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, near(start, still), `
+      check(`halloween: morph ${from} -> ${to}: stand-in congruent at t=0`, near(start, still), `
   ${still.slice(0, 300)}
   ${start.slice(0, 300)}`);
       await sleep(hwSpeed * 1.4);
-      await shot(`halloween-morph-${from}-${to}-mitte`);
-      check(`halloween: Morph ${from} → ${to}: dauert länger als speed`, await js(`window.alexplain.moving && document.querySelectorAll('.axh-morph').length === 1`));
+      await shot(`halloween-morph-${from}-${to}-mid`);
+      check(`halloween: morph ${from} -> ${to}: takes longer than speed`, await js(`window.alexplain.moving && document.querySelectorAll('.axh-morph').length === 1`));
       for (let i = 0; i < 120 && await js('window.alexplain.moving'); i++) await sleep(50);
-      check(`halloween: Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.axh-morph').length === 0
+      check(`halloween: morph ${from} -> ${to}: cleaned up`, await js(`document.querySelectorAll('.axh-morph').length === 0
         && [...document.querySelectorAll('${sel}, spiderweb, graveyard, deadtree')].every(e => e.style.visibility === '')`));
       await shot(`halloween-${to}`);
     }
     await js('window.alexplain.prev()');
-    check('halloween: Morph rückwärts (Baum → Dendrogramm)', await js(`document.querySelectorAll('.axh-morph').length === 1`));
+    check('halloween: morph backwards (tree -> dendrogram)', await js(`document.querySelectorAll('.axh-morph').length === 1`));
     for (let i = 0; i < 120 && await js('window.alexplain.moving'); i++) await sleep(50);
     // Fly-by: a step forward onto the marked slide, not a jump, not backwards.
-    await hgo('netz');
+    await hgo('web');
     await js('window.alexplain.next()'); await sleep(900);
-    check('halloween: Vorbeiflug mit zwei Gespenstern beim Schritt vorwärts', await js(`document.querySelectorAll('.ax-hud > .axh-flyby > svg').length === 2
+    check('halloween: fly-by with two ghosts on the step forward', await js(`document.querySelectorAll('.ax-hud > .axh-flyby > svg').length === 2
       && [...document.querySelectorAll('.axh-flyby > svg')].some(s => Number(s.style.opacity) > 0.3)`));
-    await shot('halloween-vorbeiflug');
+    await shot('halloween-flyby');
     for (let i = 0; i < 80 && await js(`!!document.querySelector('.axh-flyby')`); i++) await sleep(50);
-    check('halloween: Vorbeiflug nach höchstens vier Sekunden weg', await js(`!document.querySelector('.axh-flyby')`));
-    await hgo('titel'); await hgo('buh');
-    check('halloween: Sprung auf die Folie ohne Vorbeiflug', await js(`!document.querySelector('.axh-flyby')`));
-    await hgo('ende'); await js('window.alexplain.prev()'); await sleep(200);
-    check('halloween: rückwärts ohne Vorbeiflug', await js(`!document.querySelector('.axh-flyby')`));
+    check('halloween: fly-by gone after four seconds at most', await js(`!document.querySelector('.axh-flyby')`));
+    await hgo('title'); await hgo('boo');
+    check('halloween: jump to the slide without fly-by', await js(`!document.querySelector('.axh-flyby')`));
+    await hgo('end'); await js('window.alexplain.prev()'); await sleep(200);
+    check('halloween: backwards without fly-by', await js(`!document.querySelector('.axh-flyby')`));
     await settle();
     // <scatter alive>: only on the current slide; a twitch repaints the canvas.
-    await hgo('keller');
-    check('scatter alive: an auf der aktuellen Folie', await js(`document.querySelector('slide#keller scatter').dataset.axAlive === 'on'`));
-    const png0 = await js(`document.querySelector('slide#keller canvas').toDataURL()`);
+    await hgo('cellar');
+    check('scatter alive: on for the current slide', await js(`document.querySelector('slide#cellar scatter').dataset.axAlive === 'on'`));
+    const png0 = await js(`document.querySelector('slide#cellar canvas').toDataURL()`);
     let moved = false;
-    for (let i = 0; i < 30 && !moved; i++) { await sleep(150); moved = (await js(`document.querySelector('slide#keller canvas').toDataURL()`)) !== png0; }
-    check('scatter alive: ein Punkt zuckt innerhalb weniger Sekunden', moved);
-    await hgo('ende');
-    check('scatter alive: aus nach dem Verlassen', await js(`!document.querySelector('slide#keller scatter').dataset.axAlive`));
+    for (let i = 0; i < 30 && !moved; i++) { await sleep(150); moved = (await js(`document.querySelector('slide#cellar canvas').toDataURL()`)) !== png0; }
+    check('scatter alive: a point twitches within a few seconds', moved);
+    await hgo('end');
+    check('scatter alive: off after leaving', await js(`!document.querySelector('slide#cellar scatter').dataset.axAlive`));
     // Secret keys: G sends ghosts, L flashes; both in the help. <slide lightning>, flicker.
     const flashOn = `(() => { const f = document.querySelector('.ax-stage > .ax-hud > .axh-flash'); return !!f && Number(getComputedStyle(f).opacity) > 0.05; })()`;
     const waitFlash = async () => { for (let i = 0; i < 20 && !(await js(flashOn)); i++) await sleep(15); return js(flashOn); };
-    check('halloween: G und L stehen in der Tastenhilfe', await js(`(() => { const t = [...document.querySelectorAll('.ax-help tr')].map(r => r.textContent);
-      return t.includes('GGespenster fliegen vorbei') && t.includes('LBlitz'); })()`));
+    check('halloween: G and L are listed in the key help', await js(`(() => { const t = [...document.querySelectorAll('.ax-help tr')].map(r => r.textContent);
+      return t.includes('GGhosts fly by') && t.includes('LLightning'); })()`));
     await key('g'); await sleep(600);
-    check('halloween: Taste G, zwei Gespenster fliegen vorbei', await js(`document.querySelectorAll('.ax-hud > .axh-flyby > svg').length === 2`));
+    check('halloween: key G, two ghosts fly by', await js(`document.querySelectorAll('.ax-hud > .axh-flyby > svg').length === 2`));
     await key('l');
-    check('halloween: Taste L blitzt', await waitFlash());
-    check('halloween: Blitz mit sichtbarem Strahl', await js(`(() => { const b = document.querySelector('.ax-hud > .axh-bolt');
+    check('halloween: key L flashes', await waitFlash());
+    check('halloween: lightning with visible bolt', await js(`(() => { const b = document.querySelector('.ax-hud > .axh-bolt');
       return !!b && b.querySelectorAll('path').length >= 2 && Number(b.style.opacity) > 0.5; })()`));
-    await shot('halloween-blitz');
+    await shot('halloween-lightning');
     for (let i = 0; i < 40 && await js(`!!document.querySelector('.axh-flash')`); i++) await sleep(50);
-    check('halloween: Blitz nach höchstens zwei Sekunden weg', await js(`!document.querySelector('.axh-flash, .axh-bolt')`));
+    check('halloween: lightning gone after two seconds at most', await js(`!document.querySelector('.axh-flash, .axh-bolt')`));
     for (let i = 0; i < 80 && await js(`!!document.querySelector('.axh-flyby')`); i++) await sleep(50);
-    await hgo('buh'); await js('window.alexplain.next()');
-    check('halloween: <slide lightning> blitzt beim Schritt vorwärts', await waitFlash());
-    check('halloween: flicker flackert', await js(`getComputedStyle(document.querySelector('slide#gewitter h2')).animationName === 'axh-flicker'`));
+    await hgo('boo'); await js('window.alexplain.next()');
+    check('halloween: <slide lightning> flashes on the step forward', await waitFlash());
+    check('halloween: flicker flickers', await js(`getComputedStyle(document.querySelector('slide#thunderstorm h2')).animationName === 'axh-flicker'`));
     await settle(); await sleep(900);
-    await hgo('titel'); await hgo('gewitter');
-    check('halloween: Sprung auf die Blitzfolie ohne Blitz', await js(`!document.querySelector('.axh-flash')`));
+    await hgo('title'); await hgo('thunderstorm');
+    check('halloween: jump to the lightning slide without lightning', await js(`!document.querySelector('.axh-flash')`));
     // <datatable haunted>: the row keeps its glitch after sorting; flashlight follows the mouse.
-    await hgo('gaeste');
-    const haunt = `getComputedStyle(document.querySelector('slide#gaeste tr[data-key="Hugo"] > td')).animationName`;
-    check('halloween: haunted-Zeile spukt', await js(haunt) === 'axh-haunt' && await js(`getComputedStyle(document.querySelector('slide#gaeste tr[data-key="Anna"] > td')).animationName`) === 'none');
-    await js(`document.querySelector('slide#gaeste th').click()`); await sleep(100);
-    check('halloween: haunted nach dem Umsortieren noch da', await js(haunt) === 'axh-haunt' && await js(`document.querySelector('slide#gaeste tbody tr').dataset.key`) !== 'Ella');
-    check('halloween: keine Taschenlampe auf anderen Folien', await js(`!document.querySelector('.axh-flashlight')`));
-    await hgo('dachboden');
+    await hgo('guests');
+    const haunt = `getComputedStyle(document.querySelector('slide#guests tr[data-key="Hugo"] > td')).animationName`;
+    check('halloween: haunted row haunts', await js(haunt) === 'axh-haunt' && await js(`getComputedStyle(document.querySelector('slide#guests tr[data-key="Anna"] > td')).animationName`) === 'none');
+    await js(`document.querySelector('slide#guests th').click()`); await sleep(100);
+    check('halloween: haunted still there after re-sorting', await js(haunt) === 'axh-haunt' && await js(`document.querySelector('slide#guests tbody tr').dataset.key`) !== 'Ella');
+    check('halloween: no flashlight on other slides', await js(`!document.querySelector('.axh-flashlight')`));
+    await hgo('attic');
     const torch = `(() => { const t = document.querySelector('.ax-stage > .ax-hud > .axh-flashlight'); if (!t) return null; const c = getComputedStyle(t), l = t.querySelector('.axh-torch');
       return { x: t.dataset.axhX, r: l.style.getPropertyValue('--axh-r'), mask: getComputedStyle(l).backgroundImage.startsWith('radial-gradient'), z: c.zIndex }; })()`;
     let tl = await js(torch);
-    check('halloween: Taschenlampe mit Maske, Radius aus dem Attribut', tl?.mask && tl.r === '300px' && tl.z === '4', JSON.stringify(tl));
+    check('halloween: flashlight with mask, radius from the attribute', tl?.mask && tl.r === '300px' && tl.z === '4', JSON.stringify(tl));
     await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 400, y: 300 }); await sleep(300);
     tl = await js(torch);
-    check('halloween: Taschenlampe folgt der Maus', Math.abs(parseFloat(tl.x) - (400 + await js(`parseFloat(getComputedStyle(document.querySelector('.ax-hud')).getPropertyValue('--ax-bleed-x')) || 0`))) < 2, JSON.stringify(tl));
-    await shot('halloween-taschenlampe');
+    check('halloween: flashlight follows the mouse', Math.abs(parseFloat(tl.x) - (400 + await js(`parseFloat(getComputedStyle(document.querySelector('.ax-hud')).getPropertyValue('--ax-bleed-x')) || 0`))) < 2, JSON.stringify(tl));
+    await shot('halloween-flashlight');
     await key('b'); await sleep(50);
-    check('halloween: B liegt über der Taschenlampe', await js(`Number(getComputedStyle(document.querySelector('.ax-blank')).zIndex) > 4`));
+    check('halloween: B lies above the flashlight', await js(`Number(getComputedStyle(document.querySelector('.ax-blank')).zIndex) > 4`));
     await key('b');
-    await hgo('ende');
-    check('halloween: Taschenlampe weg nach dem Verlassen', await js(`!document.querySelector('.axh-flashlight')`));
+    await hgo('end');
+    check('halloween: flashlight gone after leaving', await js(`!document.querySelector('.axh-flashlight')`));
     await themeTo('light'); await sleep(100);
-    await hgo('netz'); await shot('halloween-netz-light');
-    await hgo('friedhof'); await shot('halloween-friedhof-light');
-    await hgo('toter-baum'); await shot('halloween-baum-light');
+    await hgo('web'); await shot('halloween-web-light');
+    await hgo('graveyard'); await shot('halloween-graveyard-light');
+    await hgo('dead-tree'); await shot('halloween-tree-light');
     await openUrl(`${base}/examples/halloween/index.html?print`);
-    check('halloween ?print: Ecknetze auf jeder Seite, still; Netz gezeichnet, kein Vorbeiflug',
+    check('halloween ?print: corner webs on every page, still; web drawn, no fly-by',
       await js(`[...document.querySelectorAll('slide')].every(s => s.querySelectorAll(':scope > .axh-print-cobwebs > .axh-cobweb').length === 2)
         && getComputedStyle(document.querySelector('.axh-print-cobwebs svg')).animationName === 'none'
         && getComputedStyle(document.querySelector('.axh-flier')).animationName === 'none'
         && document.querySelectorAll('spiderweb svg line').length === 7 && !document.querySelector('.axh-flyby')`));
     await key('l'); await key('g'); await sleep(100);
-    check('halloween ?print: Tasten still, kein Blitz, flicker steht', await js(`!document.querySelector('.axh-flash, .axh-flyby')
-      && getComputedStyle(document.querySelector('slide#gewitter h2')).animationName === 'none'`));
-    check('halloween ?print: Friedhof gezeichnet', await js(`document.querySelectorAll('slide#friedhof graveyard svg path.axh-f-stone').length === 6`));
-    check('halloween ?print: toter Baum gezeichnet', await js(`document.querySelectorAll('slide#toter-baum deadtree svg path.axh-f-bark').length > 20`));
-    check('halloween ?print: kein Spuk, keine Taschenlampe', await js(`!document.querySelector('.axh-flashlight')
-      && getComputedStyle(document.querySelector('slide#gaeste tr[data-key="Hugo"] > td')).animationName === 'none'`));
-    check('scatter alive: im Druck still', await js(`!document.querySelector('slide#keller scatter').dataset.axAlive && document.querySelectorAll('slide#keller svg circle').length >= 72`));
-    await js(`window.alexplain.printOnly(${await hidx('netz')})`); await sleep(100);
-    await shot('print-halloween-netz');
-    check('halloween: keine Warnungen', warnings.length === warnFrom, warnings.slice(warnFrom).join('\n  '));
+    check('halloween ?print: keys silent, no lightning, flicker stands still', await js(`!document.querySelector('.axh-flash, .axh-flyby')
+      && getComputedStyle(document.querySelector('slide#thunderstorm h2')).animationName === 'none'`));
+    check('halloween ?print: graveyard drawn', await js(`document.querySelectorAll('slide#graveyard graveyard svg path.axh-f-stone').length === 6`));
+    check('halloween ?print: dead tree drawn', await js(`document.querySelectorAll('slide#dead-tree deadtree svg path.axh-f-bark').length > 20`));
+    check('halloween ?print: no haunting, no flashlight', await js(`!document.querySelector('.axh-flashlight')
+      && getComputedStyle(document.querySelector('slide#guests tr[data-key="Hugo"] > td')).animationName === 'none'`));
+    check('scatter alive: still in print', await js(`!document.querySelector('slide#cellar scatter').dataset.axAlive && document.querySelectorAll('slide#cellar svg circle').length >= 72`));
+    await js(`window.alexplain.printOnly(${await hidx('web')})`); await sleep(100);
+    await shot('print-halloween-web');
+    check('halloween: no warnings', warnings.length === warnFrom, warnings.slice(warnFrom).join('\n  '));
     // Without fx="halloween" the tags are unknown and nothing is loaded.
     await openUrl(`${base}/tests/fixtures/fx-off/index.html`);
     const off = warnings.slice(warnFrom);
-    check('ohne fx: Halloween-Tags und -Attribute warnen, Modul nicht geladen',
-      ['unbekanntes Tag <spiderweb>', 'unbekanntes Tag <graveyard>', 'unbekanntes Attribut cobwebs', 'unbekanntes Attribut ghost'].every(w => off.some(o => o.includes(w)))
+    check('without fx: halloween tags and attributes warn, module not loaded',
+      ['unknown tag <spiderweb>', 'unknown tag <graveyard>', 'unknown attribute cobwebs', 'unknown attribute ghost'].every(w => off.some(o => o.includes(w)))
       && await js(`!performance.getEntriesByType('resource').some(r => r.name.includes('halloween')) && !document.querySelector('.axh-cobweb')`), off.join('\n  '));
     warnings.splice(warnFrom);
     // tests/fixtures/halloween: thunder with the flash, muted with M, ghost-key with a count.
     await openUrl(`${base}/tests/fixtures/halloween/index.html`);
-    await js(`HTMLMediaElement.prototype.play = function () { (window.__thunder ||= []).push(this.src.split('/').pop() + (this.muted ? ' stumm' : '')); return Promise.resolve(); }`);
+    await js(`HTMLMediaElement.prototype.play = function () { (window.__thunder ||= []).push(this.src.split('/').pop() + (this.muted ? ' muted' : '')); return Promise.resolve(); }`);
     const thunder = () => js('JSON.stringify(window.__thunder || [])');
     await key('l'); await sleep(50);
-    check('halloween: Blitz mit Donner', (await thunder()) === '["donner.wav"]', await thunder());
+    check('halloween: lightning with thunder', (await thunder()) === '["thunder.wav"]', await thunder());
     await key('m'); await sleep(900); await key('l'); await sleep(50);
-    check('halloween: Donner stumm nach M', (await thunder()) === '["donner.wav","donner.wav stumm"]', await thunder());
+    check('halloween: thunder muted after M', (await thunder()) === '["thunder.wav","thunder.wav muted"]', await thunder());
     await key('m');
     await key('g'); await sleep(600);
-    check('halloween: ghost-key="g 3" schickt drei Gespenster', await js(`document.querySelectorAll('.axh-flyby > svg').length === 3`));
+    check('halloween: ghost-key="g 3" sends three ghosts', await js(`document.querySelectorAll('.axh-flyby > svg').length === 3`));
     for (let i = 0; i < 80 && await js(`!!document.querySelector('.axh-flyby, .axh-flash')`); i++) await sleep(50);
     await js('window.alexplain.next()'); await sleep(200);
-    check('halloween: <slide lightning ghost> blitzt mit Donner und schickt ein Gespenst', (await thunder()).endsWith(',"donner.wav"]')
+    check('halloween: <slide lightning ghost> flashes with thunder and sends a ghost', (await thunder()).endsWith(',"thunder.wav"]')
       && await js(`document.querySelectorAll('.axh-flyby > svg').length === 1`), await thunder());
     await settle();
     // Dead trees: hanging from a dendrogram on its side, and one without a partner.
-    check('halloween: hängender Baum ohne Boden, zwei Fledermäuse; Baum ohne Partner mit sechs Zweigen, ohne Fledermäuse', await js(`(() => {
+    check('halloween: hanging tree without ground, two bats; tree without partner with six branches, no bats', await js(`(() => {
       const e = document.querySelector('slide#e deadtree svg'), f = document.querySelector('slide#f deadtree svg');
       return !e.querySelector('.axh-f-ground') && e.querySelectorAll('path.axh-f-bat').length === 2 && e.querySelectorAll('text').length === 5
         && f.querySelectorAll('path.axh-f-bark').length >= 1 + 10 + 5 && !f.querySelector('.axh-f-bat') && !f.querySelector('text'); })()`));
     await js(`window.alexplain.go(3)`); await settle(); await sleep(100);
     await js('window.alexplain.next()'); await sleep(200);
-    check('halloween: Morph liegendes Dendrogramm → hängender Baum', await js(`document.querySelectorAll('.axh-morph').length === 1`));
+    check('halloween: morph horizontal dendrogram -> hanging tree', await js(`document.querySelectorAll('.axh-morph').length === 1`));
     await settle();
-    await shot('halloween-baum-haengend');
-    check('halloween: Prüfdeck ohne Warnungen', warnings.length === warnFrom, warnings.slice(warnFrom).join('\n  '));
+    await shot('halloween-tree-hanging');
+    check('halloween: test deck without warnings', warnings.length === warnFrom, warnings.slice(warnFrom).join('\n  '));
   }
 
   // <deck sans-src>: font files from the deck folder replace Inter.
   await openUrl(`${base}/tests/fixtures/sans-src/index.html`);
   const sansFaces = await js(`[...document.fonts].filter(f => f.family.replace(/["']/g, '') === 'AX Deck Sans').map(f => f.status + ' ' + f.weight).sort().join(', ')`);
   const sansFamily = await js(`getComputedStyle(document.querySelector('slide p')).fontFamily`);
-  check('sans-src: Schriftdateien geladen und vor Inter', sansFaces === 'loaded 400, loaded 700' && /^"?AX Deck Sans"?, "Nicht Installiert", Inter/.test(sansFamily), `${sansFaces} | ${sansFamily}`);
+  check('sans-src: font files loaded and ahead of Inter', sansFaces === 'loaded 400, loaded 700' && /^"?AX Deck Sans"?, "Not Installed", Inter/.test(sansFamily), `${sansFaces} | ${sansFamily}`);
   await shot('sans-src');
 
-  check('keine Konsolenfehler', errors.length === 0, '\n  ' + errors.join('\n  '));
-  check('keine Warnungen der Engine', warnings.length === 0, '\n  ' + [...new Set(warnings)].join('\n  '));
+  check('no console errors', errors.length === 0, '\n  ' + errors.join('\n  '));
+  check('no engine warnings', warnings.length === 0, '\n  ' + [...new Set(warnings)].join('\n  '));
 } catch (e) {
   failed++;
-  console.log('FAIL Abbruch:', e.message);
+  console.log('FAIL aborted:', e.message);
 } finally {
   ws.close();
   browser.kill();
@@ -1353,5 +1353,5 @@ try {
   await rm(profile, { recursive: true, force: true }).catch(() => {});
 }
 
-console.log(failed ? `\n${failed} Prüfung(en) fehlgeschlagen` : `\nalles ok, Screenshots in ${SHOTS}`);
+console.log(failed ? `\n${failed} check(s) failed` : `\nall ok, screenshots in ${SHOTS}`);
 process.exit(failed ? 1 : 0);

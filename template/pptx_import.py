@@ -1,9 +1,9 @@
-"""Übernimmt Folien aus einer PowerPoint-Datei (.pptx) als Rohfassung in diesen Vortrag.
+"""Imports slides from a PowerPoint file (.pptx) into this deck as a rough draft.
 
-Ohne Argumente lauffähig (Run-Button): Ein Dialog fragt nach der .pptx. Ergebnis ist
-pptx-NAME.html neben index.html, zum Ansehen und Herauskopieren, Bilder nach
-assets/pptx-NAME/. Die eigentliche Arbeit macht engine/pptx_import.py; Optionen
-(nur bestimmte Folien, nur auflisten) stehen dort:
+Runs without arguments (Run button): a dialog asks for the .pptx. The result is
+pptx-NAME.html next to index.html, for viewing and copying out, with images in
+assets/pptx-NAME/. The actual work is done by engine/pptx_import.py; its options
+(selected slides only, list only) are listed there:
 
     python pptx_import.py --help
 """

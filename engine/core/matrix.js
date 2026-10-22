@@ -24,10 +24,10 @@ export const NORMS = ['none', 'row', 'col', 'all'];
 // on unknown columns.
 export function readFlows(table, spec) {
   const nameCol = spec.label || table.key;
-  if (spec.label && !table.columns.includes(spec.label)) throw new Error(`Spalte "${spec.label}" fehlt in den Daten`);
+  if (spec.label && !table.columns.includes(spec.label)) throw new Error(`column "${spec.label}" missing in the data`);
   let cols = spec.of?.length ? spec.of : table.columns.filter(c => c !== nameCol && table.types[c] === 'number');
-  for (const c of cols) if (!table.columns.includes(c)) throw new Error(`Spalte "${c}" fehlt in den Daten`);
-  if (!cols.length) throw new Error('keine Zahlenspalten: of= nennt die Spalten der erkannten Klassen');
+  for (const c of cols) if (!table.columns.includes(c)) throw new Error(`column "${c}" missing in the data`);
+  if (!cols.length) throw new Error('no numeric columns: of= names the columns of the predicted classes');
   const seen = new Map();
   const names = table.rows.map((row, i) => {
     const name = nameCol && row[nameCol] !== null ? String(row[nameCol]) : '#' + (i + 1);
@@ -72,7 +72,7 @@ export function layoutMatrix(table, spec, box, opts = {}) {
   const F = readFlows(table, spec);
   const norm = NORMS.includes(spec.norm) ? spec.norm : 'none';
   const nr = F.names.length, nc = F.cols.length;
-  if (!nr) throw new Error('keine Zeilen in den Daten');
+  if (!nr) throw new Error('no rows in the data');
   const share = (i, j) => {
     const d = norm === 'row' ? F.rowSum[i] : norm === 'col' ? F.colSum[j] : F.total;
     return d > 0 ? F.v[i][j] / d : 0;
@@ -149,7 +149,7 @@ export function resolveMatrix(L, theme) {
   const name = L.cmap || theme.cmap || 'viridis';
   let stops = colormap(name);
   L.problems = [];
-  if (!stops) { L.problems.push(`unbekannte Colormap ${name} (hier gehen nur eingebaute)`); stops = colormap('viridis'); }
+  if (!stops) { L.problems.push(`unknown colormap ${name} (only built-in ones work here)`); stops = colormap('viridis'); }
   for (const l of L.links) {
     const base = sampleColormap(stops, l.color.t);
     l.rgb = l.dim ? mixRgb(base, theme.bg, 0.75) : base;

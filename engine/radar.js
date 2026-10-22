@@ -13,11 +13,11 @@ export const RADAR = {
     let of = null;
     if (el.hasAttribute('of')) {
       const { cols, unknown } = splitColumns(a('of'), table.columns);
-      if (unknown.length) throw new Error(`of: Spalte "${unknown.join('", "')}" fehlt in den Daten`);
+      if (unknown.length) throw new Error(`of: column "${unknown.join('", "')}" missing in the data`);
       of = cols;
     }
-    if (el.hasAttribute('label') && !table.columns.includes(a('label'))) problems.push(`label="${a('label')}": Spalte fehlt in den Daten`);
-    if (el.hasAttribute('range') && !parseRange(a('range'))) problems.push(`range="${a('range')}": zwei Zahlen erwartet, etwa range="0 10"`);
+    if (el.hasAttribute('label') && !table.columns.includes(a('label'))) problems.push(`label="${a('label')}": column missing in the data`);
+    if (el.hasAttribute('range') && !parseRange(a('range'))) problems.push(`range="${a('range')}": two numbers expected, e.g. range="0 10"`);
     return {
       spec: {
         label: el.hasAttribute('label') && table.columns.includes(a('label')) ? a('label') : null, of,
@@ -33,8 +33,8 @@ export const RADAR = {
   problems(L, colors) {
     const n = L.polys.length;
     const out = n > colors.series.length && !L.polys.some(p => p.color === 'accent')
-      ? [`${n} Zeilen, --ax-series hat ${colors.series.length} Farben; die Farben wiederholen sich`] : [];
-    if (n > 5) out.push(`${n} Polygone sind schwer zu lesen; highlight= nehmen oder Zeilen weglassen`);
+      ? [`${n} rows, --ax-series has ${colors.series.length} colours; the colours repeat`] : [];
+    if (n > 5) out.push(`${n} polygons are hard to read; use highlight= or leave rows out`);
     return out;
   },
 };
@@ -47,9 +47,9 @@ export const HISTOGRAM = {
     if (el.hasAttribute('bins')) {
       const v = Number(a('bins'));
       if (Number.isInteger(v) && v >= 1 && v <= 200) bins = v;
-      else problems.push(`bins="${a('bins')}": ganze Zahl von 1 bis 200 erwartet`);
+      else problems.push(`bins="${a('bins')}": whole number from 1 to 200 expected`);
     }
-    if (el.hasAttribute('range') && !parseRange(a('range'))) problems.push(`range="${a('range')}": zwei Zahlen erwartet, etwa range="0 100"`);
+    if (el.hasAttribute('range') && !parseRange(a('range'))) problems.push(`range="${a('range')}": two numbers expected, e.g. range="0 100"`);
     return {
       spec: {
         x: a('x') || null, bins, range: parseRange(a('range')), where: parseWhere(a('where')),
@@ -65,6 +65,6 @@ export const HISTOGRAM = {
   blend: makeHistogramBlend,
   morphable: histogramMorphable,
   problems(L) {
-    return L.outside ? [`${L.outside} Werte liegen außerhalb von range= und fehlen im Histogramm`] : [];
+    return L.outside ? [`${L.outside} values lie outside range= and are missing from the histogram`] : [];
   },
 };

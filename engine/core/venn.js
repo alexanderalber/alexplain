@@ -4,8 +4,8 @@
 // The layout of <upset> and the morphs live in core/upset.js.
 //
 // A region is a combination of sets, as a bit mask over the sets (bit i:
-// inside set i), counted exclusively: an element with Süßes and Kostüm counts
-// in the region "Süßes and Kostüm, not Saures" only. That is what UpSet shows
+// inside set i), counted exclusively: an element with Sweets and Costume counts
+// in the region "Sweets and Costume, not Sours" only. That is what UpSet shows
 // as one bar, so a region and its bar are the same thing.
 //
 // Venn regions are drawn exactly: their outlines are arcs of the circles,
@@ -33,10 +33,10 @@ export function member(v) {
 // set), total (in at least one set), digits }. Throws on unknown columns.
 export function readSets(table, spec) {
   const sets = spec.sets || [];
-  if (sets.length < 2) throw new Error('sets= nennt weniger als zwei Mengen (Spalten mit 0 und 1)');
-  if (sets.length > MAX_SETS) throw new Error(`sets= nennt ${sets.length} Mengen, höchstens ${MAX_SETS} gehen`);
-  for (const c of sets) if (!table.columns.includes(c)) throw new Error(`Spalte "${c}" fehlt in den Daten`);
-  if (spec.value && !table.columns.includes(spec.value)) throw new Error(`Spalte "${spec.value}" fehlt in den Daten`);
+  if (sets.length < 2) throw new Error('sets= names fewer than two sets (columns with 0 and 1)');
+  if (sets.length > MAX_SETS) throw new Error(`sets= names ${sets.length} sets, at most ${MAX_SETS} are possible`);
+  for (const c of sets) if (!table.columns.includes(c)) throw new Error(`column "${c}" missing in the data`);
+  if (spec.value && !table.columns.includes(spec.value)) throw new Error(`column "${spec.value}" missing in the data`);
   const n = sets.length, counts = new Array(1 << n).fill(0), weights = [];
   for (const row of table.rows) {
     if (spec.where?.length && !matchWhere(row, spec.where)) continue;
@@ -58,7 +58,7 @@ export function readSets(table, spec) {
 
 export const degree = m => { let d = 0; for (; m; m &= m - 1) d++; return d; };
 
-// highlight="Saures, Süßes & Kostüm": each part names sets joined by &. A
+// highlight="Sours, Sweets & Costume": each part names sets joined by &. A
 // region (or bar) is marked when it lies inside all sets of one part.
 // Returns { masks, unknown }.
 export function parseHighlight(list, sets) {
@@ -75,7 +75,7 @@ export function parseHighlight(list, sets) {
 }
 export const isMarked = (m, masks) => masks.some(h => (m & h) === h);
 
-// The name of a combination: "Süßes & Kostüm".
+// The name of a combination: "Sweets & Costume".
 export const comboName = (m, sets) => sets.filter((_, i) => m & (1 << i)).join(' & ');
 
 export const formatCount = (v, digits, locale = 'de') => formatValue(v, digits, locale);
@@ -198,10 +198,10 @@ export function layoutVenn(table, spec, box, opts = {}) {
   const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const D = readSets(table, spec);
-  if (D.n > MAX_VENN) throw new Error(`${D.n} Mengen: <venn> zeichnet höchstens ${MAX_VENN}, für mehr gibt es <upset>`);
+  if (D.n > MAX_VENN) throw new Error(`${D.n} sets: <venn> draws at most ${MAX_VENN}, for more there is <upset>`);
   const problems = [];
   const { masks, unknown } = parseHighlight(spec.highlight || [], D.sets);
-  if (unknown.length) problems.push(`highlight: unbekannte Menge "${unknown.join('", "')}" (sets= nennt ${D.sets.join(', ')})`);
+  if (unknown.length) problems.push(`highlight: unknown set "${unknown.join('", "')}" (sets= names ${D.sets.join(', ')})`);
   const digits = typeof spec.values === 'number' ? spec.values : D.digits;
   const show = spec.values !== null;
 

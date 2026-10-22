@@ -12,9 +12,9 @@ export const JOIN = {
   spec(el, tables) {
     const a = n => el.getAttribute(n), problems = [];
     const list = parseTables(a('tables'));
-    if (list.length < 2) throw new Error('tables= nennt weniger als zwei <data>');
+    if (list.length < 2) throw new Error('tables= names fewer than two <data>');
     const step = a('step') || 'sources';
-    if (!STEPS.includes(step)) throw new Error(`step="${step}": erlaubt sind ${STEPS.join(', ')}`);
+    if (!STEPS.includes(step)) throw new Error(`step="${step}": allowed are ${STEPS.join(', ')}`);
     return {
       spec: {
         tables: list, step, on: parseOn(a('on'), list.length - 1),

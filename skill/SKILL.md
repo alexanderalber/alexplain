@@ -1,24 +1,23 @@
 ---
 name: alexplain
-description: Vorträge und Folien mit alexplain bauen (HTML-Präsentationsframework, <deck>/<slide>/<demo>/<scatter>/<bars>/<pie>/<diagram>/<datatable>). Nutze diesen Skill, wenn in einem Ordner mit engine/alexplain.js oder engine/REFERENCE.md gearbeitet wird, wenn Folien, ein Vortrag, eine Präsentation oder eine Live-Demo in einer Präsentation gebaut oder geändert werden sollen, oder wenn ein neuer alexplain-Vortrag angelegt werden soll.
+description: Build talks and slides with alexplain (HTML presentation framework, <deck>/<slide>/<demo>/<scatter>/<bars>/<pie>/<diagram>/<datatable>). Use this skill when working in a folder that contains engine/alexplain.js or engine/REFERENCE.md, when slides, a talk, a presentation or a live demo inside a presentation are to be built or changed, or when a new alexplain deck is to be created.
 ---
 
-# alexplain-Vorträge bauen
+# Building alexplain decks
 
-1. **Vortragsordner finden:** der Ordner mit `index.html` und `engine/`. Gibt es noch keinen,
-   einen mit `python <alexplain-repo>/new_deck.py <zielordner>` anlegen.
-   **Bei einem neuen Vortrag die Schrift klären**, bevor Folien entstehen: Gilt eine
-   Hausschrift (etwa auf einem Firmenrechner), dann wie in `AGENTS.md` des
-   Vortragsordners unter "Hausschrift" beschrieben einbinden.
-2. **`engine/REFERENCE.md` im Vortragsordner vollständig lesen**, bevor du Folien schreibst.
-   Sie ist die einzige Doku, passt zur Engine-Version des Vortrags und legt Tags, Attribute
-   und Stil fest. Nichts erfinden, was dort nicht steht.
-3. Nur `index.html`, `assets/` und `demos/` bearbeiten. **`engine/` nie ändern**: Fehlt der
-   Engine etwas, das dem Nutzer sagen (das gehört ins alexplain-Repo), statt es im Vortrag
-   nachzubauen.
-4. **Prüfen:** `python export.py --pptx` im Vortragsordner. Es meldet Fehler und Warnungen
-   (Tippfehler in Tags und Attributen, Pfeile ins Leere) mit Foliennummer und schreibt jede
-   Folie als Bild nach `export/png/`. Diese Bilder ansehen, bevor du Folien als fertig
-   meldest. `serve.py` ist für den Menschen: Es öffnet einen Browser und läuft, bis man es
-   beendet, also nicht im Vordergrund starten. Morph und Übergänge kann nur der Nutzer im
-   Browser beurteilen.
+1. **Find the deck folder:** the folder with `index.html` and `engine/`. If there is none yet,
+   create one with `python <alexplain-repo>/new_deck.py <target-folder>`.
+   **For a new deck, settle the font first**, before any slides exist: if a house font applies
+   (for example on a company machine), embed it as described under "House font" in the
+   deck folder's `AGENTS.md`.
+2. **Read `engine/REFERENCE.md` in the deck folder in full** before writing slides. It is the
+   only documentation, matches the deck's engine version and defines tags, attributes and
+   style. Do not invent anything that is not in there.
+3. Edit only `index.html`, `assets/` and `demos/`. **Never change `engine/`**: if the engine
+   lacks something, tell the user (it belongs in the alexplain repo) instead of rebuilding it
+   inside the deck.
+4. **Check:** `python export.py --pptx` in the deck folder. It reports errors and warnings
+   (typos in tags and attributes, arrows pointing nowhere) with slide numbers and writes every
+   slide as an image to `export/png/`. Look at these images before reporting slides as done.
+   `serve.py` is for humans: it opens a browser and runs until stopped, so do not start it in
+   the foreground. Morph and transitions can only be judged by the user in the browser.

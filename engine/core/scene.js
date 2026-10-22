@@ -9,8 +9,8 @@ export function parseSceneParams(text, known) {
     const words = part.trim().split(/\s+/).filter(Boolean);
     if (!words.length) continue;
     const [name, value] = words, x = Number(value);
-    if (!(name in known)) problems.push(`texture-params: unbekannter Parameter "${name}", erlaubt sind ${Object.keys(known).join(', ')}`);
-    else if (words.length !== 2 || value === '' || !Number.isFinite(x)) problems.push(`texture-params: "${part.trim()}" ist kein Paar aus Name und Zahl`);
+    if (!(name in known)) problems.push(`texture-params: unknown parameter "${name}", allowed are ${Object.keys(known).join(', ')}`);
+    else if (words.length !== 2 || value === '' || !Number.isFinite(x)) problems.push(`texture-params: "${part.trim()}" is not a pair of name and number`);
     else params[name] = x;
   }
   return { params, problems };

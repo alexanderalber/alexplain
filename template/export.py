@@ -1,8 +1,8 @@
-"""Exportiert diesen Vortrag nach export/: PDF und PPTX (ein Bild pro Folie).
+"""Exports this deck to export/: PDF and PPTX (one image per slide).
 
-Ohne Argumente lauffähig (Run-Button). Braucht Chrome oder Edge, sonst nur die
-Standardbibliothek. Die eigentliche Arbeit macht engine/export.py; Optionen
-(nur PDF, nur PPTX, Theme, Bildgröße) stehen dort:
+Runs without arguments (Run button). Needs Chrome or Edge, otherwise only the
+standard library. The actual work is done by engine/export.py; its options
+(PDF only, PPTX only, theme, image size) are listed there:
 
     python export.py --help
 """

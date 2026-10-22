@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>alexplain · Landscape</title>
+  <!-- Example for parallax bands and morph. Loads the engine straight from the
+       repo; a real deck has its own copy and writes engine/... -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../engine/alexplain.css">
+  <script type="module" src="../../engine/alexplain.js"></script>
+</head>
+<body>
+<deck>
+
+  <!-- Bands: one tile each, the engine repeats them endlessly. The start and
+       end of every tile match up (same height, same slope). -->
+
+  <!-- far in the back: a moon that barely moves -->
+  <backdrop layer="0.02">
+    <svg viewBox="0 0 4000 1080" fill="none">
+      <circle cx="2600" cy="230" r="70" stroke="var(--ax-accent)" stroke-width="5"/>
+    </svg>
+  </backdrop>
+
+  <!-- Mountains -->
+  <backdrop layer="0.06">
+    <svg viewBox="0 0 2400 1080" fill="none" stroke="var(--ax-faint)" stroke-width="5" stroke-linejoin="round">
+      <path d="M0 782 L260 698 L420 740 L700 620 L960 728 L1180 674 L1400 746 L1700 644 L2000 734 L2200 710 L2400 782"/>
+    </svg>
+  </backdrop>
+
+  <!-- Hills (layer="bg" = default factor 0.15) -->
+  <backdrop layer="bg">
+    <svg viewBox="0 0 1920 1080" fill="none" stroke="var(--ax-muted)" stroke-opacity="0.5" stroke-width="5">
+      <path d="M0 830 C 480 730, 1440 930, 1920 830"/>
+      <path d="M0 930 C 640 1010, 1280 850, 1920 930"/>
+    </svg>
+  </backdrop>
+
+  <!-- Fence in the foreground (layer="fg" = default factor 1.3) -->
+  <backdrop layer="fg">
+    <svg viewBox="0 0 700 1080" fill="none" stroke="var(--ax-line)" stroke-width="8">
+      <path d="M0 985 H700 M0 1035 H700"/>
+      <path d="M350 945 V1080"/>
+    </svg>
+  </backdrop>
+
+  <slide id="start">
+    <h2>Landscape</h2>
+    <p class="muted">Parallax and morph</p>
+  </slide>
+
+  <slide id="depth">
+    <p>Slow in the back, fast in the front.</p>
+  </slide>
+
+  <slide id="bands">
+    <p>Every band is a tile<br>that repeats endlessly.</p>
+  </slide>
+
+  <slide id="dot-small">
+    <h1 morph="title">A dot</h1>
+    <div morph="dot" at="260 440 160 160" style="border-radius: 50%; border: var(--ax-stroke) solid var(--ax-line)"></div>
+    <p morph="sentence" at="560 480 1200 80" style="text-align:left">small, on the left</p>
+  </slide>
+
+  <slide id="dot-large">
+    <!-- Morph pairs: the camera stays put, the landscape glides on anyway. -->
+    <h1 morph="title">A dot</h1>
+    <div morph="dot" at="1180 250 480 480" style="border-radius: 50%; border: var(--ax-stroke) solid var(--ax-accent); background: var(--ax-accent)"></div>
+    <p morph="sentence" at="200 480 900 80" style="text-align:left" class="muted">large, on the right</p>
+  </slide>
+
+  <slide id="dot-travels" transition="travel">
+    <div morph="dot" at="300 330 320 320" style="border-radius: 50%; border: var(--ax-stroke) solid var(--ax-line)"></div>
+    <p at="720 450 1000 80" style="text-align:left">transition="travel": with camera travel</p>
+  </slide>
+
+  <slide id="cut" transition="cut">
+    <p>transition="cut": hard cut</p>
+  </slide>
+
+  <slide id="end">
+    <p class="muted">T switches the theme.</p>
+  </slide>
+
+</deck>
+</body>
+</html>

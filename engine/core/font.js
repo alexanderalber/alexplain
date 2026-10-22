@@ -12,7 +12,7 @@ export function parseFontSources(text) {
       if (w === 'bold') weight = '700';
       else if (w === 'italic') style = 'italic';
       else if (/^[1-9]00$/.test(w)) weight = w;
-      else problems.push(`sans-src: unbekannte Angabe "${w}" bei ${src}, erlaubt sind bold, italic oder 100 bis 900`);
+      else problems.push(`sans-src: unknown term "${w}" at ${src}, allowed are bold, italic or 100 to 900`);
     }
     faces.push({ src, weight, style });
   }

@@ -20,7 +20,7 @@ export const DENDROGRAM = {
     if (el.hasAttribute('cut')) {
       const v = Number(String(a('cut')).replace(',', '.'));
       if (Number.isFinite(v)) cut = v;
-      else problems.push(`cut="${a('cut')}": eine Zahl erwartet, die Höhe des Schnitts`);
+      else problems.push(`cut="${a('cut')}": a number expected, the height of the cut`);
     }
     return {
       spec: {
@@ -36,7 +36,7 @@ export const DENDROGRAM = {
   morphable: dendrogramMorphable,
   problems(L, colors) {
     const out = [...L.problems];
-    if (L.clusters > colors.series.length) out.push(`${L.clusters} Cluster unter dem Schnitt, --ax-series hat ${colors.series.length} Farben; die Farben wiederholen sich`);
+    if (L.clusters > colors.series.length) out.push(`${L.clusters} clusters below the cut, --ax-series has ${colors.series.length} colours; the colours repeat`);
     return out;
   },
 };

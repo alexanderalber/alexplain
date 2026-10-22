@@ -10,7 +10,7 @@
 import { warn } from './warn.js';
 import { leaveGain, parseVolume, formatTime, FADE } from './core/sound.js';
 
-const problem = (what, src, node) => warn(`${what}="${src}": Datei lässt sich nicht laden (Pfad oder Format prüfen)`, node);
+const problem = (what, src, node) => warn(`${what}="${src}": file cannot be loaded (check path or format)`, node);
 
 // One sound: its audio element, its slide and its volume. audio.volume is
 // level (from volume= or the slider) times gain (1, or less while away).
@@ -48,7 +48,7 @@ class Track {
 function volumeOf(node, attr) {
   if (!node.hasAttribute(attr)) return 1;
   const v = parseVolume(node.getAttribute(attr));
-  if (v === null) warn(`${attr}="${node.getAttribute(attr)}": erwartet eine Zahl von 0 bis 1 oder Prozent (0.5, 50%)`, node);
+  if (v === null) warn(`${attr}="${node.getAttribute(attr)}": expected a number from 0 to 1 or a percentage (0.5, 50%)`, node);
   return v ?? 1;
 }
 
@@ -141,7 +141,7 @@ const svg = (cls, inner) => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden
 // progress bar and volume slider. The audio element lives inside it.
 function buildPlayer(el, add, toggleMute) {
   const src = el.getAttribute('src') || '';
-  if (!src) warn('<player>: src fehlt', el);
+  if (!src) warn('<player>: src missing', el);
   const audio = document.createElement('audio');
   audio.preload = 'auto';
   const track = add(audio, Number(el.closest('slide')?.dataset.axIndex ?? -1),
@@ -150,14 +150,14 @@ function buildPlayer(el, add, toggleMute) {
   const label = document.createElement('span');
   label.className = 'ax-player-label';
   label.append(...el.childNodes);
-  el.innerHTML = `<button type="button" class="ax-play" tabindex="-1" aria-label="Abspielen">`
+  el.innerHTML = `<button type="button" class="ax-play" tabindex="-1" aria-label="Play">`
     + svg('', `<path class="ax-icon-play" d="${ICON_PLAY}"/><path class="ax-icon-pause" d="${ICON_PAUSE}"/>`) + `</button>`
     + `<div class="ax-player-main"><div class="ax-player-top"><span class="ax-player-time"></span></div>`
     + `<div class="ax-player-bottom"><div class="ax-player-bar"><div></div></div>`
-    + `<button type="button" class="ax-speaker" tabindex="-1" aria-label="Alle Töne stumm (M)">`
+    + `<button type="button" class="ax-speaker" tabindex="-1" aria-label="Mute all sounds (M)">`
     + svg('', `<path d="${ICON_SPEAKER}"/><path class="ax-icon-waves" d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10"/>`
       + `<path class="ax-icon-cross" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>`) + `</button>`
-    + `<input type="range" class="ax-volume" min="0" max="100" step="1" aria-label="Lautstärke"></div></div>`;
+    + `<input type="range" class="ax-volume" min="0" max="100" step="1" aria-label="Volume"></div></div>`;
   el.querySelector('.ax-player-top').prepend(label);
   el.append(audio);
   const [play, speaker] = el.querySelectorAll('button');
@@ -187,7 +187,7 @@ function buildPlayer(el, add, toggleMute) {
   };
   const showState = () => {
     el.classList.toggle('ax-playing', !audio.paused);
-    play.setAttribute('aria-label', audio.paused ? 'Abspielen' : 'Anhalten');
+    play.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
   };
   for (const ev of ['timeupdate', 'loadedmetadata', 'durationchange', 'seeked']) audio.addEventListener(ev, showTime);
   for (const ev of ['play', 'pause', 'ended']) audio.addEventListener(ev, showState);

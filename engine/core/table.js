@@ -77,7 +77,7 @@ export function buildTable(table, spec) {
   const locale = spec.locale || 'de';
   const missing = spec.columns.filter(c => !table.columns.includes(c.col)).map(c => c.col);
   if (spec.sort && !table.columns.includes(spec.sort.col)) missing.push(spec.sort.col);
-  if (missing.length) throw new Error(`Spalte ${missing.map(c => `"${c}"`).join(', ')} gibt es nicht`);
+  if (missing.length) throw new Error(`column ${missing.map(c => `"${c}"`).join(', ')} does not exist`);
   const heads = spec.columns.map(({ col, title }) => {
     const numeric = table.types[col] === 'number';
     return { col, title, numeric, digits: numeric ? decimals(table.rows.map(r => r[col])) : 0,

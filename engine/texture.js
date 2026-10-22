@@ -411,7 +411,7 @@ export function setupTexture(deck, slides) {
     if (!any) { useFlat(); return; }
     if (!canvas) {
       canvas = document.createElement('canvas');
-      try { gl = program(canvas); } catch (err) { console.warn('alexplain: Textur ohne WebGL:', err.message); gl = null; }
+      try { gl = program(canvas); } catch (err) { console.warn('alexplain: texture without WebGL:', err.message); gl = null; }
       if (gl) box.append(canvas);
     }
     if (!gl) { useFlat(); return; }
