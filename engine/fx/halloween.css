@@ -7,7 +7,7 @@
   --axh-web: var(--ax-muted);        /* threads of webs */
   --axh-spider: var(--ax-fg);
   --axh-eye: var(--ax-bg);           /* eyes of the spider */
-  --axh-ghost: var(--ax-fg);         /* body of a ghost */
+  --axh-ghost: var(--ax-fg);         /* body of a ghost flying by */
   --axh-ghost-line: var(--ax-fg);    /* its outline (same as the body: none to see) */
   --axh-ghost-face: var(--ax-bg);    /* eyes and mouth */
   --axh-stone: color-mix(in srgb, var(--ax-fg) 22%, var(--ax-bg));   /* tombstones */
@@ -74,16 +74,11 @@ html.ax-print .axh-flier { animation: none; opacity: 1; transform: translate(var
 html.ax-print :is(.axh-flier-bob, .axh-flier-wing) { animation: none; }
 @media (prefers-reduced-motion: reduce) { .axh-flier { animation: none; opacity: 1; transform: translate(var(--axh-xm), var(--axh-ym)); } .axh-flier-bob, .axh-flier-wing { animation: none; } }
 
-/* <spiderweb>, <ghost>, <graveyard> and <deadtree> take the room they get, like charts;
+/* <spiderweb>, <graveyard> and <deadtree> take the room they get, like charts;
    text in them has the size of chart text. */
-:is(spiderweb, ghost, graveyard, deadtree) { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0; }
-slide[layout="split"] > :is(spiderweb, ghost, graveyard, deadtree) { justify-self: stretch; align-self: stretch; }
+:is(spiderweb, graveyard, deadtree) { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0; }
+slide[layout="split"] > :is(spiderweb, graveyard, deadtree) { justify-self: stretch; align-self: stretch; }
 .axh-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; font-size: 0.55em; }
-
-/* A ghost in its place hovers gently. halloween.js restarts the animation when
-   the slide is reached, so it starts where a morph ends. */
-ghost > .axh-svg { animation: axh-hover 3.2s ease-in-out infinite; }
-@keyframes axh-hover { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.8%); } }
 
 /* <deck cobwebs>: webs in the screen corners, above everything, swinging a little. */
 .axh-cobweb { position: absolute; width: 300px; height: 300px; pointer-events: none; z-index: 5; opacity: 0.8; }
@@ -165,7 +160,7 @@ ghost > .axh-svg { animation: axh-hover 3.2s ease-in-out infinite; }
 
 /* Print and export: everything still. The corner webs are part of the look
    and are printed on every page (still). */
-html.ax-print ghost > .axh-svg, html.ax-print .axh-cobweb > svg,
+html.ax-print .axh-cobweb > svg,
 html.ax-print .axh-dangle-thread, html.ax-print .axh-dangle-spider, html.ax-print [flicker],
 html.ax-print datatable[data-axh-haunted] td { animation: none !important; }
 html.ax-print :is(.axh-flyby, .axh-flash, .axh-bolt, .axh-flashlight) { display: none; }

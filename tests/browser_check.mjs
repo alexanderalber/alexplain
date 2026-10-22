@@ -862,26 +862,6 @@ try {
     const na = nums(ba), nb = nums(bb);
     return ta === tb && na.length === nb.length && na.every((v, i) => Math.abs(v - nb[i]) <= 1);
   };
-  // Like near, but a box of a may also be the union of several boxes of b
-  // (columns drawn as one path); every box of b is used once.
-  const nearMerged = (a, b) => {
-    const [ba, ta] = a.split(' | '), [bb, tb] = b.split(' | ');
-    const boxes = s => s.split(' ').filter(Boolean).map(x => x.split(',').map(Number));
-    const A = boxes(ba), B = boxes(bb), used = new Set();
-    const close = (p, q) => p.every((v, i) => Math.abs(v - q[i]) <= 1);
-    for (const r of A) {
-      const same = B.findIndex((q, i) => !used.has(i) && close(r, q));
-      if (same >= 0) { used.add(same); continue; }
-      const inside = B.map((q, i) => i).filter(i => !used.has(i) && B[i][0] >= r[0] - 1 && B[i][1] >= r[1] - 1
-        && B[i][0] + B[i][2] <= r[0] + r[2] + 1 && B[i][1] + B[i][3] <= r[1] + r[3] + 1);
-      if (inside.length < 2) return false;
-      const x0 = Math.min(...inside.map(i => B[i][0])), y0 = Math.min(...inside.map(i => B[i][1]));
-      const u = [x0, y0, Math.max(...inside.map(i => B[i][0] + B[i][2])) - x0, Math.max(...inside.map(i => B[i][1] + B[i][3])) - y0];
-      if (!close(r, u)) return false;
-      inside.forEach(i => used.add(i));
-    }
-    return ta === tb && used.size === B.length;
-  };
   for (const [from, to] of [['radar', 'radar-2025'], ['radar-2025', 'radar-kuerbis'], ['histogramm', 'histogramm-gross'], ['histogramm-gross', 'histogramm-fein']]) {
     await goId(from); await settle(); await sleep(100);
     const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
@@ -1198,9 +1178,9 @@ try {
     const hwSpeed = await js(`Number(document.querySelector('deck').getAttribute('speed') || 1200)`);
     const hidx = id => js(`[...document.querySelectorAll('slide')].findIndex(s => s.id === '${id}')`);
     const hgo = async id => { await js(`window.alexplain.go(${await hidx(id)})`); await settle(); await sleep(100); };
-    check('halloween: Netz mit sechs Speichen (aus dem Radar) und Spinne am Faden, Gespenst gezeichnet',
-      await js(`document.querySelectorAll('spiderweb svg line').length === 7 && document.querySelectorAll('spiderweb svg path').length > 10
-        && document.querySelectorAll('ghost svg path').length === 4`), await js(`document.querySelectorAll('spiderweb svg line').length + ' ' + document.querySelectorAll('ghost svg path').length`));
+    check('halloween: Netz mit sechs Speichen (aus dem Radar) und Spinne am Faden',
+      await js(`document.querySelectorAll('spiderweb svg line').length === 7 && document.querySelectorAll('spiderweb svg path').length > 10`),
+      await js(`document.querySelectorAll('spiderweb svg line').length + ''`));
     check('halloween: zwei Ecknetze im HUD (rechts oben, links unten), mit Spinne', await js(`[...document.querySelectorAll('.ax-stage > .ax-hud > .axh-cobweb')].map(c => c.className).join() === 'axh-cobweb axh-tr,axh-cobweb axh-bl'
       && document.querySelectorAll('.axh-cobweb .axh-dangle-spider').length === 1`));
     check('halloween: Farben aus den Theme-Variablen', await js(`(() => { const s = document.querySelector('spiderweb svg line'), p = document.createElement('span');
@@ -1213,13 +1193,12 @@ try {
       const t = [...g.querySelectorAll('text')].map(e => e.textContent);
       return g.querySelectorAll('path.axh-f-bark').length > 20 && t.length === 8 && t.includes('Vampir') && g.querySelectorAll('path.axh-f-bat').length >= 1
         && !!g.querySelector('path.axh-f-ground') && g.querySelector('text.axh-f-tag-hl')?.textContent === 'Vampir'; })()`));
-    for (const [from, to, sel] of [['sieger', 'netz', 'radar'], ['lautstaerke', 'gespenst', 'histogram'], ['kuerbis-balken', 'friedhof', 'bars'],
+    for (const [from, to, sel] of [['sieger', 'netz', 'radar'], ['kuerbis-balken', 'friedhof', 'bars'],
       ['monster-baum', 'toter-baum', 'dendrogram']]) {
       await hgo(from);
       const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
       const start = await js(`(() => { window.alexplain.next(); return ${solid('.axh-morph')} + ' | ' + ${textsOf('.axh-morph')}; })()`);
-      // The histogram's middle columns start as one path: its box is the union of theirs.
-      check(`halloween: Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, sel === 'histogram' ? nearMerged(start, still) : near(start, still), `
+      check(`halloween: Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, near(start, still), `
   ${still.slice(0, 300)}
   ${start.slice(0, 300)}`);
       await sleep(hwSpeed * 1.4);
@@ -1227,15 +1206,14 @@ try {
       check(`halloween: Morph ${from} → ${to}: dauert länger als speed`, await js(`window.alexplain.moving && document.querySelectorAll('.axh-morph').length === 1`));
       for (let i = 0; i < 120 && await js('window.alexplain.moving'); i++) await sleep(50);
       check(`halloween: Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.axh-morph').length === 0
-        && [...document.querySelectorAll('${sel}, spiderweb, ghost, graveyard, deadtree')].every(e => e.style.visibility === '')`));
+        && [...document.querySelectorAll('${sel}, spiderweb, graveyard, deadtree')].every(e => e.style.visibility === '')`));
       await shot(`halloween-${to}`);
     }
-    check('halloween: Gespenst schwebt im Stand', await js(`getComputedStyle(document.querySelector('ghost > svg')).animationName === 'axh-hover'`));
     await js('window.alexplain.prev()');
-    check('halloween: Morph rückwärts (Gespenst → Histogramm)', await js(`document.querySelectorAll('.axh-morph').length === 1`));
+    check('halloween: Morph rückwärts (Baum → Dendrogramm)', await js(`document.querySelectorAll('.axh-morph').length === 1`));
     for (let i = 0; i < 120 && await js('window.alexplain.moving'); i++) await sleep(50);
     // Fly-by: a step forward onto the marked slide, not a jump, not backwards.
-    await hgo('gespenst');
+    await hgo('netz');
     await js('window.alexplain.next()'); await sleep(900);
     check('halloween: Vorbeiflug mit zwei Gespenstern beim Schritt vorwärts', await js(`document.querySelectorAll('.ax-hud > .axh-flyby > svg').length === 2
       && [...document.querySelectorAll('.axh-flyby > svg')].some(s => Number(s.style.opacity) > 0.3)`));
@@ -1300,12 +1278,13 @@ try {
     check('halloween: Taschenlampe weg nach dem Verlassen', await js(`!document.querySelector('.axh-flashlight')`));
     await themeTo('light'); await sleep(100);
     await hgo('netz'); await shot('halloween-netz-light');
-    await hgo('gespenst'); await shot('halloween-gespenst-light');
+    await hgo('friedhof'); await shot('halloween-friedhof-light');
+    await hgo('toter-baum'); await shot('halloween-baum-light');
     await openUrl(`${base}/examples/halloween/index.html?print`);
-    check('halloween ?print: Ecknetze auf jeder Seite, still; Netz und Gespenst gezeichnet, kein Vorbeiflug',
+    check('halloween ?print: Ecknetze auf jeder Seite, still; Netz gezeichnet, kein Vorbeiflug',
       await js(`[...document.querySelectorAll('slide')].every(s => s.querySelectorAll(':scope > .axh-print-cobwebs > .axh-cobweb').length === 2)
         && getComputedStyle(document.querySelector('.axh-print-cobwebs svg')).animationName === 'none'
-        && getComputedStyle(document.querySelector('ghost > svg')).animationName === 'none'
+        && getComputedStyle(document.querySelector('.axh-flier')).animationName === 'none'
         && document.querySelectorAll('spiderweb svg line').length === 7 && !document.querySelector('.axh-flyby')`));
     await key('l'); await key('g'); await sleep(100);
     check('halloween ?print: Tasten still, kein Blitz, flicker steht', await js(`!document.querySelector('.axh-flash, .axh-flyby')
@@ -1322,7 +1301,7 @@ try {
     await openUrl(`${base}/tests/fixtures/fx-off/index.html`);
     const off = warnings.slice(warnFrom);
     check('ohne fx: Halloween-Tags und -Attribute warnen, Modul nicht geladen',
-      ['unbekanntes Tag <spiderweb>', 'unbekanntes Tag <ghost>', 'unbekanntes Attribut cobwebs', 'unbekanntes Attribut ghost'].every(w => off.some(o => o.includes(w)))
+      ['unbekanntes Tag <spiderweb>', 'unbekanntes Tag <graveyard>', 'unbekanntes Attribut cobwebs', 'unbekanntes Attribut ghost'].every(w => off.some(o => o.includes(w)))
       && await js(`!performance.getEntriesByType('resource').some(r => r.name.includes('halloween')) && !document.querySelector('.axh-cobweb')`), off.join('\n  '));
     warnings.splice(warnFrom);
     // tests/fixtures/halloween: thunder with the flash, muted with M, ghost-key with a count.

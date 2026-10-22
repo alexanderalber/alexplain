@@ -3,7 +3,6 @@
 // into the page through the hooks of engine/fx/README.md:
 //   <spiderweb spokes rings seed spider>  a web with a spider on its thread;
 //                                   a <radar> with the same morph name turns into it
-//   <ghost>                         a ghost; a <histogram> turns into it
 //   <deck cobwebs="tl tr bl br">    webs in the screen corners, above everything
 //   <slide ghost="2">               arriving with a step forward, ghosts fly by
 //   <slide lightning>               arriving with a step forward, lightning flashes
@@ -18,12 +17,11 @@
 import { parseColor } from '../core/morph.js';
 import { unease } from '../core/join.js';
 import { radarGeometry, makeRadarBlend } from '../core/radar.js';
-import { histogramRects, makeHistogramBlend } from '../core/histogram.js';
 import { polar, formatValue } from '../core/chart.js';
 import { barRects, makeBarsBlend } from '../core/bars.js';
 import { dendrogramPoints, makeDendrogramBlend } from '../core/dendrogram.js';
-import { makeTwitch, webState, radarState, spiderwebPrims, spiderRest, spiderPrims, makeWebBlend, ghostShape, ghostBox, ghostPrims,
-         makeGhostBlend, flyby, webPrims, lightningPattern, flashAlpha, boltLines, boltAlpha, rng, graveState, gravePrims, makeGraveBlend,
+import { makeTwitch, webState, radarState, spiderwebPrims, spiderRest, spiderPrims, makeWebBlend, ghostShape, ghostPrims,
+         flyby, webPrims, lightningPattern, flashAlpha, boltLines, boltAlpha, rng, graveState, gravePrims, makeGraveBlend,
          treeFromPoints, randomTree, treeState, treePrims, makeTreeBlend, flierPaths } from './spooky.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -40,7 +38,6 @@ export function setup(a) {
   document.head.append(css);
 
   api.extendTags('spiderweb', ['spokes', 'rings', 'seed', 'spider', 'duration'], { spider: ['', 'on', 'off'] });
-  api.extendTags('ghost', ['duration']);
   api.extendTags('graveyard', ['stones', 'seed', 'cross', 'grass', 'moon', 'bat', 'duration'],
     { cross: ['', 'on', 'off'], grass: ['', 'on', 'off'], moon: ['', 'on', 'off'], bat: ['', 'on', 'off'] });
   api.extendTags('deadtree', ['seed', 'bats', 'labels', 'leaves', 'flip', 'duration'], { labels: ['', 'on', 'off'], flip: ['', 'on', 'off'] });
@@ -51,19 +48,18 @@ export function setup(a) {
   api.extendTags('scatter', ['alive']);
 
   const webs = [...api.deck.querySelectorAll('slide spiderweb')];
-  const ghosts = [...api.deck.querySelectorAll('slide ghost')];
   const graves = [...api.deck.querySelectorAll('slide graveyard')];
   const trees = [...api.deck.querySelectorAll('slide deadtree')];
   for (const el of trees) {
     const v = el.getAttribute('bats');
     if (v !== null && v !== '' && v !== 'off' && !(Number(v) >= 0)) api.warn(`bats="${v}": Anzahl oder off erwartet`, el);
   }
-  for (const el of [...webs, ...ghosts, ...graves, ...trees]) {
+  for (const el of [...webs, ...graves, ...trees]) {
     const svg = document.createElementNS(SVGNS, 'svg');
     svg.setAttribute('class', 'axh-svg');
     el.append(svg);
   }
-  const drawAll = () => { for (const el of webs) drawWeb(el); for (const el of ghosts) drawGhost(el); for (const el of graves) drawGraveyard(el);
+  const drawAll = () => { for (const el of webs) drawWeb(el); for (const el of graves) drawGraveyard(el);
     for (const el of trees) drawTree(el); };
   // Webs, graveyards and trees ask their chart (spokes, names), so they wait for the charts.
   api.waitFor(Promise.all([cssReady, api.charts]).then(drawAll));
@@ -78,15 +74,14 @@ export function setup(a) {
   const torch = setupFlashlight();
 
   api.registerMorph('radar', 'spiderweb', prepareWeb);
-  api.registerMorph('histogram', 'ghost', prepareGhost);
   api.registerMorph('bars', 'graveyard', prepareGraveyard);
   api.registerMorph('dendrogram', 'deadtree', prepareTree);
 
   api.on('slide', d => {
     alive.show(d.slide);
     torch.show(d.slide);
-    // A ghost in place starts hovering from its rest position.
-    for (const g of d.slide.querySelectorAll('ghost > .axh-svg, graveyard .axh-flier')) restartHover(g);
+    // The bat over a graveyard starts its round anew.
+    for (const g of d.slide.querySelectorAll('graveyard .axh-flier')) restartAnimation(g);
     if (api.printing || d.step !== 1 || d.jump) return;
     if (d.slide.hasAttribute('lightning')) lightning.flash(d.index);
     if (!d.slide.hasAttribute('ghost')) return;
@@ -367,7 +362,6 @@ function inks(el) {
     return c ? c.slice(0, 3) : [128, 128, 128];
   };
   const out = { web: rgb('axh-web'), body: rgb('axh-spider'), eye: rgb('axh-eye'),
-    ghost: { body: rgb('axh-ghost'), line: rgb('axh-ghost-line'), face: rgb('axh-ghost-face') },
     grave: { stone: rgb('axh-stone'), line: rgb('axh-stone-line'), ground: rgb('axh-ground'), grass: rgb('axh-grass'), ink: rgb('axh-inscription'), moon: rgb('axh-moon'), moonLine: rgb('axh-moon-line') },
     tree: { bark: rgb('axh-bark'), ground: rgb('axh-ground'), bat: rgb('axh-bat'), eye: rgb('axh-bat-eye'), tag: rgb('axh-tag'), tagHl: rgb('axh-tag-hl') } };
   probe.remove();
@@ -409,19 +403,6 @@ function drawWeb(el) {
   const W = webOf(el);
   if (!W) return;
   el.querySelector(':scope > .axh-svg').innerHTML = classMarkup(spiderwebPrims(W, NAMES, { spider: hasSpider(el) }));
-}
-
-function ghostOf(el, o = { x: 0, y: 0 }) {
-  const w = el.offsetWidth, h = el.offsetHeight;
-  if (!w || !h) return null;
-  const b = ghostBox(w, h);
-  return ghostShape({ ...b, x: b.x + o.x, y: b.y + o.y });
-}
-
-function drawGhost(el) {
-  const G = ghostOf(el);
-  if (!G) return;
-  el.querySelector(':scope > .axh-svg').innerHTML = classMarkup(ghostPrims(G, GHOST_NAMES));
 }
 
 // --- <graveyard> -------------------------------------------------------------------
@@ -493,7 +474,7 @@ function prepareGraveyard(a, b, A, B, overlay) {
   const other = makeBarsBlend(L, L, oa, oa)(1).prims.filter(p => !(p.t === 'rect' && ids.has(p.id)) && !(p.t === 'text' && p.anchor === 'end' && nameSet.has(p.text)));
   const blend = makeGraveBlend(rects, names, other, S, inks(b).grave, L.fs, font.measure);
   // The bat waits for the morph to end.
-  return standIn(a, b, A, B, overlay, blend, () => { for (const f of b.querySelectorAll('.axh-flier')) restartHover(f); });
+  return standIn(a, b, A, B, overlay, blend, () => { for (const f of b.querySelectorAll('.axh-flier')) restartAnimation(f); });
 }
 
 // --- <deadtree> --------------------------------------------------------------------
@@ -537,7 +518,7 @@ function prepareTree(a, b, A, B, overlay) {
   return standIn(a, b, A, B, overlay, blend);
 }
 
-function restartHover(svg) {
+function restartAnimation(svg) {
   svg.style.animation = 'none';
   void svg.getBoundingClientRect();
   svg.style.animation = '';
@@ -593,19 +574,6 @@ function prepareWeb(a, b, A, B, overlay) {
   const blend = makeWebBlend({ state, polys, other, ink: L.ink }, { state: W, spider: hasSpider(b) ? spiderRest(W) : null },
     { web: ink.web, body: ink.body, eye: ink.eye }, L.fs);
   return standIn(a, b, A, B, overlay, blend);
-}
-
-// <histogram> -> <ghost>.
-function prepareGhost(a, b, A, B, overlay) {
-  const L = api.chart(a);
-  if (!L) return null;
-  const [oa, ob] = offsets(A, B);
-  const G = ghostOf(b, ob);
-  if (!G) return null;
-  const rects = histogramRects(L, oa).map(r => ({ ...r, rgb: L.rgb }));
-  const other = makeHistogramBlend(L, L, oa, oa)(1).prims.filter(p => !(p.t === 'rect' && String(p.id).startsWith('bin')));
-  const blend = makeGhostBlend(rects, other, G, inks(b).ghost, L.fs);
-  return standIn(a, b, A, B, overlay, blend, () => { const svg = b.querySelector(':scope > .axh-svg'); if (svg) restartHover(svg); });
 }
 
 // --- Corner webs ------------------------------------------------------------------

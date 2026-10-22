@@ -9,7 +9,7 @@
   <script type="module" src="../../engine/alexplain.js"></script>
 </head>
 <body>
-<!-- fx="halloween" lädt engine/fx/halloween.js: <spiderweb>, <ghost>, cobwebs, <slide ghost>.
+<!-- fx="halloween" lädt engine/fx/halloween.js: <spiderweb>, <graveyard>, <deadtree>, cobwebs, <slide ghost>.
      Geheimtasten: G schickt Gespenster vorbei, L lässt es blitzen (stehen in der H-Hilfe).
      Mit Donner: lightning-sound="assets/donner.mp3" dazuschreiben (eigene Datei mitbringen). -->
 <deck fx="halloween" cobwebs ghost-key="g" lightning-key="l" footer="alexplain · Halloween | {n} / {total}" progress>
@@ -21,8 +21,6 @@ Katze,4,4,0,8,9,8
 Fledermaus,7,2,0,10,3,9
 Spinne,9,10,10,7,1,10
   </data>
-  <!-- Histogramm: Rohdaten, eine Zeile pro Wert (300 Buhs, ungefähr normalverteilt). -->
-  <data id="buh" src="assets/buh.csv" key="buh"></data>
   <!-- Streudiagramm: was im Keller krabbelt (72 Tiere, vier Arten). -->
   <data id="keller">
 art,groesse_mm,tempo_cm_s
@@ -144,16 +142,6 @@ Kerze,3
   <slide id="netz">
     <h1 morph="titel">Und so wohnt sie</h1>
     <spiderweb morph="tier"></spiderweb>
-  </slide>
-
-  <slide id="lautstaerke">
-    <h1 morph="titel">Wie laut ist ein Buh?</h1>
-    <histogram morph="buh" data="buh" x="dezibel" x-label="Dezibel" y-label="Buhs"></histogram>
-  </slide>
-
-  <slide id="gespenst">
-    <h1 morph="titel">Normalverteilt gruselig</h1>
-    <ghost morph="buh"></ghost>
   </slide>
 
   <!-- Beim Ankommen per Schritt vorwärts fliegen zwei Gespenster vorbei.

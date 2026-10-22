@@ -252,7 +252,7 @@ dabei Größe, Farbe, Hintergrund, Rahmenfarbe und Deckkraft fließend. Alles an
 - Ist der Inhalt gleich (etwa derselbe Titel), bleibt er ruhig stehen oder gleitet. Ist er
   verschieden, blendet der alte Inhalt in den neuen über, während die Box gleitet.
 - Sprünge über mehr als eine Folie sind immer harte Schnitte, auch mit Morph.
-- Manche Morphs dauern länger als `speed` (`<join>` zwischen Stufen, `<matrix>` ↔ `<sankey>`, `<venn>` ↔ `<upset>`, `<radar>` → `<spiderweb>`, `<histogram>` → `<ghost>`, `<bars>` → `<graveyard>`, `<dendrogram>` → `<deadtree>`).
+- Manche Morphs dauern länger als `speed` (`<join>` zwischen Stufen, `<matrix>` ↔ `<sankey>`, `<venn>` ↔ `<upset>`, `<radar>` → `<spiderweb>`, `<bars>` → `<graveyard>`, `<dendrogram>` → `<deadtree>`).
   Bei `stay` bleibt der Rest im gewohnten Tempo: Die Folien blenden in den ersten `speed` ms über,
   einfache Paare (etwa ein Titel mit neuem Text) ebenso. Nur die Grafik nimmt sich ihre Zeit. Bei
   `travel` fährt die Kamera so lange wie der längste Morph.
@@ -1117,9 +1117,6 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
   <slide><radar morph="tier" data="haustiere" range="0 10" highlight="Spinne"></radar></slide>
   <slide><spiderweb morph="tier"></spiderweb></slide>
 
-  <slide><histogram morph="buh" data="buh" x="dezibel"></histogram></slide>
-  <slide><ghost morph="buh"></ghost></slide>
-
   <slide ghost="2" sound="assets/buh.mp3"><h2>Buh!</h2></slide>
   <slide lightning><h2 flicker>Gewitter</h2></slide>
 
@@ -1137,7 +1134,6 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 | `spokes="8"`, `rings="6"` | Zahl der Speichen und Ringe. Standard: die des `<radar>` mit gleichem `morph`-Namen, sonst 8 und 6 |
 | `seed="2"` | anderes Zufallsmuster (Standard 1; gleich bleibt gleich, auch im Druck) |
 | `spider="off"` | ohne Spinne |
-| `<ghost>` | ein Comic-Gespenst (Kopf wie der Scheitel einer Normalverteilung, Ärmchen, Wellensaum), schwebt im Stand sanft auf und ab |
 | `<graveyard>` | ein Friedhof: Grabsteine auf einem Erdstreifen mit Grasbüscheln, leicht schief, auf dem höchsten (oder dem hervorgehobenen) ein Kreuz. Mit einem `<bars>` gleichen `morph`-Namens: ein Stein pro Balken in dessen Reihenfolge von links nach rechts, so hoch wie der Wert (der kleinste mindestens ein Drittel des höchsten), der Name als Inschrift, mit `values` am Balken darunter „† Wert“. Die Schrift wird kleiner, wenn der Name nicht passt |
 | `stones="5"` | ohne passendes `<bars>`: so viele namenlose Steine (Standard 5) |
 | `cross="off"`, `grass="off"` | ohne Kreuz, ohne Gras |
@@ -1150,7 +1146,7 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
 | `labels="off"` | ohne Blattnamen |
 | `flip="off"`, `flip="on"` | der Baum hängt von der Decke (Stamm von oben, Krone nach unten, kein Boden) bzw. steht, egal wie das Dendrogramm liegt. Gegen dessen Richtung klappt der Morph die Äste um |
 | `seed="2"` (an `<deadtree>`) | andere Krümmungen, Spitzen, Fledermausplätze |
-| `duration="5000"` | (an `<spiderweb>`/`<ghost>`/`<graveyard>`/`<deadtree>` oder dem Diagramm davor) Dauer des Morphs in ms. Standard: dreimal `speed` |
+| `duration="5000"` | (an `<spiderweb>`/`<graveyard>`/`<deadtree>` oder dem Diagramm davor) Dauer des Morphs in ms. Standard: dreimal `speed` |
 | `<deck cobwebs>` | Spinnennetze fest in den Bildschirmecken, über allem, schwingen leicht; in einem hängt eine kleine Spinne. Ohne Wert rechts oben und links unten, sonst die Ecken nennen: `cobwebs="tl tr"` (`tl tr bl br`) |
 | `<slide ghost="2">` | kommt man mit einem Schritt vorwärts auf die Folie, fliegen so viele halbtransparente Gespenster in Wellenbahnen quer über den Bildschirm (etwa 2 bis 3 s, vor allem anderen). Rückwärts, bei Sprüngen und im Druck nicht. Nur auf Folien, die es haben, nie zufällig. Ton dazu mit `sound` (eigene Datei) |
 | `<slide lightning>` | kommt man mit einem Schritt vorwärts auf die Folie, blitzt es: ein gezackter Blitzstrahl mit Verästelungen fährt von oben ins Bild, dazu zwei bis drei Lichtstöße in etwa 0,75 s über dem ganzen Bildschirm, hell auf `dark`/`grey`, dunkel und schwächer auf `light`. Wie `ghost` nicht rückwärts, nicht bei Sprüngen, nie im Druck; mit `ghost` kombinierbar. Mit `lightning-sound` donnert es dazu |
@@ -1168,13 +1164,6 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
   Ringe wandern auf ihre Fäden und hängen dann zwischen den Speichen durch. Dem Klumpen wachsen
   Beine und Kopf; die Spinne lässt sich an ihrem Faden herab und federt nach. Rückwärts genauso
   rückwärts.
-- **`<histogram>` → `<ghost>`**: Achsen, Beschriftung und die äußeren Säulen (die Ränder der
-  Verteilung) sinken weg und blenden aus. Die mittleren Säulen verschmelzen zu einer Fläche: die
-  Fugen schließen sich, die Treppe wird weich und legt sich auf die Glockenkurve, die zum ganzen
-  Histogramm passt. Die Glocke wird zum Gespenst (Kopf, Seiten, Wellensaum), die Augen gehen auf,
-  das Gespenst hüpft einmal. Als Mitte gelten die Säulen, deren Mitte höchstens 1,5 Standardabweichungen vom
-  Mittelwert entfernt liegt (mindestens drei um die höchste Säule). Am schönsten mit ungefähr
-  normalverteilten Daten. Rückwärts genauso rückwärts.
 - **`<bars>` → `<graveyard>`** (gleicher `morph`-Name; nur waagrechte Balken mit `value=`, also
   `orient="h"` ohne `stack`/`group`, sonst Warnung): Achsen, Gitter und Zahlen blenden aus. Jeder
   Balken richtet sich um sein Fußende auf und gleitet an seinen Platz, einer nach dem anderen,
@@ -1187,12 +1176,12 @@ Leerzeichen trennen. Ein unbekannter Name gibt eine Warnung.
   werden zu Rinde, der Boden und der Stamm wachsen, die Namen wandern an die Spitzen, kleine
   Zweige sprießen, zuletzt erscheinen die Fledermäuse.
   Rückwärts genauso rückwärts.
-- Farben aus dem Theme: Fäden `--ax-muted`, Spinne `--ax-fg`, Gespenst `--ax-fg` mit Augen in
-  `--ax-bg` (im Theme light hell mit schwarzem Umriss und schwarzen Augen). Auf Texturfolien
+- Farben aus dem Theme: Fäden `--ax-muted`, Spinne `--ax-fg`, vorbeifliegende Gespenster `--ax-fg` mit
+  Augen in `--ax-bg` (im Theme light hell mit schwarzem Umriss und schwarzen Augen). Auf Texturfolien
   gelten deren Farben.
 - Die Geheimtasten stehen in der H-Tastenhilfe (wer sie verstecken will, drückt H nicht vor
   Publikum). Sie wirken auch in einer ruhenden Demo, siehe Tasten beim Vortrag.
-- **Druck und Export:** alles still. `<spiderweb>`, `<ghost>`, `<graveyard>` und `<deadtree>` stehen an ihrem Platz, kein
+- **Druck und Export:** alles still. `<spiderweb>`, `<graveyard>` und `<deadtree>` stehen an ihrem Platz, kein
   Vorbeiflug, kein Blitz, kein Flackern, kein Spuk, keine Taschenlampe. Die Ecknetze stehen still auf jeder Seite, weil sie zum Aussehen gehören.
 - Beispiel: `examples/halloween/` im Framework-Repo.
 
