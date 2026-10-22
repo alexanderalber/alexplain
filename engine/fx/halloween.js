@@ -452,7 +452,7 @@ function prepareGraveyard(a, b, A, B, overlay) {
 // The branches come from the <dendrogram> with the same morph name (one per
 // edge, the leaf names at the tips); without one, leaves="7" nameless twigs.
 
-function treeOf(el, o = { x: 0, y: 0 }, fs = null, L = partnerChart(el, 'dendrogram')) {
+function treeOf(el, o = { x: 0, y: 0 }, font = null, L = partnerChart(el, 'dendrogram')) {
   const w = el.offsetWidth, h = el.offsetHeight;
   if (!w || !h) return null;
   const num = n => { const v = Number(el.getAttribute(n)); return Number.isFinite(v) ? v : null; };
@@ -460,8 +460,8 @@ function treeOf(el, o = { x: 0, y: 0 }, fs = null, L = partnerChart(el, 'dendrog
   const b = el.getAttribute('bats');
   const bats = b === null || b === '' ? null : b === 'off' ? 0 : Number.isFinite(Number(b)) ? Math.max(0, Number(b)) : null;
   const T = L ? treeFromPoints(dendrogramPoints(L), { flip }) : randomTree(Math.min(30, Math.max(2, num('leaves') ?? 7)), seed);
-  return treeState({ x: o.x, y: o.y, w, h }, T, { seed, flip, bats, labels: el.getAttribute('labels') !== 'off',
-    fs: fs ?? (parseFloat(getComputedStyle(el.querySelector(':scope > .axh-svg')).fontSize) || 17) });
+  const { fs, measure } = font || fontOf(el.querySelector(':scope > .axh-svg'));
+  return treeState({ x: o.x, y: o.y, w, h }, T, { seed, flip, bats, labels: el.getAttribute('labels') !== 'off', fs, measure });
 }
 
 function drawTree(el) {
@@ -475,7 +475,7 @@ function prepareTree(a, b, A, B, overlay) {
   const L = api.chart(a);
   if (!L) return null;
   const [oa, ob] = offsets(A, B);
-  const S = treeOf(b, ob, L.fs, L);
+  const S = treeOf(b, ob, { fs: L.fs, measure: fontOf(a.querySelector('svg.ax-chart') || a).measure }, L);
   if (!S) return null;
   const sh = ([x, y]) => [x + oa.x, y + oa.y];
   const edges = L.edges.map(e => ({ key: e.key, pts: e.pts.map(sh), rgb: e.rgb, w: e.w }));

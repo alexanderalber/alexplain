@@ -829,8 +829,8 @@ export function batPrims(b, colors, g = 1) {
 // the top edge and the crown hangs below. A node sits on an ellipse round the
 // fork, the further out the lower its height; leaves a little uneven (seed).
 // opts: { seed, flip, bats (number, or null: a third of the leaves, 1 to 4),
-//   labels (leaf names at the tips), fs }.
-export function treeState(box, T, { seed = 1, flip = true, bats = null, labels = true, fs = 17 } = {}) {
+//   labels (leaf names at the tips), fs, measure(text) -> px at fs }.
+export function treeState(box, T, { seed = 1, flip = true, bats = null, labels = true, fs = 17, measure = t => String(t).length * fs * 0.56 } = {}) {
   const rand = rng(seed);
   const cx = box.x + box.w / 2, up = flip ? -1 : 1;
   const gy = box.y + box.h * 0.9;
@@ -840,6 +840,21 @@ export function treeState(box, T, { seed = 1, flip = true, bats = null, labels =
   const nodes = T.nodes.map(nd => ({ ...nd, n: 0, depth: 0 }));
   const byKey = new Map(nodes.map(nd => [nd.key, nd]));
   for (const nd of nodes) if (nd.leaf) for (let p = nd; p; p = byKey.get(p.parent)) p.n++;
+  // Across the crown, neighbours from far apart in the tree get more room
+  // (else the tips of two big limbs meet in the middle); inner nodes sit
+  // between their children.
+  const lv = nodes.filter(nd => nd.leaf).sort((p, r) => p.s - r.s);
+  const line = nd => { const out = new Set(); for (let p = nd; p; p = byKey.get(p.parent)) out.add(p.key); return out; };
+  let acc = 0;
+  lv.forEach((nd, i) => {
+    if (i) { const seen = line(lv[i - 1]); let p = nd; while (p && !seen.has(p.key)) p = byKey.get(p.parent); acc += 1 + 1.5 * ((p ? p.h : H) / H) ** 2; }
+    nd.s = acc;
+  });
+  for (const nd of lv) nd.s = acc ? 2 * nd.s / acc - 1 : 0;
+  for (const nd of [...nodes].filter(nd => !nd.leaf).sort((p, r) => p.h - r.h)) {
+    const kids = nodes.filter(c => c.parent === nd.key);
+    nd.s = kids.reduce((t, c) => t + c.s, 0) / kids.length;
+  }
   for (const nd of nodes) {
     const r = (1 - nd.h / H) ** 0.8 * (nd.leaf ? 1 - rand() * 0.12 : 1);
     const th = nd.s * 1.15 + (nd.parent ? (rand() - 0.5) * 0.08 : 0);
@@ -887,6 +902,16 @@ export function treeState(box, T, { seed = 1, flip = true, bats = null, labels =
     return { key: b.key, text: nd.name, x: e[0] + dx * gap, y: e[1] + dy * gap + (anchor === 'middle' ? (dy < 0 ? -1 : 1) * fs * 0.45 : 0),
       anchor, hl: nd.hl, size: 0.8 };
   });
+  // Names that touch move apart: the upper one up (standing) or the lower one down (hanging).
+  const span = g => { const w = measure(g.text) * g.size, x0 = g.anchor === 'start' ? g.x : g.anchor === 'end' ? g.x - w : g.x - w / 2; return [x0, x0 + w]; };
+  const stack = [...tags].sort((p, r) => (flip ? r.y - p.y : p.y - r.y));
+  for (let i = 1; i < stack.length; i++) {
+    const g = stack[i], [a0, a1] = span(g), lh = fs * g.size * 1.15;
+    for (let j = 0; j < i; j++) {
+      const h = stack[j], [b0, b1] = span(h);
+      if (a1 > b0 - fs * 0.3 && b1 > a0 - fs * 0.3 && Math.abs(g.y - h.y) < lh - 1e-6) { g.y = h.y - (flip ? lh : -lh); j = -1; }
+    }
+  }
   return { box, gy, seed, fs, flip, turn: T.turn ?? 0, fork, base, trunk, branches, joints, bats: batList, tags, maxDepth };
 }
 
