@@ -411,8 +411,8 @@ scatter[data-ax-error]::before { content: "<scatter>: " attr(data-ax-error); fon
 /* --- Bar charts and pies ------------------------------------------------ */
 /* One SVG per chart (engine/chart.js). Colours come from the theme variables,
    series colours from --ax-series; text sizes are written in pixels. */
-:is(bars, pie, matrix, sankey, venn, upset, radar, histogram, dendrogram) { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0; }
-slide[layout="split"] > :is(bars, pie, matrix, sankey, venn, upset, radar, histogram, dendrogram) { justify-self: stretch; align-self: stretch; }
+:is(bars, pie, matrix, sankey, venn, upset, radar, histogram, dendrogram, lines) { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; min-width: 0; }
+slide[layout="split"] > :is(bars, pie, matrix, sankey, venn, upset, radar, histogram, dendrogram, lines) { justify-self: stretch; align-self: stretch; }
 .ax-chart { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; font-size: 0.55em; pointer-events: none; }
 .ax-chart-morph { position: absolute; overflow: visible; font-size: 0.55em; }
 bars[data-ax-error]::before { content: "<bars>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
@@ -432,6 +432,7 @@ upset[data-ax-error]::before { content: "<upset>: " attr(data-ax-error); font-si
 radar[data-ax-error]::before { content: "<radar>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
 histogram[data-ax-error]::before { content: "<histogram>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
 dendrogram[data-ax-error]::before { content: "<dendrogram>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
+lines[data-ax-error]::before { content: "<lines>: " attr(data-ax-error); font-size: 0.5em; color: var(--ax-muted); }
 /* Numbers in matrix cells and at sankey nodes line up and do not jitter while they count. */
 :is(matrix, sankey, venn, upset) > .ax-chart, .ax-flow-morph { font-variant-numeric: tabular-nums; }
 

@@ -130,6 +130,31 @@ Gespenst,2025,5,9,9,7,8
 Kürbis,2025,3,5,7,8,10
   </data>
   <data id="kinder" src="assets/kinder.csv" key="kind"></data>
+  <!-- Kurven: eine Zeile pro Kind und Übungsrunde (lang), dazu Mittel und Quantile pro Runde. -->
+  <data id="kuerbis" src="assets/kuerbis.csv"></data>
+  <data id="kuerbis-band">
+runde,methode,mittel,q05,q95,q25,q75
+1,Messer,72.3,52.5,91.5,63.4,80.8
+2,Messer,60.5,42.8,79.9,51.8,68.6
+3,Messer,52.3,36.9,69.6,45.0,58.8
+4,Messer,45.2,32.0,59.9,39.1,51.1
+5,Messer,40.6,28.9,52.3,35.8,45.4
+6,Messer,36.3,24.9,48.1,31.7,40.6
+7,Messer,32.9,23.2,44.4,28.3,37.0
+8,Messer,29.6,19.9,39.6,25.7,33.8
+9,Messer,27.8,18.8,38.1,23.6,31.7
+10,Messer,26.4,17.8,36.2,22.5,30.1
+1,Schnitzset,55.5,38.1,73.1,48.3,62.3
+2,Schnitzset,43.0,30.1,57.4,36.7,48.7
+3,Schnitzset,33.9,23.7,44.7,29.3,38.4
+4,Schnitzset,27.8,17.9,37.5,23.8,31.5
+5,Schnitzset,23.4,15.2,32.6,19.5,26.9
+6,Schnitzset,20.7,12.7,29.0,17.2,23.8
+7,Schnitzset,18.6,10.8,26.9,15.1,22.0
+8,Schnitzset,17.5,10.7,25.3,14.1,20.8
+9,Schnitzset,16.5,8.9,23.8,13.5,19.9
+10,Schnitzset,15.9,8.8,23.2,12.8,19.3
+  </data>
 
   <data id="kostueme" key="ist">
 ist,Hexe,Vampir,Gespenst,Kürbis
@@ -663,6 +688,50 @@ Kürbis,1,0,2,17
       (((Gummibär:0.12,Weingummi:0.12):0.23,(Lakritz:0.25,Lolli:0.25):0.1):0.55,
        ((Schokolade:0.15,Karamell:0.15):0.3,(Keks:0.22,Waffel:0.22):0.23):0.45);
     </dendrogram>
+  </slide>
+
+  <!-- Kurven -->
+
+  <slide id="kurven-teil" bare>
+    <h2>Kurven</h2>
+    <p class="muted">Wie schnell Kinder das Kürbisschnitzen lernen</p>
+  </slide>
+
+  <slide id="lernkurve">
+    <h1 morph="titel">Jedes Kind, jede Runde</h1>
+    <scatter morph="lernen" data="kuerbis" x="runde" y="minuten" color="methode" x-label="Übungsrunde" y-label="Minuten pro Kürbis" color-label=""></scatter>
+  </slide>
+
+  <slide id="mittel">
+    <h1 morph="titel">Im Mittel</h1>
+    <lines morph="lernen" data="kuerbis" x="runde" y="minuten" series="methode" reveal x-label="Übungsrunde" y-label="Minuten pro Kürbis"></lines>
+  </slide>
+
+  <slide id="baender">
+    <h1 morph="titel">Die Hälfte und neun von zehn Kindern</h1>
+    <lines morph="band" data="kuerbis-band" x="runde" y="mittel" series="methode" band="q05 q95, q25 q75" reveal
+           x-label="Übungsrunde" y-label="Minuten pro Kürbis"></lines>
+  </slide>
+
+  <slide id="baender-set">
+    <h1 morph="titel">Mit dem Schnitzset geht es schneller</h1>
+    <lines morph="band" data="kuerbis-band" x="runde" y="mittel" series="methode" band="q05 q95, q25 q75" highlight="Schnitzset"
+           x-label="Übungsrunde" y-label="Minuten pro Kürbis"></lines>
+  </slide>
+
+  <slide id="erste-runde">
+    <h1 morph="titel">Die erste Runde</h1>
+    <scatter morph="dichte" data="kuerbis" x="minuten" y="methode" where="runde = 1" x-range="0 120" x-label="Minuten pro Kürbis" y-label=""></scatter>
+  </slide>
+
+  <slide id="dichte">
+    <h1 morph="titel">Als Dichte</h1>
+    <lines morph="dichte" data="kuerbis" density="minuten" series="methode" where="runde = 1" fill x-range="0 120" x-label="Minuten pro Kürbis"></lines>
+  </slide>
+
+  <slide id="dichte-spaet">
+    <h1 morph="titel">Die letzten drei Runden</h1>
+    <lines morph="dichte" data="kuerbis" density="minuten" series="methode" where="runde >= 8" fill x-range="0 120" x-label="Minuten pro Kürbis"></lines>
   </slide>
 
   <slide id="ende" bare>

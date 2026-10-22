@@ -932,6 +932,66 @@ try {
   await shot('dn-schnitt-light');
   await themeTo('grey'); await sleep(100);
 
+  // <lines>: all drawn; reveal grows the curves when the slide comes up, not
+  // after a morph; scatter points fall onto the curves (also onto a density);
+  // two <lines> morph curve by curve.
+  const lnCharts = await js(`[...document.querySelectorAll('lines')].map(c => [c.closest('slide').id, c.dataset.axError || '',
+    c.querySelectorAll('svg path').length, c.querySelectorAll('svg text').length].join(':')).join(' ')`);
+  check('Kurven: alle gezeichnet', lnCharts.split(' ').length === 5 && lnCharts.split(' ').every(s => /^[^:]+::[1-9]\d*:[1-9]\d*$/.test(s)), lnCharts);
+  check('Kurven: Bänder geschachtelt, vier Flächen unter zwei Kurven', await js(`(() => { const ps = [...document.querySelectorAll('slide#baender lines svg path')];
+    const fills = ps.filter(p => p.getAttribute('fill') !== 'none'), curves = ps.filter(p => p.getAttribute('fill') === 'none' && p.getBoundingClientRect().width > 200);
+    return fills.length === 4 && curves.length === 2 && ps.indexOf(fills.at(-1)) < ps.indexOf(curves[0]); })()`));
+  // Width of the widest curve over the length of the base line: 1 when fully drawn.
+  const span = id => js(`(() => { const s = document.querySelector('slide#${id} lines svg');
+    const w = Math.max(0, ...[...s.querySelectorAll('path[fill="none"]')].map(p => p.getBoundingClientRect().width));
+    const base = [...s.querySelectorAll('line')].find(l => l.getAttribute('stroke-width') === '2').getBoundingClientRect().width;
+    return Math.round(w / base * 100) / 100; })()`);
+  await goId('mittel'); await settle(); await sleep(100);
+  await js('window.alexplain.next()');
+  await sleep(zoomSpeed * 0.9);
+  const grow = await span('baender');
+  await shot('ln-reveal-mitte');
+  await js('window.alexplain.prev()'); await sleep(50);
+  const left = await span('baender');
+  await settle();
+  await js('window.alexplain.next()');
+  await sleep(zoomSpeed * 2.2);
+  const grown = await span('baender');
+  check('Kurven reveal: wachsen beim Ankommen und sind dann ganz', grow > 0.05 && grow < 0.9 && grown === 1, `${grow} -> ${grown}`);
+  check('Kurven reveal: Verlassen mitten im Wachsen zeichnet ganz', left === 1, String(left));
+  await settle();
+  for (const [from, to] of [['lernkurve', 'mittel'], ['erste-runde', 'dichte']]) {
+    await goId(from); await settle(); await sleep(100);
+    check(`Punkte → Kurven ${from} → ${to}: Stellvertreter mit Canvas, Kurven bei t=0 unsichtbar`, await js(`(() => { window.alexplain.next();
+      const m = document.querySelector('.ax-scatter-morph');
+      return !!m && !!m.querySelector('canvas') && m.querySelector('svg.ax-chart').querySelectorAll('path, line, text').length === 0; })()`));
+    await sleep(zoomSpeed * 0.6);
+    await shot(`ln-fall-${to}-mitte`);
+    await sleep(zoomSpeed * 0.2);
+    await shot(`ln-fall-${to}-spaet`);
+    await settle(); await sleep(50);
+    check(`Punkte → Kurven ${from} → ${to}: aufgeräumt, Kurven ganz (kein reveal nach dem Morph)`, await js(`document.querySelectorAll('.ax-scatter-morph').length === 0
+      && [...document.querySelectorAll('scatter, lines')].every(e => e.style.visibility === '')`) && (await span(to)) === 1, String(await span(to)));
+  }
+  for (const [from, to] of [['baender', 'baender-set'], ['dichte', 'dichte-spaet']]) {
+    await goId(from); await settle(); await sleep(zoomSpeed * 2.2);
+    const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
+    const start = await js(`(() => { window.alexplain.next(); return ${solid('.ax-chart-morph')} + ' | ' + ${textsOf('.ax-chart-morph')}; })()`);
+    check(`Kurven-Morph ${from} → ${to}: Stellvertreter bei t=0 deckungsgleich`, near(start, still), `
+  ${still.slice(0, 300)}
+  ${start.slice(0, 300)}`);
+    await sleep(zoomSpeed / 2);
+    await shot(`ln-morph-${to}-mitte`);
+    await settle(); await sleep(50);
+    check(`Kurven-Morph ${from} → ${to}: aufgeräumt`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
+      && [...document.querySelectorAll('lines')].every(e => e.style.visibility === '')`));
+  }
+  await themeTo('light'); await sleep(100);
+  await goId('baender-set'); await settle();
+  await shot('ln-baender-light');
+  await themeTo('grey'); await sleep(100);
+
+
   // --- Print and export -------------------------------------------------------
   const openUrl = async url => {
     await cdp('Page.navigate', { url });
@@ -963,6 +1023,8 @@ try {
   check('?print: Matrix und Sankey als SVG', await js(`[...document.querySelectorAll('matrix, sankey')].every(c => c.querySelectorAll('svg path').length >= 14 && c.querySelectorAll('svg text').length > 8)`));
   check('?print: Venn und UpSet als SVG', await js(`[...document.querySelectorAll('venn, upset')].every(c => c.querySelectorAll('svg path, svg rect').length >= 10 && c.querySelectorAll('svg text').length >= 9)`));
   check('?print: Radar und Histogramm als SVG', await js(`[...document.querySelectorAll('radar, histogram')].every(c => c.querySelectorAll('svg path, svg rect').length >= 5 && c.querySelectorAll('svg text').length >= 5)`));
+  check('?print: Kurven als SVG, ganz gezeichnet', await js(`[...document.querySelectorAll('lines')].every(c => c.querySelectorAll('svg path').length >= 3 && c.querySelectorAll('svg text').length >= 8
+    && Math.max(...[...c.querySelectorAll('svg path[fill="none"]')].map(p => p.getBoundingClientRect().width)) > 0.95 * [...c.querySelectorAll('svg line')].find(l => l.getAttribute('stroke-width') === '2').getBoundingClientRect().width)`));
   check('?print: Dendrogramm als SVG', await js(`[...document.querySelectorAll('dendrogram')].every(c => c.querySelectorAll('svg path').length >= 10 && c.querySelectorAll('svg text').length >= 10)`));
   check('?print: jede Stufe von <join> als SVG-Text', await js(`[...document.querySelectorAll('join')].every(j => j.querySelectorAll('svg text').length > 20)`));
   await js(`window.alexplain.printOnly(${await idx('join-breit')})`); await sleep(100);

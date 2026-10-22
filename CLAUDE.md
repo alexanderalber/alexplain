@@ -71,6 +71,10 @@ liegt nur lokal, ist per `.gitignore` bewusst nicht im Repo).
 - 0.26.0 fertig: `<dendrogram>` (Newick-Text im Tag, `orient`, `cut` mit Clusterfarben, `highlight`, Morph Kante für
   Kante nach Blattmengen) in `core/dendrogram.js`, Spec `engine/dendrogram.js`; Diagrammarten können ihre Daten
   aus dem Tag lesen (`kind.inline`); `line`-Primitive mit `dash`.
+- 0.27.0 fertig: `<lines>` (Kurven lang oder breit, mehrere x pro Serie gemittelt, verschachtelte Bänder aus
+  Spaltenpaaren, Kerndichte per `density=` mit `fill`, `reveal` wächst beim Ankommen) in `core/lines.js`, Spec
+  `engine/lines.js`; Morph `<lines>` ↔ `<lines>` nach Serien, `<scatter>` → `<lines>`: Punkte fallen auf die Kurven
+  (`makeFallBlend`, `prepareFallMorph` in `chart.js`).
 - Nicht-Ziele: editierbarer PPTX-Export, Referentenansicht, Fließtext-Layouts, Web-Fonts/CDNs,
   Auto-Layout für Graphen.
 

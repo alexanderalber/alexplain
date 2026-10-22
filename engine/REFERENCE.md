@@ -351,7 +351,9 @@ Eine Spalte gilt als Zahl, wenn jeder nicht leere Wert eine Zahl ist, sonst als 
 - **Morph:** Nur zwischen Diagrammen mit denselben `data`. Bleibt eine Achse dieselbe Zahlenspalte,
   gleiten ihre Ticks mit den Werten; wechselt die Spalte, blenden die Ticks über. Punkte, die
   durch `where` hinzukommen oder wegfallen, blenden ein oder aus. Die Farbskala hängt nicht
-  vom Filter ab, ein Punkt behält also seine Farbe.
+  vom Filter ab, ein Punkt behält also seine Farbe. Zu anderen Arten: Punkte fliegen in die
+  Segmente einer `<pie>` (siehe Balken und Torten) und fallen auf die Kurven einer `<lines>`
+  (siehe Kurven).
 - Achsenbereiche richten sich nach den gezeigten Punkten. Soll die Achse beim Filtern
   stillstehen, `x-range`/`y-range` setzen.
 - **Colormaps:** Ohne `cmap` gilt die Colormap des Themes (siehe Farben und Themes), sie
@@ -465,6 +467,66 @@ wichtig"` findet also die Spalte `sehr wichtig`. Mit Kommas ist es eindeutig.
 - Sonst (einfach gegen gestapelt oder gruppiert, waagrecht gegen senkrecht, Torte gegen Sunburst)
   gibt es keinen Morph, die Folien blenden über.
 - Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Balken und Torten“.
+
+## Kurven: `<lines>`
+
+**`<lines>`** zeichnet Kurven über einer Zahlenachse: Lernkurven, Verläufe über die Zeit, auf
+Wunsch mit **Bändern** (Konfidenz, Quantile) und als **Dichte** aus Rohwerten. Die Segmente
+sind gerade, es wird nichts geglättet.
+
+```html
+<!-- lang: eine Zeile pro Messung, series= nennt die Spalte mit den Kurven -->
+<data id="lernen" src="assets/lernen.csv"></data>
+<!-- runde,methode,minuten,q05,q95,q25,q75 -->
+<lines data="lernen" x="runde" y="minuten" series="methode" band="q05 q95, q25 q75" reveal></lines>
+
+<!-- breit: jede Spalte in y= ist eine Kurve -->
+<lines data="preise" x="monat" y="Hokkaido, Butternut" y-label="Euro pro kg"></lines>
+
+<!-- Dichte: die Engine schätzt die Verteilung der Werte selbst -->
+<lines data="lernen" density="minuten" series="methode" where="runde = 1" fill></lines>
+```
+
+| Attribut | Wirkung |
+|---|---|
+| `data="lernen"` | welche Daten (Pflicht) |
+| `x="runde"` | Spalte für die waagrechte Achse, muss Zahlen enthalten (Pflicht, außer mit `density`) |
+| `y="minuten"` | eine Spalte: die Werte (lang, mit `series`). Mehrere Spalten (`y="a, b"` oder Namen nacheinander): jede ist eine Kurve (breit) |
+| `series="methode"` | nur mit einer Spalte in `y`: die Spalte, deren Werte die Kurven trennen. Ohne: eine Kurve |
+| `band="q05 q95, q25 q75"` | Bänder als Spaltenpaare (unten oben), durch Komma getrennt. Lang: alle Paare gelten für jede Kurve und liegen ineinander, das breiteste außen und am hellsten. Breit: ein Paar pro Spalte in `y`, in derselben Reihenfolge |
+| `density="minuten"` | statt `x` und `y`: Kerndichteschätzung (Gauß) der Werte dieser Spalte, eine Kurve pro Serie. Fläche unter jeder Kurve 1, y-Achse „Dichte“ ab 0 |
+| `bandwidth="1.5"` | nur mit `density`: Faktor auf die Bandbreite (Standard 1 = Silverman-Faustregel). Größer: glatter |
+| `fill` | Fläche zwischen Kurve und Nulllinie leicht gefüllt (vor allem für `density`) |
+| `where="runde >= 8"` | nur passende Zeilen (wie bei `<scatter>`) |
+| `highlight="Schnitzset"` | Kurven hervorheben (Akzentfarbe, dicker, obenauf), der Rest tritt grau zurück. Mehrere durch Komma |
+| `range="0 100"` | Bereich der y-Achse; Werte darüber hinaus werden am Rand abgeschnitten. Standard: aus den Daten |
+| `x-range="0 120"` | Bereich der x-Achse; Kurven enden am Rand. Standard: vom kleinsten bis zum größten x (bei `density` drei Bandbreiten mehr) |
+| `x-label`, `y-label` | Achsentitel. Standard: die Spaltennamen (`y` nur bei einer Spalte), bei `density` „Dichte“; `""` für keinen |
+| `legend="off"` | keine Legende. Ab zwei Kurven steht sie sonst über dem Plot |
+| `reveal` | die Kurven wachsen beim Ankommen auf der Folie von links nach rechts (etwa 2 × `speed`). Nicht nach einem Morph, nicht im Druck |
+| `morph="name"` | Morph mit dem `<lines>` oder `<scatter>` gleichen Namens auf der Nachbarfolie |
+
+- **Mittelung:** Mehrere Zeilen mit demselben x in einer Kurve (mehrere Läufe, Folds,
+  Personen) werden gemittelt, die Bandgrenzen ebenso. Das ist eine Darstellungsregel, keine
+  Statistik: Wer Median oder Quantile über die Läufe will, rechnet sie vorher aus und gibt sie
+  als Spalten mit (`y="median" band="q25 q75"`).
+- **Farben:** Kurve i bekommt Farbe i aus `--ax-series`, in der Reihenfolge, in der die Serien
+  zum ersten Mal in den Daten stehen; eine Kurve behält ihre Farbe also über `where` hinweg.
+  Bänder in der Farbe ihrer Kurve, durchscheinend (außen 12 %, jedes innere 8 % mehr).
+- **Dichte:** Bandbreite nach Silverman (0,9 · min(Standardabweichung, IQR / 1,34) · n^−1/5)
+  pro Serie, 200 Stützstellen. Eine Serie mit weniger als zwei verschiedenen Werten bekommt ein
+  Zwanzigstel der Wertespanne.
+- **Morph** `<lines>` ↔ `<lines>`: Kurven paaren sich über ihren Namen und gleiten, Bänder
+  ebenso; Kurven nur auf einer Seite blenden. Bei gleicher x-Spalte gleiten die Achsen mit der
+  Skala (`where`, `range`, `highlight` gehen fließend über), sonst (etwa Kurve → Dichte) gleiten
+  die Kurven von Plot zu Plot.
+- **Morph** `<scatter>` ↔ `<lines>` (gleiche `data`, gleicher `morph`, in beide Richtungen):
+  jeder Punkt fällt auf seine Kurve, an seinem x auf den Mittelwert; bei `density` an seinem
+  Wert auf die Dichte. Dann wachsen die Kurven von links, die Bänder blenden ein und die Punkte
+  gehen in den Kurven auf. Der Scatter braucht Punkte (nicht `mark="density"`); die Serie eines
+  Punkts kommt aus `series`, bei breiten Daten aus der Spalte in `y` des Scatters.
+- Im Druck und Export als Vektor, immer ganz gezeichnet.
+- Beispiel: `examples/grafiken/` im Framework-Repo, Teil „Kurven“.
 
 ## Diagramme: `<diagram>`, `<box>`, `<arrow>`
 

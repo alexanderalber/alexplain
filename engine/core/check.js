@@ -29,6 +29,8 @@ export const TAGS = {
   radar: ['data', 'label', 'of', 'range', 'where', 'highlight'],
   histogram: ['data', 'x', 'bins', 'range', 'where', 'values', 'x-label', 'y-label'],
   dendrogram: ['orient', 'cut', 'highlight', 'y-label'],
+  lines: ['data', 'x', 'y', 'series', 'band', 'density', 'bandwidth', 'fill', 'where', 'highlight', 'legend',
+          'x-label', 'y-label', 'range', 'x-range', 'reveal'],
   player: ['src', 'volume', 'leave'],
 };
 
@@ -56,6 +58,9 @@ const VALUES = {
   'sankey color': ['class', 'correct'],
   'upset sort': ['desc', 'degree'],
   'dendrogram orient': ['v', 'h'],
+  'lines fill': ['', 'on', 'off'],
+  'lines legend': ['', 'on', 'off'],
+  'lines reveal': ['', 'on', 'off'],
 };
 
 // Effect modules (engine/fx/, loaded by <deck fx>) bring tags and attributes

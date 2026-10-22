@@ -10,7 +10,7 @@ import { animate, lerp, easeInOutCubic } from './core/tween.js';
 import { matchPairs, mixColor, mixLayers, lerpRect, progressAlong } from './core/morph.js';
 import { prepareScatterMorph } from './scatter.js';
 import { prepareDiagramMorph } from './diagram.js';
-import { prepareChartMorph, prepareDotsMorph, CHART_TAGS } from './chart.js';
+import { prepareChartMorph, prepareDotsMorph, prepareFallMorph, CHART_TAGS } from './chart.js';
 import { isShape, inSvg, prepareShapeMorph } from './shape.js';
 import { MIX, snapshot, makeClone } from './ghost.js';
 
@@ -136,11 +136,11 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
   // Bar charts and pies morph bar by bar and slice by slice, and unroll
   // into each other; the points of a scatter fly into the slices of a pie;
   // the cells of a <join> fly from one step to the next; a <matrix> unfolds
-  // into a <sankey>.
+  // into a <sankey>; the points of a scatter fall onto the curves of a <lines>.
   const chart = el => CHART_TAGS.includes(el.localName);
-  if ([a.localName, b.localName].sort().join() === 'pie,scatter') {
-    return prepareDotsMorph(a, b, A, B, overlay) || none;
-  }
+  const kinds = [a.localName, b.localName].sort().join();
+  if (kinds === 'pie,scatter') return prepareDotsMorph(a, b, A, B, overlay) || none;
+  if (kinds === 'lines,scatter') return prepareFallMorph(a, b, A, B, overlay) || none;
   if (chart(a) && chart(b)) {
     return prepareChartMorph(a, b, A, B, overlay) || none;
   }

@@ -34,6 +34,8 @@ import { parseTables, parseOn, buildModel, layoutJoin, resolveJoin, makeJoinBlen
 import { layoutRadar, resolveRadar, makeRadarBlend } from '../engine/core/radar.js';
 import { binEdges, binCounts, layoutHistogram, resolveHistogram, makeHistogramBlend, histogramRects } from '../engine/core/histogram.js';
 import { parseNewick, layoutDendrogram, resolveDendrogram, makeDendrogramBlend, dendrogramPoints } from '../engine/core/dendrogram.js';
+import { kdeBandwidth, kde, valueAt, clipX, readLines, layoutLines, resolveLines, makeLinesBlend, makeFallBlend, fallTargets,
+         bandAlpha, DENSITY_STEPS } from '../engine/core/lines.js';
 import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeGhostBlend, ghostCore, makeWebBlend, spiderRest,
          spiderwebPrims, flyby, makeTwitch } from '../engine/fx/spooky.js';
 
@@ -1916,6 +1918,210 @@ test('scatter alive: twitch schedule', () => {
   assert.ok(makeTwitch(10, { seed: 3, intensity: 2 }).nextAt(0) <= 1500);
   assert.equal(makeTwitch(0).nextAt(0), Infinity);
   assert.deepEqual(makeTwitch(0).at(5000), []);
+});
+
+// --- <lines> (0.27.0) -------------------------------------------------------------
+
+const LBOX = { w: 1600, h: 800 }, LO = { x: 0, y: 0 };
+const lspec = (o = {}) => ({ x: null, y: [], series: null, density: null, band: [], bandwidth: null, fill: false, where: [], highlight: [],
+  legend: true, xLabel: null, yLabel: null, range: null, xRange: null, ...o });
+const lLay = (t, o) => resolveLines(layoutLines(t, lspec(o), LBOX, { fs: 31 }), R_THEME);
+// Two methods, two runs each per round (rows out of order), with bands.
+const RUNS = tableFromCSV(['runde,methode,lauf,minuten,q05,q95,q25,q75',
+  '2,Messer,1,30,20,44,26,34', '1,Messer,1,40,30,52,36,44', '1,Messer,2,44,30,52,36,44', '2,Messer,2,34,20,44,26,34', '3,Messer,1,24,16,36,21,28',
+  '1,Säge,1,50,38,64,45,55', '2,Säge,1,30,22,40,27,33', '3,Säge,1,-6,-12,0,-8,-4'].join('\n'));
+const WIDE = tableFromCSV(['monat,Hokkaido,Butternut', '1,3,5', '2,4,', '3,6,7', '4,5,8'].join('\n'));
+
+test('lines: kde has area 1, peaks at the mode, Silverman bandwidth, factor scales', () => {
+  const vals = [1, 2, 2.5, 3, 3, 3.2, 3.5, 4, 5, 9];
+  const h = kdeBandwidth(vals);
+  const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
+  const sd = Math.sqrt(vals.reduce((s, v) => s + (v - mean) ** 2, 0) / 9);
+  assert.ok(h > 0 && h <= 0.9 * sd * Math.pow(10, -0.2) + 1e-9, String(h));
+  assert.ok(Math.abs(kdeBandwidth(vals, 2) - 2 * h) < 1e-12);
+  assert.equal(kdeBandwidth([4], 1, 0.7), 0.7);
+  assert.equal(kdeBandwidth([4, 4, 4], 2, 0.7), 1.4);
+  const xs = Array.from({ length: 2001 }, (_, i) => -5 + i * 0.01);
+  const d = kde(vals, h, xs);
+  const area = d.reduce((s, v) => s + v * 0.01, 0);
+  assert.ok(Math.abs(area - 1) < 0.01, String(area));
+  const peak = xs[d.indexOf(Math.max(...d))];
+  assert.ok(peak > 2.5 && peak < 3.6, String(peak));
+});
+
+test('lines: valueAt and clipX interpolate, flat beyond the ends', () => {
+  const pts = [{ x: 0, y: 0 }, { x: 2, y: 4 }, { x: 4, y: 0 }];
+  assert.equal(valueAt(pts, 1), 2);
+  assert.equal(valueAt(pts, -3), 0);
+  assert.equal(valueAt(pts, 9), 0);
+  assert.equal(valueAt([], 1), null);
+  assert.deepEqual(clipX(pts, 1, 3).map(p => [p.x, p.y]), [[1, 2], [2, 4], [3, 2]]);
+});
+
+test('lines: long data, rows per x averaged and sorted, series in data order, bands outside in', () => {
+  const M = readLines(RUNS, lspec({ x: 'runde', y: ['minuten'], series: 'methode', band: [['q25', 'q75'], ['q05', 'q95']] }));
+  assert.deepEqual(M.series.map(s => s.key), ['Messer', 'Säge']);
+  assert.deepEqual(M.series[0].pts, [{ x: 1, y: 42 }, { x: 2, y: 32 }, { x: 3, y: 24 }]);
+  const L = lLay(RUNS, { x: 'runde', y: ['minuten'], series: 'methode', band: [['q25', 'q75'], ['q05', 'q95']] });
+  const m = L.series[0];
+  assert.deepEqual(m.bands.map(b => b.id), ['q05\u0001q95', 'q25\u0001q75'], 'widest first');
+  assert.deepEqual(m.bands.map(b => b.alpha), [bandAlpha(0), bandAlpha(1)]);
+  assert.ok(Math.abs(bandAlpha(1) - 0.2) < 1e-12);
+  // y domain reaches below 0 for the negative value and its band.
+  assert.ok(L.y.domain[0] <= -12 && L.y.domain[1] >= 64, String(L.y.domain));
+  assert.deepEqual(L.x.domain, [1, 3]);
+  assert.equal(L.y.title, 'minuten');
+  assert.equal(L.x.title, 'runde');
+  assert.deepEqual(L.legend.map(it => it.key), ['Messer', 'Säge']);
+  // where= drops Säge, Messer keeps its colour; one series, no legend.
+  const W1 = lLay(RUNS, { x: 'runde', y: ['minuten'], series: 'methode', where: [{ col: 'methode', op: '=', value: 'Messer' }] });
+  assert.equal(W1.series.length, 1);
+  assert.equal(W1.legend.length, 0);
+  const W2 = lLay(RUNS, { x: 'runde', y: ['minuten'], series: 'methode', where: [{ col: 'methode', op: '=', value: 'Säge' }] });
+  assert.equal(W2.series[0].color, 1);
+  assert.deepEqual(W2.series[0].rgb, R_THEME.series[1]);
+});
+
+test('lines: wide data, one series per column, gaps skipped, band pair per series, errors', () => {
+  const L = lLay(WIDE, { x: 'monat', y: ['Hokkaido', 'Butternut'] });
+  assert.deepEqual(L.series.map(s => s.key), ['Hokkaido', 'Butternut']);
+  assert.deepEqual(L.series[1].pts.map(p => p.x), [1, 3, 4]);
+  assert.equal(L.y.title, null);
+  assert.match(readLines(WIDE, lspec({ x: 'monat', y: ['Hokkaido', 'Butternut'], band: [['Hokkaido', 'Butternut']] })).problems[0], /ein Paar pro Spalte/);
+  assert.throws(() => layoutLines(WIDE, lspec({ x: 'monat', y: ['Kürbis'] }), LBOX), /Spalte "Kürbis" fehlt/);
+  assert.throws(() => layoutLines(WIDE, lspec({ y: ['Hokkaido'] }), LBOX), /x= fehlt/);
+  assert.throws(() => layoutLines(WIDE, lspec({ x: 'monat' }), LBOX), /y= oder density= fehlt/);
+  assert.throws(() => layoutLines(RUNS, lspec({ x: 'methode', y: ['minuten'] }), LBOX), /muss Zahlen enthalten/);
+  assert.throws(() => layoutLines(tableFromCSV('t,a,b\n1,1,\n2,2,'), lspec({ x: 't', y: ['a', 'b'] }), LBOX), /keine Zahlen in der Spalte "b"/);
+});
+
+test('lines: highlight, x-range clips with interpolated ends, range fixes y', () => {
+  const L = lLay(RUNS, { x: 'runde', y: ['minuten'], series: 'methode', highlight: ['Säge'] });
+  assert.deepEqual(L.series.map(s => [s.paint, s.w]), [['faint', 3], ['accent', 5]]);
+  const C = lLay(RUNS, { x: 'runde', y: ['minuten'], series: 'methode', xRange: [1.5, 2.5] });
+  assert.deepEqual(C.series[0].pts.map(p => [p.x, p.y]), [[1.5, 37], [2, 32], [2.5, 28]]);
+  assert.deepEqual(C.x.domain, [1.5, 2.5]);
+  const R = lLay(RUNS, { x: 'runde', y: ['minuten'], series: 'methode', range: [0, 100] });
+  assert.deepEqual(R.y.domain, [0, 100]);
+});
+
+test('lines: density per series, area 1 on the grid, y from 0, fill from the baseline', () => {
+  const L = lLay(RUNS, { density: 'minuten', series: 'methode', fill: true });
+  assert.equal(L.series.length, 2);
+  assert.equal(L.series[0].pts.length, DENSITY_STEPS + 1);
+  assert.equal(L.y.domain[0], 0);
+  assert.equal(L.y.title, 'Dichte');
+  assert.equal(L.x.title, 'minuten');
+  for (const s of L.series) {
+    const step = s.pts[1].x - s.pts[0].x;
+    const area = s.pts.reduce((sum, p) => sum + p.y * step, 0);
+    assert.ok(Math.abs(area - 1) < 0.01, `${s.key}: ${area}`);
+  }
+  const h1 = L.series[0].h, B2 = lLay(RUNS, { density: 'minuten', series: 'methode', bandwidth: 2 });
+  assert.ok(Math.abs(B2.series[0].h - 2 * h1) < 1e-9);
+  // One value: the bandwidth falls back to a twentieth of the value span.
+  const one = lLay(tableFromCSV('g,v\na,1\nb,5\nb,9'), { density: 'v', series: 'g' });
+  assert.ok(Math.abs(one.series[0].h - 8 / 20) < 1e-9, String(one.series[0].h));
+  const f = makeLinesBlend(L, L, LO, LO)(1);
+  const fills = f.prims.filter(p => p.role === 'fill');
+  assert.equal(fills.length, 2);
+  const base = Math.round((L.plot.y + L.plot.h) * 10) / 10;
+  assert.ok(fills.every(p => p.d.endsWith('Z') && p.d.includes(',' + base)), 'closed down to y = 0');
+  assert.ok(fills.every(p => Math.abs(p.fill - 0.2) < 1e-12));
+});
+
+const pathPts = d => d.replace(/Z$/, '').split(/[ML]/).filter(Boolean).map(p => p.split(',').map(Number));
+
+test('lines: frame order, band path closed with 2n points, curve with round caps, reveal cuts at half', () => {
+  const L = lLay(RUNS, { x: 'runde', y: ['minuten'], series: 'methode', band: [['q05', 'q95'], ['q25', 'q75']] });
+  const f = makeLinesBlend(L, L, LO, LO)(1);
+  const roles = f.prims.map(p => p.role);
+  assert.ok(roles.lastIndexOf('band') < roles.indexOf('curve'), 'bands under the curves');
+  const bands = f.prims.filter(p => p.role === 'band');
+  assert.equal(bands.length, 4);
+  assert.ok(bands.every(p => p.d.endsWith('Z')));
+  assert.equal(pathPts(bands[0].d).length, 2 * 3);
+  const curves = f.prims.filter(p => p.role === 'curve');
+  assert.deepEqual(curves.map(p => p.key), ['Messer', 'Säge']);
+  assert.ok(curves.every(p => p.fill === 0 && p.line.cap && p.line.w === 4));
+  assert.equal(pathPts(curves[0].d).length, 3);
+  const H = { ...L, reveal: 0.5 };
+  const half = makeLinesBlend(H, H, LO, LO)(1);
+  const mid = L.plot.x + L.plot.w / 2;
+  for (const p of half.prims.filter(p => p.role === 'curve' || p.role === 'band')) {
+    const xs = pathPts(p.d).map(q => q[0]);
+    assert.ok(Math.max(...xs) <= mid + 0.1, `${p.role} ends at ${Math.max(...xs)} > ${mid}`);
+  }
+  const c0 = pathPts(half.prims.find(p => p.role === 'curve').d);
+  assert.deepEqual(c0.map(q => q[0]), [L.plot.x, mid].map(v => Math.round(v * 10) / 10));
+  // Messer at x = 2 is 32: the end point lies on the line from 42 to 32.
+  const Y = v => L.plot.y + L.plot.h - (v - L.y.domain[0]) / (L.y.domain[1] - L.y.domain[0]) * L.plot.h;
+  assert.ok(Math.abs(c0[1][1] - Y(32)) < 0.1);
+  const Z = { ...L, reveal: 0 };
+  assert.equal(makeLinesBlend(Z, Z, LO, LO)(1).prims.filter(p => p.role === 'curve').length, 0);
+});
+
+test('lines: blend between two, ends exact, series pair by name, resampled on the union of x', () => {
+  const A = lLay(RUNS, { x: 'runde', y: ['minuten'], series: 'methode' });
+  const B = lLay(RUNS, { x: 'runde', y: ['minuten'], series: 'methode', where: [{ col: 'runde', op: '<=', value: 2 }], highlight: ['Messer'] });
+  const OB = { x: 0, y: 40 };
+  const blend = makeLinesBlend(A, B, LO, OB);
+  const curve = (f, k) => pathPts(f.prims.find(p => p.role === 'curve' && p.key === k).d);
+  const stillA = makeLinesBlend(A, A, LO, LO)(1), stillB = makeLinesBlend(B, B, OB, OB)(1);
+  // Union of x: A has 1, 2, 3; B (round <= 2) has 1, 2; so 3 points each.
+  assert.equal(curve(blend(0.5), 'Messer').length, 3);
+  const same = (p, q) => { const a = new Set(p.map(v => v.join())), b = new Set(q.map(v => v.join())); return [...a].every(v => b.has(v)) && [...b].every(v => a.has(v)); };
+  assert.ok(same(curve(blend(0), 'Messer'), curve(stillA, 'Messer')));
+  assert.ok(same(curve(blend(1), 'Messer'), curve(stillB, 'Messer')), 'at e=1 the extra sample sits on the end point');
+  assert.deepEqual(blend(1).prims.find(p => p.key === 'Messer').rgb, R_THEME.accent);
+  // Lines on another x column (a density) still morph, by fractions of each plot.
+  const D = lLay(RUNS, { density: 'minuten', series: 'methode' });
+  const g = makeLinesBlend(A, D, LO, LO);
+  assert.ok(same(curve(g(1), 'Säge'), curve(makeLinesBlend(D, D, LO, LO)(1), 'Säge')));
+  // At e = 0 the samples of the density lie on the straight segments of A.
+  const g0 = curve(g(0), 'Säge'), a0 = curve(stillA, 'Säge');
+  assert.ok(a0.every(p => g0.some(q => q.join() === p.join())));
+  assert.ok(g0.every(([x, y]) => { const i = a0.findIndex(p => p[0] >= x - 0.1); const p = a0[Math.max(0, i - 1)], q = a0[Math.max(0, i)];
+    return Math.abs(q[0] === p[0] ? y - p[1] : p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]) - y) < 0.2; }));
+  // A series on one side only fades.
+  const W1 = lLay(RUNS, { x: 'runde', y: ['minuten'], series: 'methode', where: [{ col: 'methode', op: '=', value: 'Messer' }] });
+  assert.equal(makeLinesBlend(A, W1, LO, LO)(0.25).prims.find(p => p.key === 'Säge').alpha, 0.75);
+});
+
+test('lines: scatter points fall onto the curves', () => {
+  const S = resolveFills(layoutScatter(RUNS, { x: parseAxis('runde'), y: parseAxis('minuten'), r: 8 }, LBOX), { fg: [255, 255, 255], accent: [1, 2, 3] });
+  const L = lLay(RUNS, { x: 'runde', y: ['minuten'], series: 'methode', band: [['q05', 'q95']] });
+  const f = makeFallBlend(S, L, LO, LO);
+  const still = blendScatter(S, S, LO, LO, 1);
+  const f0 = f(0);
+  assert.deepEqual(f0.scatter.points.map(p => [p.x, p.y]), still.points.map(p => [p.x, p.y]));
+  assert.ok(f0.lines.prims.every(p => p.alpha === 0), 'lines invisible at t=0');
+  const T = fallTargets(L, LO);
+  assert.equal(T.size, RUNS.rows.length);
+  for (const p of f(0.79).scatter.points) {
+    const t = T.get(p.row);
+    assert.ok(Math.abs(p.x - t.x) < 1e-6 && Math.abs(p.y - t.y) < 1e-6, `${p.key} on its curve`);
+  }
+  // Both Messer runs of round 1 land on their mean.
+  const r1 = RUNS.rows.filter(r => r.methode === 'Messer' && r.runde === 1).map(r => T.get(r).y);
+  assert.equal(r1[0], r1[1]);
+  assert.ok(f(1).scatter.points.every(p => p.alpha < 1e-9));
+  const end = f(1).lines.prims.filter(p => p.alpha > 0.002).map(p => p.role).sort().join();
+  const full = makeLinesBlend(L, L, LO, LO)(1).prims.map(p => p.role).sort().join();
+  assert.equal(end, full);
+  // Density: the points land on the density curve at their value.
+  const D = lLay(RUNS, { density: 'minuten', series: 'methode' });
+  const TD = fallTargets(D, LO);
+  const row = RUNS.rows[0], s = D.series.find(x => x.key === row.methode);
+  const Y = v => D.plot.y + D.plot.h - (v - D.y.domain[0]) / (D.y.domain[1] - D.y.domain[0]) * D.plot.h;
+  assert.ok(Math.abs(TD.get(row).y - Y(valueAt(s.pts, row.minuten))) < 1e-9);
+});
+
+test('checkAttrs: lines', () => {
+  assert.deepEqual(checkAttrs('lines', [['data', 'd'], ['x', 'runde'], ['y', 'minuten'], ['series', 'm'], ['band', 'a b'], ['fill', ''],
+    ['reveal', ''], ['legend', 'off'], ['x-range', '0 1'], ['bandwidth', '2'], ['density', 'v'], ['morph', 'k']]), []);
+  assert.match(checkAttrs('lines', [['reveal', 'slow']])[0], /erlaubt sind , on, off/);
+  assert.match(checkAttrs('lines', [['bands', 'a b']])[0], /gemeint: band/);
 });
 
 if (failed) { console.log(`\n${failed} Test(s) fehlgeschlagen`); process.exit(1); }

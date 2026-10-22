@@ -17,12 +17,14 @@ neither problem.
 - **Morph**: an element with the same `morph` name on two neighbouring slides glides from
   one to the other. This works for HTML elements, SVG shapes (path morph) and charts. Charts
   morph point by point or box by box, also across chart types: a pie unrolls into bars, dots
-  become wedges, matrix cells become Sankey bands, Venn regions become UpSet bars.
+  become wedges, matrix cells become Sankey bands, Venn regions become UpSet bars, scatter
+  points fall onto curves.
 - **Charts, all built in**: scatter plots and beeswarms (`<scatter>`), bars and pies
   including sunburst (`<bars>`, `<pie>`), box-and-arrow diagrams (`<diagram>`), sortable
   tables with live filter (`<datatable>`), table joins (`<join>`), confusion matrix and Sankey
   (`<matrix>`, `<sankey>`), sets (`<venn>`, `<upset>`), radar and histogram (`<radar>`,
-  `<histogram>`), dendrograms from Newick text (`<dendrogram>`).
+  `<histogram>`), dendrograms from Newick text (`<dendrogram>`), curves with bands and
+  densities (`<lines>`).
 - **Look**: themes grey, light and dark. Every colour is a CSS variable. `<img grade>`
   matches photos to the theme palette. Glass panels put text over photos. Texture backgrounds
   for section slides. Two bundled typefaces: Inter, plus Computer Modern for formulas.

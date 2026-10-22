@@ -1,19 +1,21 @@
-// <bars>, <pie>, <join>, <matrix>, <sankey>, <venn>, <upset>, <radar>, <histogram> and
-// <dendrogram>: the DOM part they share. Each chart is one SVG, drawn from a frame (a list of
-// shapes and texts) that core/bars.js, core/pie.js, core/join.js, core/matrix.js,
-// core/sankey.js, core/venn.js, core/upset.js, core/radar.js, core/histogram.js or
-// core/dendrogram.js computes. Only SVG, no canvas: there are few elements, and print and export
-// get vectors for free. Colours are read from the theme variables of the
-// element (--ax-series and friends) and written as rgb, so the morph can
-// blend them; a theme switch redraws.
+// <bars>, <pie>, <join>, <matrix>, <sankey>, <venn>, <upset>, <radar>, <histogram>,
+// <dendrogram> and <lines>: the DOM part they share. Each chart is one SVG, drawn from a frame
+// (a list of shapes and texts) that core/bars.js, core/pie.js, core/join.js, core/matrix.js,
+// core/sankey.js, core/venn.js, core/upset.js, core/radar.js, core/histogram.js,
+// core/dendrogram.js or core/lines.js computes. Only SVG, no canvas: there
+// are few elements, and print and export get vectors for free. Colours are
+// read from the theme variables of the element (--ax-series and friends) and
+// written as rgb, so the morph can blend them; a theme switch redraws.
 //
 // A sunburst with zoom zooms by click, in place (see zoomAt). The zoom is
 // fleeting: leaving the slide, or printing, goes back to focus= from the HTML.
+// So is the reveal of <lines reveal>: the curves grow when the slide comes up.
 import { splitList, css } from './core/chart.js';
 import { hitSunburst, zoomTarget } from './core/sunburst.js';
-import { animate } from './core/tween.js';
+import { animate, easeInOutCubic } from './core/tween.js';
 import { makeUnrollBlend } from './core/unroll.js';
 import { makeDotsBlend } from './core/dots.js';
+import { makeFallBlend } from './core/lines.js';
 import { scatterSource, paint, pixelRatio } from './scatter.js';
 import { parseColor } from './core/morph.js';
 import { warn, slideOf } from './warn.js';
@@ -24,10 +26,11 @@ import { MATRIX, SANKEY } from './matrix.js';
 import { VENN, UPSET } from './venn.js';
 import { RADAR, HISTOGRAM } from './radar.js';
 import { DENDROGRAM } from './dendrogram.js';
+import { LINES } from './lines.js';
 import { bandPath } from './core/sankey.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
-const KINDS = { bars: BARS, pie: PIE, join: JOIN, matrix: MATRIX, sankey: SANKEY, venn: VENN, upset: UPSET, radar: RADAR, histogram: HISTOGRAM, dendrogram: DENDROGRAM };
+const KINDS = { bars: BARS, pie: PIE, join: JOIN, matrix: MATRIX, sankey: SANKEY, venn: VENN, upset: UPSET, radar: RADAR, histogram: HISTOGRAM, dendrogram: DENDROGRAM, lines: LINES };
 export const CHART_TAGS = Object.keys(KINDS);
 // Kinds of one family can morph into each other.
 const family = k => k.family || (k === JOIN ? 'join' : 'chart');
@@ -48,7 +51,7 @@ export function setupCharts(deck, tables) {
   // fires, so it starts from what is on screen.
   document.addEventListener('alexplain:slide', e => {
     current = e.detail.slide;
-    for (const c of list) if (c.slide !== current) c.unzoom();
+    for (const c of list) if (c.slide !== current) c.unzoom(); else c.reveal();
   });
   return {
     ready: Promise.all(list.map(c => c.ready?.catch(() => {}))),
@@ -96,8 +99,9 @@ class Chart {
     this.warned = new Set();
     this.zoomKey = null;   // key of the clicked focus, null: focus= from the HTML
     this.anim = null;
+    this.revealing = false;
+    this.speed = speed;
     if (kind.zoomable?.(el)) {
-      this.speed = speed;
       // Only on the slide under the camera; hidden during a morph anyway.
       const at = e => (current() === this.slide ? this.zoomAt(e) : null);
       el.addEventListener('click', e => { const n = at(e); if (n) this.zoomTo(n); });
@@ -175,7 +179,15 @@ class Chart {
       onDone: () => { this.anim = null; } });
   }
 
+  // Back to the state from the HTML: no click zoom, no reveal half done.
   unzoom() {
+    if (this.revealing) {
+      this.revealing = false;
+      this.anim?.cancel();
+      this.anim = null;
+      this.drawnKey = '';
+      this.draw(true);
+    }
     if (this.zoomKey === null) return;
     this.zoomKey = null;
     this.anim?.cancel();
@@ -183,6 +195,28 @@ class Chart {
     this.layout = null;
     this.drawnKey = '';
     this.draw(true);
+  }
+
+  // <lines reveal>: the curves grow from the left, after a short pause so a
+  // travelling camera is mostly there. Not while a morph stand-in covers the
+  // chart (it draws its own growth), not in print.
+  reveal() {
+    if (!this.kind.reveal?.(this.el) || this.el.style.visibility === 'hidden') return;
+    const printing = () => document.documentElement.classList.contains('ax-print');
+    if (printing()) return;
+    this.draw();
+    const L = this.measure();
+    if (!L) return;
+    this.anim?.cancel();
+    this.revealing = true;
+    const o = { x: 0, y: 0 }, pause = 0.25;
+    this.anim = animate({ duration: this.speed * 2, ease: t => t,
+      onFrame: t => {
+        if (printing()) { this.unzoom(); return; }
+        const R = { ...L, reveal: easeInOutCubic(Math.min(1, Math.max(0, (t - pause) / (1 - pause)))) };
+        this.svg.innerHTML = markup(this.kind.blend(R, R, o, o)(1));
+      },
+      onDone: () => { this.anim = null; this.revealing = false; } });
   }
 
   resolve(L, colors) {
@@ -200,6 +234,7 @@ class Chart {
     this.drawnKey = key;
     this.anim?.cancel();
     this.anim = null;
+    this.revealing = false;
     this.resolve(L, colors);
     const o = { x: 0, y: 0 };
     this.svg.innerHTML = markup(this.kind.blend(L, L, o, o)(1));
@@ -262,7 +297,8 @@ export function markup({ fs, prims }) {
 // cell (core/join.js) and ask for a longer duration. A <matrix> and a
 // <sankey> morph within their kind and into each other (core/sankey.js), as
 // do a <venn> and an <upset> (core/upset.js). Two <dendrogram> morph edge by
-// edge, paired by the leaves below each edge (core/dendrogram.js).
+// edge, paired by the leaves below each edge (core/dendrogram.js). Two
+// <lines> morph curve by curve, paired by series (core/lines.js).
 export function prepareChartMorph(a, b, A, B, overlay) {
   const ca = charts.get(a), cb = charts.get(b);
   const data = c => (c.kind.inline ? '' : c.kind.sources ? c.kind.sources(c.el).join(' ') : c.el.getAttribute('data'));
@@ -319,6 +355,41 @@ export function prepareDotsMorph(a, b, A, B, overlay) {
   const render = e => {
     const fr = f(flip ? 1 - e : e);
     under.innerHTML = markup(fr.pie);
+    paint(canvas, svg, fr.scatter, { x: 0, y: 0, w: U.w, h: U.h }, k);
+  };
+  render(0);
+  return { render, restore() { box.remove(); restore(); } };
+}
+
+// Stand-in for a <scatter> and a <lines> on the same data, in either order:
+// the points fall onto their curves, then the curves grow and the points
+// dissolve into them (core/lines.js). Points on a canvas as in the scatter,
+// the lines in an SVG below.
+export function prepareFallMorph(a, b, A, B, overlay) {
+  const flip = a.localName === 'lines';
+  const [se, le, SB, LB] = flip ? [b, a, B, A] : [a, b, A, B];
+  const lc = charts.get(le);
+  if (!lc || se.getAttribute('data') !== le.getAttribute('data')) return null;
+  const S = scatterSource(se), L = lc.measure();
+  if (!S || !L || S.mark !== 'points') return null;
+  lc.resolve(L, theme(le));
+  const U = union(A, B);
+  const f = makeFallBlend(S, L, { x: SB.x - U.x, y: SB.y - U.y }, { x: LB.x - U.x, y: LB.y - U.y });
+  const box = document.createElement('div');
+  box.className = 'ax-scatter-morph';
+  place(box, U);
+  const under = document.createElementNS(SVGNS, 'svg');
+  under.setAttribute('class', 'ax-chart');
+  const canvas = document.createElement('canvas');
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('class', 'ax-scatter-axes');
+  svg.innerHTML = '<g></g>';
+  box.append(under, canvas, svg);
+  overlay.append(box);
+  const restore = hide(a, b), k = pixelRatio(se);
+  const render = e => {
+    const fr = f(flip ? 1 - e : e);
+    under.innerHTML = markup(fr.lines);
     paint(canvas, svg, fr.scatter, { x: 0, y: 0, w: U.w, h: U.h }, k);
   };
   render(0);
