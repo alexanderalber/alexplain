@@ -2,7 +2,7 @@
 // starts with "alexplain:", so the text has to stand on its own; the node goes
 // along as a second argument for the browser's developer tools.
 
-import { TAGS, checkAttrs, closest } from './core/check.js';
+import { TAGS, checkAttrs, closest, duplicateIds } from './core/check.js';
 
 export function warn(msg, node) {
   if (node) console.warn(`alexplain: ${slideOf(node)}${msg}`, node);
@@ -27,5 +27,10 @@ export function checkDeck(deck) {
       continue;
     }
     for (const msg of checkAttrs(tag, [...node.attributes].map(a => [a.name, a.value]))) warn(msg, node);
+  }
+  const slides = [...deck.querySelectorAll('slide')];
+  const items = slides.flatMap((s, i) => [...s.querySelectorAll('[id]')].map(n => ({ id: n.id, html: n.outerHTML, slide: i })));
+  for (const { id, slides: on } of duplicateIds(items)) {
+    warn(`id "${id}" is used for different elements on slides ${on.map(i => i + 1).join(', ')}: url(#${id}) and href="#${id}" always find the first one; give them different ids`);
   }
 }

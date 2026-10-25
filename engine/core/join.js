@@ -56,7 +56,10 @@ const keyOf = v => (v === null || v === undefined || v === '' ? null : String(v)
 
 // The join itself. sources: [{ id, title, table }] from top to bottom (each
 // row of a lower table belongs to one row of the table above). spec: { on,
-// pivot, columns, where, highlight }. Throws on unknown tables and columns.
+// pivot, columns, where, highlight, left }. Throws on unknown tables and
+// columns. left: a row without a partner above is kept (LEFT JOIN); the
+// columns of the tables above stay empty, except the key that failed, which
+// shows its own value (row.miss: the index of the link that failed).
 export function buildModel(sources, spec) {
   const n = sources.length, problems = [];
   if (n < 2) throw new Error('tables= needs at least two tables');
@@ -83,6 +86,15 @@ export function buildModel(sources, spec) {
     if (dup) problems.push(`${up.id}: ${dup} duplicate values in "${left}", the first row wins in each case`);
     links.push({ left, right, index });
   }
+  // With left: the source rows whose key finds no partner above ("T\u0001r").
+  const missSource = new Set();
+  if (spec.left) {
+    sources.forEach((s, T) => {
+      if (T === 0) return;
+      const { right, index } = links[T - 1];
+      s.table.rows.forEach((row, r) => { const k = keyOf(row[right]); if (k === null || !index.has(k)) missSource.add(T + SEP + r); });
+    });
+  }
 
   // Columns of the long table: all of the first table, then each lower one
   // without its join column (that is the key of the table above).
@@ -101,19 +113,29 @@ export function buildModel(sources, spec) {
   const byName = new Map(cols.map(c => [c.name, c]));
 
   // Rows: one per row of the last table that finds its partners (inner join).
+  // With left also the others: from the link that failed upwards idx is null.
   const rows = [];
   sources[n - 1].table.rows.forEach((row, r) => {
-    const idx = new Array(n);
+    const idx = new Array(n).fill(null);
     idx[n - 1] = r;
+    let miss = -1;
     for (let i = n - 2; i >= 0; i--) {
       const k = keyOf(sources[i + 1].table.rows[idx[i + 1]][links[i].right]);
       const u = k === null ? undefined : links[i].index.get(k);
-      if (u === undefined) return;
+      if (u === undefined) {
+        if (!spec.left) return;
+        miss = i;
+        break;
+      }
       idx[i] = u;
     }
     const values = {};
-    for (const c of cols) values[c.name] = sources[c.T].table.rows[idx[c.T]][c.col];
-    if (matchWhere(values, spec.where || [])) rows.push({ idx, values });
+    for (const c of cols) {
+      if (idx[c.T] !== null) values[c.name] = sources[c.T].table.rows[idx[c.T]][c.col];
+      else if (c.link === miss) values[c.name] = sources[miss + 1].table.rows[idx[miss + 1]][links[miss].right];
+      else values[c.name] = null;
+    }
+    if (matchWhere(values, spec.where || [])) rows.push({ idx, values, miss });
   });
 
   // Highlight: rows whose join keys are named. In the sources, the rows a
@@ -122,7 +144,7 @@ export function buildModel(sources, spec) {
   const keyCols = cols.filter(c => c.link >= 0);
   for (const row of rows) row.hl = keyCols.some(c => hl.has(keyOf(row.values[c.name])));
   const hlSource = new Set();
-  for (const row of rows) if (row.hl) row.idx.forEach((r, T) => hlSource.add(T + SEP + r));
+  for (const row of rows) if (row.hl) row.idx.forEach((r, T) => { if (r !== null) hlSource.add(T + SEP + r); });
   sources.forEach((s, T) => {
     const own = [T > 0 && links[T - 1].right, T < n - 1 && links[T].left].filter(Boolean);
     s.table.rows.forEach((row, r) => { if (own.some(c => hl.has(keyOf(row[c])))) hlSource.add(T + SEP + r); });
@@ -137,28 +159,37 @@ export function buildModel(sources, spec) {
     const [pn, pv] = pc.map(c => byName.get(c));
     if (pn.T !== pv.T || pn.T === 0) throw new Error('pivot: both columns must come from the same table below another one');
     const k = pn.T, names = [];
-    for (const row of rows) {
+    // Rows that lost the pivot table itself (left, failed further down) have
+    // nothing to show in the wide table.
+    const inWide = rows.filter(row => row.idx[k] !== null);
+    for (const row of inWide) {
       const nm = keyOf(row.values[pn.name]);
       if (nm !== null && !names.includes(nm)) names.push(nm);
     }
-    // Groups: one per row of the table above, in order of appearance.
-    const groups = new Map();
-    for (const row of rows) {
+    // Groups: one per row of the table above, in order of appearance. Rows
+    // without a partner there (left) group by their unknown key, at the end.
+    const groups = new Map(), lost = new Map();
+    const keyCol = cols.find(c => c.link === k - 1);
+    for (const row of inWide) {
       const g = row.idx[k - 1];
-      if (!groups.has(g)) groups.set(g, []);
-      groups.get(g).push(row);
+      const map = g === null ? lost : groups;
+      const id = g === null ? 'x' + SEP + keyOf(row.values[keyCol.name]) : g;
+      if (!map.has(id)) map.set(id, []);
+      map.get(id).push(row);
     }
-    pivot = { k, name: pn, value: pv, names, groups: [...groups].map(([g, list]) => ({ g, rows: list, hl: list.some(r => r.hl) })) };
+    pivot = { k, name: pn, value: pv, names, rows: inWide,
+      groups: [...groups, ...lost].map(([g, list]) => ({ g, rows: list, hl: list.some(r => r.hl) })) };
   }
 
   const titles = new Map((spec.columns || []).map(c => [c.col, c.title]));
-  return { sources, links, cols, rows, pivot, titles, hlSource, problems, n };
+  return { sources, links, cols, rows, pivot, titles, hlSource, missSource, problems, n };
 }
 
 // --- The steps as tables ---------------------------------------------------
 
 // A table block in font-size units: columns [{ name, title, numeric, key,
-// headRefs }], rows [{ id, ri, rows, hl, cells: { name: { text, refs } } }].
+// headRefs }], rows [{ id, ri, rows, hl, cells: { name: { text, refs, miss } } }].
+// miss: a key without a partner above (left), drawn muted.
 // Returns { w, h, place(x, y, fs) -> { cells, lines } }.
 function block(prefix, columns, rows, mu, caption = null, tab = null) {
   const widths = columns.map(c => Math.max(mu(c.title), ...rows.map(r => (r.cells[c.name] ? mu(r.cells[c.name].text) : 0))) + 2 * PAD);
@@ -186,7 +217,7 @@ function block(prefix, columns, rows, mu, caption = null, tab = null) {
         if (!cell || cell.text === '') return;
         cells.push({ id: r.id + SEP + c.name, row: r.id, ri: r.ri, head: false, refs: cell.refs, rows: r.rows,
           text: cell.text, y, ...at(j, cell.text, c.numeric), w: mu(cell.text) * fs,
-          color: r.hl ? 'accent' : c.key ? 'key' : 'fg', key: c.key });
+          color: r.hl ? 'accent' : cell.miss ? 'muted' : c.key ? 'key' : 'fg', key: c.key, miss: !!cell.miss });
       });
       if (i < rows.length - 1) lines.push({ id: r.id, row: r.id, x1: x0, x2: x, y: y0 + ROW * fs * (i + 2), color: 'faint' });
     });
@@ -196,7 +227,7 @@ function block(prefix, columns, rows, mu, caption = null, tab = null) {
   return { w, h, place };
 }
 
-const rowsOf = idx => Object.fromEntries(idx.map((r, T) => [T, [r]]));
+const rowsOf = idx => Object.fromEntries(idx.map((r, T) => [T, [r]]).filter(([, [r]]) => r !== null));
 
 // Column order of the long and the wide table: columns= picks and orders
 // (unknown names are skipped), empty means all. extra: the pivot names, which
@@ -227,13 +258,16 @@ function stepBlocks(M, step, mu, locale) {
           digits: numeric ? decimals(s.table.rows.map(r => r[col])) : 0 };
       });
       const body = s.table.rows.map((row, r) => ({ id: T + SEP + r, ri: r, rows: { [T]: [r] }, hl: M.hlSource.has(T + SEP + r),
-        cells: Object.fromEntries(columns.map(c => [c.name, { text: fmt(row[c.name], c.numeric, c.digits), refs: [ref(T, r, c.name)] }])) }));
+        cells: Object.fromEntries(columns.map(c => [c.name, { text: fmt(row[c.name], c.numeric, c.digits), refs: [ref(T, r, c.name)],
+          miss: T > 0 && c.name === links[T - 1].right && M.missSource.has(T + SEP + r) }])) }));
       return block('S' + T, columns, body, mu, s.title, T);
     });
   }
+  // Refs of a long cell; none for the empty copies of a left row.
   const keyRefs = (c, idx) => {
-    const out = [ref(c.T, idx[c.T], c.col)];
-    if (c.link >= 0) out.push(ref(c.link + 1, idx[c.link + 1], links[c.link].right));
+    const out = [];
+    if (idx[c.T] !== null) out.push(ref(c.T, idx[c.T], c.col));
+    if (c.link >= 0 && idx[c.link + 1] !== null) out.push(ref(c.link + 1, idx[c.link + 1], links[c.link].right));
     return out;
   };
   const headRefs = c => [ref(c.T, '#', c.col), ...(c.link >= 0 ? [ref(c.link + 1, '#', links[c.link].right)] : [])];
@@ -241,7 +275,8 @@ function stepBlocks(M, step, mu, locale) {
   if (step === 'joined') {
     const shown = pick(cols.map(c => c.name), M.spec.columns).map(nm => cols.find(c => c.name === nm));
     const body = rows.map((row, i) => ({ id: 'J' + SEP + row.idx[n - 1], ri: i, rows: rowsOf(row.idx), hl: row.hl,
-      cells: Object.fromEntries(shown.map(c => [c.name, { text: fmt(row.values[c.name], c.numeric, c.digits), refs: keyRefs(c, row.idx) }])) }));
+      cells: Object.fromEntries(shown.map(c => [c.name, { text: fmt(row.values[c.name], c.numeric, c.digits), refs: keyRefs(c, row.idx),
+        miss: row.miss >= 0 && c.link === row.miss }])) }));
     return [block('J', shown.map(column), body, mu)];
   }
   // wide
@@ -252,18 +287,21 @@ function stepBlocks(M, step, mu, locale) {
     const c = base.find(b => b.name === nm);
     if (c) return column(c);
     const refs = [];
-    for (const row of rows) if (keyOf(row.values[pn.name]) === nm) refs.push(ref(k, row.idx[k], pn.col));
+    for (const row of pivot.rows) if (keyOf(row.values[pn.name]) === nm) refs.push(ref(k, row.idx[k], pn.col));
     return { name: nm, title: title(nm), numeric: pv.numeric, key: false, headRefs: refs, pivot: true };
   });
   const body = groups.map((g, i) => {
     const first = g.rows[0].idx, rs = {};
-    for (let T = 0; T < n; T++) rs[T] = [...new Set(g.rows.map(r => r.idx[T]))];
+    for (let T = 0; T < n; T++) {
+      const list = [...new Set(g.rows.map(r => r.idx[T]))].filter(r => r !== null);
+      if (list.length) rs[T] = list;
+    }
     const cells = {};
     for (const c of base) {
       const refs = keyRefs(c, first);
       // The key of the group also stands for the key cells of all its rows below.
       if (c.link === k - 1) for (const r of g.rows) refs.push(ref(k, r.idx[k], links[k - 1].right));
-      cells[c.name] = { text: fmt(g.rows[0].values[c.name], c.numeric, c.digits), refs: [...new Set(refs)] };
+      cells[c.name] = { text: fmt(g.rows[0].values[c.name], c.numeric, c.digits), refs: [...new Set(refs)], miss: g.rows[0].miss >= 0 && c.link === g.rows[0].miss };
     }
     for (const nm of names) {
       const hit = g.rows.filter(r => keyOf(r.values[pn.name]) === nm);
@@ -277,7 +315,7 @@ function stepBlocks(M, step, mu, locale) {
   return [block('W', columns, body, mu)];
 }
 
-// spec: { tables: [{ id, title }], step, on, pivot, columns, where, highlight }.
+// spec: { tables: [{ id, title }], step, on, pivot, columns, where, highlight, left }.
 // sources: [{ id, title, table }]. box: { w, h }. opts: { fs, measure, locale }.
 // The font size is the largest that fits every step (at most opts.fs).
 export function layoutJoin(sources, spec, box, opts = {}) {

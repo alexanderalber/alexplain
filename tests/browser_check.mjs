@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs';
 import { join, extname, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { inflateSync } from 'node:zlib';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = join(REPO, 'tests', '_shots');
@@ -115,6 +116,19 @@ async function open(path, hash = '') {
   await cdp('Page.navigate', { url: `${base}/examples/${path}/index.html${hash}` });
   for (let i = 0; i < 50; i++) { if (await js('!!window.alexplain').catch(() => false)) break; await sleep(100); }
   await js('document.fonts.ready.then(() => true)');
+}
+// Colour [r, g, b] of one screen pixel: a 1 x 1 screenshot, decoded by hand
+// (one row of one pixel, so every PNG filter leaves the bytes as they are).
+async function pixelAt(x, y) {
+  const { data } = await cdp('Page.captureScreenshot', { format: 'png', clip: { x, y, width: 1, height: 1, scale: 1 } });
+  const png = Buffer.from(data, 'base64'), idat = [];
+  for (let o = 8; o < png.length;) {
+    const len = png.readUInt32BE(o);
+    if (png.toString('ascii', o + 4, o + 8) === 'IDAT') idat.push(png.subarray(o + 8, o + 8 + len));
+    o += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  return [raw[1], raw[2], raw[3]];
 }
 async function click(x, y) {
   for (const type of ['mousePressed', 'mouseReleased'])
@@ -755,12 +769,42 @@ try {
   await js('window.alexplain.prev()'); await settle(); await sleep(100);
   check('sunburst: after paging back, the state from the HTML again', (await sunPaths()) === 17);
 
+  // <pie pull="off">: the highlight is coloured only, so the paths together
+  // still form a circle. Gauge: two segments, the value in accent; gauge ->
+  // gauge morphs.
+  const accentOf = id => js(`(() => { const p = document.createElement('span'); p.style.color = getComputedStyle(document.querySelector('slide#${id}')).getPropertyValue('--ax-accent');
+    document.body.append(p); const c = getComputedStyle(p).color.replace(/\\s/g, ''); p.remove(); return c; })()`);
+  const pieInfo = id => js(`(() => { const ps = [...document.querySelectorAll('slide#${id} svg.ax-chart path')].filter(e => e.getAttribute('opacity') !== '0');
+    const rs = ps.map(e => e.getBoundingClientRect());
+    const l = Math.min(...rs.map(r => r.left)), r = Math.max(...rs.map(r => r.right)), t = Math.min(...rs.map(r => r.top)), b = Math.max(...rs.map(r => r.bottom));
+    return { n: ps.length, fills: ps.map(e => e.getAttribute('fill')), w: r - l, h: b - t }; })()`);
+  await goId('pull-off'); await settle(); await sleep(100);
+  const pulled = await pieInfo('pull-off'), acc = await accentOf('pull-off');
+  check('pie pull="off": one accent segment, not moved out', pulled.n === 5 && pulled.fills.filter(f => f === acc).length === 1
+    && Math.abs(pulled.w - pulled.h) < 2, JSON.stringify(pulled) + ' ' + acc);
+  await shot('pie-pull-off');
+  await goId('gauge-2024'); await settle(); await sleep(100);
+  const gauge = await pieInfo('gauge-2024');
+  check('pie gauge: two segments, the value in accent, the rest not', gauge.n === 2 && gauge.fills[0] === acc && gauge.fills[1] !== acc
+    && Math.abs(gauge.w - 2 * gauge.h) < 4, JSON.stringify(gauge));
+  check('pie gauge: name outside, value and max in the middle', await js(`(() => { const t = [...document.querySelectorAll('slide#gauge-2024 svg.ax-chart text')].map(e => e.textContent);
+    return t.includes('Ludvika') && t.includes('58') && t.includes('of 100') && !t.some(s => s.includes('%')); })()`));
+  await shot('pie-gauge');
+  const gStill = await js(boxesOf('slide#gauge-2024 svg.ax-chart'));
+  const gStart = await js(`(() => { window.alexplain.next(); return ${boxesOf('.ax-chart-morph')}; })()`);
+  check('pie gauge -> gauge: stand-in congruent at t=0', gStart === gStill, `\n  ${gStill}\n  ${gStart}`);
+  await sleep(550);
+  await shot('pie-gauge-morph-mid');
+  await settle();
+  check('pie gauge -> gauge: cleaned up, value 72', await js(`document.querySelectorAll('.ax-chart-morph').length === 0
+    && [...document.querySelectorAll('slide#gauge-2025 svg.ax-chart text')].some(e => e.textContent === '72')`));
+
   // <join>: drawn on every step with one font size, the stand-in starts
   // exactly on the old step, takes longer than speed, plays backwards, keys in accent-2.
   const joins = await js(`[...document.querySelectorAll('join')].map(j => [j.closest('slide').id, j.dataset.axError || '',
     j.querySelectorAll('svg text').length, j.querySelector('svg text')?.getAttribute('font-size')].join(':')).join(' ')`);
   const joinSizes = new Set(joins.split(' ').map(s => s.split(':')[3]));
-  check('join: every step drawn, one font size', joins.split(' ').length === 4 && joins.split(' ').every(s => { const [, err, n] = s.split(':'); return !err && n > 20; })
+  check('join: every step drawn, one font size', joins.split(' ').length === 6 && joins.split(' ').every(s => { const [, err, n] = s.split(':'); return !err && n > 20; })
     && joinSizes.size === 1 && Number([...joinSizes][0]) >= 16, joins);
   const textsOf = sel => `[...document.querySelector('${sel}').querySelectorAll('text')].filter(e => e.getAttribute('opacity') !== '0')
     .map(e => { const r = e.getBoundingClientRect(); return e.textContent + '@' + [r.left, r.top].map(v => Math.round(v)).join(','); }).sort().join(' ')`;
@@ -785,10 +829,31 @@ try {
   await js('window.alexplain.next()'); await sleep(zoomSpeed + 250);
   const fillOf = id => js(`[...document.querySelectorAll('slide#${id} join svg text')].find(e => e.textContent === '3 Maple Lane').getAttribute('fill')`);
   check('join: highlight within the same step in speed', !(await js('window.alexplain.moving')) && (await fillOf('join-house')) !== (await fillOf('join-wide')));
+  // <join left>: B7 (house H4 unknown) is dropped by the inner join, kept with
+  // left (5 more texts: H4, B7, Zombie, Chocolate, 6), H4 in --ax-muted.
+  const joinTexts = id => js(`[...document.querySelectorAll('slide#${id} join svg text')].map(e => e.textContent).join('|')`);
+  const [innerT, leftT] = [(await joinTexts('join-long')).split('|'), (await joinTexts('join-left')).split('|')];
+  check('join left: the row without a partner stays', !innerT.includes('B7') && leftT.includes('B7') && leftT.length - innerT.length === 5,
+    `${innerT.length} ${leftT.length}`);
+  const mutedFill = await js(`(() => { const t = [...document.querySelectorAll('slide#join-left join svg text')].find(e => e.textContent === 'H4');
+    const p = document.createElement('span'); p.style.color = getComputedStyle(document.querySelector('slide#join-left')).getPropertyValue('--ax-muted'); document.body.append(p);
+    const c = getComputedStyle(p).color.replace(/\\s/g, ''); p.remove(); return t.getAttribute('fill') + ' ' + c; })()`);
+  check('join left: the unknown key in --ax-muted', mutedFill.split(' ')[0] === mutedFill.split(' ')[1], mutedFill);
+  {
+    const errFrom = errors.length;
+    await goId('join-left'); await settle(); await sleep(100);
+    await js('window.alexplain.next()'); await sleep(zoomSpeed * 1.5);
+    await shot('join-morph-left-wide-mid');
+    for (let i = 0; i < 80 && await js('window.alexplain.moving'); i++) await sleep(50);
+    const wideT = (await joinTexts('join-left-wide')).split('|');
+    check('join left: morph to wide settles, B7 keeps its row, no errors', errors.length === errFrom && wideT.includes('H4') && wideT.includes('Zombie')
+      && await js(`document.querySelectorAll('.ax-join-morph').length === 0 && [...document.querySelectorAll('join')].every(e => e.style.visibility === '')`),
+      errors.slice(errFrom).join(' ') + ' ' + wideT.length);
+  }
 
   // <matrix> and <sankey>: drawn, the stand-in starts exactly on the old
   // chart, matrix to sankey takes longer and plays backwards, colours follow the theme.
-  const flows = await js(`[...document.querySelectorAll('matrix, sankey')].map(c => [c.closest('slide').id, c.dataset.axError || '',
+  const flows = await js(`[...document.querySelectorAll('matrix:not([cmap]), sankey')].map(c => [c.closest('slide').id, c.dataset.axError || '',
     c.querySelectorAll('svg path').length].join(':')).join(' ')`);
   check('matrix and sankey: all drawn, 16 cells or 14 bands (two zeros)', flows.split(' ').length === 5 && flows.split(' ').every(s => /^matrix[^:]*::16$|^sankey[^:]*::14$/.test(s)), flows);
   for (const [from, to, dir, long] of [['matrix', 'matrix-share', 'next', false], ['matrix-share', 'sankey', 'next', true],
@@ -813,6 +878,31 @@ try {
   await goId('sankey-correct'); await settle();
   await shot('flow-sankey-correct-light');
   await themeTo('grey'); await sleep(100);
+
+  // cmap= forms on <matrix>: own stops and a JSON file draw without warnings,
+  // the largest cell takes the last stop; cmap="accent" ends in the theme's
+  // accent and follows T.
+  {
+    const warnFrom = warnings.length;
+    const fills = id => js(`[...document.querySelectorAll('slide#${id} svg.ax-chart path')].map(p => p.getAttribute('fill'))`);
+    const accentNow = () => js(`(() => { const s = document.createElement('span');
+      s.style.color = getComputedStyle(document.querySelector('slide#matrix-accent matrix')).getPropertyValue('--ax-accent');
+      document.body.append(s); const c = getComputedStyle(s).color.match(/[\\d.]+/g).slice(0, 3).join(','); s.remove(); return 'rgb(' + c + ')'; })()`);
+    for (const id of ['matrix-stops', 'matrix-file', 'matrix-accent']) { await goId(id); await settle(); await sleep(100); }
+    const own = await fills('matrix-stops'), file = await fills('matrix-file');
+    check('matrix cmap="#1a1a1a #d00000": 16 cells, largest in the last stop', own.length === 16 && own.includes('rgb(208,0,0)'), own.join(' '));
+    check('matrix cmap="assets/cmap.json": 16 cells, largest in the last stop', file.length === 16 && file.includes('rgb(253,230,138)'), file.join(' '));
+    await shot('flow-matrix-accent-grey');
+    const acc1 = await accentNow(), cells1 = await fills('matrix-accent');
+    check('matrix cmap="accent": largest cell in --ax-accent', cells1.includes(acc1), `${acc1} | ${cells1.join(' ')}`);
+    await toggleTheme(); await sleep(100);
+    const acc2 = await accentNow(), cells2 = await fills('matrix-accent');
+    check('matrix cmap="accent": follows T', acc2 !== acc1 && cells2.includes(acc2) && !cells2.includes(acc1), `${acc1} -> ${acc2} | ${cells2.join(' ')}`);
+    await shot('flow-matrix-accent-next-theme');
+    const mine = warnings.slice(warnFrom).filter(w => /matrix|colormap/.test(w));
+    check('matrix cmap forms: no warnings, no errors', !mine.length && await js(`[...document.querySelectorAll('matrix[cmap]')].every(m => !m.dataset.axError)`), mine.join('\n  '));
+    await themeTo('grey'); await sleep(100);
+  }
 
   // <venn> and <upset>: drawn (7 regions, 6 combinations), the stand-in
   // starts exactly on the old chart, venn to upset takes longer and plays
@@ -918,7 +1008,7 @@ try {
   // two <lines> morph curve by curve.
   const lnCharts = await js(`[...document.querySelectorAll('lines')].map(c => [c.closest('slide').id, c.dataset.axError || '',
     c.querySelectorAll('svg path').length, c.querySelectorAll('svg text').length].join(':')).join(' ')`);
-  check('lines: all drawn', lnCharts.split(' ').length === 5 && lnCharts.split(' ').every(s => /^[^:]+::[1-9]\d*:[1-9]\d*$/.test(s)), lnCharts);
+  check('lines: all drawn', lnCharts.split(' ').length === 9 && lnCharts.split(' ').every(s => /^[^:]+::[1-9]\d*:[1-9]\d*$/.test(s)), lnCharts);
   check('lines: bands nested, four areas under two curves', await js(`(() => { const ps = [...document.querySelectorAll('slide#bands lines svg path')];
     const fills = ps.filter(p => p.getAttribute('fill') !== 'none'), curves = ps.filter(p => p.getAttribute('fill') === 'none' && p.getBoundingClientRect().width > 200);
     return fills.length === 4 && curves.length === 2 && ps.indexOf(fills.at(-1)) < ps.indexOf(curves[0]); })()`));
@@ -972,6 +1062,44 @@ try {
   await shot('ln-bands-light');
   await themeTo('grey'); await sleep(100);
 
+  // <lines stack>: five areas; percent with % labels; the stream without a y
+  // axis but with a scale bar and names inside; the three morphs start on the
+  // chart and settle.
+  {
+    const stackWarnFrom = warnings.length, stackErrFrom = errors.length;
+    await goId('stack'); await settle(); await sleep(100);
+    check('lines stack: five filled areas', await js(`[...document.querySelectorAll('slide#stack lines svg path')].filter(p => p.getAttribute('fill') !== 'none').length`) === 5);
+    await shot('ln-stack');
+    await goId('stack-percent'); await settle(); await sleep(100);
+    const pct = await js(`[...document.querySelectorAll('slide#stack-percent lines svg text[text-anchor="end"]')].map(t => t.textContent).join('|')`);
+    check('lines stack="percent": y labels end with %', pct.split('|').length === 5 && pct.split('|').every(t => t.endsWith('%')), pct);
+    await shot('ln-stack-percent');
+    await goId('stream'); await settle(); await sleep(100);
+    const stream = await js(`(() => { const s = document.querySelector('slide#stream lines svg');
+      const texts = [...s.querySelectorAll('text')];
+      return [texts.filter(t => t.getAttribute('text-anchor') === 'end').length, texts.filter(t => /GWh$/.test(t.textContent) && t.getAttribute('transform')).length,
+        texts.filter(t => ['Solar', 'Wind', 'Hydro', 'Biomass', 'Gas'].includes(t.textContent)).length,
+        s.querySelectorAll('line').length].join(':'); })()`);
+    const [yLabels, bar, names, lines] = stream.split(':').map(Number);
+    check('lines stack="wiggle": no y axis, a scale bar, names inside', yLabels === 0 && bar === 1 && names >= 4 && lines === 3, stream);
+    await shot('ln-stream');
+    for (const [from, to] of [['sources', 'stack'], ['stack', 'stack-percent'], ['stack-percent', 'stream']]) {
+      await goId(from); await settle(); await sleep(100);
+      const still = (await js(solid(`slide#${from} svg.ax-chart`))) + ' | ' + (await js(textsOf(`slide#${from} svg.ax-chart`)));
+      const start = await js(`(() => { window.alexplain.next(); return ${solid('.ax-chart-morph')} + ' | ' + ${textsOf('.ax-chart-morph')}; })()`);
+      check(`lines stack morph ${from} -> ${to}: stand-in congruent at t=0`, near(start, still), `
+  ${still.slice(0, 300)}
+  ${start.slice(0, 300)}`);
+      await sleep(zoomSpeed / 2);
+      await shot(`ln-stack-morph-${to}-mid`);
+      await settle(); await sleep(50);
+      check(`lines stack morph ${from} -> ${to}: cleaned up`, await js(`document.querySelectorAll('.ax-chart-morph').length === 0
+        && [...document.querySelectorAll('lines')].every(e => e.style.visibility === '')`));
+    }
+    check('lines stack: no warnings, no console errors', errors.length === stackErrFrom && !warnings.slice(stackWarnFrom).some(w => /<lines>/.test(w)),
+      [...errors.slice(stackErrFrom), ...warnings.slice(stackWarnFrom)].join(' / '));
+  }
+
 
   // --- Print and export -------------------------------------------------------
   const openUrl = async url => {
@@ -1005,13 +1133,15 @@ try {
   check('?print: venn and upset as SVG', await js(`[...document.querySelectorAll('venn, upset')].every(c => c.querySelectorAll('svg path, svg rect').length >= 10 && c.querySelectorAll('svg text').length >= 9)`));
   check('?print: radar and histogram as SVG', await js(`[...document.querySelectorAll('radar, histogram')].every(c => c.querySelectorAll('svg path, svg rect').length >= 5 && c.querySelectorAll('svg text').length >= 5)`));
   check('?print: lines as SVG, drawn complete', await js(`[...document.querySelectorAll('lines')].every(c => c.querySelectorAll('svg path').length >= 3 && c.querySelectorAll('svg text').length >= 8
-    && Math.max(...[...c.querySelectorAll('svg path[fill="none"]')].map(p => p.getBoundingClientRect().width)) > 0.95 * [...c.querySelectorAll('svg line')].find(l => l.getAttribute('stroke-width') === '2').getBoundingClientRect().width)`));
+    && (c.getAttribute('stack') === 'wiggle' || Math.max(...[...c.querySelectorAll('svg path[fill="none"]')].map(p => p.getBoundingClientRect().width)) > 0.95 * [...c.querySelectorAll('svg line')].find(l => l.getAttribute('stroke-width') === '2').getBoundingClientRect().width))`));
   check('?print: dendrogram as SVG', await js(`[...document.querySelectorAll('dendrogram')].every(c => c.querySelectorAll('svg path').length >= 10 && c.querySelectorAll('svg text').length >= 10)`));
   check('?print: every step of <join> as SVG text', await js(`[...document.querySelectorAll('join')].every(j => j.querySelectorAll('svg text').length > 20)`));
   await js(`window.alexplain.printOnly(${await idx('join-wide')})`); await sleep(100);
   await shot('print-charts-join-wide');
   await js(`window.alexplain.printOnly(${await idx('color')})`); await sleep(100);
-  check('printOnly shows one slide', await js(`[...document.querySelectorAll('slide')].filter(s => s.getBoundingClientRect().height > 0).length === 1`));
+  // The other slides stay rendered (their svg <defs> may be needed), invisible and out of flow.
+  check('printOnly shows one slide, at the top', await js(`(() => { const shown = [...document.querySelectorAll('slide')].filter(s => getComputedStyle(s).opacity !== '0' && s.getBoundingClientRect().height > 0);
+    return shown.length === 1 && shown[0].id === 'color' && Math.abs(shown[0].getBoundingClientRect().top) < 1; })()`));
   await shot('print-charts-color');
   await js(`window.alexplain.printOnly(${await idx('grouped')})`); await sleep(100);
   await shot('print-charts-grouped');
@@ -1274,6 +1404,23 @@ try {
     await key('b'); await sleep(50);
     check('halloween: B lies above the flashlight', await js(`Number(getComputedStyle(document.querySelector('.ax-blank')).zIndex) > 4`));
     await key('b');
+    // A single step fades the dark out with the slide change; back while fading keeps one box.
+    const fade = `(() => { const b = [...document.querySelectorAll('.axh-flashlight')]; return { n: b.length, state: b[0]?.dataset.axhState, o: b[0] ? Number(getComputedStyle(b[0]).opacity) : null }; })()`;
+    await js('window.alexplain.next()'); await sleep(600);
+    let fl = await js(fade);
+    check('halloween: flashlight fades out on the step away', fl.n === 1 && fl.state === 'out' && fl.o > 0.05 && fl.o < 0.95, JSON.stringify(fl));
+    await js('window.alexplain.prev()'); await sleep(100);
+    fl = await js(fade);
+    check('halloween: back while fading keeps one flashlight', fl.n === 1 && fl.state !== 'out', JSON.stringify(fl));
+    await settle(); await sleep(1300);
+    fl = await js(fade);
+    check('halloween: flashlight fully on again after fading in', fl.n === 1 && fl.state === 'on' && fl.o > 0.99, JSON.stringify(fl));
+    await js('window.alexplain.next()'); await sleep(1400);
+    check('halloween: flashlight gone after the fade', await js(`!document.querySelector('.axh-flashlight')`));
+    await js('window.alexplain.prev()'); await sleep(600);
+    fl = await js(fade);
+    check('halloween: flashlight fades in on arrival', fl.n === 1 && fl.state === 'in' && fl.o > 0.05 && fl.o < 0.95, JSON.stringify(fl));
+    await settle();
     await hgo('end');
     check('halloween: flashlight gone after leaving', await js(`!document.querySelector('.axh-flashlight')`));
     await themeTo('light'); await sleep(100);
@@ -1331,6 +1478,67 @@ try {
     await settle();
     await shot('halloween-tree-hanging');
     check('halloween: test deck without warnings', warnings.length === warnFrom, warnings.slice(warnFrom).join('\n  '));
+  }
+
+  // An inline <svg morph> on several slides repeats its <defs> ids
+  // (tests/fixtures/svg-ids). url(#id) finds the first copy, so a copy drawn
+  // on its own (printOnly, the morph stand-in) must not lose its gradient or clip path.
+  {
+    const svgUrl = `${base}/tests/fixtures/svg-ids/index.html`;
+    const accentRgb = () => js(`(() => { const d = document.createElement('div'); d.style.color = 'var(--ax-accent)'; document.querySelector('deck').append(d);
+      const c = getComputedStyle(d).color.match(/\\d+/g).slice(0, 3).join(); d.remove(); return c; })()`);
+    const centre = async () => (await pixelAt(960, 540)).join();
+    await openUrl(svgUrl + '?print');
+    const acc = await accentRgb();
+    for (const i of [0, 1, 4]) {
+      await js(`window.alexplain.printOnly(${i})`); await sleep(150);
+      const px = await centre();
+      check(`svg ids: printOnly(${i}) draws the svg with gradient and clip path`, px === acc, `${px} vs accent ${acc}`);
+    }
+    await shot('svg-ids-print-5');
+    await openUrl(svgUrl + '#five'); await settle(); await sleep(200);
+    const far = await js(`document.querySelector('slide#one').classList.contains('ax-far')`);
+    let px = await centre();
+    check('svg ids: live on a slide far from the first copy', far && px === acc, `far=${far} ${px} vs ${acc}`);
+    await js('window.alexplain.go(0)'); await settle(); await sleep(100);
+    await js('window.alexplain.next()'); await sleep(Math.round(await js(`Number(document.querySelector('deck').getAttribute('speed') || 1200)`) / 2));
+    px = await centre();
+    check('svg ids: the morph stand-in keeps gradient and clip path', (await js('window.alexplain.moving')) && px === acc, `${px} vs ${acc}`);
+    await shot('svg-ids-morph');
+    await settle();
+    check('svg ids: identical copies give no warning', !warnings.some(w => /svg-ids|id "grad"|id "clip"/.test(w)));
+
+    // ?dev: number and id in the corner, also on a bare slide; not without the parameter.
+    await openUrl(svgUrl + '?dev&theme=light#three');
+    const devText = await js(`document.querySelector('.ax-dev')?.textContent`);
+    const devBox = await js(`(() => { const r = document.querySelector('.ax-dev').getBoundingClientRect(); return r.width > 0 && r.right > 1700 && r.bottom > 1000; })()`);
+    check('?dev: number and id on a bare slide, bottom right', devText === '3 / 5  #three' && devBox
+      && await js(`document.documentElement.dataset.axTheme === 'light'`), devText);
+    await js('window.alexplain.next()'); await settle();
+    check('?dev: follows the slide', (await js(`document.querySelector('.ax-dev').textContent`)) === '4 / 5  #four');
+    await shot('dev');
+    await openUrl(svgUrl + '#three');
+    check('without ?dev no number', await js(`!document.querySelector('.ax-dev')`));
+    await openUrl(svgUrl + '?dev&print');
+    check('?dev: never in print', await js(`!document.querySelector('.ax-dev') || document.querySelector('.ax-dev').getBoundingClientRect().width === 0`));
+  }
+
+  // Automatic transition (tests/fixtures/autostay): a title pair alone travels,
+  // with a further pair the camera stays.
+  {
+    await openUrl(`${base}/tests/fixtures/autostay/index.html#a`); await settle();
+    const camera = () => js(`getComputedStyle(document.querySelector('.ax-main')).transform`);
+    const step = async () => {
+      const before = await camera();
+      await js('window.alexplain.next()'); await sleep(150);
+      const mid = await camera();
+      await settle();
+      const after = await camera();
+      return mid !== before && mid !== after ? 'travel' : mid === after ? 'stay' : '?';
+    };
+    check('autostay: <h1 morph> alone travels (a -> b)', (await step()) === 'travel');
+    check('autostay: <h1 morph> alone travels (b -> c)', (await step()) === 'travel');
+    check('autostay: <h1 morph> plus another pair stays (c -> d)', (await step()) === 'stay');
   }
 
   // <deck sans-src>: font files from the deck folder replace Inter.

@@ -62,11 +62,54 @@ export function sampleColormap(stops, t) {
   return stops[i].map((c, k) => Math.round(c + (stops[i + 1][k] - c) * f));
 }
 
-// A colormap from a list of "#rrggbb" strings, as in the "hex" field of the
-// JSON export of the colormap designer on alber.me. Null if unusable.
+// A colormap from a list of "#rrggbb" (or "#rgb") strings, as in the "hex"
+// field of the JSON export of the colormap designer on alber.me. Null if
+// unusable.
 export function colormapFromHex(list) {
   if (!Array.isArray(list) || !list.length) return null;
-  const out = list.map(h => /^#?([0-9a-f]{6})$/i.exec(String(h).trim()))
-    .map(m => m && [0, 2, 4].map(k => parseInt(m[1].substr(k, 2), 16)));
+  const out = list.map(h => {
+    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(h).trim());
+    if (!m) return null;
+    const x = m[1].length === 3 ? [...m[1]].map(c => c + c).join('') : m[1];
+    return [0, 2, 4].map(k => parseInt(x.substr(k, 2), 16));
+  });
   return out.every(Boolean) ? out : null;
+}
+
+// What a cmap= attribute names:
+//   {kind: 'file', url}      a JSON file with a "hex" list (name ends in .json)
+//   {kind: 'hex', stops}     two or more hex colours, "#000 #d00" or "#000,#d00"
+//   {kind: 'accent', rev}    "accent" / "accent_r": theme background to accent
+//   {kind: 'name', name}     anything else, a built-in name (maybe unknown)
+// null for an empty attribute.
+export function parseCmap(str) {
+  const s = String(str ?? '').trim();
+  if (!s) return null;
+  if (/\.json(\?|$)/i.test(s)) return { kind: 'file', url: s };
+  if (s === 'accent' || s === 'accent_r') return { kind: 'accent', rev: s === 'accent_r' };
+  const tokens = s.split(/[\s,]+/).filter(Boolean);
+  const stops = tokens.length >= 2 ? colormapFromHex(tokens) : null;
+  if (stops) return { kind: 'hex', stops };
+  return { kind: 'name', name: s };
+}
+
+// The "accent" colormap: from the theme background to the accent, so it
+// follows the theme. theme: { bg, accent } as [r, g, b].
+export function accentStops(theme, rev = false) {
+  const out = [theme.bg.slice(0, 3), theme.accent.slice(0, 3)];
+  return rev ? out.reverse() : out;
+}
+
+// The stops for a cmap= value (or, when empty, the theme's --ax-cmap, then
+// viridis). loaded: the stops of a JSON file once fetched (engine/cmap.js),
+// null when it could not be loaded. Returns { stops, problem }; on a problem
+// the stops are viridis.
+export function cmapStops(src, theme = {}, loaded = null) {
+  const p = parseCmap(src) || parseCmap(theme.cmap) || { kind: 'name', name: 'viridis' };
+  const fallback = problem => ({ stops: colormap('viridis'), problem });
+  if (p.kind === 'hex') return { stops: p.stops, problem: null };
+  if (p.kind === 'accent') return theme.bg && theme.accent ? { stops: accentStops(theme, p.rev), problem: null } : fallback('cmap="accent" needs the theme colours');
+  if (p.kind === 'file') return Array.isArray(loaded) ? { stops: loaded, problem: null } : fallback(`colormap file ${p.url} could not be loaded`);
+  const stops = colormap(p.name);
+  return stops ? { stops, problem: null } : fallback(`unknown colormap ${p.name}`);
 }

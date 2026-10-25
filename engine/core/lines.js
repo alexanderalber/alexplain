@@ -7,14 +7,20 @@
 // y column per series). Rows with the same x within a series are averaged:
 // several runs of the same thing give one curve. Segments are straight, no
 // smoothing.
+//
+// <lines stack> piles the series up as areas: from 0 (stack), normalised to
+// 100 % per x (stack="percent") or as a streamgraph around a wiggle baseline
+// (stack="wiggle", smoothed with a monotone cubic).
 import { lerp, easeInOutCubic as ease } from './tween.js';
 import { linearTicks, formatNumber, matchWhere, makeBlend } from './scatter.js';
-import { seriesColor, mixRgb, clamp01, css } from './chart.js';
+import { seriesColor, mixRgb, clamp01, css, textOn, formatPercent } from './chart.js';
 import { spread } from './density.js';
 
 export const DENSITY_STEPS = 200;
 const W = 4, W_HI = 5, W_DIM = 3;   // line widths: normal, highlighted, receding
 const FILL = 0.2;                    // fill opacity from the baseline to the curve
+const DIVIDER = 2.5;                 // line between stacked areas, background colour
+const SMOOTH = 240;                  // samples of a streamgraph across its width (about)
 // Opacity of band k, counted from the outermost (widest) one.
 export const bandAlpha = k => 0.12 + 0.08 * k;
 
@@ -147,19 +153,162 @@ export function readLines(table, spec) {
   return { series, rows, problems };
 }
 
+// --- Stacks -------------------------------------------------------------------
+
+// Fritsch-Carlson monotone cubic through (xs, ys), per samples per segment.
+// Never overshoots: between two points it stays between their values, so
+// values >= 0 stay >= 0. Returns { xs, ys }.
+export function monotone(xs, ys, per) {
+  const n = xs.length;
+  if (n < 2 || per <= 1) return { xs: [...xs], ys: [...ys] };
+  const d = [], m = [];
+  for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+    if (s > 9) { const k = 3 / Math.sqrt(s); m[i] = k * a * d[i]; m[i + 1] = k * b * d[i]; }
+  }
+  const ox = [], oy = [];
+  for (let i = 0; i < n - 1; i++) {
+    const h = xs[i + 1] - xs[i];
+    for (let k = 0; k < per; k++) {
+      const t = k / per, t2 = t * t, t3 = t2 * t;
+      ox.push(xs[i] + t * h);
+      oy.push((2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * m[i + 1]);
+    }
+  }
+  ox.push(xs[n - 1]); oy.push(ys[n - 1]);
+  return { xs: ox, ys: oy };
+}
+
+// Stacking order of a streamgraph, inside out (as d3.stackOrderInsideOut):
+// by the position of each series' peak, the earliest innermost, alternately
+// above and below, whichever side is lighter so far. vals[i][j]: series i at
+// sample j. Returns the series indices from the bottom up.
+export function insideOut(vals) {
+  const peak = vals.map(v => v.indexOf(Math.max(...v))), sums = vals.map(v => v.reduce((a, b) => a + b, 0));
+  const byPeak = vals.map((_, i) => i).sort((a, b) => peak[a] - peak[b] || a - b);
+  let top = 0, bottom = 0;
+  const tops = [], bottoms = [];
+  for (const j of byPeak) if (top < bottom) { top += sums[j]; tops.push(j); } else { bottom += sums[j]; bottoms.push(j); }
+  return bottoms.reverse().concat(tops);
+}
+
+// The minimised-wiggle baseline of Byron and Wattenberg (2008), as
+// d3.stackOffsetWiggle: g(0) = 0, then per step
+//   g' = -sum_i (f_i'/2 + sum_{k<i} f_k') f_i / sum_i f_i
+// with the derivatives as differences (the step width cancels). vals[i][j]
+// in stacking order, bottom first. Not centred.
+export function wiggleBaseline(vals) {
+  const n = vals.length, m = vals[0]?.length ?? 0, g = m ? [0] : [];
+  let y = 0;
+  for (let j = 1; j < m; j++) {
+    let s1 = 0, s2 = 0, below = 0;
+    for (let i = 0; i < n; i++) {
+      const di = vals[i][j] - vals[i][j - 1];
+      s1 += vals[i][j];
+      s2 += (below + di / 2) * vals[i][j];
+      below += di;
+    }
+    if (s1) y -= s2 / s1;
+    g.push(y);
+  }
+  return g;
+}
+
+// Piles the series of a <lines stack> up, in place. mode: 'zero', 'percent'
+// or 'wiggle'. All series are sampled at the union of their x values; within
+// its own x range a series is interpolated linearly, outside it counts 0.
+// Negative values count 0 (with a problem). A wiggle stream is smoothed (not
+// for a density, which is smooth already). Each series gets level (its
+// place from the bottom) and pts [{ x, y, lo, hi }] with y = hi, the upper
+// edge. Returns the samples xs.
+export function stackSeries(series, mode, { smooth = false } = {}, problems = []) {
+  let xs = [...new Set(series.flatMap(s => s.pts.map(p => p.x)))].sort((a, b) => a - b);
+  let negative = false;
+  let vals = series.map(s => xs.map(x => {
+    if (x < s.pts[0].x || x > s.pts.at(-1).x) return 0;
+    const v = valueAt(s.pts, x);
+    if (v < 0) { negative = true; return 0; }
+    return v;
+  }));
+  if (negative) problems.push('negative values count as 0 in a stack');
+  if (smooth && xs.length > 2) {
+    const per = Math.max(1, Math.min(24, Math.ceil(SMOOTH / (xs.length - 1))));
+    const out = vals.map(v => monotone(xs, v, per));
+    xs = out[0].xs;
+    vals = out.map(o => o.ys.map(v => Math.max(0, v)));
+  }
+  if (mode === 'percent') {
+    const tot = xs.map((_, j) => vals.reduce((a, v) => a + v[j], 0));
+    vals = vals.map(v => v.map((y, j) => (tot[j] > 0 ? y / tot[j] : 0)));
+  }
+  const order = mode === 'wiggle' ? insideOut(vals) : series.map((_, i) => i);
+  let base = xs.map(() => 0);
+  if (mode === 'wiggle') {
+    const g = wiggleBaseline(order.map(i => vals[i]));
+    const sum = j => vals.reduce((a, v) => a + v[j], 0);
+    const lo = Math.min(...g), hi = Math.max(...g.map((b, j) => b + sum(j)));
+    base = g.map(b => b - (lo + hi) / 2);   // the river centred on 0
+  }
+  const acc = base.slice();
+  order.forEach((i, level) => {
+    const s = series[i];
+    s.level = level;
+    s.pts = xs.map((x, j) => { const lo = acc[j], hi = acc[j] + vals[i][j]; acc[j] = hi; return { x, y: hi, lo, hi }; });
+  });
+  return xs;
+}
+
+// Where the name of each series fits inside its band: a text-wide window
+// slides along the band (4 px steps), the place with the tallest free
+// corridor wins. X, Y map data to plot pixels, toX, toY back.
+// Returns [{ key, text, x, y }] in data coordinates and the names that do
+// not fit (corridor lower than a line).
+function insideLabels(series, fs, measure, X, Y, toX, toY) {
+  const out = [], skipped = [];
+  for (const s of [...series].sort((a, b) => a.level - b.level)) {
+    const tw = measure(s.name), pad = fs * 0.4, th = fs * 1.05;
+    const x0 = X(s.pts[0].x), x1 = X(s.pts.at(-1).x);
+    let best = null;
+    for (let c = x0 + tw / 2 + pad; c <= x1 - tw / 2 - pad; c += 4) {
+      let top = -Infinity, bot = Infinity;
+      for (let px = c - tw / 2 - pad; px <= c + tw / 2 + pad + 0.01; px += 3) {
+        const x = toX(px);
+        top = Math.max(top, Y(valueAt(s.pts, x, 'hi')));
+        bot = Math.min(bot, Y(valueAt(s.pts, x, 'lo')));
+      }
+      if (!best || bot - top > best.room) best = { room: bot - top, c, y: (top + bot) / 2 };
+    }
+    if (best && best.room >= th) out.push({ key: s.key, text: s.name, x: toX(best.c), y: toY(best.y) });
+    else skipped.push(s.name);
+  }
+  return { labels: out, skipped };
+}
+
 // --- Layout -------------------------------------------------------------------
 
 // spec: { x, y: [columns] (one: long or single, several: wide), series:
 //   column | null, density: column | null (instead of x and y), band: [[lo,
 //   hi], ...], bandwidth: factor | null, fill: bool, where: [...], highlight:
 //   [series], legend: bool, xLabel, yLabel: string | null (null: default),
-//   range: [lo, hi] | null (y), xRange: [lo, hi] | null }
+//   range: [lo, hi] | null (y), xRange: [lo, hi] | null, stack: null |
+//   'zero' | 'percent' | 'wiggle', labels: 'inside' | null }
 // box: { w, h }. opts: { fs, measure(text) -> px, locale }.
 export function layoutLines(table, spec, box, opts = {}) {
   const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const { series: raw, rows, problems } = readLines(table, spec);
   const density = !!spec.density;
+  const stack = spec.stack || null, wiggle = stack === 'wiggle', percent = stack === 'percent';
+  if (stack && (spec.band || []).length) {
+    problems.push('band= does not apply together with stack=; ignored');
+    for (const s of raw) s.bands = [];
+  }
+  if (spec.labels === 'inside' && !stack) problems.push('labels="inside" only applies together with stack=; ignored');
+  if ((percent || wiggle) && spec.range) problems.push(`range= does not apply with stack="${stack}"; ignored`);
 
   // x domain: the data, or x-range. A density reaches three bandwidths past
   // the outermost values, sampled in DENSITY_STEPS steps.
@@ -190,20 +339,34 @@ export function layoutLines(table, spec, box, opts = {}) {
   }
   const series = raw.filter(s => s.pts.length);
   if (!series.length) throw new Error('no values within x-range=');
+  if (stack) stackSeries(series, stack, { smooth: wiggle && !density }, problems);
   const tx = linearTicks(x0, x1, { fixed: true });
 
-  // y domain: curves and bands, a density from 0.
+  // y domain: curves and bands, a density from 0. A stack from 0 to its top,
+  // percent from 0 to 1, a stream around its middle with a little air.
   let ylo = Infinity, yhi = -Infinity;
   for (const s of series) {
-    for (const p of s.pts) { ylo = Math.min(ylo, p.y); yhi = Math.max(yhi, p.y); }
+    for (const p of s.pts) { ylo = Math.min(ylo, p.lo ?? p.y); yhi = Math.max(yhi, p.y); }
     for (const b of s.bands) for (const p of b.pts) { ylo = Math.min(ylo, p.lo, p.hi); yhi = Math.max(yhi, p.lo, p.hi); }
   }
-  if (density || spec.fill) { ylo = Math.min(ylo, 0); yhi = Math.max(yhi, 0); }
-  const ty = spec.range ? linearTicks(spec.range[0], spec.range[1], { fixed: true }) : linearTicks(ylo, yhi);
-  const ticks = t => {
+  if (density || spec.fill || (stack && !wiggle)) { ylo = Math.min(ylo, 0); yhi = Math.max(yhi, 0); }
+  const fmtTicks = t => {
     const grouping = Math.max(...t.ticks.map(Math.abs)) >= 10000;
     return t.ticks.map(v => ({ v, label: formatNumber(v, { step: t.step, locale, grouping }) }));
   };
+  let ty, yTicks, scaleBar = null;
+  if (percent) {
+    ty = { domain: [0, 1] };
+    yTicks = [0, 0.25, 0.5, 0.75, 1].map(v => ({ v, label: formatPercent(v, locale) }));
+  } else if (wiggle) {
+    const air = (yhi - ylo) * 0.03 || 1;
+    ty = { domain: [ylo - air, yhi + air] };
+    yTicks = [];
+    scaleBar = { step: linearTicks(ylo, yhi).step };
+  } else {
+    ty = spec.range ? linearTicks(spec.range[0], spec.range[1], { fixed: true }) : linearTicks(ylo, yhi);
+    yTicks = fmtTicks(ty);
+  }
 
   // Bands from the outside in: the widest one is drawn first and lightest.
   for (const s of series) {
@@ -225,14 +388,17 @@ export function layoutLines(table, spec, box, opts = {}) {
   const xCol = density ? spec.density : spec.x;
   const def = (v, d) => (v === null || v === undefined ? d : v || null);
   const xTitle = def(spec.xLabel, xCol);
-  const yTitle = def(spec.yLabel, density ? 'Density' : (spec.y || []).length === 1 ? spec.y[0] : null);
+  const yDefault = density ? 'Density' : (spec.y || []).length === 1 ? spec.y[0] : null;
+  const yTitle = wiggle ? null : percent ? def(spec.yLabel, 'Share') : def(spec.yLabel, yDefault);
+  const inside = !!stack && spec.labels === 'inside';
 
   // Margins from the text sizes; the legend above the plot, as with <bars>.
   const gap = fs * 0.5, titleH = fs * 1.6, sw = fs * 1.2, lineH = fs * 1.5;
-  const xTicks = ticks(tx), yTicks = ticks(ty);
+  const xTicks = fmtTicks(tx);
   const tickW = Math.max(0, ...yTicks.map(k => measure(k.label)));
-  const left = tickW + gap * 1.5 + (yTitle ? titleH : 0);
-  const legend = series.length > 1 && spec.legend !== false
+  const left = wiggle ? Math.max(gap, measure(xTicks[0]?.label ?? '') / 2 + gap * 0.5)
+    : tickW + gap * 1.5 + (yTitle ? titleH : 0);
+  const legend = series.length > 1 && spec.legend !== false && !inside
     ? series.map(s => ({ key: s.key, text: s.name, paint: s.paint, w: sw + gap * 0.7 + measure(s.name), hl: s.hl })) : [];
   let lx = left, ly = 0, lines = legend.length ? 1 : 0;
   for (const it of legend) {
@@ -241,13 +407,37 @@ export function layoutLines(table, spec, box, opts = {}) {
     lx += it.w + gap * 2;
   }
   const top = lines ? lines * lineH + gap : fs * 0.6;
-  const right = Math.max(gap, measure(xTicks.at(-1)?.label ?? '') / 2 + gap * 0.5);
+  const right = Math.max(gap, measure(xTicks.at(-1)?.label ?? '') / 2 + gap * 0.5, scaleBar ? fs * 2.4 : 0);
   const bottom = gap + fs * 1.1 + (xTitle ? titleH : 0);
   const plot = { x: left, y: top, w: Math.max(10, box.w - left - right), h: Math.max(10, box.h - top - bottom) };
 
+  // The scale bar: one step of the ticks the stream would have, or 2, 5, 10
+  // steps if its label would be longer than the bar.
+  if (scaleBar) {
+    const unit = def(spec.yLabel, yDefault), { step } = scaleBar;
+    const text = v => { const n = formatNumber(v, { step, locale, grouping: v >= 10000 }); return unit ? `${n} ${unit}` : n; };
+    for (const k of [1, 2, 5, 10]) {
+      Object.assign(scaleBar, { v: step * k, label: text(step * k) });
+      if (step * k / (ty.domain[1] - ty.domain[0]) * plot.h >= measure(scaleBar.label) + fs * 0.6) break;
+    }
+  }
+
+  // Names inside the bands, instead of the legend.
+  let labels = [];
+  if (inside) {
+    const [d0, d1] = ty.domain;
+    const X = v => plot.x + (v - tx.domain[0]) / (tx.domain[1] - tx.domain[0]) * plot.w;
+    const toX = px => tx.domain[0] + (px - plot.x) / plot.w * (tx.domain[1] - tx.domain[0]);
+    const Y = v => plot.y + plot.h - (v - d0) / (d1 - d0) * plot.h;
+    const toY = py => d0 + (plot.y + plot.h - py) / plot.h * (d1 - d0);
+    const r = insideLabels(series, fs, measure, X, Y, toX, toY);
+    labels = r.labels;
+    if (r.skipped.length) problems.push(`labels="inside": no room in the band for ${r.skipped.map(n => `"${n}"`).join(', ')}; left out`);
+  }
+
   return {
     kind: 'lines', box: { ...box }, fs, locale, plot, density, xCol, seriesCol: spec.series && (spec.y || []).length <= 1 ? spec.series : null,
-    rows: new Set(rows), series, legend, sw, fill: !!spec.fill, problems,
+    rows: new Set(rows), series, legend, sw, fill: !!spec.fill && !stack, problems, stack, labels, scaleBar, base: !wiggle,
     x: { domain: tx.domain, ticks: xTicks, title: xTitle, titlePos: { x: plot.x + plot.w / 2, y: box.h - fs * 0.45 } },
     y: { domain: ty.domain, ticks: yTicks, title: yTitle, titlePos: { x: fs * 0.75, y: plot.y + plot.h / 2 } },
   };
@@ -258,6 +448,8 @@ export function resolveLines(L, theme) {
   const ref = c => (typeof c === 'number' ? seriesColor(theme.series, c) : theme[c]);
   for (const s of L.series) s.rgb = ref(s.paint);
   for (const it of L.legend) { it.rgb = ref(it.paint); it.trgb = it.hl ? theme.fg : theme.muted; }
+  const byKey = new Map(L.series.map(s => [s.key, s]));
+  for (const it of L.labels || []) it.rgb = textOn(byKey.get(it.key).rgb, theme.fg, theme.bg);
   L.ink = theme;
   return L;
 }
@@ -319,14 +511,29 @@ function cutAt(pts, cut) {
 // A === B and e = 1 it is the static chart. L.reveal (0..1, default 1) draws
 // the curves and bands only up to that share of the plot width (<lines
 // reveal>). Every primitive carries a role ('axis', 'fill', 'band', 'curve',
-// 'legend'), so the fall of scatter points can time the parts separately.
+// 'legend', 'label'), so the fall of scatter points can time the parts
+// separately. Stacked areas are 'fill', the lines between them 'curve' with
+// divider: true.
+//
+// Curves into a stack (and back): the curves rise onto the running totals
+// while the y axis rescales (0 .. 0.6), then the areas fill in below them and
+// the curves give way to the dividers (0.3 .. 1). Between two stacks the
+// edges glide; between a share (percent) and values each side keeps its own
+// y scale and the shapes glide from plot to plot.
 export function makeLinesBlend(A, B, oa, ob) {
+  if (A !== B && A.stack && !B.stack) { const f = makeLinesBlend(B, A, ob, oa); return e => f(1 - e); }
   const same = A === B;
   const scale = same || (A.xCol === B.xCol && A.density === B.density);
+  const share = L => L.stack === 'percent';
+  const yScale = scale && share(A) === share(B);
+  const mixed = !A.stack && !!B.stack, stacked = !!(A.stack || B.stack);
   const fs = B.fs;
+  // A curve seen as a band of no height (or from 0 when filled), so it can
+  // become a stacked area.
+  const asBand = (L, s) => (!s ? null : L.stack ? s.pts : s.pts.map(p => ({ ...p, lo: L.fill ? 0 : p.y, hi: p.y })));
   // Per series pair: the samples of the curve and of each band pair.
   const series = pairBy(A.series, B.series, 'key').map(([a, b]) => {
-    const [pa, pb] = samples(a?.pts, b?.pts, ['y'], scale);
+    const [pa, pb] = stacked ? samples(asBand(A, a), asBand(B, b), ['y', 'lo', 'hi'], scale) : samples(a?.pts, b?.pts, ['y'], scale);
     const bands = pairBy(a?.bands || [], b?.bands || [], 'id').map(([ba, bb]) => {
       const [sa, sb] = samples(ba?.pts, bb?.pts, ['lo', 'hi'], scale);
       return { ba, bb, sa, sb };
@@ -334,96 +541,155 @@ export function makeLinesBlend(A, B, oa, ob) {
     return { a, b, pa, pb, bands };
   });
   const legend = pairBy(A.legend, B.legend, 'key');
+  const labels = pairBy(A.labels || [], B.labels || [], 'key');
   const yIn = (L, t) => L.y.ticks.some(k => k.label === t.label);
   const xIn = (L, t) => L.x.ticks.some(k => k.label === t.label);
+  const areaOf = L => (L.stack ? 1 : L.fill ? FILL : 0);
 
   return e => {
+    // t: geometry, axes and legend; f: areas, dividers and curves fading.
+    const t = mixed ? clamp01(e / 0.6) : e, f = mixed ? clamp01((e - 0.3) / 0.7) : e;
     const ink = B.ink || A.ink;
-    const plot = { x: lerp(A.plot.x + oa.x, B.plot.x + ob.x, e), y: lerp(A.plot.y + oa.y, B.plot.y + ob.y, e),
-      w: lerp(A.plot.w, B.plot.w, e), h: lerp(A.plot.h, B.plot.h, e) };
-    const X0 = lerp(A.x.domain[0], B.x.domain[0], e), X1 = lerp(A.x.domain[1], B.x.domain[1], e);
-    const Y0 = lerp(A.y.domain[0], B.y.domain[0], e), Y1 = lerp(A.y.domain[1], B.y.domain[1], e);
+    const plot = { x: lerp(A.plot.x + oa.x, B.plot.x + ob.x, t), y: lerp(A.plot.y + oa.y, B.plot.y + ob.y, t),
+      w: lerp(A.plot.w, B.plot.w, t), h: lerp(A.plot.h, B.plot.h, t) };
+    const X0 = lerp(A.x.domain[0], B.x.domain[0], t), X1 = lerp(A.x.domain[1], B.x.domain[1], t);
+    const Y0 = lerp(A.y.domain[0], B.y.domain[0], t), Y1 = lerp(A.y.domain[1], B.y.domain[1], t);
     const X = v => plot.x + (v - X0) / (X1 - X0) * plot.w;
     const Yraw = v => plot.y + plot.h - (v - Y0) / (Y1 - Y0) * plot.h;
     const Y = v => Math.min(plot.y + plot.h, Math.max(plot.y, Yraw(v)));
-    // Fractions of a side's own plot (morph between different x columns).
+    // Fractions of a side's own plot (morph between different x columns, or
+    // between shares and values).
     const fx = (L, v) => (v - L.x.domain[0]) / (L.x.domain[1] - L.x.domain[0]);
     const fy = (L, v) => Math.min(1, Math.max(0, (v - L.y.domain[0]) / (L.y.domain[1] - L.y.domain[0])));
     const at = (p, q, k) => {
-      if (scale) return [X(p && q ? lerp(p.x, q.x, e) : (p || q).x), Y(p && q ? lerp(p[k], q[k], e) : (p || q)[k])];
-      const [Ls, Lt] = p && q ? [A, B] : p ? [A, A] : [B, B], s = p || q, t = q || p;
-      return [plot.x + lerp(fx(Ls, s.x), fx(Lt, t.x), p && q ? e : 0) * plot.w,
-              plot.y + plot.h - lerp(fy(Ls, s[k]), fy(Lt, t[k]), p && q ? e : 0) * plot.h];
+      const [Ls, Lt] = p && q ? [A, B] : p ? [A, A] : [B, B], s = p || q, u = q || p, w = p && q ? t : 0;
+      return [scale ? X(lerp(s.x, u.x, w)) : plot.x + lerp(fx(Ls, s.x), fx(Lt, u.x), w) * plot.w,
+              yScale ? Y(lerp(s[k], u[k], w)) : plot.y + plot.h - lerp(fy(Ls, s[k]), fy(Lt, u[k]), w) * plot.h];
     };
     const line = (pa, pb, k) => (pa || pb).map((_, i) => at(pa && pa[i], pb && pb[i], k));
     const reveal = lerp(A.reveal ?? 1, B.reveal ?? 1, e);
     const cut = plot.x + plot.w * clamp01(reveal) + 1e-6;
     const under = [], fills = [], bands = [], curves = [], over = [], texts = [];
+    // y axes in different units (shares and values, two x columns) do not
+    // overlap: the old one goes in the first half, the new one comes in the second.
+    const yOut = yScale ? 1 - t : clamp01(1 - 2 * t), yIn2 = yScale ? t : clamp01(2 * t - 1);
 
     // Grid at the y ticks, labels on the left.
-    const yTick = (t, alpha) => {
-      const y = Yraw(t.v);
+    const yTick = (L, tk, alpha) => {
+      const y = yScale ? Yraw(tk.v) : plot.y + plot.h - (tk.v - L.y.domain[0]) / (L.y.domain[1] - L.y.domain[0]) * plot.h;
       if (y < plot.y - 1 || y > plot.y + plot.h + 1) alpha *= Math.max(0, 1 - Math.min(Math.abs(plot.y - y), Math.abs(y - plot.y - plot.h)) / (fs * 2));
       if (alpha <= 0.002) return;
       under.push({ t: 'line', role: 'axis', x1: plot.x, x2: plot.x + plot.w, y1: y, y2: y, rgb: ink.faint, w: 1.5, alpha });
-      texts.push({ t: 'text', role: 'axis', x: plot.x - fs * 0.5, y, text: t.label, anchor: 'end', size: 1, rgb: ink.muted, alpha });
+      texts.push({ t: 'text', role: 'axis', x: plot.x - fs * 0.5, y, text: tk.label, anchor: 'end', size: 1, rgb: ink.muted, alpha });
     };
-    for (const t of A.y.ticks) yTick(t, same || yIn(B, t) ? 1 : 1 - e);
-    if (!same) for (const t of B.y.ticks) if (!yIn(A, t)) yTick(t, e);
+    for (const tk of A.y.ticks) yTick(A, tk, same || (yScale && yIn(B, tk)) ? 1 : yOut);
+    if (!same) for (const tk of B.y.ticks) if (!(yScale && yIn(A, tk))) yTick(B, tk, yIn2);
     // x ticks below: with a shared x column the labels slide with the scale.
     const base = plot.y + plot.h;
-    const xTick = (L, t, alpha) => {
-      const x = scale ? X(t.v) : plot.x + fx(L, t.v) * plot.w;
-      texts.push({ t: 'text', role: 'axis', x, y: base + fs * 0.5 + fs * 0.55, text: t.label, anchor: 'middle', size: 1, rgb: ink.muted, alpha });
+    const xTick = (L, tk, alpha) => {
+      const x = scale ? X(tk.v) : plot.x + fx(L, tk.v) * plot.w;
+      texts.push({ t: 'text', role: 'axis', x, y: base + fs * 0.5 + fs * 0.55, text: tk.label, anchor: 'middle', size: 1, rgb: ink.muted, alpha });
     };
-    for (const t of A.x.ticks) xTick(A, t, same || (scale && xIn(B, t)) ? 1 : 1 - e);
-    if (!same) for (const t of B.x.ticks) if (!(scale && xIn(A, t))) xTick(B, t, e);
-    over.push({ t: 'line', role: 'axis', x1: plot.x, x2: plot.x + plot.w, y1: base, y2: base, rgb: ink.line, w: 2, alpha: 1 });
+    for (const tk of A.x.ticks) xTick(A, tk, same || (scale && xIn(B, tk)) ? 1 : 1 - t);
+    if (!same) for (const tk of B.x.ticks) if (!(scale && xIn(A, tk))) xTick(B, tk, t);
+    const baseOn = lerp(A.base === false ? 0 : 1, B.base === false ? 0 : 1, t);
+    if (baseOn > 0.002) over.push({ t: 'line', role: 'axis', x1: plot.x, x2: plot.x + plot.w, y1: base, y2: base, rgb: ink.line, w: 2, alpha: baseOn });
 
-    // Series: fill, bands, curve. Highlighted ones last, so they lie on top.
-    const zero = Y(Math.min(Math.max(0, Y0), Y1));
-    const fillOn = lerp(A.fill ? 1 : 0, B.fill ? 1 : 0, e);
-    const order = [...series].sort((p, q) => ((p.b || p.a).hl ? 1 : 0) - ((q.b || q.a).hl ? 1 : 0));
-    for (const { a, b, pa, pb, bands: bs } of order) {
-      const alpha = a && b ? 1 : a ? 1 - e : e;
-      const rgb = a && b ? mixRgb(a.rgb, b.rgb, e) : (a || b).rgb;
-      const w = a && b ? lerp(a.w, b.w, e) : (a || b).w;
-      const pts = cutAt(line(a && pa, b && pb, 'y'), cut);
-      if (pts.length < 2) continue;
-      if (fillOn > 0.002) {
-        fills.push({ t: 'path', role: 'fill', d: polyline([[pts[0][0], zero], ...pts, [pts.at(-1)[0], zero]]) + 'Z', rgb, fill: FILL * fillOn, alpha });
+    // Scale bar right of a stream instead of a y axis.
+    const bar = (L, alpha, h) => {
+      if (alpha <= 0.002) return;
+      const x = plot.x + plot.w + fs * 0.6, c = fs * 0.22;
+      for (const [x1, y1, x2, y2] of [[x, base, x, base - h], [x - c, base, x + c, base], [x - c, base - h, x + c, base - h]]) {
+        over.push({ t: 'line', role: 'axis', x1, y1, x2, y2, rgb: ink.muted, w: 2, alpha });
       }
-      for (const { ba, bb, sa, sb } of bs) {
-        const hi = cutAt(line(ba && sa, bb && sb, 'hi'), cut), lo = cutAt(line(ba && sa, bb && sb, 'lo'), cut);
-        if (hi.length < 2) continue;
-        const k = ba && bb ? lerp(ba.alpha, bb.alpha, e) : (ba || bb).alpha;
-        const ba2 = ba && bb ? 1 : ba ? 1 - e : e;
-        bands.push({ t: 'path', role: 'band', d: polyline([...hi, ...lo.reverse()]) + 'Z', rgb, fill: k, alpha: alpha * ba2 });
+      texts.push({ t: 'text', role: 'axis', x: x + fs * 0.75, y: base - h / 2, text: L.scaleBar.label, anchor: 'middle', size: 1, rgb: ink.muted, alpha, rot: -90 });
+    };
+    const barH = L => L.scaleBar.v / (L.y.domain[1] - L.y.domain[0]) * plot.h;
+    if (A.scaleBar && B.scaleBar && A.scaleBar.label === B.scaleBar.label) bar(B, 1, lerp(barH(A), barH(B), t));
+    else {
+      if (A.scaleBar) bar(A, same ? 1 : yOut, barH(A));
+      if (B.scaleBar && !same) bar(B, yIn2, barH(B));
+    }
+
+    if (stacked) {
+      // Areas from the bottom up, then the dividers, then the curves.
+      const level = ({ a, b }) => (b?.level ?? a?.level ?? 0);
+      const dividers = [];
+      for (const { a, b, pa, pb } of [...series].sort((p, q) => level(p) - level(q))) {
+        const alpha = a && b ? 1 : a ? 1 - t : t;
+        const rgb = a && b ? mixRgb(a.rgb, b.rgb, t) : (a || b).rgb;
+        const key = (a || b).key;
+        const on = (va, vb) => (a && b ? lerp(va, vb, f) : a ? va : vb);
+        const area = on(areaOf(A), areaOf(B)), div = on(A.stack ? 1 : 0, B.stack ? 1 : 0), cur = on(A.stack ? 0 : 1, B.stack ? 0 : 1);
+        const top = cutAt(line(a && pa, b && pb, 'hi'), cut);
+        if (top.length < 2) continue;
+        if (area > 0.002) {
+          const bot = cutAt(line(a && pa, b && pb, 'lo'), cut);
+          fills.push({ t: 'path', role: 'fill', key, d: polyline([...top, ...bot.reverse()]) + 'Z', rgb, fill: area, alpha });
+        }
+        if (div > 0.002) dividers.push({ t: 'path', role: 'curve', key, divider: true, d: polyline(top), rgb: ink.bg, fill: 0,
+          line: { rgb: ink.bg, w: DIVIDER, alpha: 1, cap: true }, alpha: alpha * div });
+        if (cur > 0.002) {
+          const w = a && b ? lerp(a.w, b.w, t) : (a || b).w;
+          curves.push({ t: 'path', role: 'curve', key, d: polyline(cutAt(line(a && pa, b && pb, 'y'), cut)), rgb, fill: 0,
+            line: { rgb, w, alpha: 1, cap: true }, alpha: alpha * cur });
+        }
       }
-      curves.push({ t: 'path', role: 'curve', key: (a || b).key, d: polyline(pts), rgb, fill: 0, line: { rgb, w, alpha: 1, cap: true }, alpha });
+      curves.unshift(...dividers);
+      // Names inside the bands.
+      for (const [a, b] of labels) {
+        const [x, y] = at(a, b, 'y');
+        if (x > cut) continue;
+        const alpha = a && b ? 1 : a ? 1 - f : f;
+        texts.push({ t: 'text', role: 'label', key: (a || b).key, x, y, text: (a || b).text, anchor: 'middle', size: 1,
+          rgb: a && b ? mixRgb(a.rgb, b.rgb, f) : (a || b).rgb, alpha });
+      }
+    } else {
+      // Series: fill, bands, curve. Highlighted ones last, so they lie on top.
+      const zero = Y(Math.min(Math.max(0, Y0), Y1));
+      const fillOn = lerp(A.fill ? 1 : 0, B.fill ? 1 : 0, e);
+      const order = [...series].sort((p, q) => ((p.b || p.a).hl ? 1 : 0) - ((q.b || q.a).hl ? 1 : 0));
+      for (const { a, b, pa, pb, bands: bs } of order) {
+        const alpha = a && b ? 1 : a ? 1 - e : e;
+        const rgb = a && b ? mixRgb(a.rgb, b.rgb, e) : (a || b).rgb;
+        const w = a && b ? lerp(a.w, b.w, e) : (a || b).w;
+        const pts = cutAt(line(a && pa, b && pb, 'y'), cut);
+        if (pts.length < 2) continue;
+        if (fillOn > 0.002) {
+          fills.push({ t: 'path', role: 'fill', d: polyline([[pts[0][0], zero], ...pts, [pts.at(-1)[0], zero]]) + 'Z', rgb, fill: FILL * fillOn, alpha });
+        }
+        for (const { ba, bb, sa, sb } of bs) {
+          const hi = cutAt(line(ba && sa, bb && sb, 'hi'), cut), lo = cutAt(line(ba && sa, bb && sb, 'lo'), cut);
+          if (hi.length < 2) continue;
+          const k = ba && bb ? lerp(ba.alpha, bb.alpha, e) : (ba || bb).alpha;
+          const ba2 = ba && bb ? 1 : ba ? 1 - e : e;
+          bands.push({ t: 'path', role: 'band', d: polyline([...hi, ...lo.reverse()]) + 'Z', rgb, fill: k, alpha: alpha * ba2 });
+        }
+        curves.push({ t: 'path', role: 'curve', key: (a || b).key, d: polyline(pts), rgb, fill: 0, line: { rgb, w, alpha: 1, cap: true }, alpha });
+      }
     }
 
     // Axis titles.
-    const title = (getText, getPos, rot) => {
+    const title = (getText, getPos, rot, out = 1 - t, inn = t) => {
       const ta = getText(A), tb = getText(B), pa = getPos(A), pb = getPos(B);
-      const pos = { x: lerp(pa.x + oa.x, pb.x + ob.x, e), y: lerp(pa.y + oa.y, pb.y + ob.y, e) };
+      const pos = { x: lerp(pa.x + oa.x, pb.x + ob.x, t), y: lerp(pa.y + oa.y, pb.y + ob.y, t) };
       const put = (text, alpha) => text && texts.push({ t: 'text', role: 'axis', ...pos, text, anchor: 'middle', size: 1, rgb: ink.muted, alpha, rot });
-      if (ta === tb) put(ta, 1); else { put(ta, 1 - e); put(tb, e); }
+      if (ta === tb) put(ta, 1); else { put(ta, out); put(tb, inn); }
     };
     title(L => L.x.title, L => L.x.titlePos, 0);
-    title(L => L.y.title, L => L.y.titlePos, -90);
+    title(L => L.y.title, L => L.y.titlePos, -90, yOut, yIn2);
 
     // Legend above the plot: a short line per series.
-    const sw = lerp(A.sw, B.sw, e);
+    const sw = lerp(A.sw, B.sw, t);
     for (const [a, b] of legend) {
       const src = a || b, o = a ? oa : ob;
-      const x = a && b ? lerp(a.x + oa.x, b.x + ob.x, e) : src.x + o.x;
-      const y = a && b ? lerp(a.y + oa.y, b.y + ob.y, e) : src.y + o.y;
-      const alpha = a && b ? 1 : a ? 1 - e : e;
-      const rgb = a && b ? mixRgb(a.rgb, b.rgb, e) : src.rgb;
+      const x = a && b ? lerp(a.x + oa.x, b.x + ob.x, t) : src.x + o.x;
+      const y = a && b ? lerp(a.y + oa.y, b.y + ob.y, t) : src.y + o.y;
+      const alpha = a && b ? 1 : a ? 1 - t : t;
+      const rgb = a && b ? mixRgb(a.rgb, b.rgb, t) : src.rgb;
       over.push({ t: 'path', role: 'legend', d: polyline([[x + W / 2, y], [x + sw - W / 2, y]]), rgb, fill: 0, line: { rgb, w: W, alpha: 1, cap: true }, alpha });
       texts.push({ t: 'text', role: 'legend', x: x + sw + fs * 0.35, y, text: src.text, anchor: 'start', size: 1,
-        rgb: a && b ? mixRgb(a.trgb, b.trgb, e) : src.trgb, alpha });
+        rgb: a && b ? mixRgb(a.trgb, b.trgb, t) : src.trgb, alpha });
     }
     return { fs, prims: [...under, ...fills, ...bands, ...curves, ...over, ...texts] };
   };
@@ -493,12 +759,12 @@ export function makeFallBlend(S, L, os, ol) {
     const frame = clamp01((e - 0.15) / 0.3), grow = ease(clamp01((e - 0.5) / 0.35)), band = clamp01((e - 0.7) / 0.3);
     const prims = [];
     for (const p of full.prims) {
-      if (p.role === 'band') prims.push({ ...p, alpha: p.alpha * band });
+      if (p.role === 'band' || p.role === 'label') prims.push({ ...p, alpha: p.alpha * band });
       else if (p.role !== 'curve' && p.role !== 'fill') prims.push({ ...p, alpha: p.alpha * frame });
     }
     if (grow > 0) prims.push(...curvesAt(grow));
     // Back into the drawing order: under the curves come grid, fills and bands.
-    const rank = { axis: 0, fill: 1, band: 2, curve: 3, legend: 4 };
+    const rank = { axis: 0, fill: 1, band: 2, curve: 3, legend: 4, label: 4 };
     const order = p => (p.t === 'text' ? 6 : p.t === 'line' && p.role === 'axis' && p.w === 2 ? 5 : rank[p.role]);
     prims.sort((p, q) => order(p) - order(q));
     return { scatter: f, lines: { fs: full.fs, prims } };

@@ -5,7 +5,8 @@
 import { parseAxis, parseRange, parseList, parseWhere, layoutScatter, resolveFills, blendScatter, makeBlend,
          formatNumber } from './core/scatter.js';
 import { densityGrid, contourSegments, CONTOUR_LEVELS } from './core/density.js';
-import { colormap, colormapFromHex, sampleColormap } from './core/colormaps.js';
+import { sampleColormap, cmapStops, parseCmap } from './core/colormaps.js';
+import { loadColormap } from './cmap.js';
 import { parseColor } from './core/morph.js';
 import { warn, slideOf } from './warn.js';
 
@@ -16,9 +17,8 @@ const plots = new WeakMap();
 let vector = false;
 
 export function setupScatters(deck, tables) {
-  const cmaps = new Map();
   const list = [...deck.querySelectorAll('slide scatter')].map(el => {
-    const p = new Plot(el, tables, cmaps);
+    const p = new Plot(el, tables);
     plots.set(el, p);
     return p;
   });
@@ -43,15 +43,6 @@ export function setupScatters(deck, tables) {
   };
 }
 
-function loadColormap(name, cache) {
-  if (!cache.has(name)) {
-    cache.set(name, /\.json(\?|$)/i.test(name)
-      ? fetch(name).then(r => r.json()).then(j => colormapFromHex(j.hex))
-      : Promise.resolve(colormap(name)));
-  }
-  return cache.get(name);
-}
-
 function theme() {
   const cs = getComputedStyle(document.documentElement);
   const rgb = v => {
@@ -68,12 +59,12 @@ function theme() {
   document.body.append(probe);
   const shadow = v('shadow').trim() === 'none' ? null : parseColor(getComputedStyle(probe).color);
   probe.remove();
-  return { fg: rgb(v('fg')), accent: rgb(v('accent')), muted: rgb(v('faint')), shadow,
-    key: v('fg') + v('accent') + v('faint') + v('shadow') };
+  return { fg: rgb(v('fg')), bg: rgb(v('bg')), accent: rgb(v('accent')), muted: rgb(v('faint')), shadow,
+    key: v('fg') + v('bg') + v('accent') + v('faint') + v('shadow') };
 }
 
 class Plot {
-  constructor(el, tables, cmaps) {
+  constructor(el, tables) {
     this.el = el;
     this.canvas = document.createElement('canvas');
     this.svg = document.createElementNS(SVGNS, 'svg');
@@ -84,7 +75,6 @@ class Plot {
     el.append(this.canvas, this.svg, this.tip);
     this.layout = null;
     this.drawnKey = '';
-    this.cmaps = cmaps;
     const dataId = el.getAttribute('data');
     const table = tables.get(dataId);
     if (!table) { this.fail(`<data id="${dataId}"> not found`); return; }
@@ -97,15 +87,15 @@ class Plot {
   }
 
   // cmap= or the default of the theme (--ax-cmap). Returns a promise when
-  // the colormap changed, null otherwise.
+  // the colormap changed, null otherwise. Only a JSON file needs loading;
+  // measure() turns the name into stops (cmapStops).
   syncColormap() {
     const name = this.el.getAttribute('cmap') || getComputedStyle(this.el).getPropertyValue('--ax-cmap').trim() || 'viridis';
     if (name === this.cmapName) return null;
     this.cmapName = name;
-    return loadColormap(name, this.cmaps).then(stops => {
+    return loadColormap(name).then(loaded => {
       if (this.cmapName !== name) return;
-      if (!stops) warn(`<scatter>: unknown colormap ${name}`, this.el);
-      this.stops = stops || colormap('viridis');
+      this.loaded = loaded;
       this.layout = null;
     });
   }
@@ -138,10 +128,16 @@ class Plot {
     const w = this.el.offsetWidth, h = this.el.offsetHeight;
     if (!w || !h) return null;
     const fs = parseFloat(getComputedStyle(this.svg).fontSize) || 31;
-    const sizeKey = w + 'x' + h + ':' + fs;
+    // cmap="accent" follows the theme, so a theme switch lays out anew.
+    const colors = parseCmap(this.cmapName)?.kind === 'accent' ? theme() : null;
+    const sizeKey = w + 'x' + h + ':' + fs + (colors ? ':' + colors.key : '');
     if (this.layout && this.sizeKey === sizeKey) return this.layout;
     const ctx = this.canvas.getContext('2d');
     ctx.font = `${fs}px ${getComputedStyle(this.svg).fontFamily}`;
+    const { stops, problem } = cmapStops(this.cmapName, colors || {}, this.loaded);
+    if (problem && problem !== this.problem) warn(`<scatter>: ${problem}`, this.el);
+    this.problem = problem;
+    this.stops = stops;
     try {
       this.layout = layoutScatter(this.table, this.spec(), { w, h },
         { fs, measure: t => ctx.measureText(String(t)).width, locale: document.documentElement.lang || 'de' });

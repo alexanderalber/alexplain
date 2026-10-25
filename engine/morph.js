@@ -150,8 +150,14 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
   const same = a.tagName === b.tagName && a.innerHTML === b.innerHTML;
   const clones = same ? [makeClone(b, sb)] : [makeClone(b, sb), makeClone(a, sa)];
   overlay.append(...clones);
-  const hidden = [a, b].map(el => [el, el.style.visibility]);
-  for (const [el] of hidden) el.style.visibility = 'hidden';
+  // An inline <svg> is hidden with opacity: its clones lose their ids, so
+  // their url(#id) still points at the originals' <defs>, and a clip path
+  // whose shapes are visibility: hidden clips everything away.
+  const hidden = [a, b].map(el => {
+    const prop = el.localName === 'svg' || el.querySelector('svg') ? 'opacity' : 'visibility';
+    return [el, prop, el.style[prop]];
+  });
+  for (const [el, prop] of hidden) el.style[prop] = prop === 'opacity' ? '0' : 'hidden';
 
   return {
     render(e) {
@@ -168,7 +174,7 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
     },
     restore() {
       for (const c of clones) c.remove();
-      for (const [el, v] of hidden) el.style.visibility = v;
+      for (const [el, prop, v] of hidden) el.style[prop] = v;
     },
   };
 }

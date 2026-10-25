@@ -37,7 +37,7 @@ export function makeDotsBlend(S, P, os, op) {
     if (it.frac <= 0) continue;
     const list = it.rows.map((row, i) => [row, i]).sort(([a, i], [b, j]) => (x.get(a) ?? Infinity) - (x.get(b) ?? Infinity) || i - j);
     const mid = P.start + P.rot + (it.f0 + it.frac / 2) * P.sweep;
-    const pull = it.hl ? polar(0, 0, PULL * P.R, mid) : [0, 0];
+    const pull = it.pull ? polar(0, 0, PULL * P.R, mid) : [0, 0];
     for (const [row] of list) rows.push({ row, it, pull });
   }
   const n = rows.length, spots = pieSpots(n, P.hole);

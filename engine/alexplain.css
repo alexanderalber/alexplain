@@ -555,7 +555,12 @@ html.ax-print :is(.ax-world, .ax-main) { position: static; transform: none !impo
 html.ax-print :is(.ax-layer:not(.ax-main), .ax-morph, .ax-stage > .ax-hud, .ax-scatter-tip, .ax-texture) { display: none !important; }
 html.ax-print slide { position: relative; left: 0 !important; top: 0 !important; isolation: isolate;
   overflow: hidden; break-after: page; break-inside: avoid; }
-html.ax-print slide.ax-print-hidden { display: none; }
+/* printOnly (export.py): the other slides stay rendered but invisible, out of
+   flow behind the shown one. display: none would drop the gradients, clip
+   paths and masks an inline <svg> on the shown slide may reference by an id
+   that a copy on another slide (a morph pair) also carries: url(#id) finds
+   the first copy. visibility: hidden would empty those clip paths. */
+html.ax-print slide.ax-print-hidden { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; }
 .ax-print-back, .ax-print-front { position: absolute; inset: 0; pointer-events: none; }
 .ax-print-back { z-index: -1; }
 .ax-print-texture { position: absolute; inset: 0; z-index: -2; pointer-events: none; background: center / cover no-repeat; }
@@ -588,6 +593,9 @@ html.ax-print demo:has(> .ax-still) > iframe { display: none; }
 .ax-progress { position: absolute; left: calc(-1 * var(--ax-bleed-x)); right: calc(-1 * var(--ax-bleed-x)); bottom: calc(-1 * var(--ax-bleed-y)); height: 6px; background: var(--ax-faint); }
 .ax-progress > div { height: 100%; width: 0; background: var(--ax-fg); transition: width 0.5s ease; }
 .ax-hud.ax-bare .ax-footer, .ax-hud.ax-bare .ax-progress { visibility: hidden; }
+/* ?dev: slide number and id, small in the bottom right corner, also on bare slides. */
+.ax-dev { position: absolute; right: calc(16px - var(--ax-bleed-x)); bottom: calc(12px - var(--ax-bleed-y));
+  font-size: 0.3em; color: var(--ax-muted); white-space: pre; font-variant-numeric: tabular-nums; }
 
 .ax-goto {
   position: absolute; right: 40px; top: 30px; padding: 10px 24px; font-size: 0.7em;

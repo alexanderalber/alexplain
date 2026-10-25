@@ -69,7 +69,7 @@ They always need a closing tag, including `<demo ...></demo>`.
 | `font="serif"` | whole talk in Computer Modern instead of Inter | Inter |
 | `sans="Name"` | a font installed on the machine instead of Inter; if missing, Inter is used | Inter |
 | `sans-src="assets/fonts/x.woff2, …"` | font files from the talk folder instead of Inter, no installation needed (see Custom font) | none |
-| `footer="left \| right"` | footer; `\|` separates the left and right end. `{n}` = slide number, `{total}` = count | none |
+| `footer="left \| right"` | footer; `\|` separates the left and right end. `{n}` = slide number, `{total}` = count. For development use `?dev` instead (see For scripts and demos) | none |
 | `progress` | thin progress bar along the bottom edge | off |
 | `speed="1200"` | duration of a slide change in ms (travel and crossfade; the morph between two steps of `<join>`, between `<matrix>` and `<sankey>`, between `<venn>` and `<upset>` and the Halloween morphs take three times as long) | 1200 |
 | `gap="0"` | distance between slides on the canvas, in px | 0 |
@@ -246,6 +246,8 @@ size, colour, background, border colour and opacity on the way. Everything else 
 
 - If two slides have morph pairs, the camera stays put by default (`stay`), as in PowerPoint.
   With `transition="travel"` on the later slide it travels and the pairs glide along.
+  A title pair alone, `<h1 morph>`, does not count: the camera still travels and the title
+  glides along.
 - Names are unique per slide. A name that exists on only one of the two slides has no effect.
 - Any HTML element, any whole `<svg>` and any single SVG shape can morph (see Path morph
   below).
@@ -333,7 +335,7 @@ record. A column counts as numeric if every non-empty value is a number, otherwi
 | `data="tours"` | which data (required) |
 | `x="distance"`, `y="elevation"` | columns for the axes (required). The suffix ` log` makes the axis logarithmic (`y="elevation log"`). A text column gives a **categorical axis**: the points then sit side by side as a swarm (beeswarm), categories sorted alphabetically. |
 | `color="duration"` | column for the colour. For numbers with a colour scale next to the plot (` log` works too), for text with a legend. Points without a value are pale. |
-| `cmap="viridis"` | colormap for `color`, see below. Default `viridis` |
+| `cmap="viridis"` | colormap for `color`: a built-in name, a JSON file (`cmap="assets/mine.json"`), your own stops (`cmap="#000 #d00"`) or `cmap="accent"`, see below. Default: the theme's |
 | `size="distance"` | column for the point size (area proportional to the value) |
 | `r="8"` | point radius in slide pixels. Choose smaller for thousands of points (`r="4"`) |
 | `x-label`, `y-label`, `color-label` | axis titles; default is the column name, `x-label=""` hides it |
@@ -358,12 +360,17 @@ record. A column counts as numeric if every non-empty value is a number, otherwi
   changes with T. Built in, from the theme colours: `ax-red` (reds, light to dark), `ax-teal`
   (teal). From matplotlib: `viridis`, `plasma`, `magma`, `bone`, `pink`, `winter`,
   `coolwarm`, `managua`, `berlin`, `YlGnBu`, `GnBu`, `BuPu`, `PuRd`, `PuBuGn`. Reversed with
-  `_r` (`magma_r`). Custom colormaps: put the JSON export of the colormap designer
-  (alber.me/miscellaneous/tools/colormap-designer.html) into `assets/` and write
-  `cmap="assets/mine.json"`.
+  `_r` (`magma_r`). An unknown name or a file that cannot be loaded gives a warning and falls
+  back to `viridis`. Three more forms, the same for `<scatter>` and `<matrix>`:
+  - `cmap="assets/mine.json"`: a JSON file with a `hex` list, e.g. the export of the colormap
+    designer (alber.me/miscellaneous/tools/colormap-designer.html). Put it into `assets/`.
+  - `cmap="#000 #d00"`: two or more colours (`#rgb` or `#rrggbb`, separated by spaces or
+    commas), low to high, interpolated in between.
+  - `cmap="accent"`: from the theme background to the accent colour; follows the theme
+    on T. `accent_r` reverses it.
 - Data colours are the only exception to "variables only". With `cmap=` the colormap stays
-  the same on a theme change, without it follows the theme. Axes, labels and points without
-  `color` always follow the theme.
+  the same on a theme change (except `accent`), without it follows the theme. Axes, labels
+  and points without `color` always follow the theme.
 - **Density (`mark="density"`):** with two numeric axes a density cloud with four contour
   lines, with one text axis a **violin** per category (the counterpart to the beeswarm; all
   violins on the same scale, larger groups are wider). Drawn in the theme's foreground colour;
@@ -429,15 +436,25 @@ important"` finds the column `very important`. With commas it is unambiguous.
 | (without `value`) | `label` alone counts the rows per category (`<pie data="people" label="transport_mode">`) |
 | `row="Nature" of="a b c"` | one row (name from the `label` or `key` column), one segment per column |
 | `hole="0.6"` | hole in the middle as a fraction of the radius: `0` pie (default), `0.6` donut. For the sunburst the disc in the middle, default `0.3` |
-| `center="{sum} respondents"` | text in the hole (from about `hole="0.4"`); `{sum}` becomes the sum, large, the rest smaller below. For the sunburst with `focus` the sum of the node below its name |
+| `center="{sum} respondents"` | text in the hole (from about `hole="0.4"`); `{sum}` becomes the sum, large, the rest smaller below. `{max}` becomes the `max` of a gauge (`center="{sum} of {max}"`). For the sunburst with `focus` the sum of the node below its name |
 | `start="-90" sweep="180"` | start angle and total angle in degrees, 0 = 12 o'clock, clockwise. `start="-90" sweep="180"` is a half circle (gauge) |
-| `highlight="Bike"` | the segment moves out and becomes accent, the rest grey |
+| `highlight="Bike"` | the segment moves out and becomes accent, the rest grey; `pull="off"` colours only |
+| `pull="off"` | a highlighted segment stays in place (only coloured), and no room is kept around the pie for it to move out, so the pie is a little larger. Pie and donut only, not the sunburst |
+| `max="100"` | **gauge**: one row's `value` against `max`, see below |
 | `turn` | rotates the highlighted segment to 12 o'clock |
 | `labels="off"` | hide names and percentages outside (for the sunburst: the names in the rings) |
 | `levels="area item"` | **sunburst**: one column per level, from inside out, one row per leaf. `value` sums, without `value` the rows are counted. An empty cell ends the path (the leaf then sits further in). `label`, `row`, `of` do not apply here |
 | `focus="Food"` | only with `levels`: zooms into this node; it becomes the disc in the middle (name and sum), its parts fill the ring. Ambiguous names as a path: `focus="Food / Supermarket"` |
 | `zoom` | only with `levels`: zooming by mouse click during the talk. Clicking a segment with subdivisions zooms in, clicking a leaf further out zooms to its parent, clicking the disc in the middle zooms one level out (needs `hole` > 0). The zoom is transient: on leaving the slide and in print, `focus` from the HTML applies again. Arrow keys and clicker page as usual |
 
+- **Gauge:** `<pie data="kpi" row="Ludvika" value="score" max="100">` (or `label` + `where`
+  for the one row) draws the value as an accent segment and the rest up to `max` as a grey
+  segment without name or percentage. The row's name stands outside the segment, the value
+  in the middle (`center` defaults to `"{sum}"`; `{sum}` is the value, not value plus rest).
+  Without `start`, `sweep`, `hole` a gauge is a half donut: `start="-90" sweep="180"
+  hole="0.6"`. The segment does not move out (`pull="on"` if wanted). Several matching rows:
+  warning, the first is used. A value above `max` fills the gauge, with a warning. Two
+  gauges with the same `morph` blend: the segment grows or shrinks, the number counts.
 - **Colours:** series or category i gets colour i from `--ax-series` (accent, darker accent,
   then greys). The colour is attached to the column or category, not to the position. A
   segment therefore keeps it when sorting and filtering. More than 5 series are allowed but
@@ -472,8 +489,9 @@ important"` finds the column `very important`. With commas it is unambiguous.
 ## Curves: `<lines>`
 
 **`<lines>`** draws curves over a numeric axis: learning curves, trends over time, optionally
-with **bands** (confidence, quantiles) and as a **density** from raw values. The segments are
-straight; nothing is smoothed.
+with **bands** (confidence, quantiles), as a **density** from raw values and as **stacked
+areas** or a streamgraph (`stack`). The segments are straight; only the streamgraph is
+smoothed.
 
 ```html
 <!-- long: one row per measurement, series= names the column with the curves -->
@@ -505,6 +523,8 @@ straight; nothing is smoothed.
 | `x-label`, `y-label` | axis titles. Default: the column names (`y` only with one column), with `density` "Density"; `""` for none |
 | `legend="off"` | no legend. From two curves on it otherwise sits above the plot |
 | `reveal` | the curves grow from left to right on arriving on the slide (about 2 × `speed`). Not after a morph, not in print |
+| `stack` | stacked areas from 0 instead of curves; y axis = the sum. `stack="percent"`: normalised to 100 % per x. `stack="wiggle"`: streamgraph (see below). `stack="zero"` = `stack` |
+| `labels="inside"` | only with `stack`: the series names sit inside their bands, at the widest place, instead of the legend. A name without room is left out (warning) |
 | `morph="name"` | morph with the `<lines>` or `<scatter>` of the same name on the neighbouring slide |
 
 - **Averaging:** several rows with the same x in one curve (several runs, folds, people) are
@@ -526,6 +546,38 @@ straight; nothing is smoothed.
   density. Then the curves grow from the left, the bands fade in and the points dissolve into
   the curves. The scatter needs points (not `mark="density"`); a point's series comes from
   `series`, with wide data from the column in the scatter's `y`.
+
+**Stacked areas and streamgraph.** `<lines stack>` piles the series up, in data order from
+the bottom; every band in its colour from `--ax-series`, thin lines in the background colour
+between them, legend as for curves. The data stays the same (long or wide).
+
+```html
+<lines data="generation" x="month" y="gwh" series="source" stack></lines>
+<lines data="generation" x="month" y="gwh" series="source" stack="percent"></lines>
+<lines data="generation" x="month" y="gwh" series="source" stack="wiggle" labels="inside" highlight="Solar" y-label="GWh"></lines>
+```
+
+| Form | Baseline | y axis |
+|---|---|---|
+| `stack` | 0, straight segments | the sum; `range` applies |
+| `stack="percent"` | 0, each x normalised to 100 % | 0 to 100 %, title "Share" (`y-label` changes it) |
+| `stack="wiggle"` | minimised wiggle (Byron and Wattenberg), the river centred; smoothed with a monotone cubic that never overshoots, so no band gets negative | none: a scale bar on the right ("1000 GWh", one or a few tick steps; the unit is `y-label`, otherwise the `y` column) |
+
+- **Order:** `stack` and `percent` keep the data order. `wiggle` orders inside out: by the x of
+  each series' peak, the earliest innermost, the following ones alternately above and below
+  (the lighter side first).
+- **x values:** all series are sampled at the union of their x values. Within its own x range a
+  series is interpolated linearly; before its first and after its last x it counts 0. Several
+  rows per x are averaged as for curves.
+- **Combinations:** negative values count 0 (warning). `band` is ignored (warning), `fill` is
+  implied, `range` only applies to `stack`. `density` with `stack` stacks the densities.
+  `highlight` paints that band in the accent colour and the rest in `--ax-faint`.
+- **Morph** `<lines>` ↔ `<lines stack>` (same `data`, same `morph`): the curves rise onto the
+  running totals while the y axis rescales, then the bands fill in below them and the curves
+  give way. Backwards the other way round.
+- **Morph** between the stack forms (`stack` ↔ `percent` ↔ `wiggle`): the band edges glide,
+  the axis fades between the forms; for `wiggle` the bands may change order on the way.
+  Names inside move with their bands.
 - In print and export as vectors, always fully drawn.
 - Example: `examples/charts/` in the framework repo, section "Curves".
 
@@ -666,6 +718,7 @@ lower one (one house has several visits, one visit has several rows of loot).
 | `columns="house = House, kind = Kind"` | as with `<datatable>`: selection, order, titles. Applies to the long and the wide table; the titles also in the source tables. New columns from the pivot sit where the name column is named (otherwise at the end) and can be renamed individually (`Choc = Chocolate`) |
 | `where="kind != Lollipop"` | only rows of the long table for which all conditions hold (column names of the long table) |
 | `highlight="H1"` | rows with this key in the accent colour, in all steps (in the sources also the rows they come from) |
+| `left` | LEFT JOIN: rows of a lower table without a partner in the table above are kept (default: dropped, inner join). See below |
 | `duration="5000"` | duration of the morph between two steps in ms (on either of the two slides, the larger value wins). Default: three times the deck's `speed` |
 | `morph="name"` | morph with the `<join>` of the same name on the neighbouring slide (same `tables`) |
 
@@ -682,7 +735,15 @@ lower one (one house has several visits, one visit has several rows of loot).
   large as lets the largest step fit. Below 16 px there is a warning; then shorten
   `where`/`columns`. Roughly 20 rows and 8 to 10 short columns fit on a slide with a heading.
 - All steps sit on the same header row, so the wide table sits at the top if it is shorter.
-- Rows without a partner above are dropped (inner join). Key columns in `--ax-accent-2`,
+- **Rows without a partner above:** without `left` they are dropped (inner join), in every
+  step after `sources`. With `left` they stay (LEFT JOIN): the columns of the tables above
+  remain empty, and the key that found no partner shows its own value in `--ax-muted` (also in
+  the source table it comes from), so you can point at it ("this visit has no house").
+  `highlight` on such a key works as usual. In the morph the row glides like the others; the
+  empty copies have nothing to fly. In `step="wide"` a row whose partner is missing above the
+  pivot table keeps its group as usual; rows that miss the row directly above the pivot table
+  get one row per unknown key at the end of the wide table, the columns above empty and the key muted.
+- Key columns in `--ax-accent-2`,
   numbers right-aligned, formatted after the page's `lang` attribute (en: 1,234.5; de: 1.234,5; German
   if `lang` is missing), rules as in tables. In print every step as vectors.
 - Example: `examples/charts/` in the framework repo, section "Joining tables".
@@ -732,7 +793,7 @@ Only `<matrix>`:
 | Attribute | Effect |
 |---|---|
 | `norm="row"` | shares instead of counts, in percent: `row` per row (how much of a class goes where), `col` per column (what a prediction consists of), `all` against everything. Default `none` (counts) |
-| `cmap="viridis"` | colormap of the cells (built-in names as with `<scatter>`, no JSON file). Default: the theme's |
+| `cmap="viridis"` | colormap of the cells, all forms as with `<scatter>`: built-in name, JSON file (`cmap="assets/mine.json"`), own stops (`cmap="#000 #d00"`), `cmap="accent"` (theme background to accent, `accent_r` reversed). Default: the theme's |
 
 Only `<sankey>`:
 
@@ -997,6 +1058,9 @@ wipes in softly from the top right; graded images are already finished by then.
 | `light` | black on white, accents red, plus neutral greys | `ax-red` |
 | `dark` | white on almost black, accent red | `plasma` |
 
+A colormap that follows every theme: `cmap="accent"` on `<scatter>` or `<matrix>` runs from
+`--ax-bg` to `--ax-accent` (see "Colormaps" under Scatter plots).
+
 **Texture: only for section slides.** Chapter titles, breaks, transitions; never together with
 images, charts or much text. All other slides stay plain (light white, dark black).
 
@@ -1153,7 +1217,7 @@ spaces. An unknown name gives a warning.
 | `<deck lightning-sound="assets/thunder.mp3">` | sound for every flash (key and `<slide lightning>`), from the start; M mutes it too. If the file is missing there is a warning, the lightning comes anyway |
 | `flicker` | on any text element (`<h1 flicker>`, `<p flicker>`, `<box flicker>`): the text flickers like a broken lamp, irregular short dropouts with a slight glow. Several elements do not flicker in step. Never in print, not with "reduce motion" set in the system |
 | `<datatable haunted="Hugo, Greta">` | **haunted rows:** the rows with these values of the `key` column twitch briefly every 7 to 11 seconds (offset, tilt, accent colour, spaced letters, briefly almost gone). Stays with the row while sorting and filtering. A key that does not exist does nothing (no warning) |
-| `<slide flashlight>`, `flashlight="320"` | **flashlight:** the slide lies in the dark, a round cone of light follows the mouse (start: centre). The value is the radius in pixels (80 to 900, default 260). Corner cobwebs and ghosts stay visible above it; B and H cover everything. Never in print |
+| `<slide flashlight>`, `flashlight="320"` | **flashlight:** the slide lies in the dark, a round cone of light follows the mouse (start: centre). The value is the radius in pixels (80 to 900, default 260). Fades in and out with the slide change (over `<deck speed>`; at once on jumps, with `transition="cut"` and with "reduce motion" set in the system). Corner cobwebs and ghosts stay visible above it; B and H cover everything. Never in print |
 | `<scatter alive>`, `alive="0.5"` | **living points:** every one to three seconds a random point of the scatter plot twitches briefly, like an insect. The value is the frequency (`2` = twice as often, 0.1 to 3). Only on the current slide, never in print, not with `mark="density"` |
 
 - **`<radar>` → `<spiderweb>`** (same `morph` name): names, ring values, legend and the other
@@ -1230,6 +1294,10 @@ python export.py --log --json    messages additionally to export/<talk>.log and 
 - **PPTX:** every slide one image, not editable. Meant for other people's machines on which
   only PowerPoint runs. The images are additionally available as PNG in `export/png/`.
 - Demos: set `still` if the state right after loading shows nothing.
+- An inline `<svg>` may appear on several slides with the same ids in its `<defs>` (gradients,
+  clip paths, masks, markers), as a morph pair does: live, in the morph and in the export it
+  draws on every slide. Different elements with the same id on different slides draw wrongly
+  (`url(#id)` always finds the first one); the engine warns about that.
 - Tables with scroll bars appear as they stand on the slide: only the visible part. For the
   export, prefer setting `rows`.
 - **Messages:** at the end `export.py` lists errors and warnings from the talk, with slide
@@ -1297,7 +1365,9 @@ On every slide change `document` fires the event `alexplain:slide` with
 images are loaded.
 
 URL parameters: `?theme=light` starts in that theme, `?print` shows the print view (all slides
-one below the other, as in the export), `?print=5` only slide 5.
+one below the other, as in the export), `?print=5` only slide 5. `?dev` shows the slide number
+and id small in the bottom right corner (`12 / 40  #intro`), also on `bare` slides and without
+a `footer`; never in print. Parameters combine: `?dev&theme=light`.
 
 ## Not yet available (do not use)
 

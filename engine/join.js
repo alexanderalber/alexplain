@@ -21,6 +21,7 @@ export const JOIN = {
         pivot: a('pivot') || null,
         columns: el.hasAttribute('columns') ? parseColumns(a('columns'), []) : null,
         where: parseWhere(a('where')), highlight: parseList(a('highlight')),
+        left: el.hasAttribute('left') && a('left') !== 'off',
       },
       problems,
       sources: list.map((t, i) => ({ id: t.id, title: t.title, table: tables[i] })),

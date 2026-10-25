@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>autostay</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for the automatic transition, driven by tests/browser_check.mjs:
+     a title pair alone (<h1 morph>) travels, a further pair makes it stay. -->
+<deck>
+  <slide id="a">
+    <h1 morph="title">Title</h1>
+    <p morph="text">Text</p>
+  </slide>
+  <slide id="b">
+    <h1 morph="title">Title</h1>
+  </slide>
+  <slide id="c">
+    <h1 morph="title">Title</h1>
+    <p morph="text">Text</p>
+  </slide>
+  <slide id="d">
+    <h1 morph="title">Title</h1>
+    <p morph="text">Text, moved</p>
+  </slide>
+</deck>
+</body>
+</html>

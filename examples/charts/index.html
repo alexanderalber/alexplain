@@ -80,7 +80,9 @@ South,Solar,30
 South,Hydro,24
   </data>
 
-  <!-- Joining tables: a house has several visits, a visit has several rows of loot. -->
+  <!-- Joining tables: a house has several visits, a visit has several rows of loot.
+       Visit B7 went to H4, which the houses table does not know: the inner join drops
+       its loot without a word, <join left> keeps it (slides join-left and join-left-wide). -->
   <data id="houses" key="house">
 house,street
 H1,3 Maple Lane
@@ -95,6 +97,7 @@ B3,H1,Ghost
 B4,H2,Witch
 B5,H3,Pumpkin
 B6,H3,Skeleton
+B7,H4,Zombie
   </data>
   <data id="loot">
 visit,type,count
@@ -114,6 +117,7 @@ B5,Gummies,2
 B6,Chocolate,2
 B6,Toffee,1
 B6,Gummies,3
+B7,Chocolate,6
   </data>
 
   <!-- Confusion matrix: one row per actual costume, one column per recognised one. Made up. -->
@@ -132,6 +136,8 @@ Pumpkin,2025,3,5,7,8,10
   <data id="children" src="assets/children.csv" key="child"></data>
   <!-- Curves: one row per child and practice round (long), plus mean and quantiles per round. -->
   <data id="pumpkins" src="assets/pumpkins.csv"></data>
+  <!-- Stacked areas: monthly power generation per source in GWh (long). -->
+  <data id="generation" src="assets/power.csv"></data>
   <data id="pumpkins-band">
 round,method,mean,q05,q95,q25,q75
 1,Knife,72.3,52.5,91.5,63.4,80.8
@@ -360,6 +366,27 @@ Pumpkin,1,0,2,17
     <pie morph="power" data="power" levels="type region" value="mw" center="{sum} MW"></pie>
   </slide>
 
+  <slide id="pull-off">
+    <h1>Cycling, coloured only</h1>
+    <pie data="commute" label="mode" value="2025" hole="0.6" highlight="Bike" pull="off" center="{sum} respondents"></pie>
+  </slide>
+
+  <data id="kpi" key="site">
+site,2024,2025
+Ludvika,58,72
+VÃ¤sterÃ¥s,64,61
+  </data>
+
+  <slide id="gauge-2024">
+    <h1 morph="title">Satisfaction score 2024</h1>
+    <pie morph="gauge" data="kpi" row="Ludvika" value="2024" max="100" center="{sum} of {max}"></pie>
+  </slide>
+
+  <slide id="gauge-2025">
+    <h1 morph="title">Satisfaction score 2025</h1>
+    <pie morph="gauge" data="kpi" row="Ludvika" value="2025" max="100" center="{sum} of {max}"></pie>
+  </slide>
+
   <!-- Boxes and arrows -->
 
   <slide id="diagrams" bare>
@@ -548,6 +575,19 @@ Pumpkin,1,0,2,17
       columns="house = House, street = Street, visit = Visit, costume = Costume, type = Type, count = Count"></join>
   </slide>
 
+  <!-- left: B7's loot comes back, its unknown house H4 is drawn muted. -->
+  <slide id="join-left">
+    <h1 morph="title">LEFT JOIN: the visit to H4 stays</h1>
+    <join morph="left" step="joined" left tables="houses = Houses, visits = Visits, loot = Loot" on="house, visit" pivot="type count"
+      columns="house = House, street = Street, visit = Visit, costume = Costume, type = Type, count = Count"></join>
+  </slide>
+
+  <slide id="join-left-wide">
+    <h1 morph="title">Pivot with LEFT JOIN: B7 keeps its row</h1>
+    <join morph="left" step="wide" left tables="houses = Houses, visits = Visits, loot = Loot" on="house, visit" pivot="type count"
+      columns="house = House, street = Street, visit = Visit, costume = Costume, type = Type, count = Count"></join>
+  </slide>
+
   <!-- Confusion matrix and Sankey -->
 
   <slide id="classifier" bare>
@@ -578,6 +618,22 @@ Pumpkin,1,0,2,17
   <slide id="sankey-vampire">
     <h1 morph="title">Vampires turn into witches</h1>
     <sankey morph="costumes" data="costumes" label="actual" highlight="Vampire" x-label="recognised as" y-label="actual"></sankey>
+  </slide>
+
+  <!-- cmap= forms: own stops, a JSON file, and accent (theme background to accent, follows T). -->
+  <slide id="matrix-stops">
+    <h1 morph="title">Own colour stops</h1>
+    <matrix morph="costumes-cmap" data="costumes" label="actual" cmap="#1a1a1a #d00000" x-label="recognised as" y-label="actual"></matrix>
+  </slide>
+
+  <slide id="matrix-file">
+    <h1 morph="title">Colormap from a file</h1>
+    <matrix morph="costumes-cmap" data="costumes" label="actual" cmap="assets/cmap.json" x-label="recognised as" y-label="actual"></matrix>
+  </slide>
+
+  <slide id="matrix-accent">
+    <h1 morph="title">In the theme's accent</h1>
+    <matrix morph="costumes-cmap" data="costumes" label="actual" cmap="accent" x-label="recognised as" y-label="actual"></matrix>
   </slide>
 
   <!-- Sets: Venn and UpSet -->
@@ -732,6 +788,27 @@ Pumpkin,1,0,2,17
   <slide id="density-late">
     <h1 morph="title">The last three rounds</h1>
     <lines morph="density" data="pumpkins" density="minutes" series="method" where="round >= 8" fill x-range="0 120" x-label="Minutes per pumpkin"></lines>
+  </slide>
+
+  <slide id="sources">
+    <h1 morph="title">Five sources of power</h1>
+    <lines morph="stack" data="generation" x="month" y="gwh" series="source" x-label="Month" y-label="GWh"></lines>
+  </slide>
+
+  <slide id="stack">
+    <h1 morph="title">Piled up: everything together</h1>
+    <lines morph="stack" data="generation" x="month" y="gwh" series="source" stack x-label="Month" y-label="GWh"></lines>
+  </slide>
+
+  <slide id="stack-percent">
+    <h1 morph="title">The share of each source</h1>
+    <lines morph="stack" data="generation" x="month" y="gwh" series="source" stack="percent" x-label="Month"></lines>
+  </slide>
+
+  <slide id="stream">
+    <h1 morph="title">Solar carries the summer</h1>
+    <lines morph="stack" data="generation" x="month" y="gwh" series="source" stack="wiggle" labels="inside" highlight="Solar"
+           x-label="Month" y-label="GWh"></lines>
   </slide>
 
   <slide id="end" bare>

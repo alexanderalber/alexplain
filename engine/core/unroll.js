@@ -84,7 +84,7 @@ export function makeUnrollBlend(P, B, op, ob) {
   const sep0 = 3 + 4 * P.hole;
   for (const p of pairs) {
     const mid = off + (p.it.f0 + p.it.frac / 2) * P.sweep;
-    p.pull = p.it.hl ? polar(0, 0, PULL * P.R, mid) : [0, 0];
+    p.pull = p.it.pull ? polar(0, 0, PULL * P.R, mid) : [0, 0];
     p.s = [p.it.f0 * S0, (p.it.f0 + p.it.frac) * S0];
   }
 

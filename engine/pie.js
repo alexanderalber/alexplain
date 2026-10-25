@@ -27,6 +27,9 @@ export const PIE = {
     }
     if (!levels && el.hasAttribute('focus')) problems.push('focus= only applies with levels=');
     if (!levels && el.hasAttribute('zoom')) problems.push('zoom only applies with levels=');
+    if (levels && el.hasAttribute('max')) problems.push('max= does not apply with levels=');
+    if (of && el.hasAttribute('max')) problems.push('max= and of= together: using of=, no gauge');
+    if (levels && el.hasAttribute('pull')) problems.push('pull= only applies to a pie or donut, not with levels=');
     const num = n => {
       if (!el.hasAttribute(n)) return NaN;
       const v = Number(a(n));
@@ -43,6 +46,8 @@ export const PIE = {
         turn: el.hasAttribute('turn') && a('turn') !== 'off',
         labels: a('labels') !== 'off',
         center: el.hasAttribute('center') ? a('center') : null,
+        pull: el.hasAttribute('pull') ? a('pull') !== 'off' : null,
+        max: levels ? NaN : num('max'),
       },
       problems,
     };
@@ -54,7 +59,7 @@ export const PIE = {
   blend: (A, B, oa, ob) => (A.sun ? makeSunburstBlend : makePieBlend)(A, B, oa, ob),
   morphable: (A, B) => !!A.sun === !!B.sun && (!A.sun || sunMorphable(A, B)),
   problems(L, colors) {
-    const out = [];
+    const out = [...(L.problems || [])];
     if (L.sun) {
       const n = Math.max(0, ...L.nodes.map(nd => (nd.color ?? -1) + 1));
       if (n > colors.series.length) out.push(`${n} categories in the inner ring, --ax-series has ${colors.series.length} colours; the colours repeat`);

@@ -118,8 +118,9 @@ class Chart {
     const ids = kind.sources ? kind.sources(el) : [el.getAttribute('data')];
     const missing = ids.find(id => !tables.get(id));
     if (missing !== undefined || !ids.length) { this.fail(`<data id="${missing ?? ''}"> not found`); return; }
-    this.ready = Promise.all(ids.map(id => tables.get(id)))
-      .then(ts => { this.table = kind.sources ? ts : ts[0]; this.draw(true); }).catch(err => this.fail(err.message));
+    // kind.preload: anything else to fetch first (a colormap file), handed to spec().
+    this.ready = Promise.all([kind.preload?.(el), ...ids.map(id => tables.get(id))])
+      .then(([pre, ...ts]) => { this.extra = pre; this.table = kind.sources ? ts : ts[0]; this.draw(true); }).catch(err => this.fail(err.message));
   }
 
   fail(msg) {
@@ -146,7 +147,7 @@ class Chart {
     const ctx = (Chart.ctx ??= document.createElement('canvas').getContext('2d'));
     ctx.font = `${fs}px ${getComputedStyle(this.svg).fontFamily}`;
     try {
-      const { spec, problems, sources } = this.kind.spec(this.el, this.table);
+      const { spec, problems, sources } = this.kind.spec(this.el, this.table, this.extra);
       for (const p of problems) this.note(p);
       this.layout = this.kind.layout(sources ?? this.table, spec, { w, h },
         { fs, measure: t => ctx.measureText(String(t)).width, locale: document.documentElement.lang || 'de' });

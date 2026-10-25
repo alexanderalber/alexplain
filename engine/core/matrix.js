@@ -13,7 +13,7 @@
 // Coordinates are slide pixels relative to the top left corner of the box.
 import { decimals } from './table.js';
 import { formatValue, mixRgb, textOn } from './chart.js';
-import { colormap, sampleColormap } from './colormaps.js';
+import { cmapStops, sampleColormap } from './colormaps.js';
 
 export const SEP = '\u0001';
 export const NORMS = ['none', 'row', 'col', 'all'];
@@ -64,7 +64,8 @@ const key = (a, b) => a + SEP + b;
 
 // spec: { label, of, norm: 'none' | 'row' | 'col' | 'all', xLabel, yLabel
 //   (null: default, '' none), highlight: [row names], values: 'auto' | null
-//   | digits, cmap: name | null }.
+//   | digits, cmap: null | a cmap= string | { src, loaded } (loaded: the
+//   stops of a JSON file, engine/cmap.js) }.
 // box: { w, h }. opts: { fs, measure(text) -> px, locale }.
 export function layoutMatrix(table, spec, box, opts = {}) {
   const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
@@ -92,21 +93,22 @@ export function layoutMatrix(table, spec, box, opts = {}) {
   const anyHi = F.names.some(n => marked.has(n));
 
   // Margins from the text sizes. Column names that do not fit their cell
-  // turn by 45 degrees.
+  // turn by 45 degrees. An axis title gets its own slot of one line plus a
+  // gap, so the turned y-title keeps a gap from the widest row name.
   const gap = fs * 0.5;
   const rowW = Math.max(...F.names.map(n => measure(n)));
   const colW = Math.max(...F.cols.map(n => measure(n)));
-  const titleH = fs * 1.7;
-  const left = (yTitle ? titleH : 0) + rowW + gap;
+  const titleW = fs + gap;
+  const left = (yTitle ? titleW : 0) + rowW + gap;
   const fit = top => Math.max(8, Math.min((box.w - left - gap) / nc, (box.h - top - gap) / nr, fs * 7));
   let colH = fs * 1.5, turn = false;
-  let cell = fit((xTitle ? titleH : 0) + colH);
+  let cell = fit((xTitle ? titleW : 0) + colH);
   if (colW > cell * 0.92) {
     turn = true;
     colH = colW * Math.SQRT1_2 + fs * 1.1;
-    cell = fit((xTitle ? titleH : 0) + colH);
+    cell = fit((xTitle ? titleW : 0) + colH);
   }
-  const top = (xTitle ? titleH : 0) + colH;
+  const top = (xTitle ? titleW : 0) + colH;
   const gx = (box.w - (left + nc * cell)) / 2 + left, gy = (box.h - (top + nr * cell)) / 2 + top;
   const g = Math.max(2, cell * 0.04);
 
@@ -134,8 +136,8 @@ export function layoutMatrix(table, spec, box, opts = {}) {
       ? { key: key('c', n), text: n, x: cx - fs * 0.2, y: gy - gap, anchor: 'start', rot: -45, size: 1, w: measure(n), color: 'fg' }
       : { key: key('c', n), text: n, x: cx, y: gy - gap - fs * 0.45, anchor: 'middle', rot: 0, size: 1, w: measure(n), color: 'fg' });
   });
-  if (xTitle) labels.push({ key: 'xt', text: xTitle, x: gx + nc * cell / 2, y: gy - colH - titleH / 2, anchor: 'middle', rot: 0, size: 1, w: measure(xTitle), color: 'muted' });
-  if (yTitle) labels.push({ key: 'yt', text: yTitle, x: gx - rowW - gap - titleH / 2, y: gy + nr * cell / 2, anchor: 'middle', rot: -90, size: 1, w: measure(yTitle), color: 'muted' });
+  if (xTitle) labels.push({ key: 'xt', text: xTitle, x: gx + nc * cell / 2, y: gy - colH - fs / 2, anchor: 'middle', rot: 0, size: 1, w: measure(xTitle), color: 'muted' });
+  if (yTitle) labels.push({ key: 'yt', text: yTitle, x: gx - gap - rowW - gap - fs / 2, y: gy + nr * cell / 2, anchor: 'middle', rot: -90, size: 1, w: measure(yTitle), color: 'muted' });
 
   return { flow: 'matrix', box: { ...box }, fs, locale, norm, links, nodes: [], labels, cmap: spec.cmap || null,
     data: F, problems: [] };
@@ -143,13 +145,13 @@ export function layoutMatrix(table, spec, box, opts = {}) {
 
 // Colours as concrete rgb. theme: { fg, bg, muted, faint, accent, series,
 // cmap (name from --ax-cmap) }. Cells take the colormap (data colours, the
-// one exception to the theme variables); cells of rows that are not
+// one exception to the theme variables; cmap="accent" is built from the
+// theme here, so it follows a theme switch); cells of rows that are not
 // highlighted sink towards the background.
 export function resolveMatrix(L, theme) {
-  const name = L.cmap || theme.cmap || 'viridis';
-  let stops = colormap(name);
-  L.problems = [];
-  if (!stops) { L.problems.push(`unknown colormap ${name} (only built-in ones work here)`); stops = colormap('viridis'); }
+  const c = typeof L.cmap === 'string' ? { src: L.cmap, loaded: null } : L.cmap || { src: null, loaded: null };
+  const { stops, problem } = cmapStops(c.src, theme, c.loaded);
+  L.problems = problem ? [problem] : [];
   for (const l of L.links) {
     const base = sampleColormap(stops, l.color.t);
     l.rgb = l.dim ? mixRgb(base, theme.bg, 0.75) : base;

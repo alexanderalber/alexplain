@@ -148,7 +148,9 @@ slide[layout="split"] > :is(spiderweb, graveyard, deadtree) { justify-self: stre
    A large square with a radial gradient (clear in the middle, dark outside)
    that halloween.js moves with transform: no repaint, only compositing.
    Under the corner webs and ghosts (they glow in the dark), under B and the help. */
-.axh-flashlight { position: absolute; inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x)); pointer-events: none; z-index: 4; overflow: hidden; }
+.axh-flashlight { position: absolute; inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x)); pointer-events: none; z-index: 4; overflow: hidden;
+  transition: opacity var(--axh-fade, 0ms) ease-in-out; }
+.axh-flashlight[data-axh-state="out"] { opacity: 0; }
 .axh-torch { position: absolute; left: 0; top: 0; width: var(--axh-s); height: var(--axh-s); will-change: transform; opacity: 0.97;
   background: radial-gradient(circle var(--axh-r, 260px) at 50% 50%, transparent 0, transparent 55%, var(--axh-dark) 100%); }
 

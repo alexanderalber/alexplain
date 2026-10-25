@@ -16,12 +16,12 @@ export const TAGS = {
             'x-range', 'y-range', 'color-range', 'where', 'highlight', 'label', 'mark', 'bandwidth', 'shadow'],
   bars: ['data', 'label', 'value', 'stack', 'group', 'sort', 'where', 'highlight', 'values', 'err', 'range',
          'x-label', 'value-label', 'orient', 'legend'],
-  pie: ['data', 'label', 'value', 'row', 'of', 'levels', 'focus', 'where', 'hole', 'start', 'sweep', 'highlight', 'turn', 'labels', 'center', 'zoom'],
+  pie: ['data', 'label', 'value', 'row', 'of', 'levels', 'focus', 'where', 'hole', 'start', 'sweep', 'highlight', 'turn', 'labels', 'center', 'zoom', 'pull', 'max'],
   diagram: ['grid', 'show-grid'],
   box: ['name', 'shape', 'fill'],
   arrow: ['from', 'to', 'route', 'via', 'head', 'dashed', 'flip'],
   datatable: ['data', 'columns', 'sort', 'rows', 'where', 'highlight', 'filter'],
-  join: ['tables', 'step', 'on', 'pivot', 'columns', 'where', 'highlight', 'duration'],
+  join: ['tables', 'step', 'on', 'pivot', 'columns', 'where', 'highlight', 'duration', 'left'],
   matrix: ['data', 'label', 'of', 'norm', 'x-label', 'y-label', 'highlight', 'values', 'cmap', 'duration'],
   sankey: ['data', 'label', 'of', 'color', 'x-label', 'y-label', 'highlight', 'values', 'duration'],
   venn: ['data', 'sets', 'value', 'where', 'highlight', 'values', 'duration'],
@@ -30,7 +30,7 @@ export const TAGS = {
   histogram: ['data', 'x', 'bins', 'range', 'where', 'values', 'x-label', 'y-label'],
   dendrogram: ['orient', 'cut', 'highlight', 'y-label'],
   lines: ['data', 'x', 'y', 'series', 'band', 'density', 'bandwidth', 'fill', 'where', 'highlight', 'legend',
-          'x-label', 'y-label', 'range', 'x-range', 'reveal'],
+          'x-label', 'y-label', 'range', 'x-range', 'reveal', 'stack', 'labels'],
   player: ['src', 'volume', 'leave'],
 };
 
@@ -53,7 +53,9 @@ const VALUES = {
   'pie turn': ['', 'on', 'off'],
   'pie labels': ['', 'on', 'off'],
   'pie zoom': ['', 'on', 'off'],
+  'pie pull': ['', 'on', 'off'],
   'join step': ['sources', 'joined', 'wide'],
+  'join left': ['', 'on', 'off'],
   'matrix norm': ['none', 'row', 'col', 'all'],
   'sankey color': ['class', 'correct'],
   'upset sort': ['desc', 'degree'],
@@ -61,6 +63,8 @@ const VALUES = {
   'lines fill': ['', 'on', 'off'],
   'lines legend': ['', 'on', 'off'],
   'lines reveal': ['', 'on', 'off'],
+  'lines stack': ['', 'zero', 'percent', 'wiggle', 'off'],
+  'lines labels': ['inside', 'legend'],
 };
 
 // Effect modules (engine/fx/, loaded by <deck fx>) bring tags and attributes
@@ -122,4 +126,25 @@ function editDistance(a, b) {
     prev = cur;
   }
   return prev[b.length];
+}
+
+// Ids that repeat across slides with different elements. items: [{ id, html,
+// slide }] in document order (html: the element's outerHTML). An <svg> copied
+// onto two slides for a morph repeats its <defs> ids identically, which is
+// fine; with different content, url(#id) and href="#id" on the later slide
+// find the first element and draw the wrong gradient, clip path or marker.
+// Returns [{ id, slides: [slide indices, ascending] }].
+export function duplicateIds(items) {
+  const by = new Map();
+  for (const it of items) {
+    if (!it.id) continue;
+    if (!by.has(it.id)) by.set(it.id, []);
+    by.get(it.id).push(it);
+  }
+  const out = [];
+  for (const [id, list] of by) {
+    if (list.length < 2 || list.every(it => it.html === list[0].html)) continue;
+    out.push({ id, slides: [...new Set(list.map(it => it.slide))].sort((a, b) => a - b) });
+  }
+  return out;
 }

@@ -12,6 +12,15 @@ export function transitionKind(attr, hasPairs) {
   return hasPairs ? 'stay' : 'travel';
 }
 
+// The pairs that decide the camera: a title pair (a <h1 morph> directly in
+// its <slide> on both sides) does not count, so a slide title alone never
+// forces "stay"; it still morphs and glides along with the travel. Works on
+// anything with localName and parentElement, so the selftests pass plain objects.
+export const isTitle = el => el?.localName === 'h1' && el.parentElement?.localName === 'slide';
+export function cameraPairs(pairs) {
+  return pairs.filter(([a, b]) => !(isTitle(a) && isTitle(b)));
+}
+
 // Lists of {name, item}; returns [[fromItem, toItem], ...] for every name that
 // occurs on both sides. The first element with a name wins.
 export function matchPairs(fromList, toList) {

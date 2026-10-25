@@ -79,7 +79,9 @@ export function setup(a) {
 
   api.on('slide', d => {
     alive.show(d.slide);
-    torch.show(d.slide);
+    // Single steps fade the dark with the slide change; jumps and cuts are instant like the change itself.
+    const later = d.from === null ? null : api.slides[Math.max(d.from, d.index)];
+    torch.show(d.slide, !d.jump && later?.getAttribute('transition') !== 'cut');
     // The bat over a graveyard starts its round anew.
     for (const g of d.slide.querySelectorAll('graveyard .axh-flier')) restartAnimation(g);
     if (api.printing || d.step !== 1 || d.jump) return;
@@ -259,10 +261,14 @@ function setupHaunted() {
 
 // <slide flashlight="260">: the slide lies in the dark, a round light follows
 // the mouse (start: the middle). div.axh-flashlight in the HUD with a radial
-// mask; never in print. Radius in slide pixels, 80 to 900.
+// mask; never in print. Radius in slide pixels, 80 to 900. On a single step
+// the dark fades in and out over <deck speed> (data-axh-state in, on, out);
+// jumps, cuts, print and reduced motion switch at once.
 function setupFlashlight() {
-  let box = null, torch = null, shown = null, raf = 0, size = 0;
+  let box = null, torch = null, shown = null, raf = 0, size = 0, timer = 0;
   const at = { x: 0, y: 0 }, goal = { x: 0, y: 0 };
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const speed = () => { const v = Number(api.deck.getAttribute('speed') || 1200); return Number.isFinite(v) && v > 0 ? v : 1200; };
   const radius = slide => {
     const v = slide.getAttribute('flashlight');
     if (v === '' || v === null) return 260;
@@ -287,30 +293,61 @@ function setupFlashlight() {
     if (at.x !== goal.x || at.y !== goal.y) raf = requestAnimationFrame(step);
   };
   const move = e => {
-    if (!box) return;
+    if (!box || box.dataset.axhState === 'out') return;
     const r = box.getBoundingClientRect(), k = r.width / box.offsetWidth || 1;
     goal.x = (e.clientX - r.left) / k;
     goal.y = (e.clientY - r.top) / k;
     if (!raf) raf = requestAnimationFrame(step);
   };
-  function show(slide) {
+  const drop = () => {
+    clearTimeout(timer);
+    timer = 0;
+    if (box) { box.remove(); box = torch = null; }
+  };
+  // End of a fade: after fading out the box goes, after fading in it is simply on.
+  const faded = () => {
+    if (!box) return;
+    if (box.dataset.axhState === 'out') drop();
+    else if (box.dataset.axhState === 'in') box.dataset.axhState = 'on';
+  };
+  function show(slide, fade = false) {
     const on = slide && slide.hasAttribute('flashlight') && !api.printing;
+    fade = fade && !reduced.matches && !api.printing;
+    const ms = speed();
     if (!on) {
-      if (box) { box.remove(); box = torch = null; window.removeEventListener('pointermove', move); }
+      window.removeEventListener('pointermove', move);
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       shown = null;
+      if (!box) return;
+      if (!fade) { drop(); return; }
+      if (box.dataset.axhState === 'out') return;
+      box.style.setProperty('--axh-fade', ms + 'ms');
+      box.dataset.axhState = 'out';
+      clearTimeout(timer);
+      timer = setTimeout(drop, ms + 100);
       return;
     }
     if (slide === shown) return;
     shown = slide;
+    if (box && box.dataset.axhState === 'out') {
+      // Back while the dark fades out: the same box fades in again.
+      clearTimeout(timer);
+      timer = 0;
+      box.style.setProperty('--axh-fade', (fade ? ms : 0) + 'ms');
+      box.dataset.axhState = fade ? 'in' : 'on';
+      window.addEventListener('pointermove', move);
+      timer = setTimeout(faded, (fade ? ms : 0) + 100);
+    }
     if (!box) {
       box = document.createElement('div');
       box.className = 'axh-flashlight';
+      box.dataset.axhState = fade ? 'out' : 'on';   // out = transparent, the start of the fade in
       torch = document.createElement('div');
       torch.className = 'axh-torch';
       box.append(torch);
       api.hud.append(box);
+      box.addEventListener('transitionend', e => { if (e.target === e.currentTarget && e.propertyName === 'opacity') faded(); });
       window.addEventListener('pointermove', move);
       // Big enough that its dark edge covers the screen wherever the light is.
       size = 2 * Math.hypot(box.offsetWidth, box.offsetHeight) + 200;
@@ -318,6 +355,13 @@ function setupFlashlight() {
       at.x = goal.x = box.offsetWidth / 2;
       at.y = goal.y = box.offsetHeight / 2;
       place();
+      if (fade) {
+        getComputedStyle(box).opacity;   // commit the transparent start, then fade in
+        box.style.setProperty('--axh-fade', ms + 'ms');
+        box.dataset.axhState = 'in';
+        clearTimeout(timer);
+        timer = setTimeout(faded, ms + 100);
+      }
     }
     torch.style.setProperty('--axh-r', radius(slide) + 'px');
   }

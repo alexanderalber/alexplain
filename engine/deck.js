@@ -4,7 +4,7 @@
 import { SLIDE_W, SLIDE_H, clamp, parseHash, formatHash, fillTemplate, parseAt,
          layoutSlides, widenRange, parseParallax, parseLayer, tileSpan } from './core/nav.js';
 import { Camera, lerpPose } from './core/tween.js';
-import { transitionKind } from './core/morph.js';
+import { transitionKind, cameraPairs } from './core/morph.js';
 import { setupDemos, releaseFocus } from './demo.js';
 import { findPairs, startTransition, registerMorph } from './morph.js';
 import { loadTables } from './data.js';
@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.35.0';
+export const VERSION = '0.36.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -72,7 +72,7 @@ function build(deck, effects) {
   const total = slides.length;
   const duration = Number(deck.getAttribute('speed') || 1200);
   // ?print shows the print layout on screen (export.py uses it), ?theme=light
-  // starts in that theme.
+  // starts in that theme, ?dev shows slide number and id.
   const params = new URLSearchParams(location.search);
   const printParam = params.get('print');
   const userGap = Number(deck.getAttribute('gap') || 0);
@@ -233,6 +233,10 @@ function build(deck, effects) {
   const fillFooter = (node, i) => footerTpl.split('|').forEach((part, k) => {
     node.children[k].textContent = fillTemplate(part.trim(), i + 1, total);
   });
+  // ?dev: slide number and id in the bottom right corner, for development,
+  // also on bare slides and without a footer. Never on paper.
+  const dev = params.has('dev') ? el('div', 'ax-dev') : null;
+  if (dev) hud.append(dev);
   const progress = el('div', 'ax-progress');
   progress.append(el('div'));
   const progressWidth = i => (total > 1 ? (i / (total - 1)) * 100 : 100) + '%';
@@ -348,7 +352,7 @@ function build(deck, effects) {
     // A single step uses the transition set on the later slide of the pair,
     // in both directions. Jumps are always cuts.
     const pairs = jump ? [] : findPairs(slides[from], slides[i]);
-    const kind = jump ? 'cut' : transitionKind(slides[Math.max(from, i)].getAttribute('transition'), pairs.length > 0);
+    const kind = jump ? 'cut' : transitionKind(slides[Math.max(from, i)].getAttribute('transition'), cameraPairs(pairs).length > 0);
     let time = duration;
     if (kind === 'stay' || (kind === 'travel' && pairs.length)) {
       // With stay the camera cuts, but the backdrops still glide over, so
@@ -376,6 +380,7 @@ function build(deck, effects) {
   // from: the slide before (null at the start); jump: not a single step.
   function update(from = null, jump = true) {
     if (footerTpl !== null) fillFooter(footer, current);
+    if (dev) dev.textContent = `${current + 1} / ${total}` + (ids[current] ? `  #${ids[current]}` : '');
     progress.firstChild.style.width = progressWidth(current);
     hud.classList.toggle('ax-bare', slides[current].hasAttribute('bare'));
     history.replaceState(null, '', formatHash(current, ids));

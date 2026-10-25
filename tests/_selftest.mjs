@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, widenRange,
          parseParallax, parseLayer, tileSpan } from '../engine/core/nav.js';
 import { Camera, animate, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
-import { transitionKind, matchPairs, parseColor, mixColor, mixNumbers, mixLayers, mixPaint, lerpRect, progressAlong } from '../engine/core/morph.js';
+import { transitionKind, cameraPairs, matchPairs, parseColor, mixColor, mixNumbers, mixLayers, mixPaint, lerpRect, progressAlong } from '../engine/core/morph.js';
 import { parsePath, arcCurves, ellipseShape, rectShape, polyShape, transformShape, pathData, refine, alignShapes,
          makeShapeBlend, curveCount, curvesFor } from '../engine/core/path.js';
 import { COLORMAPS, colormap, sampleColormap, colormapFromHex } from '../engine/core/colormaps.js';
+import { parseCmap, accentStops, cmapStops } from '../engine/core/colormaps.js';
 import { parseCSV, readNumber, tableFromCSV, tableFromJSON } from '../engine/core/data.js';
 import { parseAxis, parseRange, parseList, parseWhere, matchWhere, linearTicks, logTicks, scaleValue,
          formatNumber, beeswarm, layoutScatter, resolveFills, blendScatter, axisMode } from '../engine/core/scatter.js';
@@ -14,7 +15,7 @@ import { parseGrid, parseCells, parseEnd, parseVia, extent, layoutDiagram, route
          makeDiagramBlend, boxKeys } from '../engine/core/diagram.js';
 import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
-import { checkAttrs, closest, extendTags, TAGS } from '../engine/core/check.js';
+import { checkAttrs, closest, extendTags, TAGS, duplicateIds } from '../engine/core/check.js';
 import { parseFontSources } from '../engine/core/font.js';
 import { parseSceneParams } from '../engine/core/scene.js';
 import { LEAVE, DUCK, leaveGain, parseVolume, formatTime } from '../engine/core/sound.js';
@@ -23,6 +24,7 @@ import { splitList, splitColumns, parseErr, parseValues, textOn, contrast, arcPa
          fillCenter, polar, TAU } from '../engine/core/chart.js';
 import { layoutBars, resolveBars, makeBarsBlend, barsMorphable, barRects } from '../engine/core/bars.js';
 import { layoutPie, resolvePie, makePieBlend, unionKeys, fitPie } from '../engine/core/pie.js';
+import { GAUGE, REST } from '../engine/core/pie.js';
 import { stripPoint, stripPath, rectPath, unrollPairs, makeUnrollBlend } from '../engine/core/unroll.js';
 import { pieSpots, makeDotsBlend } from '../engine/core/dots.js';
 import { layoutSunburst, resolveSunburst, makeSunburstBlend, sunMorphable, ringAt, hitSunburst, zoomTarget } from '../engine/core/sunburst.js';
@@ -35,7 +37,7 @@ import { layoutRadar, resolveRadar, makeRadarBlend } from '../engine/core/radar.
 import { binEdges, binCounts, layoutHistogram, resolveHistogram, makeHistogramBlend, histogramRects } from '../engine/core/histogram.js';
 import { parseNewick, layoutDendrogram, resolveDendrogram, makeDendrogramBlend, dendrogramPoints } from '../engine/core/dendrogram.js';
 import { kdeBandwidth, kde, valueAt, clipX, readLines, layoutLines, resolveLines, makeLinesBlend, makeFallBlend, fallTargets,
-         bandAlpha, DENSITY_STEPS } from '../engine/core/lines.js';
+         bandAlpha, DENSITY_STEPS, monotone, insideOut, wiggleBaseline } from '../engine/core/lines.js';
 import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeWebBlend, spiderRest,
          spiderwebPrims, flyby, makeTwitch, lightningPattern, flashAlpha, graveState, gravePrims, makeGraveBlend, tombstonePoints, posed,
          treeFromPoints, boltLines, boltAlpha, randomTree, samplePolyline, branchPolygon, treeState, treePrims, makeTreeBlend } from '../engine/fx/spooky.js';
@@ -1153,7 +1155,71 @@ test('makePieBlend: ends match, new slices grow from nothing, every frame fits',
   assert.ok(blend(1).prims.some(p => p.t === 'text' && p.text === '1284'));
 });
 
+test('layoutPie: pull="off" colours the highlight without moving it', () => {
+  const on = resolvePie(layoutPie(W, pspec({ highlight: ['Rad'] }), BOX), THEME);
+  const off = resolvePie(layoutPie(W, pspec({ highlight: ['Rad'], pull: false }), BOX), THEME);
+  const plain = resolvePie(layoutPie(W, pspec({ pull: false }), BOX), THEME);
+  assert.deepEqual(off.items.find(it => it.key === 'Rad').rgb, THEME.accent);
+  assert.deepEqual(off.items.find(it => it.key === 'Auto').rgb, THEME.faint);
+  assert.equal(off.items.find(it => it.key === 'Rad').pull, 0);
+  assert.equal(on.items.find(it => it.key === 'Rad').pull, 1);
+  assert.ok(off.R > on.R, 'no room kept for a slice moving out');
+  assert.equal(off.R, plain.R, 'same radius as without highlight');
+  // Every slice of the frame starts at the centre (no offset): paths of off
+  // and plain are the same, only colours differ.
+  const paths = L => makePieBlend(L, L, O, O)(1).prims.filter(p => p.t === 'path').map(p => p.d);
+  assert.deepEqual(paths(off), paths(plain));
+  // The morph on -> off moves the slice back in smoothly.
+  const radOf = f => f.prims.find(p => p.t === 'path' && p.key === 'Rad').d;
+  const m = makePieBlend(on, off, O, O);
+  assert.notEqual(radOf(m(0.5)), radOf(m(0)));
+  assert.notEqual(radOf(m(0.5)), radOf(m(1)));
+});
+
+test('layoutPie: gauge, value against max, half donut by default', () => {
+  const G = resolvePie(layoutPie(W, pspec({ value: '2025', row: 'Rad', max: 500, highlight: ['Auto'] }), BOX), THEME);
+  assert.equal(G.mode, 'gauge');
+  assert.deepEqual(G.items.map(it => it.key), [GAUGE, REST]);
+  assert.deepEqual(G.items.map(it => it.value), [270, 230]);
+  assert.ok(Math.abs(G.items[0].frac * G.sweep - 270 / 500 * Math.PI) < 1e-9, 'slice angle = value / max * sweep');
+  assert.ok(Math.abs(G.start + Math.PI / 2) < 1e-9 && Math.abs(G.sweep - Math.PI) < 1e-9 && G.hole === 0.6, 'defaults -90, 180, 0.6');
+  assert.deepEqual(G.items[0].rgb, THEME.accent);
+  assert.deepEqual(G.items[1].rgb, THEME.faint);
+  assert.ok(G.items.every(it => it.pull === 0), 'a gauge does not pull by default');
+  assert.equal(G.total, 270);
+  assert.deepEqual(G.problems, []);
+  const f = makePieBlend(G, G, O, O)(1);
+  const texts = f.prims.filter(p => p.t === 'text').map(p => p.text);
+  assert.ok(texts.includes('Rad') && texts.includes('270'), 'name outside, value in the middle');
+  assert.ok(!texts.some(t => t.includes('%')), 'no percentage');
+  assert.equal(f.prims.filter(p => p.t === 'text' && p.key === REST).length, 0, 'the rest has no label');
+  // Given attributes win; {max}; where= picks the row.
+  const H = layoutPie(W, pspec({ value: '2025', where: parseWhere('weg = Bahn'), max: 400, start: 0, sweep: 360, hole: 0.5, center: '{sum} of {max}' }), BOX);
+  assert.ok(H.start === 0 && Math.abs(H.sweep - TAU) < 1e-9 && H.hole === 0.5);
+  assert.equal(H.items[0].name, 'Bahn');
+  const ht = makePieBlend(resolvePie(H, THEME), resolvePie(H, THEME), O, O)(1).prims.filter(p => p.t === 'text').map(p => p.text);
+  assert.ok(ht.includes('372') && ht.includes('of 400'), ht.join('|'));
+  // Several rows: the first, with a warning; above max: clamped, warning.
+  const M = layoutPie(W, pspec({ value: '2020', max: 300 }), BOX);
+  assert.equal(M.items[0].name, 'Auto');
+  assert.equal(M.items[0].value, 300);
+  assert.equal(M.items[1].value, 0);
+  assert.equal(M.problems.length, 2);
+  assert.match(M.problems[0], /one row, 5 rows/);
+  assert.match(M.problems[1], /above max/);
+  assert.throws(() => layoutPie(W, pspec({ value: null, max: 10 }), BOX), /needs value/);
+  // Gauge -> gauge: the value counts, the slice grows, keys stay.
+  const A = resolvePie(layoutPie(W, pspec({ value: '2020', row: 'Rad', max: 500 }), BOX), THEME);
+  const blend = makePieBlend(A, G, O, O);
+  const mid = blend(0.5).prims;
+  assert.equal(mid.filter(p => p.t === 'path').length, 2);
+  assert.ok(mid.some(p => p.t === 'text' && p.text === String(Math.round((165 + 270) / 2))), 'value counts');
+  assert.deepEqual(blend(1).prims.filter(p => p.t === 'path').map(p => p.d), f.prims.filter(p => p.t === 'path').map(p => p.d));
+});
+
 test('checkAttrs: bars and pie', () => {
+  assert.deepEqual(checkAttrs('pie', [['pull', 'off'], ['max', '100']]), []);
+  assert.deepEqual(checkAttrs('pie', [['pull', 'no']]), ['<pie pull="no">: allowed are , on, off']);
   assert.deepEqual(checkAttrs('bars', [['data', 'd'], ['stack', 'a b'], ['orient', 'v'], ['x-label', '']]), []);
   assert.deepEqual(checkAttrs('bars', [['orient', 'x']]), ['<bars orient="x">: allowed are h, v']);
   assert.deepEqual(checkAttrs('pie', [['hole', '0.6'], ['turn', ''], ['center', '{sum}']]), []);
@@ -1397,6 +1463,69 @@ test('makeJoinBlend: ends are the still frames, backwards plays forwards reverse
   assert.ok([...Array(50)].some((_, i) => f(i / 50).prims.some(p => p.t === 'rect' && p.r > 0)), 'keys light up');
   assert.ok(Math.abs(unease(easeInOutCubic(0.3)) - 0.3) < 1e-9 && Math.abs(unease(easeInOutCubic(0.8)) - 0.8) < 1e-9);
   assert.ok(joinMorphable(S, W));
+});
+
+// LEFT JOIN: B4 visits the unknown house H9; with one more loot row for the unknown visit B7.
+const JOIN_LEFT = () => {
+  const s = JOIN_SRC();
+  s[2] = { ...s[2], table: JT('besuch,sorte,menge\nB1,Schoko,3\nB1,Gummi,2\nB2,Schoko,2\nB3,Lolli,1\nB3,Schoko,4\nB3,Schoko,1\nB4,Gummi,9\nB7,Schoko,5\nB7,Lolli,2\nB8,Gummi,1') };
+  return s;
+};
+const jleft = (step, more) => resolveJoin(layoutJoin(JOIN_LEFT(), jspec(step, { left: true, ...more }), { w: 1600, h: 800 }, { fs: 33.6 }), JTHEME);
+
+test('join left: rows without a partner stay, copies empty, the failed key muted', () => {
+  assert.equal(buildModel(JOIN_LEFT(), jspec('joined')).rows.length, 6, 'without left: inner join');
+  const M = buildModel(JOIN_LEFT(), jspec('joined', { left: true }));
+  assert.equal(M.rows.length, 10);
+  const b4 = M.rows[6];
+  assert.deepEqual([b4.idx, b4.miss], [[null, 3, 6], 0]);
+  assert.deepEqual(b4.values, { haus: 'H9', strasse: null, besuch: 'B4', kostuem: 'Niemand', sorte: 'Gummi', menge: 9 });
+  assert.deepEqual([M.rows[7].idx, M.rows[7].miss, M.rows[7].values.besuch, M.rows[7].values.haus], [[null, null, 7], 1, 'B7', null]);
+  // Wide: B4 groups under its visit as usual, B7 and B8 each in a row of their own at the end.
+  assert.deepEqual(M.pivot.groups.map(g => [g.g, g.rows.length]), [[0, 2], [1, 1], [2, 3], [3, 1], ['x\u0001B7', 2], ['x\u0001B8', 1]]);
+  assert.equal(buildModel(JOIN_LEFT(), jspec('wide')).pivot.groups.length, 3);
+
+  const S = jleft('sources'), J = jleft('joined'), W = jleft('wide');
+  const rowsIn = L => new Set(L.cells.filter(c => !c.head).map(c => c.row)).size;
+  assert.equal(rowsIn(J), 10);
+  assert.equal(rowsIn(jlayout('joined')), 6);
+  assert.equal(rowsIn(W), 6);
+  assert.equal(rowsIn(jlayout('wide')), 3);
+  const miss = L => L.cells.filter(c => c.miss).map(c => c.text);
+  assert.deepEqual(miss(S), ['H9', 'B7', 'B7', 'B8']);
+  assert.deepEqual(miss(J), ['H9', 'B7', 'B7', 'B8']);
+  assert.deepEqual(miss(W), ['H9', 'B7', 'B8']);
+  assert.ok(J.cells.filter(c => c.miss).every(c => c.color === 'muted' && c.rgb === JTHEME.muted));
+  assert.deepEqual(miss(jlayout('sources')), [], 'without left nothing is muted');
+  // Empty copies are no cells: the B7 row shows its key and its loot only.
+  assert.deepEqual(J.cells.filter(c => c.row === 'J\u00017').map(c => c.text), ['B7', 'Schoko', '5']);
+  assert.deepEqual(J.cells.filter(c => c.row === 'J\u00016').map(c => c.text), ['H9', 'B4', 'Niemand', 'Gummi', '9']);
+  assert.deepEqual(W.cells.filter(c => c.row === 'W\u0001x\u0001B7').map(c => c.text), ['B7', '5', '2']);
+  // Highlight on the unknown key.
+  const H = jleft('joined', { highlight: ['H9'] });
+  assert.deepEqual(H.cells.filter(c => c.color === 'accent').map(c => c.text), ['H9', 'B4', 'Niemand', 'Gummi', '9']);
+  assert.ok(jleft('sources', { highlight: ['H9'] }).cells.some(c => c.text === 'Niemand' && c.color === 'accent'));
+  assert.ok(jleft('wide', { highlight: ['B7'] }).cells.filter(c => c.color === 'accent').map(c => c.text).includes('B7'));
+});
+
+test('join left: morph pairs the unmatched rows and never throws', () => {
+  const S = jleft('sources'), J = jleft('joined'), W = jleft('wide'), o = { x: 0, y: 0 };
+  const sj = pairCells(S.cells, J.cells);
+  const b7 = J.cells.find(c => c.row === 'J\u00017' && c.text === 'B7');
+  assert.deepEqual(sj.filter(([, b]) => b === b7).map(([a]) => a.tab), [2], 'B7 glides from the loot');
+  const h9 = J.cells.find(c => c.text === 'H9');
+  assert.deepEqual(sj.filter(([, b]) => b === h9).map(([a]) => a.tab), [1], 'H9 comes from the visits only');
+  assert.ok(J.cells.every(b => sj.some(([, x]) => x === b)), 'every long cell has a source');
+  for (const [A, B] of [[S, J], [J, W], [S, W], [W, J], [J, S]]) {
+    const f = makeJoinBlend(A, B, o, o);
+    for (const e of [0, 0.25, 0.5, 0.75, 1]) {
+      const prims = f(e).prims;
+      assert.ok(prims.length > 0 && prims.every(p => Number.isFinite(p.x ?? p.x1)), `${A.step} -> ${B.step} at ${e}`);
+    }
+    assert.equal(JSON.stringify(f(1)), JSON.stringify(makeJoinBlend(B, B, o, o)(1)));
+  }
+  assert.deepEqual(checkAttrs('join', [['left', ''], ['step', 'wide']]), []);
+  assert.equal(checkAttrs('join', [['left', 'yes']]).length, 1);
 });
 
 // --- <matrix> and <sankey> ------------------------------------------------------
@@ -2266,6 +2395,276 @@ test('checkAttrs: lines', () => {
     ['reveal', ''], ['legend', 'off'], ['x-range', '0 1'], ['bandwidth', '2'], ['density', 'v'], ['morph', 'k']]), []);
   assert.match(checkAttrs('lines', [['reveal', 'slow']])[0], /allowed are , on, off/);
   assert.match(checkAttrs('lines', [['bands', 'a b']])[0], /did you mean band/);
+});
+
+// --- <lines stack> -----------------------------------------------------------------
+
+// Three sources over four months, long; Wind misses month 3 (interpolated)
+// and Gas only starts in month 2 (0 before).
+const GEN = tableFromCSV(['m,src,v', '1,Solar,1', '1,Wind,4', '2,Solar,3', '2,Wind,2', '2,Gas,2', '3,Solar,5', '3,Gas,1', '4,Solar,2', '4,Wind,6', '4,Gas,2'].join('\n'));
+const gspec = o => ({ x: 'm', y: ['v'], series: 'src', ...o });
+// Visible primitives of two frames match within tol px, independent of order.
+const frameKey = p => [p.role, p.t, p.key ?? p.text ?? '', p.divider ? 'd' : '', Math.round(p.y1 ?? p.y ?? 0)].join('|');
+// Path points without repeats and without points in the middle of a straight
+// piece (a curve sampled at x values it does not have gets those).
+function dPts(d) {
+  if (!d) return [];
+  const ps = pathPts(d).filter((q, i, all) => !i || q.join() !== all[i - 1].join());
+  const mid = (a, q, b) => Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1) < 0.15
+    && q[0] >= Math.min(a[0], b[0]) && q[0] <= Math.max(a[0], b[0]);
+  return ps.filter((q, i) => i === 0 || i === ps.length - 1 || !mid(ps[i - 1], q, ps[i + 1])).flat();
+}
+const nums = p => [p.x, p.y, p.x1, p.y1, p.x2, p.y2, p.alpha, p.fill, p.line?.w, ...(p.rgb || []), ...dPts(p.d)].filter(v => v !== undefined);
+function framesNear(f, g, tol = 0.25) {
+  const vis = fr => fr.prims.filter(p => p.alpha > 0.002 && !(p.t === 'path' && (p.fill ?? 1) <= 0.002 && !p.line)).sort((p, q) => frameKey(p) < frameKey(q) ? -1 : frameKey(p) > frameKey(q) ? 1 : 0);
+  const a = vis(f), b = vis(g);
+  if (a.length !== b.length) return `${a.length} vs ${b.length} primitives: ${a.map(frameKey).join(' ; ')} /// ${b.map(frameKey).join(' ; ')}`;
+  for (let i = 0; i < a.length; i++) {
+    const ka = frameKey(a[i]), kb = frameKey(b[i]), na = nums(a[i]), nb = nums(b[i]);
+    if (ka !== kb || na.length !== nb.length || na.some((v, j) => Math.abs(v - nb[j]) > tol)) return `${ka}: ${na.join()} vs ${kb}: ${nb.join()}`;
+  }
+  return '';
+}
+
+test('lines stack: union of x, interpolated inside, 0 outside, running totals per x', () => {
+  const L = lLay(GEN, gspec({ stack: 'zero' }));
+  assert.deepEqual(L.series.map(s => [s.key, s.level]), [['Solar', 0], ['Wind', 1], ['Gas', 2]]);
+  const at = (k, x) => L.series.find(s => s.key === k).pts.find(p => p.x === x);
+  assert.deepEqual(L.series[0].pts.map(p => p.x), [1, 2, 3, 4]);
+  assert.equal(at('Solar', 1).lo, 0);
+  assert.equal(at('Wind', 3).hi - at('Wind', 3).lo, 4, 'Wind at 3 between 2 and 6');
+  assert.equal(at('Gas', 1).hi - at('Gas', 1).lo, 0, 'Gas before its first month');
+  for (const [x, sum] of [[1, 5], [2, 7], [3, 10], [4, 10]]) {
+    assert.equal(at('Gas', x).hi, sum, `top at ${x}`);
+    assert.equal(at('Wind', x).lo, at('Solar', x).hi);
+    assert.equal(at('Gas', x).y, at('Gas', x).hi);
+  }
+  assert.equal(L.y.domain[0], 0);
+  assert.ok(L.y.domain[1] >= 10);
+  assert.equal(L.fill, false);
+  assert.equal(L.base, true);
+  assert.deepEqual(L.legend.map(it => it.key), ['Solar', 'Wind', 'Gas']);
+});
+
+test('lines stack="percent": shares sum to 1 per x, ticks 0 to 100 %', () => {
+  const L = lLay(GEN, gspec({ stack: 'percent' }));
+  for (const p of L.series.find(s => s.key === 'Gas').pts) assert.ok(near(p.hi, 1), String(p.hi));
+  assert.ok(near(L.series[0].pts[0].hi, 0.2));
+  assert.deepEqual(L.y.domain, [0, 1]);
+  assert.deepEqual(L.y.ticks.map(k => k.label.replace(/\s/g, ' ')), ['0 %', '25 %', '50 %', '75 %', '100 %']);
+  assert.equal(L.y.title, 'Share');
+});
+
+test('lines stack: wiggle baseline (Byron/Wattenberg), inside-out order by peak', () => {
+  // By hand: f0 = 1 -> 3, f1 = 2 -> 2. g'(1) = -((2/2) * 3 + (2 + 0/2) * 2) / (3 + 2) = -7/5.
+  const g = wiggleBaseline([[1, 3], [2, 2]]);
+  assert.equal(g[0], 0);
+  assert.ok(near(g[1], -1.4), String(g[1]));
+  // Uneven steps do not matter: the differences cancel the step width.
+  assert.deepEqual(wiggleBaseline([[2, 2, 2]]), [0, 0, 0]);
+  // Peaks at 0, 1, 2, 3; sums 6, 7, 7, 6: alternately below and above, the earliest innermost.
+  assert.deepEqual(insideOut([[5, 1, 0, 0], [1, 5, 1, 0], [0, 1, 5, 1], [0, 0, 1, 5]]), [2, 0, 1, 3]);
+  const L = lLay(GEN, gspec({ stack: 'wiggle' }));
+  assert.equal(L.base, false);
+  assert.deepEqual(L.y.ticks, []);
+  assert.equal(L.y.title, null);
+  // Centred: the river reaches as far above 0 as below.
+  const top = Math.max(...L.series.flatMap(s => s.pts.map(p => p.hi))), bot = Math.min(...L.series.flatMap(s => s.pts.map(p => p.lo)));
+  assert.ok(near(top, -bot, 1e-6), `${bot} .. ${top}`);
+  // Smoothed: more samples than months, and still no negative thickness.
+  assert.ok(L.series[0].pts.length > 4);
+  assert.ok(L.series.every(s => s.pts.every(p => p.hi - p.lo >= -1e-9)));
+  // Scale bar: a multiple of the tick step, with the unit from y.
+  assert.ok(L.scaleBar && L.scaleBar.v > 0 && L.scaleBar.label.endsWith(' v'), JSON.stringify(L.scaleBar));
+  const f = makeLinesBlend(L, L, LO, LO)(1);
+  assert.ok(f.prims.some(p => p.t === 'text' && p.rot === -90 && p.text === L.scaleBar.label));
+  assert.ok(!f.prims.some(p => p.t === 'line' && p.w === 2 && p.y1 === p.y2 && p.x2 - p.x1 > 100), 'no base line');
+});
+
+test('lines stack: monotone cubic through the points, never overshooting', () => {
+  const xs = [0, 1, 2, 3, 4, 6], ys = [0, 0, 10, 0, 1, 1];
+  const m = monotone(xs, ys, 16);
+  assert.equal(m.xs.length, (xs.length - 1) * 16 + 1);
+  for (let i = 0; i < xs.length; i++) assert.ok(near(m.ys[i * 16], ys[i]) && near(m.xs[i * 16], xs[i]));
+  for (let i = 0; i < m.xs.length; i++) {
+    const k = Math.min(xs.length - 2, Math.floor(i / 16));
+    const lo = Math.min(ys[k], ys[k + 1]), hi = Math.max(ys[k], ys[k + 1]);
+    assert.ok(m.ys[i] >= lo - 1e-9 && m.ys[i] <= hi + 1e-9, `${m.xs[i]}: ${m.ys[i]}`);
+  }
+});
+
+test('lines stack: names inside the bands at the widest place, the ones without room left out', () => {
+  const rows = ['x,s,v'];
+  for (let x = 0; x <= 10; x++) rows.push(`${x},Base,1`, `${x},Peak,${10 - 2 * Math.abs(x - 5)}`, `${x},Thin,0.01`);
+  const T = tableFromCSV(rows.join('\n'));
+  const L = lLay(T, { x: 'x', y: ['v'], series: 's', stack: 'zero', labels: 'inside' });
+  assert.deepEqual(L.legend, [], 'no legend with inside labels');
+  const peak = L.labels.find(l => l.key === 'Peak');
+  assert.ok(Math.abs(peak.x - 5) < 0.3, String(peak.x));
+  const p = L.series.find(s => s.key === 'Peak');
+  assert.ok(peak.y > valueAt(p.pts, peak.x, 'lo') && peak.y < valueAt(p.pts, peak.x, 'hi'));
+  assert.ok(!L.labels.some(l => l.key === 'Thin'));
+  assert.match(L.problems.join(), /no room in the band for "Thin"/);
+  // The text colour has contrast to its band.
+  assert.ok(L.labels.every(l => Array.isArray(l.rgb)));
+  const f = makeLinesBlend(L, L, LO, LO)(1);
+  assert.deepEqual(f.prims.filter(q => q.role === 'label').map(q => q.text).sort(), L.labels.map(l => l.text).sort());
+  // Without stack: ignored, with a warning.
+  assert.match(lLay(T, { x: 'x', y: ['v'], series: 's', labels: 'inside' }).problems.join(), /only applies together with stack/);
+});
+
+test('lines stack: negative values count 0 with a warning, band= ignored with a warning, highlight', () => {
+  const T = tableFromCSV('m,a,b\n1,2,-3\n2,2,1');
+  const L = lLay(T, { x: 'm', y: ['a', 'b'], stack: 'zero', band: [['a', 'b'], ['a', 'b']] });
+  assert.equal(L.series[1].pts[0].hi, L.series[1].pts[0].lo);
+  assert.match(L.problems.join(), /negative values count as 0/);
+  assert.match(L.problems.join(), /band= does not apply together with stack=/);
+  assert.ok(L.series.every(s => !s.bands.length));
+  const H = lLay(GEN, gspec({ stack: 'zero', highlight: ['Wind'] }));
+  const f = makeLinesBlend(H, H, LO, LO)(1);
+  const fills = f.prims.filter(p => p.role === 'fill');
+  assert.deepEqual(fills.map(p => p.rgb), [R_THEME.faint, R_THEME.accent, R_THEME.faint]);
+  assert.ok(fills.every(p => p.fill === 1));
+  const div = f.prims.filter(p => p.divider);
+  assert.equal(div.length, 3);
+  assert.ok(div.every(p => p.line.rgb === R_THEME.bg && p.fill === 0));
+  // Stacked densities: the series add up on the shared grid.
+  const D = lLay(RUNS, { density: 'minuten', series: 'methode', stack: 'zero' });
+  assert.equal(D.series[1].pts.length, DENSITY_STEPS + 1);
+  assert.ok(D.series[1].pts.every((p, i) => near(p.lo, D.series[0].pts[i].hi)));
+});
+
+test('lines stack: blend endpoints equal the static charts (curves, stack, percent, wiggle)', () => {
+  const still = L => makeLinesBlend(L, L, LO, LO)(1);
+  const C = lLay(GEN, gspec({})), S = lLay(GEN, gspec({ stack: 'zero' }));
+  const P = lLay(GEN, gspec({ stack: 'percent' })), Wg = lLay(GEN, gspec({ stack: 'wiggle', labels: 'inside' }));
+  for (const [A, B, name] of [[C, S, 'lines -> stack'], [S, C, 'stack -> lines'], [S, P, 'stack -> percent'], [P, S, 'percent -> stack'], [S, Wg, 'stack -> wiggle'], [Wg, P, 'wiggle -> percent']]) {
+    const b = makeLinesBlend(A, B, LO, LO);
+    assert.equal(framesNear(b(0), still(A)), '', `${name} at 0`);
+    assert.equal(framesNear(b(1), still(B)), '', `${name} at 1`);
+  }
+  // lines -> stack: curves rise first (at 0.3 no area yet), areas come in after.
+  const m = makeLinesBlend(C, S, LO, LO);
+  assert.ok(!m(0.3).prims.some(p => p.role === 'fill'));
+  const mid = m(0.65);
+  assert.ok(mid.prims.some(p => p.role === 'fill' && p.fill > 0.3 && p.fill < 0.7));
+  assert.ok(mid.prims.some(p => p.role === 'curve' && !p.divider && p.alpha > 0.3));
+  // At 0.6 the curves lie on the running totals of the stack.
+  const top = f => pathPts(f.prims.find(p => p.role === 'curve' && !p.divider && p.key === 'Gas').d);
+  const div = pathPts(still(S).prims.find(p => p.divider && p.key === 'Gas').d);
+  assert.ok(top(m(0.6)).every((q, i) => Math.abs(q[1] - div[i][1]) < 0.2));
+});
+
+test('lines stack: reveal cuts the areas, dividers and names', () => {
+  const L = lLay(GEN, gspec({ stack: 'wiggle', labels: 'inside' }));
+  const H = { ...L, reveal: 0.5 };
+  const f = makeLinesBlend(H, H, LO, LO)(1);
+  const mid = L.plot.x + L.plot.w / 2;
+  const parts = f.prims.filter(p => p.role === 'fill' || p.role === 'curve');
+  assert.equal(parts.length, 2 * L.series.length);
+  for (const p of parts) assert.ok(Math.max(...pathPts(p.d).map(q => q[0])) <= mid + 0.1);
+  assert.ok(f.prims.filter(p => p.role === 'label').every(p => p.x <= mid));
+  const Z = { ...L, reveal: 0 };
+  assert.equal(makeLinesBlend(Z, Z, LO, LO)(1).prims.filter(p => p.role === 'fill').length, 0);
+});
+
+test('checkAttrs: lines stack and labels', () => {
+  assert.deepEqual(checkAttrs('lines', [['stack', ''], ['labels', 'inside']]), []);
+  for (const v of ['zero', 'percent', 'wiggle', 'off']) assert.deepEqual(checkAttrs('lines', [['stack', v]]), []);
+  assert.match(checkAttrs('lines', [['stack', 'silhouette']])[0], /allowed are/);
+  assert.match(checkAttrs('lines', [['labels', 'off']])[0], /allowed are inside, legend/);
+});
+
+// --- cmap= forms: JSON file, hex list, accent ---------------------------------
+
+test('parseCmap: file, hex list, accent, name, empty', () => {
+  assert.deepEqual(parseCmap('assets/cmap.json'), { kind: 'file', url: 'assets/cmap.json' });
+  assert.equal(parseCmap('x.JSON?v=2').kind, 'file');
+  assert.deepEqual(parseCmap('#000 #d00000'), { kind: 'hex', stops: [[0, 0, 0], [208, 0, 0]] });
+  assert.deepEqual(parseCmap('#fff,#000, #f00').stops, [[255, 255, 255], [0, 0, 0], [255, 0, 0]]);
+  assert.deepEqual(parseCmap('accent'), { kind: 'accent', rev: false });
+  assert.deepEqual(parseCmap('accent_r'), { kind: 'accent', rev: true });
+  assert.deepEqual(parseCmap('viridis_r'), { kind: 'name', name: 'viridis_r' });
+  assert.equal(parseCmap('#000').kind, 'name', 'one colour is no map');
+  assert.equal(parseCmap('#000 nope').kind, 'name');
+  assert.equal(parseCmap(''), null);
+  assert.equal(parseCmap(null), null);
+});
+
+test('colormapFromHex: short form; accentStops; cmapStops', () => {
+  assert.deepEqual(colormapFromHex(['#f80', 'abc']), [[255, 136, 0], [170, 187, 204]]);
+  assert.equal(colormapFromHex(['#ff80']), null);
+  const th = { bg: [10, 20, 30], accent: [200, 0, 15] };
+  assert.deepEqual(accentStops(th), [[10, 20, 30], [200, 0, 15]]);
+  assert.deepEqual(accentStops(th, true), [[200, 0, 15], [10, 20, 30]]);
+  assert.deepEqual(cmapStops('accent', th).stops, [[10, 20, 30], [200, 0, 15]]);
+  assert.deepEqual(cmapStops(null, { ...th, cmap: 'viridis' }).stops[0], [68, 1, 84], 'empty: the theme default');
+  assert.deepEqual(cmapStops('a.json', th, [[1, 2, 3], [4, 5, 6]]), { stops: [[1, 2, 3], [4, 5, 6]], problem: null });
+  assert.match(cmapStops('a.json', th, null).problem, /colormap file a\.json could not be loaded/);
+  const u = cmapStops('jet', th);
+  assert.match(u.problem, /unknown colormap jet/);
+  assert.deepEqual(u.stops, colormap('viridis'));
+});
+
+test('resolveMatrix: hex stops, loaded file, accent from the theme, unknown name', () => {
+  const big = M => M.links[0].rgb;   // Hexe/Hexe, the largest cell
+  assert.deepEqual(big(mlay({ cmap: '#000 #d00000' })), [208, 0, 0]);
+  assert.deepEqual(big(mlay({ cmap: { src: 'x.json', loaded: [[0, 0, 0], [0, 0, 255]] } })), [0, 0, 255]);
+  const A = mlay({ cmap: 'accent' });
+  assert.deepEqual(big(A), FLOW_THEME.accent);
+  assert.deepEqual(A.problems, []);
+  assert.deepEqual(big(mlay({ cmap: 'accent_r' })), FLOW_THEME.bg);
+  const other = resolveMatrix(layoutMatrix(KOST(), mxspec({ cmap: 'accent' }), FBOX, { fs: 31 }), { ...FLOW_THEME, accent: [250, 0, 0] });
+  assert.deepEqual(big(other), [250, 0, 0], 'follows the theme at resolve time');
+  const bad = mlay({ cmap: { src: 'gone.json', loaded: null } });
+  assert.match(bad.problems[0], /colormap file gone\.json could not be loaded/);
+  assert.deepEqual(big(bad), colormap('viridis').at(-1));
+  assert.doesNotMatch(mlay({ cmap: 'nope' }).problems[0], /only built-in/);
+});
+
+test('layoutScatter: hex stops give a gradient legend', () => {
+  const stops = parseCmap('#000 #d00000').stops;
+  const L = layoutScatter(T, spec({ color: parseAxis('hoehe'), stops }), box);
+  assert.equal(L.legend.kind, 'bar');
+  assert.deepEqual(L.legend.stops, stops);
+  assert.deepEqual(L.points.find(p => p.key === 'C').rgb, [208, 0, 0]);
+});
+
+test('layoutMatrix: the turned y-title keeps clear of the widest row name', () => {
+  const fs = 31, gap = fs * 0.5, measure = t => String(t).length * fs * 0.56;
+  const long = tableFromCSV(['ist,a,b', 'Ein sehr langer Klassenname,5,1', 'kurz,2,7'].join('\n'), 'ist');
+  for (const w of [1600, 700]) {
+    const M = layoutMatrix(long, mxspec({ of: ['a', 'b'] }), { w, h: 600 }, { fs, measure });
+    const yt = M.labels.find(t => t.key === 'yt');
+    const rows = M.labels.filter(t => t.key.startsWith('r\u0001'));
+    const rowLeft = Math.min(...rows.map(t => t.x - t.w));
+    assert.equal(yt.rot, -90);
+    assert.ok(yt.x + fs / 2 + gap * 0.99 <= rowLeft, `title right edge ${yt.x + fs / 2} vs rows from ${rowLeft}`);
+    assert.ok(yt.x - fs / 2 >= -1e-9, 'title inside the box');
+    const xt = M.labels.find(t => t.key === 'xt'), cols = M.labels.filter(t => t.key.startsWith('c\u0001'));
+    assert.ok(xt.y + fs / 2 <= Math.min(...cols.map(t => t.y)) - fs / 2, 'x-title above the column names');
+    assert.ok(xt.y - fs / 2 >= -1e-9);
+  }
+});
+
+test('cameraPairs: a title pair alone does not force stay', () => {
+  const slide = { localName: 'slide' }, div = { localName: 'div' };
+  const h1 = { localName: 'h1', parentElement: slide }, h1b = { localName: 'h1', parentElement: slide };
+  const nested = { localName: 'h1', parentElement: div }, p = { localName: 'p', parentElement: slide };
+  assert.deepEqual(cameraPairs([[h1, h1b]]), []);
+  assert.equal(transitionKind(null, cameraPairs([[h1, h1b]]).length > 0), 'travel');
+  assert.deepEqual(cameraPairs([[h1, h1b], [p, p]]), [[p, p]]);
+  assert.equal(transitionKind(null, cameraPairs([[h1, h1b], [p, p]]).length > 0), 'stay');
+  assert.equal(cameraPairs([[nested, h1]]).length, 1, 'an <h1> inside a box is no title');
+  assert.equal(cameraPairs([[h1, p]]).length, 1, 'a title into body text counts');
+});
+
+test('duplicateIds: identical copies pass, different elements are reported', () => {
+  const g = '<linearGradient id="g"></linearGradient>';
+  assert.deepEqual(duplicateIds([{ id: 'g', html: g, slide: 0 }, { id: 'g', html: g, slide: 1 }]), []);
+  assert.deepEqual(duplicateIds([{ id: 'g', html: g, slide: 0 }, { id: 'x', html: '<b id="x"></b>', slide: 1 },
+    { id: 'g', html: '<clipPath id="g"></clipPath>', slide: 4 }, { id: 'g', html: g, slide: 2 }]), [{ id: 'g', slides: [0, 2, 4] }]);
+  assert.deepEqual(duplicateIds([{ id: '', html: 'a', slide: 0 }, { id: '', html: 'b', slide: 1 }]), []);
 });
 
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }

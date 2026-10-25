@@ -6,6 +6,7 @@ import { layoutMatrix, resolveMatrix, NORMS } from './core/matrix.js';
 import { layoutSankey, resolveSankey, makeFlowBlend, flowMorphable, COLORS } from './core/sankey.js';
 import { splitColumns, parseValues } from './core/chart.js';
 import { parseList } from './core/scatter.js';
+import { loadColormap } from './cmap.js';
 
 // The attributes both read.
 function common(el, table, problems) {
@@ -45,10 +46,13 @@ const shared = {
 
 export const MATRIX = {
   ...shared,
-  spec(el, table) {
+  // cmap= may name a JSON file, fetched before the first layout.
+  preload: el => loadColormap(el.getAttribute('cmap')),
+  spec(el, table, loaded) {
     const problems = [], norm = el.getAttribute('norm') || 'none';
     if (!NORMS.includes(norm)) problems.push(`norm="${norm}": allowed are ${NORMS.join(', ')}`);
-    return { spec: { ...common(el, table, problems), norm, cmap: el.getAttribute('cmap') || null }, problems };
+    const cmap = el.getAttribute('cmap') || null;
+    return { spec: { ...common(el, table, problems), norm, cmap: cmap && { src: cmap, loaded: loaded ?? null } }, problems };
   },
   layout: layoutMatrix,
   resolve: resolveMatrix,

@@ -1,6 +1,7 @@
 // <lines>: reads the attributes into a spec for core/lines.js. Drawing, theme
 // and morph are shared with <bars> and <pie> in chart.js; the reveal
-// animation (attribute reveal) runs there too.
+// animation (attribute reveal) runs there too. stack piles the series up
+// (core/lines.js, stackSeries).
 import { layoutLines, resolveLines, makeLinesBlend, linesMorphable } from './core/lines.js';
 import { splitColumns, parseErr } from './core/chart.js';
 import { parseList, parseWhere, parseRange } from './core/scatter.js';
@@ -32,6 +33,13 @@ export const LINES = {
     for (const n of ['range', 'x-range']) {
       if (el.hasAttribute(n) && !parseRange(a(n))) problems.push(`${n}="${a(n)}": two numbers expected, e.g. ${n}="0 100"`);
     }
+    // stack: from 0 (empty, zero), percent or wiggle; off: none.
+    let stack = null;
+    if (el.hasAttribute('stack')) {
+      const v = String(a('stack')).trim();
+      stack = { '': 'zero', on: 'zero', zero: 'zero', percent: 'percent', wiggle: 'wiggle', off: null }[v];
+      if (stack === undefined) { problems.push(`stack="${v}": allowed are (empty), percent, wiggle`); stack = 'zero'; }
+    }
     return {
       spec: {
         x: density ? null : a('x') || null, y: density ? [] : y,
@@ -41,6 +49,7 @@ export const LINES = {
         xLabel: el.hasAttribute('x-label') ? a('x-label') : null,
         yLabel: el.hasAttribute('y-label') ? a('y-label') : null,
         range: parseRange(a('range')), xRange: parseRange(a('x-range')),
+        stack, labels: a('labels') === 'inside' ? 'inside' : null,
       },
       problems,
     };
