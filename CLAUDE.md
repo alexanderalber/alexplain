@@ -95,6 +95,13 @@ section; lives only locally, deliberately kept out of the repo via `.gitignore`)
   English ids, data and asset names, Python tools, tests). Example folders renamed: `charts`, `tour`,
   `landscape`; `examples/pptx/source.pptx`. README GIFs without Halloween (donut to bars, dots to
   wedges, sunburst regroup). Number format follows the page's `lang` attribute.
+- 0.36.0 done: `<lines stack>` (`zero`, `percent`, `wiggle` streamgraph), `labels="inside"`, morph
+  curves ↔ stack and between stack forms (`core/lines.js`); `<pie max>` gauge, `pull="off"`, `{max}`
+  in `center`; `cmap=` as JSON file (`engine/cmap.js`), own hex stops or `accent` (`parseCmap` in
+  `core/colormaps.js`, for `<scatter>` and `<matrix>`); `<join left>`; `?dev` shows slide number and id;
+  a title morph pair alone no longer keeps the camera (`cameraPairs`); print keeps hidden slides rendered
+  so `url(#id)` in duplicated inline SVG survives export; Halloween flashlight fades on single steps.
+  Test decks `tests/fixtures/autostay/`, `tests/fixtures/svg-ids/`.
 - Non-goals: editable PPTX export, presenter view, running-text layouts, web fonts/CDNs,
   auto-layout for graphs.
 
