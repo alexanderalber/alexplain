@@ -81,6 +81,24 @@ def slug(name):
     return s or "shape"
 
 
+def media_name(target):
+    """Safe file name for a media target: no folders, drive letters or streams.
+
+    External targets stay raw in the relationships (C:evil.bat, name:stream,
+    a/../../x.png), so only the last path segment is kept, its stem slugged and
+    its extension reduced to letters and digits.
+    """
+    stem, ext = posixpath.splitext(re.split(r"[\\/]", target)[-1])
+    ext = re.sub(r"[^0-9a-z]", "", ext.lower())
+    return slug(stem) + ("." + ext if ext else "")
+
+
+def inside(folder, name):
+    """True if folder / name stays inside folder."""
+    root = pathlib.Path(folder).resolve()
+    return (root / name).resolve().is_relative_to(root)
+
+
 # --- Package ----------------------------------------------------------------------
 
 class Package:
@@ -1012,7 +1030,7 @@ class SlideReader:
         if rel is None:
             return None
         target = rel[1]
-        name = posixpath.basename(target)
+        name = media_name(target)
         ext = posixpath.splitext(name)[1].lower()
         if ext not in PICTURE_TYPES:
             self.warn(f"image {name} has a format browsers do not show ({ext}); save it as PNG or SVG in PowerPoint and replace it")
@@ -1621,8 +1639,12 @@ def convert(source, deck_dir, spec=None):
     if media:
         assets.mkdir(parents=True, exist_ok=True)
         for name, part in media.items():
-            if deck.pkg.exists(part):
-                (assets / name).write_bytes(deck.pkg.read(part))
+            if not deck.pkg.exists(part):
+                continue
+            if not inside(assets, name):
+                print(f"  Warning: image {name!r} skipped, its path leaves {assets_rel}/", file=sys.stderr)
+                continue
+            (assets / name).write_bytes(deck.pkg.read(part))
     pal = next((r.pal for _, r, _, _ in readers), None)
     report = []
     if pal:

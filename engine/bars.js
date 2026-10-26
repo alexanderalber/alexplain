@@ -23,13 +23,17 @@ export const BARS = {
     if (err.pairs.length && mode === 'stack') problems.push('err= does not apply to stacked bars');
     if (err.pairs.length > series.length) problems.push('err= has more column pairs than series');
     if (el.hasAttribute('range') && !parseRange(a('range'))) problems.push(`range="${a('range')}": two numbers expected, e.g. range="0 100"`);
+    const range = parseRange(a('range'));
+    if (range && (Math.min(...range) > 0 || Math.max(...range) < 0)) {
+      problems.push(`range="${a('range')}" leaves out 0; bars grow from 0, so the axis is widened to include it`);
+    }
     return {
       spec: {
         label: a('label') || null, mode, series,
         sort: el.hasAttribute('sort') ? a('sort') : null,
         where: parseWhere(a('where')), highlight: parseList(a('highlight')),
         values: el.hasAttribute('values') ? parseValues(a('values')) : 'auto',
-        err: err.pairs, range: parseRange(a('range')),
+        err: err.pairs, range,
         // value-label names the value axis in either orientation; x-label is the old name.
         xLabel: el.hasAttribute('value-label') ? a('value-label') : el.hasAttribute('x-label') ? a('x-label') : null,
         orient: a('orient') === 'v' ? 'v' : 'h', legend: a('legend') !== 'off',

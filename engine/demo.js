@@ -20,12 +20,22 @@ export function setupDemos(slides, { onNav, onKey = () => false }) {
   // Last message of each type, replayed to a demo when it (re)loads, so a
   // demo that loads late still learns the current theme.
   const sticky = new Map();
-  const post = (iframe, message) => iframe.contentWindow?.postMessage({ alexplain: true, ...message }, '*');
+  // Messages go only to the origin of the demo's src, never '*': a demo that
+  // navigated elsewhere does not get them. Opaque origins (file:, data:) get none.
+  const origins = new WeakMap();
+  const post = (iframe, message) => {
+    const origin = origins.get(iframe);
+    if (origin && origin !== 'null') iframe.contentWindow?.postMessage({ alexplain: true, ...message }, origin);
+  };
 
   for (const demos of perSlide) {
     for (const demo of demos) {
       const iframe = document.createElement('iframe');
-      iframe.setAttribute('allow', 'fullscreen; clipboard-read; clipboard-write');
+      let origin = null;
+      try { origin = new URL(demo.getAttribute('src') || '', location.href).origin; } catch { /* invalid src: no messages */ }
+      origins.set(iframe, origin);
+      // Clipboard only for demos of the deck's own origin; fullscreen for all.
+      iframe.setAttribute('allow', origin === location.origin ? 'fullscreen; clipboard-read; clipboard-write' : 'fullscreen');
       iframe.setAttribute('title', demo.getAttribute('title') || demo.getAttribute('src') || 'demo');
       demo.append(iframe);
       const still = demo.getAttribute('still');

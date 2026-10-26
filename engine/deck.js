@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.36.1';
+export const VERSION = '0.36.2';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -244,7 +244,14 @@ function build(deck, effects) {
   const gotoBox = el('div', 'ax-goto');
   const blank = el('div', 'ax-blank');
   const help = el('div', 'ax-help');
-  help.innerHTML = '<table>' + helpRows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('') + '</table>';
+  // Built as text, not HTML: effects modules add rows via api.key(key, fn, help).
+  const helpTable = document.createElement('table');
+  for (const [k, v] of helpRows) {
+    const tr = helpTable.insertRow();
+    tr.insertCell().textContent = k;
+    tr.insertCell().textContent = v;
+  }
+  help.append(helpTable);
   hud.append(gotoBox, blank, help);
 
   // --- Scaling ----------------------------------------------------------

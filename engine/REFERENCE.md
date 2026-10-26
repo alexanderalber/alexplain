@@ -424,7 +424,7 @@ important"` finds the column `very important`. With commas it is unambiguous.
 | `where="2020 > 0"` | only rows for which all conditions hold (as with `<scatter>`) |
 | `values="off"` | hide the numbers on the bars; `values="1"` shows one decimal place. Default: as many places as the data has |
 | `err="lo hi"` | error bars: column pair lower/upper. With `group` one pair per series, comma-separated (`err="today_lo today_hi, target_lo target_hi"`). Not with `stack`. |
-| `range="0 100"` | fixed value range instead of automatic (the axis always starts at 0) |
+| `range="0 100"` | fixed value range instead of automatic (the axis always includes 0: a range leaving it out is widened to 0, with a warning) |
 | `value-label="Respondents"` | title of the value axis (horizontal at the bottom, on the left with `orient="v"`). Default with `value` the column name, otherwise none; `value-label=""` hides it. `x-label` is the old name and still works |
 | `orient="v"` | vertical bars, names below |
 | `legend="off"` | hide the legend with `stack`/`group` |

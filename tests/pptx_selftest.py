@@ -404,6 +404,12 @@ def main():
     check("semicircle arc ends opposite", abs(end[0] - 200) < 1e-6 and abs(end[1] - 50) < 1e-6, str(end))
     segs, end = pptx_import.arc_points(200, 100, 200, 100, 0, 5400000)
     check("elliptical arc with visible angles", abs(end[0]) < 1e-6 and abs(end[1] - 200) < 1e-6, str(end))
+    hostile = {"C:evil.bat": "c-evil.bat", "photo.png:stream": "photo.pngstream", "../../x.png": "x.png",
+               "..\\..\\up.PNG": "up.png", "file:///C:/tmp/a b.jpg": "a-b.jpg", "..": "shape", "media/image1.png": "image1.png"}
+    got = {t: pptx_import.media_name(t) for t in hostile}
+    check("media names: no folders, drives or streams", got == hostile, str(got))
+    check("media names stay inside assets/", all(pptx_import.inside(DECK / "assets", n) for n in got.values())
+          and not pptx_import.inside(DECK / "assets", "../x.png") and not pptx_import.inside(DECK / "assets", "C:/x.png"))
     for name in pptx_import.PRESETS:
         if name.startswith("_"):
             continue

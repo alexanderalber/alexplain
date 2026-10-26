@@ -14,6 +14,7 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 ENGINE = REPO / "engine"
 TEMPLATE = REPO / "template"
+IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.bak")   # local leftovers, not part of a deck
 SCRIPTS = ["export.py", "pptx_import.py"]   # template start scripts that older decks may not have yet
 
 
@@ -42,7 +43,7 @@ def update(deck: pathlib.Path):
     if backup.exists():
         shutil.rmtree(backup)
     old.rename(backup)
-    shutil.copytree(ENGINE, old)
+    shutil.copytree(ENGINE, old, ignore=IGNORE)
     print(f"Engine in {deck}: {before} -> {after}. The old engine is in engine.bak/.")
     for name in SCRIPTS:
         if not (deck / name).exists():

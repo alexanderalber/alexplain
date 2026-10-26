@@ -13,6 +13,7 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 TEMPLATE = REPO / "template"
 ENGINE = REPO / "engine"
+IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.bak")   # local leftovers, not part of a deck
 
 
 def ask_folder():
@@ -29,9 +30,11 @@ def create(target: pathlib.Path):
     target = target.resolve()
     if (target / "index.html").exists() or (target / "engine").exists():
         raise SystemExit(f"Aborted: {target} already contains a deck. Use update_deck.py for an engine update.")
+    if target.exists() and (not target.is_dir() or any(target.iterdir())):
+        raise SystemExit(f"Aborted: {target} exists and is not empty. Choose a new or empty folder.")
     target.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(TEMPLATE, target, dirs_exist_ok=True)
-    shutil.copytree(ENGINE, target / "engine")
+    shutil.copytree(TEMPLATE, target, dirs_exist_ok=True, ignore=IGNORE)
+    shutil.copytree(ENGINE, target / "engine", ignore=IGNORE)
     index = target / "index.html"
     index.write_text(index.read_text(encoding="utf-8").replace("{{TITLE}}", target.name), encoding="utf-8")
     version = (ENGINE / "VERSION").read_text(encoding="utf-8").strip()

@@ -24,6 +24,7 @@ import { spread, bandwidth, boxesForGauss, densityGrid, densityLine, contourSegm
 import { splitList, splitColumns, parseErr, parseValues, textOn, contrast, arcPath, sectorBounds, nearAngle, formatPercent,
          fillCenter, polar, TAU } from '../engine/core/chart.js';
 import { layoutBars, resolveBars, makeBarsBlend, barsMorphable, barRects } from '../engine/core/bars.js';
+import { BARS } from '../engine/bars.js';
 import { layoutPie, resolvePie, makePieBlend, unionKeys, fitPie } from '../engine/core/pie.js';
 import { GAUGE, REST } from '../engine/core/pie.js';
 import { stripPoint, stripPath, rectPath, unrollPairs, makeUnrollBlend } from '../engine/core/unroll.js';
@@ -1084,6 +1085,20 @@ test('layoutBars: stacked segments sum up, grouped bars outline the second serie
   const f = still(G);
   assert.ok(f.prims.some(p => p.t === 'rect' && p.fill === 0), 'an outlined bar');
   assert.equal(f.prims.filter(p => p.t === 'line' && p.w === 2.5).length, 9, 'three error bars with two caps each');
+});
+
+test('layoutBars: range= keeps 0 in the domain, bars stay inside the plot; spec warns', () => {
+  for (const [range, domain] of [[[50, 100], [0, 100]], [[-100, -50], [-100, 0]], [[0, 500], [0, 500]], [[500, 0], [0, 500]]]) {
+    const L = resolveBars(layoutBars(W, bspec({ range }), BOX), THEME);
+    assert.deepEqual(L.axis.domain, domain, String(range));
+    for (const p of still(L).prims.filter(p => p.t === 'rect')) {
+      assert.ok(p.x >= L.plot.x - 0.01, 'bar starts inside the plot: ' + range);
+    }
+  }
+  const el = attrs => ({ getAttribute: n => attrs[n] ?? null, hasAttribute: n => n in attrs });
+  const warned = r => BARS.spec(el({ value: '2025', range: r }), W).problems.some(p => /leaves out 0/.test(p));
+  assert.ok(warned('50 100') && warned('-100 -50'));
+  assert.ok(!warned('0 100') && !warned('-10 10'));
 });
 
 test('layoutBars: negative values grow from 0, crowded names are thinned, highlighted ones stay', () => {

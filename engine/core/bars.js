@@ -57,7 +57,9 @@ export function layoutBars(table, spec, box, opts = {}) {
     for (const pair of err) for (const c of pair) if (typeof r.row[c] === 'number') { lo = Math.min(lo, r.row[c]); hi = Math.max(hi, r.row[c]); }
   }
   if (hi === lo) hi = lo + 1;
-  const t = spec.range ? linearTicks(spec.range[0], spec.range[1], { fixed: true }) : linearTicks(lo, hi);
+  // range= fixes the domain but cannot cut off the 0 the bars grow from.
+  const r = spec.range && [Math.min(...spec.range), Math.max(...spec.range)];
+  const t = r ? linearTicks(Math.min(0, r[0]), Math.max(0, r[1]), { fixed: true }) : linearTicks(lo, hi);
   const grouping = Math.max(...t.ticks.map(Math.abs)) >= 10000;
   const ticks = t.ticks.map(v => ({ v, label: formatNumber(v, { step: t.step, locale, grouping }) }));
   const title = spec.xLabel === null || spec.xLabel === undefined ? (mode === 'value' ? series[0] : null) : spec.xLabel || null;

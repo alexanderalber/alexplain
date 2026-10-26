@@ -95,3 +95,8 @@ Engine version: `engine/VERSION`.
   Test decks `tests/fixtures/autostay/`, `tests/fixtures/svg-ids/`.
 - 0.36.1 done: number format without `lang` falls back to English instead of German; one rule for
   the locale (`pickLocale` in `core/locale.js`, `pageLocale()` in `engine/locale.js`), an invalid `lang` falls back too.
+- 0.36.2 done: review fixes. `pptx_import.py` slugs media file names (`media_name`) and skips any that would land
+  outside `assets/`; `new_deck.py` refuses a non-empty folder, `new_deck.py`/`update_deck.py` no longer copy
+  `__pycache__`, `*.pyc`, `*.bak`; `<bars range>` always includes 0 (warning if the range leaves it out); help overlay
+  built as text; `<demo>` posts messages only to the demo's origin, clipboard only for same-origin demos; full
+  Apache 2.0 text in `COLORMAPS.txt`, ECMA-376 copyright notice in `PPTX_PRESETS.txt`.
