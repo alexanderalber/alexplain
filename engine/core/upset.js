@@ -3,6 +3,7 @@
 // bar stands for, and the size of every set as a bar on the left. Also the
 // morphs of <venn> and <upset>: within one kind, and the Venn diagram that
 // falls apart into its UpSet plot.
+import { DEFAULT_LOCALE } from './locale.js';
 import { lerp, easeInOutCubic as ease } from './tween.js';
 import { seriesColor, mixRgb, clamp01 } from './chart.js';
 import { readSets, parseHighlight, isMarked, degree, formatCount, sameSets, comboName } from './venn.js';
@@ -24,7 +25,7 @@ export function combos(D, sort = 'desc') {
 // opts: { fs, measure(text) -> px, locale }. Every part is an item with a
 // key and a role, drawn in list order: rect, text or line.
 export function layoutUpset(table, spec, box, opts = {}) {
-  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const D = readSets(table, spec);
   const problems = [];

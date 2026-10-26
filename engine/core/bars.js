@@ -5,6 +5,7 @@
 // A layout keeps values, not rectangles: every bar is a span v0..v1 on the
 // value axis plus a span c0..c1 across it. The blend interpolates those and
 // the axis domain, so bars and ticks stay in step while the scale changes.
+import { DEFAULT_LOCALE } from './locale.js';
 import { lerp } from './tween.js';
 import { linearTicks, formatNumber, matchWhere } from './scatter.js';
 import { decimals } from './table.js';
@@ -20,7 +21,7 @@ const BIG = 1.2;   // text size of highlighted rows, relative
 // box: { w, h }. opts: { fs, measure(text) -> px, locale }.
 // Throws on unknown columns; the caller reports it.
 export function layoutBars(table, spec, box, opts = {}) {
-  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const { mode, series } = spec;
   const err = spec.err || [];
@@ -158,7 +159,7 @@ export function layoutBars(table, spec, box, opts = {}) {
 // sort: "none", "desc" / "asc" (by value, total or first series), or a column
 // with an optional direction ("frage", "anzahl asc"). A column without
 // direction sorts numbers descending, text ascending. Empty cells go last.
-export function sortBars(rows, sort, metric, table, locale = 'de') {
+export function sortBars(rows, sort, metric, table, locale = DEFAULT_LOCALE) {
   const p = String(sort || '').trim().split(/\s+/).filter(Boolean);
   if (!p.length || (p.length === 1 && p[0] === 'none')) return rows;
   const dir = p.at(-1).toLowerCase(), explicit = dir === 'asc' || dir === 'desc';

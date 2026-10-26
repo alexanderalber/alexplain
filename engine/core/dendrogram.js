@@ -7,6 +7,7 @@
 // carry a key: the leaf name, or for an inner edge the set of leaves below
 // it. Two layouts pair their edges by key, so a morph follows the leaves
 // wherever the tree moves them.
+import { DEFAULT_LOCALE } from './locale.js';
 import { lerp } from './tween.js';
 import { linearTicks, formatNumber } from './scatter.js';
 import { seriesColor, mixRgb } from './chart.js';
@@ -78,7 +79,7 @@ export function parseNewick(text) {
 //   yLabel: string | null }. box: { w, h }. opts: { fs, measure(text) -> px, locale }.
 // text: Newick text or a parsed tree. Throws on a broken tree.
 export function layoutDendrogram(text, spec, box, opts = {}) {
-  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const root = typeof text === 'string' ? parseNewick(text) : text;
   const problems = [];

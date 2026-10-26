@@ -4,6 +4,7 @@
 // matrix, sankey to sankey, and matrix to sankey, where every cell unfolds
 // into its band. The blend interpolates parameters (edge positions, spans,
 // curvature), never path points.
+import { DEFAULT_LOCALE } from './locale.js';
 import { lerp, easeInOutCubic as ease } from './tween.js';
 import { seriesColor, mixRgb, clamp01, formatValue } from './chart.js';
 import { readFlows, diagonal, formatFlow, SEP } from './matrix.js';
@@ -18,7 +19,7 @@ const key = (a, b) => a + SEP + b;
 //   [row names], values: 'auto' | null | digits }.
 // box: { w, h }. opts: { fs, measure(text) -> px, locale }.
 export function layoutSankey(table, spec, box, opts = {}) {
-  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const F = readFlows(table, spec);
   const nr = F.names.length, nc = F.cols.length;

@@ -6,6 +6,7 @@
 // the visible range and the depth, the rest follows), and the same level
 // columns in another order regroup (the leaves glide along the ring, the inner
 // rings fold away and open up again).
+import { DEFAULT_LOCALE } from './locale.js';
 import { lerp, easeInOutCubic as ease } from './tween.js';
 import { matchWhere } from './scatter.js';
 import { decimals } from './table.js';
@@ -21,7 +22,7 @@ const SEP = '\u0001';
 // opts: { fs, measure(text) -> px, locale }. Throws on unknown columns and
 // on a focus that is not in the data.
 export function layoutSunburst(table, spec, box, opts = {}) {
-  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const levels = spec.levels;
   for (const c of [...levels, spec.value]) {

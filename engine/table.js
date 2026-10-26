@@ -5,6 +5,7 @@ import { parseColumns, parseSort, buildTable } from './core/table.js';
 import { parseWhere, parseList } from './core/scatter.js';
 import { readNumber } from './core/data.js';
 import { slideOf } from './warn.js';
+import { pageLocale } from './locale.js';
 
 export function setupTables(deck, tables) {
   for (const el of deck.querySelectorAll('slide datatable')) new DataTable(el, tables);
@@ -16,7 +17,7 @@ class DataTable {
     this.el = el;
     const a = n => el.getAttribute(n);
     this.sort = parseSort(a('sort'));
-    this.locale = document.documentElement.lang || 'de';
+    this.locale = pageLocale();
     if (el.hasAttribute('filter')) {
       this.input = document.createElement('input');
       Object.assign(this.input, { type: 'text', className: 'ax-filter', placeholder: 'Filter', value: a('filter') || '',

@@ -11,6 +11,7 @@
 //   nodes   rectangles (the bars at both ends of a sankey; none in a matrix)
 //   labels  texts with a key, so names glide from the matrix to the nodes
 // Coordinates are slide pixels relative to the top left corner of the box.
+import { DEFAULT_LOCALE } from './locale.js';
 import { decimals } from './table.js';
 import { formatValue, mixRgb, textOn } from './chart.js';
 import { cmapStops, sampleColormap } from './colormaps.js';
@@ -56,7 +57,7 @@ export function diagonal(F) {
 }
 
 // Number formats: { pct, digits }. A count, or a share shown as percent.
-export function formatFlow(x, fmt, locale = 'de') {
+export function formatFlow(x, fmt, locale = DEFAULT_LOCALE) {
   return fmt.pct ? formatValue(x * 100, fmt.digits, locale) + ' %' : formatValue(x, fmt.digits, locale);
 }
 
@@ -68,7 +69,7 @@ const key = (a, b) => a + SEP + b;
 //   stops of a JSON file, engine/cmap.js) }.
 // box: { w, h }. opts: { fs, measure(text) -> px, locale }.
 export function layoutMatrix(table, spec, box, opts = {}) {
-  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const F = readFlows(table, spec);
   const norm = NORMS.includes(spec.norm) ? spec.norm : 'none';

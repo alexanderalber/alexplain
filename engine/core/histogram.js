@@ -5,6 +5,7 @@
 //
 // The classes come from all rows, the counts from the rows that pass where=.
 // So a filter keeps the classes, and the columns grow and shrink in place.
+import { DEFAULT_LOCALE } from './locale.js';
 import { lerp } from './tween.js';
 import { linearTicks, formatNumber, matchWhere } from './scatter.js';
 import { seriesColor, mixRgb, formatValue } from './chart.js';
@@ -52,7 +53,7 @@ export function binCounts(xs, edges) {
 //   xLabel, yLabel: string | null (null: default; x the column, y none) }
 // box: { w, h }. opts: { fs, measure(text) -> px, locale }.
 export function layoutHistogram(table, spec, box, opts = {}) {
-  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   if (!spec.x) throw new Error('x= missing: the column with the values');
   if (!table.columns.includes(spec.x)) throw new Error(`column "${spec.x}" missing in the data`);

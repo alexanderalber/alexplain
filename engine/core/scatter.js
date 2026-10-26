@@ -1,6 +1,7 @@
 // Scatter plots, DOM-free: attributes, scales, ticks, beeswarm, the layout of
 // one plot and the blend between two plots for the morph. Coordinates are
 // slide pixels relative to the top left corner of the <scatter> box.
+import { DEFAULT_LOCALE } from './locale.js';
 import { lerp } from './tween.js';
 import { sampleColormap } from './colormaps.js';
 import { bandwidth, violinBandwidth, densityLine } from './density.js';
@@ -111,7 +112,7 @@ export function scaleValue(axis, v) {
   return p0 + (v - d0) / (d1 - d0) * (p1 - p0);
 }
 
-export function formatNumber(v, { step = null, locale = 'de', grouping = false } = {}) {
+export function formatNumber(v, { step = null, locale = DEFAULT_LOCALE, grouping = false } = {}) {
   const opts = { useGrouping: grouping };
   if (step) {
     const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
@@ -162,7 +163,7 @@ export function beeswarm(values, d, window = 120) {
 // box: { w, h }. opts: { fs (tick font px), measure(text) -> px, locale }.
 // Throws on unknown columns; the caller reports it.
 export function layoutScatter(table, spec, box, opts = {}) {
-  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const tickLen = 10, gap = 12, titleH = fs * 1.5;
   for (const k of ['x', 'y', 'color', 'size']) {

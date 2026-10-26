@@ -1,6 +1,7 @@
 // Shared parts of <bars> and <pie>, DOM-free: column lists, series colours
 // from --ax-series, text contrast, numbers, and the arc geometry of the pie.
 // Angles are in radians, 0 = 12 o'clock, growing clockwise.
+import { DEFAULT_LOCALE } from './locale.js';
 import { formatNumber } from './scatter.js';
 
 export const TAU = Math.PI * 2;
@@ -88,10 +89,10 @@ export const mixRgb = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 export const css = c => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
 
 // Numbers on bars and pies: German format, fixed digits, grouping from 10 000.
-export function formatValue(v, digits = 0, locale = 'de') {
+export function formatValue(v, digits = 0, locale = DEFAULT_LOCALE) {
   return formatNumber(v, { step: 10 ** -digits, locale, grouping: Math.abs(v) >= 10000 });
 }
-export function formatPercent(frac, locale = 'de') {
+export function formatPercent(frac, locale = DEFAULT_LOCALE) {
   return formatValue(Math.round(frac * 100), 0, locale) + ' %';
 }
 

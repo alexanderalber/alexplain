@@ -12,6 +12,7 @@
 // written as cubic Béziers (shapes as in core/path.js), so a region can morph
 // into a bar curve by curve. Coordinates are slide pixels relative to the
 // top left corner of the box.
+import { DEFAULT_LOCALE } from './locale.js';
 import { seriesColor, mixRgb, textOn, formatValue } from './chart.js';
 import { matchWhere } from './scatter.js';
 import { decimals } from './table.js';
@@ -78,7 +79,7 @@ export const isMarked = (m, masks) => masks.some(h => (m & h) === h);
 // The name of a combination: "Sweets & Costume".
 export const comboName = (m, sets) => sets.filter((_, i) => m & (1 << i)).join(' & ');
 
-export const formatCount = (v, digits, locale = 'de') => formatValue(v, digits, locale);
+export const formatCount = (v, digits, locale = DEFAULT_LOCALE) => formatValue(v, digits, locale);
 
 // --- Geometry ------------------------------------------------------------------
 
@@ -195,7 +196,7 @@ function bounds(shape) {
 // Two sets side by side, three in a triangle (two above, one below). Not
 // area-proportional: the numbers carry the sizes.
 export function layoutVenn(table, spec, box, opts = {}) {
-  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const D = readSets(table, spec);
   if (D.n > MAX_VENN) throw new Error(`${D.n} sets: <venn> draws at most ${MAX_VENN}, for more there is <upset>`);

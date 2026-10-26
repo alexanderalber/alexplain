@@ -11,6 +11,7 @@
 // <lines stack> piles the series up as areas: from 0 (stack), normalised to
 // 100 % per x (stack="percent") or as a streamgraph around a wiggle baseline
 // (stack="wiggle", smoothed with a monotone cubic).
+import { DEFAULT_LOCALE } from './locale.js';
 import { lerp, easeInOutCubic as ease } from './tween.js';
 import { linearTicks, formatNumber, matchWhere, makeBlend } from './scatter.js';
 import { seriesColor, mixRgb, clamp01, css, textOn, formatPercent } from './chart.js';
@@ -298,7 +299,7 @@ function insideLabels(series, fs, measure, X, Y, toX, toY) {
 //   'zero' | 'percent' | 'wiggle', labels: 'inside' | null }
 // box: { w, h }. opts: { fs, measure(text) -> px, locale }.
 export function layoutLines(table, spec, box, opts = {}) {
-  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const { series: raw, rows, problems } = readLines(table, spec);
   const density = !!spec.density;

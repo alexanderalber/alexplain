@@ -2,6 +2,7 @@
 // two for the morph. The blend interpolates parameters (shares per category,
 // start, sweep, hole, radius, rotation), never path points: arcs stay arcs.
 // Angles in radians, 0 = 12 o'clock, clockwise.
+import { DEFAULT_LOCALE } from './locale.js';
 import { lerp } from './tween.js';
 import { matchWhere } from './scatter.js';
 import { decimals } from './table.js';
@@ -22,7 +23,7 @@ const BIG = 1.25;    // text size of its label, relative
 // box: { w, h }. opts: { fs, measure(text) -> px, locale }. Throws on
 // unknown columns or rows; the caller reports it.
 export function layoutPie(table, spec, box, opts = {}) {
-  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   for (const c of [spec.label, spec.value, ...(spec.of || [])]) {
     if (c && !table.columns.includes(c)) throw new Error(`column "${c}" missing in the data`);

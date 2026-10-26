@@ -6,6 +6,7 @@
 // A layout keeps values, not points: every polygon is a list of values, one
 // per axis, and the rings are tick values. The blend interpolates those and
 // the value domain, so polygons and rings stay in step while the scale changes.
+import { DEFAULT_LOCALE } from './locale.js';
 import { lerp } from './tween.js';
 import { linearTicks, formatNumber, matchWhere } from './scatter.js';
 import { seriesColor, mixRgb, polar, TAU } from './chart.js';
@@ -18,7 +19,7 @@ const FILL = 0.16, FILL_HI = 0.3;   // fill opacity of a polygon, normal and hig
 // box: { w, h }. opts: { fs, measure(text) -> px, locale }.
 // Throws on unknown columns or fewer than three axes.
 export function layoutRadar(table, spec, box, opts = {}) {
-  const fs = opts.fs ?? 31, locale = opts.locale ?? 'de';
+  const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
   const nameCol = spec.label || table.key;
   if (spec.label && !table.columns.includes(spec.label)) throw new Error(`column "${spec.label}" missing in the data`);

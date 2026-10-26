@@ -14,6 +14,7 @@ import { parseAxis, parseRange, parseList, parseWhere, matchWhere, linearTicks, 
 import { parseGrid, parseCells, parseEnd, parseVia, extent, layoutDiagram, route, exitDistance, arrowPaths, labelAt,
          makeDiagramBlend, boxKeys } from '../engine/core/diagram.js';
 import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
+import { DEFAULT_LOCALE, pickLocale } from '../engine/core/locale.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
 import { checkAttrs, closest, extendTags, TAGS, duplicateIds } from '../engine/core/check.js';
 import { parseFontSources } from '../engine/core/font.js';
@@ -364,11 +365,14 @@ test('scaleValue and formatNumber', () => {
   const log = { kind: 'log', domain: [1, 100], range: [0, 200] };
   assert.equal(scaleValue(log, 10), 100);
   assert.equal(scaleValue(log, 0), null);
-  assert.equal(formatNumber(0.5, { step: 0.1 }), '0,5');
+  assert.equal(formatNumber(0.5, { step: 0.1 }), '0.5');
+  assert.equal(formatNumber(0.5, { step: 0.1, locale: 'de' }), '0,5');
   assert.equal(formatNumber(1998, { step: 1 }), '1998');
   assert.equal(formatNumber(1996), '1996');
-  assert.equal(formatNumber(64.8), '64,8');
-  assert.equal(formatNumber(20000, { step: 5000, grouping: true }), '20.000');
+  assert.equal(formatNumber(64.8), '64.8');
+  assert.equal(formatNumber(64.8, { locale: 'de' }), '64,8');
+  assert.equal(formatNumber(20000, { step: 5000, grouping: true }), '20,000');
+  assert.equal(formatNumber(20000, { step: 5000, grouping: true, locale: 'de' }), '20.000');
 });
 
 test('beeswarm: no overlaps, deterministic, centred', () => {
@@ -644,13 +648,25 @@ test('table attributes', () => {
   assert.equal(parseSort(''), null);
 });
 
+test('pickLocale: page lang, English without one or with an invalid one', () => {
+  assert.equal(DEFAULT_LOCALE, 'en');
+  for (const v of [undefined, null, '', '  ']) assert.equal(pickLocale(v), 'en');
+  assert.equal(pickLocale('not a tag!'), 'en');
+  assert.equal(pickLocale('de'), 'de');
+  assert.equal(pickLocale(' de-at '), 'de-AT');
+  assert.equal(formatNumber(1234.5, { step: 0.1, grouping: true, locale: pickLocale('') }), '1,234.5');
+  assert.equal(formatNumber(1234.5, { step: 0.1, grouping: true, locale: pickLocale('de') }), '1.234,5');
+});
+
 test('decimals and formatCell', () => {
   assert.equal(decimals([1, 2.5, 3.25]), 2);
   assert.equal(decimals([1, 2, null]), 0);
   assert.equal(decimals([0.1 + 0.2]), 1);
   assert.equal(decimals([Math.PI]), 3);
-  assert.equal(formatCell(2.5, { numeric: true, digits: 2 }), '2,50');
-  assert.equal(formatCell(12345, { numeric: true, digits: 0 }), '12.345');
+  assert.equal(formatCell(2.5, { numeric: true, digits: 2 }), '2.50');
+  assert.equal(formatCell(2.5, { numeric: true, digits: 2, locale: 'de' }), '2,50');
+  assert.equal(formatCell(12345, { numeric: true, digits: 0 }), '12,345');
+  assert.equal(formatCell(12345, { numeric: true, digits: 0, locale: 'de' }), '12.345');
   assert.equal(formatCell(null, { numeric: true }), '');
   assert.equal(formatCell('Alpen', { numeric: false }), 'Alpen');
 });
@@ -678,7 +694,8 @@ test('buildTable: where, query, sort, limit, highlight, counts', () => {
     highlight: ['C'], key: 'name', sort: { col: 'km', desc: true }, limit: 2, query: '' };
   const T = buildTable(TT, spec);
   assert.deepEqual(T.heads.map(h => [h.title, h.numeric, h.digits, h.sort]), [['Tour', false, 0, null], ['Strecke', true, 2, 'desc']]);
-  assert.deepEqual(T.rows.map(r => r.cells), [['C', '20,25'], ['A', '12,50']]);
+  assert.deepEqual(T.rows.map(r => r.cells), [['C', '20.25'], ['A', '12.50']]);
+  assert.deepEqual(buildTable(TT, { ...spec, locale: 'de' }).rows.map(r => r.cells), [['C', '20,25'], ['A', '12,50']], 'lang="de"');
   assert.equal(T.rows[0].accent, true);
   assert.deepEqual([T.shown, T.matched, T.total], [2, 3, 3]);
   const Q = buildTable(TT, { ...spec, query: 'alpen', limit: 0 });
@@ -1548,7 +1565,7 @@ test('readFlows: wide table, number columns by default, sums, diagonal by name',
   assert.ok(diagonal(F)(1, 1) && !diagonal(F)(1, 0));
   assert.deepEqual(readFlows(KOST(), { label: 'ist', of: ['Vampir', 'Hexe'] }).v[0], [9, 52]);
   assert.throws(() => readFlows(KOST(), { label: 'ist', of: ['Zombie'] }), /Zombie/);
-  assert.equal(formatFlow(0.765, { pct: true, digits: 1 }), '76,5 %');
+  assert.equal(formatFlow(0.765, { pct: true, digits: 1 }), '76.5 %');
 });
 
 test('layoutMatrix: square cells, numbers or shares, colormap and contrast', () => {
@@ -1880,7 +1897,7 @@ test('layoutDendrogram: leaves on the baseline, heights from the longest way, ke
   // The elbow runs from the parent along its height to the child's position, then down.
   const e = L.edges.find(e => e.key === 'Lolli');
   assert.equal(e.pts[1][0], e.pts[2][0]); assert.equal(e.pts[1][1], e.pts[0][1]);
-  assert.deepEqual(L.ticks.map(t => t.label), ['0,0', '0,2', '0,4', '0,6', '0,8']);
+  assert.deepEqual(L.ticks.map(t => t.label), ['0.0', '0.2', '0.4', '0.6', '0.8']);
   assert.deepEqual(L.problems, []);
   assert.ok(L.edges.every(x => x.color === 'line'));
   const D = trLay('((A:1,A:1):1,B:2);');

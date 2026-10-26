@@ -1,5 +1,6 @@
 // Tables for <datatable>, DOM-free: columns, sorting, the live filter and
 // cell formatting. Works on the tables from core/data.js.
+import { DEFAULT_LOCALE } from './locale.js';
 import { parseWhere, matchWhere, formatNumber } from './scatter.js';
 import { readNumber } from './data.js';
 
@@ -32,7 +33,7 @@ export function decimals(values) {
   return d;
 }
 
-export function formatCell(v, { numeric, digits = 0, locale = 'de' }) {
+export function formatCell(v, { numeric, digits = 0, locale = DEFAULT_LOCALE }) {
   if (v === null || v === undefined || v === '') return '';
   if (!numeric || typeof v !== 'number') return String(v);
   return formatNumber(v, { step: 10 ** -digits, locale, grouping: Math.abs(v) >= 10000 });
@@ -57,7 +58,7 @@ export function makeFilter(query, heads) {
 }
 
 // Stable sort; empty cells last in both directions.
-export function sortRows(rows, sort, collator = new Intl.Collator('de', { numeric: true })) {
+export function sortRows(rows, sort, collator = new Intl.Collator(DEFAULT_LOCALE, { numeric: true })) {
   if (!sort) return rows.slice();
   const s = sort.desc ? -1 : 1;
   return rows.map((row, i) => ({ row, i })).sort((p, q) => {
@@ -74,7 +75,7 @@ export function sortRows(rows, sort, collator = new Intl.Collator('de', { numeri
 // Returns { heads, rows: [{ key, cells, accent }], shown, matched, total }, or
 // throws on unknown columns.
 export function buildTable(table, spec) {
-  const locale = spec.locale || 'de';
+  const locale = spec.locale || DEFAULT_LOCALE;
   const missing = spec.columns.filter(c => !table.columns.includes(c.col)).map(c => c.col);
   if (spec.sort && !table.columns.includes(spec.sort.col)) missing.push(spec.sort.col);
   if (missing.length) throw new Error(`column ${missing.map(c => `"${c}"`).join(', ')} does not exist`);

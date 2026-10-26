@@ -14,6 +14,7 @@
 // at which the largest fits.
 //
 // Coordinates are slide pixels relative to the top left corner of the box.
+import { DEFAULT_LOCALE } from './locale.js';
 import { lerp, easeInOutCubic as ease } from './tween.js';
 import { matchWhere } from './scatter.js';
 import { decimals, formatCell } from './table.js';
@@ -319,7 +320,7 @@ function stepBlocks(M, step, mu, locale) {
 // sources: [{ id, title, table }]. box: { w, h }. opts: { fs, measure, locale }.
 // The font size is the largest that fits every step (at most opts.fs).
 export function layoutJoin(sources, spec, box, opts = {}) {
-  const fs0 = opts.fs ?? 34, locale = opts.locale ?? 'de';
+  const fs0 = opts.fs ?? 34, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs0 * 0.56);
   // Digits are measured as 0: the SVG draws tabular figures.
   const mu = t => measure(String(t).replace(/\d/g, '0')) / fs0;

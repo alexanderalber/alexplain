@@ -9,6 +9,7 @@ import { sampleColormap, cmapStops, parseCmap } from './core/colormaps.js';
 import { loadColormap } from './cmap.js';
 import { parseColor } from './core/morph.js';
 import { warn, slideOf } from './warn.js';
+import { pageLocale } from './locale.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const plots = new WeakMap();
@@ -140,7 +141,7 @@ class Plot {
     this.stops = stops;
     try {
       this.layout = layoutScatter(this.table, this.spec(), { w, h },
-        { fs, measure: t => ctx.measureText(String(t)).width, locale: document.documentElement.lang || 'de' });
+        { fs, measure: t => ctx.measureText(String(t)).width, locale: pageLocale() });
     } catch (err) { this.fail(err.message); return null; }
     this.sizeKey = sizeKey;
     return this.layout;
@@ -199,7 +200,7 @@ function tipLines(p, spec, keyCol) {
     const c = spec[k]?.col;
     if (c && c !== keyCol && !cols.has(c)) cols.set(c, spec[k + 'Label'] || c);
   }
-  const lang = document.documentElement.lang || 'de';
+  const lang = pageLocale();
   for (const [c, name] of cols) {
     const v = p.row[c];
     lines.push(`${name}: ${typeof v === 'number' ? formatNumber(v, { locale: lang, grouping: Math.abs(v) >= 10000 }) : v ?? '–'}`);

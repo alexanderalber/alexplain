@@ -19,6 +19,7 @@ import { makeFallBlend } from './core/lines.js';
 import { scatterSource, paint, pixelRatio } from './scatter.js';
 import { parseColor } from './core/morph.js';
 import { warn, slideOf } from './warn.js';
+import { pageLocale } from './locale.js';
 import { BARS } from './bars.js';
 import { PIE } from './pie.js';
 import { JOIN } from './join.js';
@@ -150,7 +151,7 @@ class Chart {
       const { spec, problems, sources } = this.kind.spec(this.el, this.table, this.extra);
       for (const p of problems) this.note(p);
       this.layout = this.kind.layout(sources ?? this.table, spec, { w, h },
-        { fs, measure: t => ctx.measureText(String(t)).width, locale: document.documentElement.lang || 'de' });
+        { fs, measure: t => ctx.measureText(String(t)).width, locale: pageLocale() });
     } catch (err) { this.fail(err.message); return null; }
     if (this.zoomKey !== null && this.layout.sun) {
       const f = this.layout.nodes.find(nd => nd.key === this.zoomKey);

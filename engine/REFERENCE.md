@@ -60,6 +60,9 @@ contains `#number` or `#id`). The server sends `Cache-Control: no-store` for tha
 `<box>`, `<arrow>`, `<datatable>` and `<player>` are alexplain tags.
 They always need a closing tag, including `<demo ...></demo>`.
 
+`lang` on `<html>` sets the number format of all charts and tables (`lang="de"`: decimal comma,
+1.234,5); without `lang` it is English (1,234.5).
+
 ## `<deck>`: attributes
 
 | Attribute | Effect | Default |
@@ -447,7 +450,7 @@ important"` finds the column `very important`. With commas it is unambiguous.
 | `focus="Food"` | only with `levels`: zooms into this node; it becomes the disc in the middle (name and sum), its parts fill the ring. Ambiguous names as a path: `focus="Food / Supermarket"` |
 | `zoom` | only with `levels`: zooming by mouse click during the talk. Clicking a segment with subdivisions zooms in, clicking a leaf further out zooms to its parent, clicking the disc in the middle zooms one level out (needs `hole` > 0). The zoom is transient: on leaving the slide and in print, `focus` from the HTML applies again. Arrow keys and clicker page as usual |
 
-- **Gauge:** `<pie data="kpi" row="Ludvika" value="score" max="100">` (or `label` + `where`
+- **Gauge:** `<pie data="kpi" row="North" value="score" max="100">` (or `label` + `where`
   for the one row) draws the value as an accent segment and the rest up to `max` as a grey
   segment without name or percentage. The row's name stands outside the segment, the value
   in the middle (`center` defaults to `"{sum}"`; `{sum}` is the value, not value plus rest).
@@ -681,7 +684,7 @@ Larger tables come from `<data>` (see Scatter plots) as a `<datatable>`:
   loses focus.
 - Sorting and filtering do not change the width of the table: the column widths follow all
   rows, not only the displayed ones.
-- Numbers follow the page's `lang` attribute (`lang="en"`: 1,234.5; `lang="de"`: 1.234,5; German if
+- Numbers follow the page's `lang` attribute (`lang="en"`: 1,234.5; `lang="de"` on `<html>` for the decimal comma: 1.234,5; English if
   `lang` is missing), per column with the same number of decimal places (at most three).
 - Every row carries `data-key` with the value of the `key` column (without `key`: the row
   number), for custom CSS or effects modules.
@@ -744,7 +747,7 @@ lower one (one house has several visits, one visit has several rows of loot).
   pivot table keeps its group as usual; rows that miss the row directly above the pivot table
   get one row per unknown key at the end of the wide table, the columns above empty and the key muted.
 - Key columns in `--ax-accent-2`,
-  numbers right-aligned, formatted after the page's `lang` attribute (en: 1,234.5; de: 1.234,5; German
+  numbers right-aligned, formatted after the page's `lang` attribute (en: 1,234.5; `lang="de"` on `<html>`: 1.234,5; English
   if `lang` is missing), rules as in tables. In print every step as vectors.
 - Example: `examples/charts/` in the framework repo, section "Joining tables".
 
