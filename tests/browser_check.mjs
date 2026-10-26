@@ -788,7 +788,7 @@ try {
   check('pie gauge: two segments, the value in accent, the rest not', gauge.n === 2 && gauge.fills[0] === acc && gauge.fills[1] !== acc
     && Math.abs(gauge.w - 2 * gauge.h) < 4, JSON.stringify(gauge));
   check('pie gauge: name outside, value and max in the middle', await js(`(() => { const t = [...document.querySelectorAll('slide#gauge-2024 svg.ax-chart text')].map(e => e.textContent);
-    return t.includes('Ludvika') && t.includes('58') && t.includes('of 100') && !t.some(s => s.includes('%')); })()`));
+    return t.includes('North') && t.includes('58') && t.includes('of 100') && !t.some(s => s.includes('%')); })()`));
   await shot('pie-gauge');
   const gStill = await js(boxesOf('slide#gauge-2024 svg.ax-chart'));
   const gStart = await js(`(() => { window.alexplain.next(); return ${boxesOf('.ax-chart-morph')}; })()`);

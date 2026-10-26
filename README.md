@@ -21,9 +21,12 @@ The GIFs are recorded with `node tests/readme_gifs.mjs` (headless Chrome/Edge pl
 The style is fixed on purpose: one text size, one statement per slide, white on grey by
 default (light and dark themes included).
 
-Why it exists: PowerPoint switches the display output from "Duplicate" to "Extend" on its
-own when a presentation starts, and live demos need Alt-Tab. A full-screen browser has
-neither problem.
+alexplain is built to be written with an AI assistant, not by hand. The talk folder
+carries `AGENTS.md` and a copy of `engine/REFERENCE.md`, the single source of truth for
+every tag and attribute. `export.py --pptx` renders all slides to images in seconds and
+reports unknown tags and attributes with slide number and a suggestion, so an agent can
+check its own work. Writing a deck by hand works, but the format is verbose on purpose:
+every build step is its own slide, there is no Markdown and no fragment syntax.
 
 ## What's in it
 
