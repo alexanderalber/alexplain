@@ -1,7 +1,9 @@
 # alexplain
 
 A presentation framework for the browser. Slides are HTML. Live demos run inside the slide.
-No build step, no dependencies, no internet connection needed.
+No build step, no dependencies, no internet connection needed. It does need a local static
+server: `serve.py` in every talk folder (Python standard library only). Opening `index.html`
+via `file://` does not work.
 
 ![A donut chart unrolls into stacked bars](docs/readme/pie-to-bars.gif)
 
@@ -50,6 +52,15 @@ every build step is its own slide, there is no Markdown and no fragment syntax.
   go to the demo and when to the talk.
 - **Extras**: per-slide sound and a `<player>` with play/pause and volume, effect modules
   (`<deck fx="...">`), PDF and PPTX export, import of existing PowerPoint files.
+
+## What it does not do
+
+- **No fragments.** Every build step is its own slide; `morph` makes the step look like one slide.
+- **No speaker notes, no presenter view.** The talk runs in one window.
+- **No Markdown.** Slides are HTML, so every element can carry `at` and `morph`.
+- **No touch or swipe.** Paging works with the keyboard and a presenter clicker.
+
+**Browsers:** checked with Chrome and Edge; the export needs one of the two.
 
 ## New talk
 

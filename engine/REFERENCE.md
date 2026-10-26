@@ -4,6 +4,49 @@ This file is the only documentation for authors, whether human, Claude or Copilo
 with every copy of the engine and describes exactly the engine in `engine/VERSION`.
 What is not in here does not exist. Do not invent tags or attributes.
 
+## Quickstart
+
+```
+python new_deck.py C:\path\to\talk   in the framework repo: new talk folder (Run button: a dialog asks)
+python serve.py                      in the talk folder: starts the server and opens the browser
+```
+
+1. Edit `index.html`, see Skeleton.
+2. F5 in the browser shows the current state and stays on the same slide.
+3. `python export.py --pptx` after every change: all slides as images in `export/png/` within
+   seconds, plus a list of unknown tags, attributes and values with slide number. Use it as a
+   linter.
+
+## Contents
+
+- **Start:** [What alexplain does not do](#what-alexplain-does-not-do) · [Not yet available (do not use)](#not-yet-available-do-not-use)
+- **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Free placement: `at`](#free-placement-at) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
+- **Live demos:** [Live demos: `<demo>`](#live-demos-demo)
+- **Charts:** [Scatter plots: `<data>` and `<scatter>`](#scatter-plots-data-and-scatter) · [Bars and pies: `<bars>` and `<pie>`](#bars-and-pies-bars-and-pie) · [Curves: `<lines>`](#curves-lines) · [Diagrams: `<diagram>`, `<box>`, `<arrow>`](#diagrams-diagram-box-arrow) · [Tables: `<table>` and `<datatable>`](#tables-table-and-datatable) · [Joining tables: `<join>`](#joining-tables-join) · [Confusion matrix and Sankey: `<matrix>` and `<sankey>`](#confusion-matrix-and-sankey-matrix-and-sankey) · [Sets: `<venn>` and `<upset>`](#sets-venn-and-upset) · [Radar and histogram: `<radar>` and `<histogram>`](#radar-and-histogram-radar-and-histogram) · [Dendrogram: `<dendrogram>`](#dendrogram-dendrogram)
+- **Look:** [Colours and themes](#colours-and-themes) · [Glass: text over photos](#glass-text-over-photos) · [Parallax: `<backdrop>`](#parallax-backdrop)
+- **Sound:** [Sound: `<slide sound>` and `<player>`](#sound-slide-sound-and-player)
+- **Output and presenting:** [Export: PDF and PPTX](#export-pdf-and-pptx) · [Importing PowerPoint](#importing-powerpoint) · [Keys during the talk](#keys-during-the-talk) · [For scripts and demos: `window.alexplain`](#for-scripts-and-demos-windowalexplain)
+- **Effects modules:** [Effects modules: `<deck fx>`](#effects-modules-deck-fx) · [`fx="halloween"`: spiders and ghosts](#fxhalloween-spiders-and-ghosts)
+
+## What alexplain does not do
+
+- **No fragments** (points appearing one by one on the same slide). Instead, one slide per step:
+  elements with the same `morph` name stay or glide, and with morph pairs the camera stays put
+  (see Transitions and morph).
+- **No speaker notes, no presenter view.** The talk runs in one window; notes belong on paper or
+  a second device, `?dev` shows slide number and id.
+- **No Markdown.** Slides are HTML with the tags in this file, so that every element can carry
+  `at` and `morph`.
+- **No touch or swipe.** Paging works with the keyboard and a presenter clicker (it sends keys);
+  on a tablet the talk shows, but does not page.
+- **Only Chrome and Edge are checked.** Other browsers may work but are not tested; the export
+  needs Chrome or Edge anyway.
+
+## Not yet available (do not use)
+
+Curved arrows. They will come in a later engine version and will then be described here.
+An editable PPTX export is not planned; the export writes images (see Export).
+
 ## Style: this is intentional, not negotiable
 
 - **One statement per slide.** Three slides are better than one full one. Many slides are normal.
@@ -56,9 +99,13 @@ contains `#number` or `#id`). The server sends `Cache-Control: no-store` for tha
 </html>
 ```
 
-`<deck>`, `<slide>`, `<demo>`, `<backdrop>`, `<data>`, `<scatter>`, `<bars>`, `<pie>`, `<diagram>`,
-`<box>`, `<arrow>`, `<datatable>` and `<player>` are alexplain tags.
-They always need a closing tag, including `<demo ...></demo>`.
+Tags of alexplain: `<deck>`, `<slide>`, `<backdrop>`, `<data>`, `<demo>`, the charts `<scatter>`,
+`<bars>`, `<pie>`, `<lines>`, `<diagram>` with `<box>` and `<arrow>`, `<datatable>`, `<join>`,
+`<matrix>`, `<sankey>`, `<venn>`, `<upset>`, `<radar>`, `<histogram>` and `<dendrogram>`, and
+`<player>`. `<deck fx="halloween">` adds `<spiderweb>`, `<graveyard>` and `<deadtree>` (see Effects
+modules).
+They always need a closing tag, including `<demo ...></demo>`. Everything else is plain HTML,
+`<table>` included.
 
 `lang` on `<html>` sets the number format of all charts and tables (`lang="de"`: decimal comma,
 1.234,5); without `lang` it is English (1,234.5).
@@ -114,6 +161,48 @@ below. For a centred title slide use `<h2>`, not `<h1>`.
 fit, keeping their aspect ratio. To match a photo to the theme's colours: `<img grade>`, see
 Colours and themes.
 
+## Text
+
+- `<h1>` title, `<h2>`/`<h3>` centred headings without the title position, `<p>`, `<ul>`/`<ol>`.
+- Everything in the same size and weight; headings are not bold either. Emphasis sparingly
+  with `<b>`. `<small>` or `.small` for sources and footnotes.
+- Classes: `.muted` (toned down), `.accent` (accent colour), `.accent-2` (second accent colour),
+  `.serif` (Computer Modern), `.sans` (Inter or the font from `<deck sans>`/`<deck sans-src>`).
+- Formulas: Computer Modern with Unicode (`<i>x</i>² + α → ∞`), without a TeX engine. Included
+  are Latin and Greek letters, arrows and mathematical operators.
+
+### Custom font (e.g. a corporate typeface)
+
+The engine ships only Inter and Computer Modern. Another font, say a company's corporate
+typeface, gets into the talk in one of two ways:
+
+- **`<deck sans-src>`, recommended:** the font files live in the talk folder; the talk looks
+  the same on every machine, also in the export.
+- **`<deck sans="Name">`:** the font is installed on the machine. On a machine without it the
+  talk silently runs in Inter. Only for quick experiments.
+
+```html
+<deck sans-src="assets/fonts/Corporate-Regular.woff2, assets/fonts/Corporate-Bold.woff2 bold">
+```
+
+- A comma-separated list, each entry a path relative to `index.html`, optionally followed by
+  `bold`, `italic` or a weight from `100` to `900`. Without it, normal applies, weight 400.
+- Formats: `woff2`, `woff`, `ttf`, `otf`. No spaces in file names.
+- Only the regular cut is needed, since everything is set in the same weight. Add the bold
+  cut only if the slides use `<b>`; without it the browser synthesises bold from the regular
+  cut. Italic only for `<i>`/`<em>`.
+- Both attributes together work: `sans-src` takes precedence, then the installed font from
+  `sans`, then Inter.
+- If a file is missing or broken, `export.py` reports a warning and the text falls back to the
+  next font in the chain.
+- A different font has different metrics: afterwards check tightly set lines, boxes and tables
+  in `export/png/`.
+- **Licence:** corporate fonts are usually not freely redistributable. The files stay in the
+  talk folder and never belong in a public repository or in the alexplain repo; if the talk is
+  in git, add `assets/fonts/` to `.gitignore` when the repo goes public. The export contains
+  the font as an embedded subset (PDF) or only as an image (PPTX); whether that may be passed
+  on is governed by the font's licence.
+
 ## Free placement: `at`
 
 Any element in a slide can be placed absolutely with `at="x y w h"` or `at="x y"`, in slide
@@ -129,97 +218,6 @@ pixels, measured from the top left:
 Mixing free placement with normal flow on the same slide works, but is rarely needed.
 Exception: for boxes in a `<diagram>`, `at` counts in grid cells, not in pixels
 (see Diagrams).
-
-## Glass: text over photos
-
-The classes `glass` and `frost` turn any element into a glass panel over the image, meant for
-text over full-bleed images. The image behind becomes blurred and slightly more colourful.
-On the panel lie a tint (denser at the top left, more transparent at the bottom right) with
-fine grain, a light edge (bright at the top, darker at the bottom), a soft drop shadow and
-rounded corners. Two plainer banner panels come with them: `smoke` (dark) and `milk` (light),
-without grain and light edge.
-
-```html
-<slide layout="full">
-  <img src="assets/photo.jpg" alt="">
-  <div class="glass" at="160 260 900 300">
-    <p>A sentence over the photo</p>
-  </div>
-</slide>
-```
-
-| Class | Effect | When |
-|---|---|---|
-| `glass` | light: slightly blurred, the image stays recognisable; colour from the theme | short text, the image should take part |
-| `frost` | frosted glass: denser tint and clearly blurred; colour from the theme | longer text or busy images, in the look of the talk |
-| `smoke` | smoked glass: dark tint and transparent, very strong blur, thin bright edge, small corners, hardly any shadow, no grain; white text | banner title over a photo, set bold (`<b>`) |
-| `milk` | milk glass: milky white, the photo shows through blurred, very blurred, larger corners, soft shadow; dark text | text block over a photo, even several paragraphs; an accent on it works |
-
-`smoke` and `milk` do **not** follow the theme; they look the same in grey, light and dark.
-Over a photo, the photo should set the colours. `glass` and `frost` change with T.
-
-- On `layout="full"` all other children sit on top of the image, placed freely with `at` or
-  centred without `at`. An `<h1>` remains the title at the top left; `<h1><span class="glass">…</span></h1>`
-  puts it on glass.
-- With `glass` and `frost`, tint, text colours, edge and shadow come from the theme and
-  change with T. The tint is dense enough that text, including `class="muted"`, on the panel
-  has at least 4.5 : 1 contrast over light and dark parts of the image (measured on the
-  example slides in all three themes). In the grey theme `glass` is therefore darker than the
-  slide background.
-- `smoke` and `milk` are deliberately more transparent (tint 40 % black and 65 % white). They
-  stay legible nonetheless: the strong blur removes the photo's structure, and the text
-  colours are clear (white on `smoke`, almost black on `milk`). The opacity is set per panel,
-  without colour values: `<div class="smoke" style="--ax-smoke: 30%">` (more transparent) or
-  `<div class="milk" style="--ax-milk: 80%">` (denser). For all panels of a talk, the same in
-  a `<style>` in the `<head>` after `alexplain.css`: `:root { --ax-smoke: 50%; }`. Likewise
-  `--ax-smoke-blur`/`--ax-milk-blur` (blur, default 40px and 36px).
-- `class="accent"` on `smoke` becomes lighter, on `milk` darker than the theme's accent colour,
-  so that it stays legible. For an accent label on `milk`:
-  `<small style="background: var(--ax-milk-accent); color: var(--ax-milk-tint); border-radius: 1em; padding: 0.15em 0.7em">…</small>`.
-- Glass morphs: a panel with `morph` glides to the next slide, also between the four classes
-  (say `glass` to `frost` or `smoke` to `milk`): tint, blur, edge, corners and shadow blend
-  smoothly, only the grain jumps at the midpoint.
-- In the export (PDF and PPTX) there is no blur; instead the panel is tinted more densely
-  (`smoke` 60 % plus half the opacity, so 80 %, `milk` likewise 92.5 %); shadow, gradient, grain and edge remain.
-
-## Parallax: `<backdrop>`
-
-A `<backdrop>` is a band behind or in front of the whole talk. When you page through, it
-moves along at its own speed: slower at the back, faster at the front. That gives the depth
-effect. The band sits directly in `<deck>`, not in a slide. Its content is **one tile**; the
-engine repeats it endlessly across the whole talk.
-
-```html
-<deck>
-  <backdrop layer="bg">
-    <svg viewBox="0 0 1920 1080" fill="none" stroke="var(--ax-faint)" stroke-width="5">
-      <path d="M0 830 C 480 730, 1440 930, 1920 830"/>
-    </svg>
-  </backdrop>
-  <backdrop layer="fg">
-    <svg viewBox="0 0 700 1080" fill="none" stroke="var(--ax-line)" stroke-width="8">
-      <path d="M0 985 H700 M350 945 V1080"/>
-    </svg>
-  </backdrop>
-  <slide> ... </slide>
-</deck>
-```
-
-- `layer="bg"` lies behind the slides (factor 0.15), `layer="fg"` in front (factor 1.3). A
-  number sets the factor directly: below 1 behind, above 1 in front, the smaller the further
-  away (`layer="0.02"` for a moon that barely moves). The defaults for `bg` and `fg` are
-  changed by `<deck parallax="0.15 1.3">`.
-- The tile is the full slide height (1080) and keeps its aspect ratio. Inline SVG needs a
-  `viewBox` for that; `viewBox="0 0 W 1080"` gives a tile of width W. An `<img>` works too,
-  but then does not follow the theme.
-- The band becomes **seamless** when the start and end of the tile match: lines end on the
-  right at the same height at which they start on the left, curves additionally with the same
-  slope.
-- Use foreground bands sparingly and only at the edge (say at the bottom), otherwise they
-  cover the content.
-- If the camera stands still with `transition="stay"`, the bands still glide to their next
-  position, so the landscape does not jump.
-- Example: `examples/landscape/` in the framework repo.
 
 ## Transitions and morph
 
@@ -297,6 +295,38 @@ a triangle becomes a circle, a star becomes a ring. Shapes are `<path>`, `<circl
   with the slide.
 - During the transition the shape lies above the rest of the slide content.
 - Example: `examples/tour/` in the framework repo, section "Shapes".
+
+## Live demos: `<demo>`
+
+```html
+<slide>
+  <demo src="demos/simulation.html"></demo>
+</slide>
+```
+
+- The demo is a separate HTML page and runs as an embedded window (iframe) in the slide.
+  Alone on a slide it fills the whole slide, with an `<h1>` the space below the title, with
+  `at` a fixed box.
+- The demo loads as soon as you reach the neighbouring slide. After that it stays loaded and
+  keeps its state while paging back and forth.
+- **Keyboard:** arrows and Space belong to the demo while a control (button, slider, input
+  field) there has focus; a border in the accent colour shows this. A click on empty demo
+  background, **Esc** or moving the mouse out of the demo gives them back to the talk.
+  **PgUp/PgDn** (presenter clicker) always page.
+  Demos that handle arrow keys on the whole page (say a canvas game) get `keys="demo"`: then
+  all keys belong to them until Esc or mouse out. Keys of effects modules (see "Keys during
+  the talk") apply in the demo by the same rule.
+  All of this applies to demos from the same server (same-origin). Demos from other addresses
+  cannot be observed by the engine; there only "mouse out" helps.
+  They also get no clipboard access (copy and paste inside them is blocked); fullscreen works
+  for all demos.
+- Demos outside the talk folder (say `../docs/simulation.html`): set `ROOT` in `serve.py` to
+  the common parent folder, otherwise they are not reachable.
+- `still="assets/simulation.png"`: still image for print and export; it replaces the demo
+  there. Without `still` the export shows the demo as it looks right after loading.
+- **Theme to demos:** the engine sends every demo
+  `{alexplain: true, type: 'theme', theme: 'grey'|'dark'|'light'}` via `postMessage`, on load
+  and on every change. A demo may listen to it, but need not.
 
 ## Scatter plots: `<data>` and `<scatter>`
 
@@ -991,48 +1021,6 @@ parentheses for the groups, `Name:length` for every branch, semicolon at the end
 - In print and export as vectors.
 - Example: `examples/charts/` in the framework repo, section "Dendrogram".
 
-## Text
-
-- `<h1>` title, `<h2>`/`<h3>` centred headings without the title position, `<p>`, `<ul>`/`<ol>`.
-- Everything in the same size and weight; headings are not bold either. Emphasis sparingly
-  with `<b>`. `<small>` or `.small` for sources and footnotes.
-- Classes: `.muted` (toned down), `.accent` (accent colour), `.accent-2` (second accent colour),
-  `.serif` (Computer Modern), `.sans` (Inter or the font from `<deck sans>`/`<deck sans-src>`).
-- Formulas: Computer Modern with Unicode (`<i>x</i>² + α → ∞`), without a TeX engine. Included
-  are Latin and Greek letters, arrows and mathematical operators.
-
-### Custom font (e.g. a corporate typeface)
-
-The engine ships only Inter and Computer Modern. Another font, say a company's corporate
-typeface, gets into the talk in one of two ways:
-
-- **`<deck sans-src>`, recommended:** the font files live in the talk folder; the talk looks
-  the same on every machine, also in the export.
-- **`<deck sans="Name">`:** the font is installed on the machine. On a machine without it the
-  talk silently runs in Inter. Only for quick experiments.
-
-```html
-<deck sans-src="assets/fonts/Corporate-Regular.woff2, assets/fonts/Corporate-Bold.woff2 bold">
-```
-
-- A comma-separated list, each entry a path relative to `index.html`, optionally followed by
-  `bold`, `italic` or a weight from `100` to `900`. Without it, normal applies, weight 400.
-- Formats: `woff2`, `woff`, `ttf`, `otf`. No spaces in file names.
-- Only the regular cut is needed, since everything is set in the same weight. Add the bold
-  cut only if the slides use `<b>`; without it the browser synthesises bold from the regular
-  cut. Italic only for `<i>`/`<em>`.
-- Both attributes together work: `sans-src` takes precedence, then the installed font from
-  `sans`, then Inter.
-- If a file is missing or broken, `export.py` reports a warning and the text falls back to the
-  next font in the chain.
-- A different font has different metrics: afterwards check tightly set lines, boxes and tables
-  in `export/png/`.
-- **Licence:** corporate fonts are usually not freely redistributable. The files stay in the
-  talk folder and never belong in a public repository or in the alexplain repo; if the talk is
-  in git, add `assets/fonts/` to `.gitignore` when the repo goes public. The export contains
-  the font as an embedded subset (PDF) or only as an image (PPTX); whether that may be passed
-  on is governed by the font's licence.
-
 ## Colours and themes
 
 Use only these variables:
@@ -1117,6 +1105,97 @@ browser.
   for that).
 - Example: `examples/tour/` in the framework repo, sections "Colours and themes" and "Texture".
 
+## Glass: text over photos
+
+The classes `glass` and `frost` turn any element into a glass panel over the image, meant for
+text over full-bleed images. The image behind becomes blurred and slightly more colourful.
+On the panel lie a tint (denser at the top left, more transparent at the bottom right) with
+fine grain, a light edge (bright at the top, darker at the bottom), a soft drop shadow and
+rounded corners. Two plainer banner panels come with them: `smoke` (dark) and `milk` (light),
+without grain and light edge.
+
+```html
+<slide layout="full">
+  <img src="assets/photo.jpg" alt="">
+  <div class="glass" at="160 260 900 300">
+    <p>A sentence over the photo</p>
+  </div>
+</slide>
+```
+
+| Class | Effect | When |
+|---|---|---|
+| `glass` | light: slightly blurred, the image stays recognisable; colour from the theme | short text, the image should take part |
+| `frost` | frosted glass: denser tint and clearly blurred; colour from the theme | longer text or busy images, in the look of the talk |
+| `smoke` | smoked glass: dark tint and transparent, very strong blur, thin bright edge, small corners, hardly any shadow, no grain; white text | banner title over a photo, set bold (`<b>`) |
+| `milk` | milk glass: milky white, the photo shows through blurred, very blurred, larger corners, soft shadow; dark text | text block over a photo, even several paragraphs; an accent on it works |
+
+`smoke` and `milk` do **not** follow the theme; they look the same in grey, light and dark.
+Over a photo, the photo should set the colours. `glass` and `frost` change with T.
+
+- On `layout="full"` all other children sit on top of the image, placed freely with `at` or
+  centred without `at`. An `<h1>` remains the title at the top left; `<h1><span class="glass">…</span></h1>`
+  puts it on glass.
+- With `glass` and `frost`, tint, text colours, edge and shadow come from the theme and
+  change with T. The tint is dense enough that text, including `class="muted"`, on the panel
+  has at least 4.5 : 1 contrast over light and dark parts of the image (measured on the
+  example slides in all three themes). In the grey theme `glass` is therefore darker than the
+  slide background.
+- `smoke` and `milk` are deliberately more transparent (tint 40 % black and 65 % white). They
+  stay legible nonetheless: the strong blur removes the photo's structure, and the text
+  colours are clear (white on `smoke`, almost black on `milk`). The opacity is set per panel,
+  without colour values: `<div class="smoke" style="--ax-smoke: 30%">` (more transparent) or
+  `<div class="milk" style="--ax-milk: 80%">` (denser). For all panels of a talk, the same in
+  a `<style>` in the `<head>` after `alexplain.css`: `:root { --ax-smoke: 50%; }`. Likewise
+  `--ax-smoke-blur`/`--ax-milk-blur` (blur, default 40px and 36px).
+- `class="accent"` on `smoke` becomes lighter, on `milk` darker than the theme's accent colour,
+  so that it stays legible. For an accent label on `milk`:
+  `<small style="background: var(--ax-milk-accent); color: var(--ax-milk-tint); border-radius: 1em; padding: 0.15em 0.7em">…</small>`.
+- Glass morphs: a panel with `morph` glides to the next slide, also between the four classes
+  (say `glass` to `frost` or `smoke` to `milk`): tint, blur, edge, corners and shadow blend
+  smoothly, only the grain jumps at the midpoint.
+- In the export (PDF and PPTX) there is no blur; instead the panel is tinted more densely
+  (`smoke` 60 % plus half the opacity, so 80 %, `milk` likewise 92.5 %); shadow, gradient, grain and edge remain.
+
+## Parallax: `<backdrop>`
+
+A `<backdrop>` is a band behind or in front of the whole talk. When you page through, it
+moves along at its own speed: slower at the back, faster at the front. That gives the depth
+effect. The band sits directly in `<deck>`, not in a slide. Its content is **one tile**; the
+engine repeats it endlessly across the whole talk.
+
+```html
+<deck>
+  <backdrop layer="bg">
+    <svg viewBox="0 0 1920 1080" fill="none" stroke="var(--ax-faint)" stroke-width="5">
+      <path d="M0 830 C 480 730, 1440 930, 1920 830"/>
+    </svg>
+  </backdrop>
+  <backdrop layer="fg">
+    <svg viewBox="0 0 700 1080" fill="none" stroke="var(--ax-line)" stroke-width="8">
+      <path d="M0 985 H700 M350 945 V1080"/>
+    </svg>
+  </backdrop>
+  <slide> ... </slide>
+</deck>
+```
+
+- `layer="bg"` lies behind the slides (factor 0.15), `layer="fg"` in front (factor 1.3). A
+  number sets the factor directly: below 1 behind, above 1 in front, the smaller the further
+  away (`layer="0.02"` for a moon that barely moves). The defaults for `bg` and `fg` are
+  changed by `<deck parallax="0.15 1.3">`.
+- The tile is the full slide height (1080) and keeps its aspect ratio. Inline SVG needs a
+  `viewBox` for that; `viewBox="0 0 W 1080"` gives a tile of width W. An `<img>` works too,
+  but then does not follow the theme.
+- The band becomes **seamless** when the start and end of the tile match: lines end on the
+  right at the same height at which they start on the left, curves additionally with the same
+  slope.
+- Use foreground bands sparingly and only at the edge (say at the bottom), otherwise they
+  cover the content.
+- If the camera stands still with `transition="stay"`, the bands still glide to their next
+  position, so the landscape does not jump.
+- Example: `examples/landscape/` in the framework repo.
+
 ## Sound: `<slide sound>` and `<player>`
 
 ```html
@@ -1167,118 +1246,6 @@ browser.
 - In print and export the player's space stays empty.
 - **M** mutes all sounds and unmutes them again; while muted, a crossed-out speaker sits at
   the top right.
-
-## Effects modules: `<deck fx>`
-
-`<deck fx="name">` loads the module `engine/fx/name.js` at startup. A module brings its own
-tags and attributes; what exists is listed in this section. Without `fx` the engine loads
-none of it, and the module's tags count as unknown (warning). Separate several modules with
-spaces. An unknown name gives a warning.
-
-### `fx="halloween"`: spiders and ghosts
-
-```html
-<deck fx="halloween" cobwebs ghost-key="g" lightning-key="l" lightning-sound="assets/thunder.mp3">
-  <slide><radar morph="pet" data="pets" range="0 10" highlight="Spider"></radar></slide>
-  <slide><spiderweb morph="pet"></spiderweb></slide>
-
-  <slide ghost="2" sound="assets/boo.mp3"><h2>Boo!</h2></slide>
-  <slide lightning><h2 flicker>Thunderstorm</h2></slide>
-
-  <slide><bars morph="rip" data="pumpkins" label="cause" value="count" orient="h" values></bars></slide>
-  <slide><graveyard morph="rip"></graveyard></slide>
-
-  <slide><dendrogram morph="clan" orient="up">((Vampire:0.2,Bat:0.2):0.5,Werewolf:0.7);</dendrogram></slide>
-  <slide><deadtree morph="clan"></deadtree></slide>
-</deck>
-```
-
-| Tag / attribute | Effect |
-|---|---|
-| `<spiderweb>` | a spider web with a spider on a thread, as large as the space it gets (like a chart). Spokes, ring threads sagging inwards, slightly irregular |
-| `spokes="8"`, `rings="6"` | number of spokes and rings. Default: those of the `<radar>` with the same `morph` name, otherwise 8 and 6 |
-| `seed="2"` | a different random pattern (default 1; the same stays the same, also in print) |
-| `spider="off"` | without spider |
-| `<graveyard>` | a graveyard: gravestones on a strip of earth with tufts of grass, slightly askew, a cross on the tallest (or the highlighted) one. With a `<bars>` of the same `morph` name: one stone per bar in its order from left to right, as tall as the value (the smallest at least a third of the tallest), the name as inscription, with `values` on the bar "† value" below. The type shrinks if the name does not fit |
-| `stones="5"` | without a matching `<bars>`: that many nameless stones (default 5) |
-| `cross="off"`, `grass="off"` | without cross, without grass |
-| `moon="off"` | without moon. Otherwise a full moon with a faint halo stands at the top right behind the stones |
-| `bat="off"` | without bat. Otherwise every 12 seconds a bat flies past the moon as a silhouette (the first shortly after arrival); in print it hangs still in front of the moon |
-| `seed="2"` (on `<graveyard>`) | different tilts and tufts of grass |
-| `<deadtree>` | a dead tree: crooked trunk on a strip of earth, bare branches with small twigs, bats hanging from some. With a `<dendrogram>` of the same `morph` name: one branch per edge, same branching and order, the root is the fork above the trunk, the leaf names sit at the tips (highlighted ones in accent colour, and a bat hangs there first). The tree grows in the direction of the dendrogram: from `orient="up"` (and `h`) it stands, from `orient="v"` it hangs from the ceiling. For a standing tree, draw the dendrogram with `orient="up"` |
-| `leaves="7"` | without a matching `<dendrogram>`: that many nameless twigs (default 7) |
-| `bats="2"`, `bats="off"` | number of bats. Default: a third of the leaves, 1 to 4; they prefer to hang from flat twigs |
-| `labels="off"` | without leaf names |
-| `flip="off"`, `flip="on"` | the tree hangs from the ceiling (trunk from above, crown downwards, no ground) or stands, regardless of how the dendrogram lies. Against its direction the morph flips the branches over |
-| `seed="2"` (on `<deadtree>`) | different curvatures, tips, bat positions |
-| `duration="5000"` | (on `<spiderweb>`/`<graveyard>`/`<deadtree>` or the chart before it) duration of the morph in ms. Default: three times `speed` |
-| `<deck cobwebs>` | cobwebs fixed in the screen corners, above everything, swaying slightly; a small spider hangs in one of them. Without a value top right and bottom left, otherwise name the corners: `cobwebs="tl tr"` (`tl tr bl br`) |
-| `<slide ghost="2">` | arriving on the slide with a forward step, that many half-transparent ghosts fly across the screen in wavy paths (about 2 to 3 s, in front of everything else). Not backwards, not on jumps, not in print. Only on slides that have it, never at random. Sound with `sound` (own file) |
-| `<slide lightning>` | arriving on the slide with a forward step, lightning flashes: a jagged bolt with branches comes down from the top into the picture, plus two to three bursts of light over the whole screen in about 0.75 s, bright on `dark`/`grey`, dark and weaker on `light`. Like `ghost` not backwards, not on jumps, never in print; combinable with `ghost`. With `lightning-sound` thunder comes with it |
-| `<deck ghost-key="g">`, `ghost-key="g 3"` | **secret key:** the key sends ghosts past at any time (two without a number), like `<slide ghost>` |
-| `<deck lightning-key="l">` | **secret key:** the key makes lightning flash at any time, like `<slide lightning>` |
-| `<deck lightning-sound="assets/thunder.mp3">` | sound for every flash (key and `<slide lightning>`), from the start; M mutes it too. If the file is missing there is a warning, the lightning comes anyway |
-| `flicker` | on any text element (`<h1 flicker>`, `<p flicker>`, `<box flicker>`): the text flickers like a broken lamp, irregular short dropouts with a slight glow. Several elements do not flicker in step. Never in print, not with "reduce motion" set in the system |
-| `<datatable haunted="Hugo, Greta">` | **haunted rows:** the rows with these values of the `key` column twitch briefly every 7 to 11 seconds (offset, tilt, accent colour, spaced letters, briefly almost gone). Stays with the row while sorting and filtering. A key that does not exist does nothing (no warning) |
-| `<slide flashlight>`, `flashlight="320"` | **flashlight:** the slide lies in the dark, a round cone of light follows the mouse (start: centre). The value is the radius in pixels (80 to 900, default 260). Fades in and out with the slide change (over `<deck speed>`; at once on jumps, with `transition="cut"` and with "reduce motion" set in the system). Corner cobwebs and ghosts stay visible above it; B and H cover everything. Never in print |
-| `<scatter alive>`, `alive="0.5"` | **living points:** every one to three seconds a random point of the scatter plot twitches briefly, like an insect. The value is the frequency (`2` = twice as often, 0.1 to 3). Only on the current slide, never in print, not with `mark="density"` |
-
-- **`<radar>` → `<spiderweb>`** (same `morph` name): names, ring values, legend and the other
-  polygons fade out; the highlighted polygon (without `highlight` the first) contracts into a
-  lump in the centre. The spokes swing into their web position and become threads. The rings
-  travel onto their threads and then sag between the spokes. The lump grows legs and a head;
-  the spider lowers itself on its thread and bounces. Backwards the same in reverse.
-- **`<bars>` → `<graveyard>`** (same `morph` name; only horizontal bars with `value=`, i.e.
-  `orient="h"` without `stack`/`group`, otherwise a warning): axes, grid and numbers fade out.
-  Each bar rises around its foot end and glides into place, one after another, and becomes a
-  gravestone (rounded top, in stone colour). The ground grows from the centre, the names
-  travel onto the stones and tilt with them, grass grows, the values appear as "† value",
-  finally the cross rises; behind it the moon rises. Backwards the same in reverse.
-- **`<dendrogram>` → `<deadtree>`** (same `morph` name): axis, values, cut line and title fade
-  out. The dendrogram stretches to the size of the crown (without rotation). Then every edge
-  bends into its branch and thickens, from the root outwards; the colours turn to bark, the
-  ground and the trunk grow, the names travel to the tips, small twigs sprout, finally the
-  bats appear.
-  Backwards the same in reverse.
-- Colours from the theme: threads `--ax-muted`, spider `--ax-fg`, passing ghosts `--ax-fg` with
-  eyes in `--ax-bg` (in the light theme light with a black outline and black eyes). On texture
-  slides their colours apply.
-- The secret keys appear in the H key help (whoever wants to hide them does not press H in
-  front of the audience). They also work in an idle demo, see Keys during the talk.
-- **Print and export:** everything still. `<spiderweb>`, `<graveyard>` and `<deadtree>` stand in
-  their place, no fly-past, no lightning, no flicker, no haunting, no flashlight. The corner
-  cobwebs stand still on every page because they are part of the look.
-- Example: `examples/halloween/` in the framework repo.
-
-## Live demos: `<demo>`
-
-```html
-<slide>
-  <demo src="demos/simulation.html"></demo>
-</slide>
-```
-
-- The demo is a separate HTML page and runs as an embedded window (iframe) in the slide.
-  Alone on a slide it fills the whole slide, with an `<h1>` the space below the title, with
-  `at` a fixed box.
-- The demo loads as soon as you reach the neighbouring slide. After that it stays loaded and
-  keeps its state while paging back and forth.
-- **Keyboard:** arrows and Space belong to the demo while a control (button, slider, input
-  field) there has focus; a border in the accent colour shows this. A click on empty demo
-  background, **Esc** or moving the mouse out of the demo gives them back to the talk.
-  **PgUp/PgDn** (presenter clicker) always page.
-  Demos that handle arrow keys on the whole page (say a canvas game) get `keys="demo"`: then
-  all keys belong to them until Esc or mouse out. Keys of effects modules (see "Keys during
-  the talk") apply in the demo by the same rule.
-  All of this applies to demos from the same server (same-origin). Demos from other addresses
-  cannot be observed by the engine; there only "mouse out" helps.
-- Demos outside the talk folder (say `../docs/simulation.html`): set `ROOT` in `serve.py` to
-  the common parent folder, otherwise they are not reachable.
-- `still="assets/simulation.png"`: still image for print and export; it replaces the demo
-  there. Without `still` the export shows the demo as it looks right after loading.
-- **Theme to demos:** the engine sends every demo
-  `{alexplain: true, type: 'theme', theme: 'grey'|'dark'|'light'}` via `postMessage`, on load
-  and on every change. A demo may listen to it, but need not.
 
 ## Export: PDF and PPTX
 
@@ -1372,7 +1339,84 @@ one below the other, as in the export), `?print=5` only slide 5. `?dev` shows th
 and id small in the bottom right corner (`12 / 40  #intro`), also on `bare` slides and without
 a `footer`; never in print. Parameters combine: `?dev&theme=light`.
 
-## Not yet available (do not use)
+## Effects modules: `<deck fx>`
 
-Curved arrows, editable PPTX export.
-They will come in later engine versions and will then be described here.
+`<deck fx="name">` loads the module `engine/fx/name.js` at startup. A module brings its own
+tags and attributes; what exists is listed in this section. Without `fx` the engine loads
+none of it, and the module's tags count as unknown (warning). Separate several modules with
+spaces. An unknown name gives a warning.
+
+### `fx="halloween"`: spiders and ghosts
+
+```html
+<deck fx="halloween" cobwebs ghost-key="g" lightning-key="l" lightning-sound="assets/thunder.mp3">
+  <slide><radar morph="pet" data="pets" range="0 10" highlight="Spider"></radar></slide>
+  <slide><spiderweb morph="pet"></spiderweb></slide>
+
+  <slide ghost="2" sound="assets/boo.mp3"><h2>Boo!</h2></slide>
+  <slide lightning><h2 flicker>Thunderstorm</h2></slide>
+
+  <slide><bars morph="rip" data="pumpkins" label="cause" value="count" orient="h" values></bars></slide>
+  <slide><graveyard morph="rip"></graveyard></slide>
+
+  <slide><dendrogram morph="clan" orient="up">((Vampire:0.2,Bat:0.2):0.5,Werewolf:0.7);</dendrogram></slide>
+  <slide><deadtree morph="clan"></deadtree></slide>
+</deck>
+```
+
+| Tag / attribute | Effect |
+|---|---|
+| `<spiderweb>` | a spider web with a spider on a thread, as large as the space it gets (like a chart). Spokes, ring threads sagging inwards, slightly irregular |
+| `spokes="8"`, `rings="6"` | number of spokes and rings. Default: those of the `<radar>` with the same `morph` name, otherwise 8 and 6 |
+| `seed="2"` | a different random pattern (default 1; the same stays the same, also in print) |
+| `spider="off"` | without spider |
+| `<graveyard>` | a graveyard: gravestones on a strip of earth with tufts of grass, slightly askew, a cross on the tallest (or the highlighted) one. With a `<bars>` of the same `morph` name: one stone per bar in its order from left to right, as tall as the value (the smallest at least a third of the tallest), the name as inscription, with `values` on the bar "† value" below. The type shrinks if the name does not fit |
+| `stones="5"` | without a matching `<bars>`: that many nameless stones (default 5) |
+| `cross="off"`, `grass="off"` | without cross, without grass |
+| `moon="off"` | without moon. Otherwise a full moon with a faint halo stands at the top right behind the stones |
+| `bat="off"` | without bat. Otherwise every 12 seconds a bat flies past the moon as a silhouette (the first shortly after arrival); in print it hangs still in front of the moon |
+| `seed="2"` (on `<graveyard>`) | different tilts and tufts of grass |
+| `<deadtree>` | a dead tree: crooked trunk on a strip of earth, bare branches with small twigs, bats hanging from some. With a `<dendrogram>` of the same `morph` name: one branch per edge, same branching and order, the root is the fork above the trunk, the leaf names sit at the tips (highlighted ones in accent colour, and a bat hangs there first). The tree grows in the direction of the dendrogram: from `orient="up"` (and `h`) it stands, from `orient="v"` it hangs from the ceiling. For a standing tree, draw the dendrogram with `orient="up"` |
+| `leaves="7"` | without a matching `<dendrogram>`: that many nameless twigs (default 7) |
+| `bats="2"`, `bats="off"` | number of bats. Default: a third of the leaves, 1 to 4; they prefer to hang from flat twigs |
+| `labels="off"` | without leaf names |
+| `flip="off"`, `flip="on"` | the tree hangs from the ceiling (trunk from above, crown downwards, no ground) or stands, regardless of how the dendrogram lies. Against its direction the morph flips the branches over |
+| `seed="2"` (on `<deadtree>`) | different curvatures, tips, bat positions |
+| `duration="5000"` | (on `<spiderweb>`/`<graveyard>`/`<deadtree>` or the chart before it) duration of the morph in ms. Default: three times `speed` |
+| `<deck cobwebs>` | cobwebs fixed in the screen corners, above everything, swaying slightly; a small spider hangs in one of them. Without a value top right and bottom left, otherwise name the corners: `cobwebs="tl tr"` (`tl tr bl br`) |
+| `<slide ghost="2">` | arriving on the slide with a forward step, that many half-transparent ghosts fly across the screen in wavy paths (about 2 to 3 s, in front of everything else). Not backwards, not on jumps, not in print. Only on slides that have it, never at random. Sound with `sound` (own file) |
+| `<slide lightning>` | arriving on the slide with a forward step, lightning flashes: a jagged bolt with branches comes down from the top into the picture, plus two to three bursts of light over the whole screen in about 0.75 s, bright on `dark`/`grey`, dark and weaker on `light`. Like `ghost` not backwards, not on jumps, never in print; combinable with `ghost`. With `lightning-sound` thunder comes with it |
+| `<deck ghost-key="g">`, `ghost-key="g 3"` | **secret key:** the key sends ghosts past at any time (two without a number), like `<slide ghost>` |
+| `<deck lightning-key="l">` | **secret key:** the key makes lightning flash at any time, like `<slide lightning>` |
+| `<deck lightning-sound="assets/thunder.mp3">` | sound for every flash (key and `<slide lightning>`), from the start; M mutes it too. If the file is missing there is a warning, the lightning comes anyway |
+| `flicker` | on any text element (`<h1 flicker>`, `<p flicker>`, `<box flicker>`): the text flickers like a broken lamp, irregular short dropouts with a slight glow. Several elements do not flicker in step. Never in print, not with "reduce motion" set in the system |
+| `<datatable haunted="Hugo, Greta">` | **haunted rows:** the rows with these values of the `key` column twitch briefly every 7 to 11 seconds (offset, tilt, accent colour, spaced letters, briefly almost gone). Stays with the row while sorting and filtering. A key that does not exist does nothing (no warning) |
+| `<slide flashlight>`, `flashlight="320"` | **flashlight:** the slide lies in the dark, a round cone of light follows the mouse (start: centre). The value is the radius in pixels (80 to 900, default 260). Fades in and out with the slide change (over `<deck speed>`; at once on jumps, with `transition="cut"` and with "reduce motion" set in the system). Corner cobwebs and ghosts stay visible above it; B and H cover everything. Never in print |
+| `<scatter alive>`, `alive="0.5"` | **living points:** every one to three seconds a random point of the scatter plot twitches briefly, like an insect. The value is the frequency (`2` = twice as often, 0.1 to 3). Only on the current slide, never in print, not with `mark="density"` |
+
+- **`<radar>` → `<spiderweb>`** (same `morph` name): names, ring values, legend and the other
+  polygons fade out; the highlighted polygon (without `highlight` the first) contracts into a
+  lump in the centre. The spokes swing into their web position and become threads. The rings
+  travel onto their threads and then sag between the spokes. The lump grows legs and a head;
+  the spider lowers itself on its thread and bounces. Backwards the same in reverse.
+- **`<bars>` → `<graveyard>`** (same `morph` name; only horizontal bars with `value=`, i.e.
+  `orient="h"` without `stack`/`group`, otherwise a warning): axes, grid and numbers fade out.
+  Each bar rises around its foot end and glides into place, one after another, and becomes a
+  gravestone (rounded top, in stone colour). The ground grows from the centre, the names
+  travel onto the stones and tilt with them, grass grows, the values appear as "† value",
+  finally the cross rises; behind it the moon rises. Backwards the same in reverse.
+- **`<dendrogram>` → `<deadtree>`** (same `morph` name): axis, values, cut line and title fade
+  out. The dendrogram stretches to the size of the crown (without rotation). Then every edge
+  bends into its branch and thickens, from the root outwards; the colours turn to bark, the
+  ground and the trunk grow, the names travel to the tips, small twigs sprout, finally the
+  bats appear.
+  Backwards the same in reverse.
+- Colours from the theme: threads `--ax-muted`, spider `--ax-fg`, passing ghosts `--ax-fg` with
+  eyes in `--ax-bg` (in the light theme light with a black outline and black eyes). On texture
+  slides their colours apply.
+- The secret keys appear in the H key help (whoever wants to hide them does not press H in
+  front of the audience). They also work in an idle demo, see Keys during the talk.
+- **Print and export:** everything still. `<spiderweb>`, `<graveyard>` and `<deadtree>` stand in
+  their place, no fly-past, no lightning, no flicker, no haunting, no flashlight. The corner
+  cobwebs stand still on every page because they are part of the look.
+- Example: `examples/halloween/` in the framework repo.
