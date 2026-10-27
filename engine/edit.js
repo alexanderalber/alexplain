@@ -477,7 +477,9 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // length). Resizing the window keeps the columns and refits the cells.
   const panelW = () => parseFloat(getComputedStyle(root).getPropertyValue('--ax-edit-panel-w')) || 400;
   const clampCols = c => Math.max(MIN_COLS, Math.min(MAX_COLS, Math.round(c) || DEFAULT_COLS));
-  const cellFor = c => Math.max(40, Math.floor((window.innerWidth - panelW() - 2 * PAD - (c - 1) * GAP) / c));
+  // clientWidth, not innerWidth: the scrollbar takes its share, and a row that
+  // is one px too wide would wrap to one column fewer.
+  const cellFor = c => Math.max(40, Math.floor((root.clientWidth - panelW() - 2 * PAD - (c - 1) * GAP) / c) - 1);
   let cols = clampCols(Number(localStorage.getItem(ZOOM_KEY)) || DEFAULT_COLS);
   let cell = cellFor(cols);
   function setCols(c, save = true) {

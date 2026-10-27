@@ -1993,6 +1993,13 @@ section('edit', async () => {
   await key('-'); await sleep(50);
   const c1 = await cell();
   check('?edit: - shrinks --ax-edit-cell', c1 < c0, `${c0} -> ${c1}`);
+  // The zoom counts columns and the row fills the width: after '-' six
+  // cells share the first row and the last one ends close to the panel.
+  const fill = await js(`(() => { const cells = [...document.querySelectorAll('.ax-main > slide')].map(s => s.getBoundingClientRect());
+    const row = cells.filter(r => Math.abs(r.top - cells[0].top) < 2);
+    const panel = document.querySelector('.ax-edit-panel').getBoundingClientRect();
+    return { n: row.length, slack: panel.left - row[row.length - 1].right }; })()`);
+  check('?edit: after - the first row holds six cells that fill the width', fill.n === 6 && fill.slack >= 0 && fill.slack < 40, JSON.stringify(fill));
   await key('0');
   await key('Escape');
   for (let i = 0; i < 50; i++) { if (await js(`!location.search.includes('edit') && !!window.alexplain && !window.__axMark`).catch(() => false)) break; await sleep(100); }

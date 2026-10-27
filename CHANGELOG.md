@@ -166,3 +166,4 @@ Engine version: `engine/VERSION`.
   cells, the overview background a step off the slide background in every theme, server messages say what the
   talk does ("progress bar off", "font: serif", "1 slide to the backup").
 - 0.41.2 done: the cells of `?edit` paint the slide background themselves (0.41.1 had let the overview colour through).
+- 0.41.3 done: `?edit` column zoom measures the width without the scrollbar, so the row really fills it.
