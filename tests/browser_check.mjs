@@ -1571,10 +1571,40 @@ try {
       if (!hold) await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x1, y: y1, button: 'left', buttons: 0, clickCount: 1 });
     };
 
-    await openUrl(tourUrl + '?edit');
+    // Every frame of an ?edit page load is sampled: the stage must stay hidden
+    // until grid and panel are there (no flash of the single slide view).
+    const REC = `if (location.search.includes('edit')) {
+      window.__axFrames = [];
+      const tick = () => {
+        const st = document.querySelector('.ax-stage');
+        if (st) {
+          const panel = document.querySelector('.ax-edit-panel');
+          const shown = [...document.querySelectorAll('deck > *')].some(n => { const cs = getComputedStyle(n);
+            return cs.visibility !== 'hidden' && cs.display !== 'none'; });
+          window.__axFrames.push(!shown ? 'hidden' : document.documentElement.classList.contains('ax-print') && panel
+            && getComputedStyle(panel).visibility !== 'hidden' ? 'grid' : 'single');
+        }
+        if (window.__axFrames.length < 900 && window.__axFrames.at(-1) !== 'grid') requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }`;
+    const { identifier: recId } = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: REC });
+    const frames = () => js(`(() => { const f = window.__axFrames || []; return { single: f.filter(x => x === 'single').length, n: f.length, last: f.at(-1) }; })()`);
+    await cdp('Page.navigate', { url: tourUrl + '?edit#chapter' });
+    for (let i = 0; i < 200; i++) { if (await js('!!window.alexplain').catch(() => false)) break; await sleep(10); }
+    const early = await js(`(() => ({ loading: document.documentElement.classList.contains('ax-edit-loading'), edit: !!window.alexplain.edit,
+      vis: [...document.querySelectorAll('deck > *')].every(n => getComputedStyle(n).visibility === 'hidden') ? 'hidden' : 'visible' }))()`);
+    await shot('edit-loading');
+    check('?edit: right after loading the stage is hidden until the grid is built', early.edit || (early.loading && early.vis === 'hidden'), JSON.stringify(early));
     const writable = await waitEdit();
     await sleep(300);
+    const f0 = await frames();
+    check('?edit: no frame shows the single slide view before the grid', f0.single === 0 && f0.last === 'grid', JSON.stringify(f0));
+    check('?edit: selected slide from the hash is scrolled into view', await js(`(() => { const s = document.querySelector('slide.ax-edit-selected');
+      const r = s?.getBoundingClientRect(); return s?.id === 'chapter' && r.top >= -1 && r.bottom <= innerHeight + 1; })()`),
+      await js(`JSON.stringify([document.querySelector('slide.ax-edit-selected')?.id, document.querySelector('slide.ax-edit-selected')?.getBoundingClientRect(), scrollY, innerHeight])`));
     check('?edit: html.ax-edit set', await js(`document.documentElement.classList.contains('ax-edit')`));
+    check('?edit: no overview corner in the overview', await js(`!document.querySelector('.ax-edit-corner')`));
     const grid = await js(`(() => { const r = [...document.querySelectorAll('slide')].map(s => s.getBoundingClientRect());
       return { n: r.length, rows: new Set(r.map(b => Math.round(b.top))).size, ok: r.every(b => b.width > 0 && b.height > 0 && b.width < 1920) }; })()`);
     check('?edit: 48 slides in a grid of cells', grid.n === 48 && grid.rows > 1 && grid.ok, JSON.stringify(grid));
@@ -1611,6 +1641,58 @@ try {
     await js('window.alexplain.ready');
     check('?edit: Escape leaves the overview', await js(`!location.search.includes('edit') && !document.documentElement.classList.contains('ax-edit')`),
       await js('location.href'));
+
+    // From the talk into the overview: the corner and the E key.
+    await openUrl(tourUrl + '?dev#list');
+    const corner = await js(`(() => { const c = document.querySelector('.ax-edit-corner'); if (!c) return null;
+      const r = c.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+    check('corner: invisible zone in the top left, about 64 px', corner && Math.abs(corner.x) < 2 && Math.abs(corner.y) < 2
+      && Math.abs(corner.w - 64) < 3 && Math.abs(corner.h - 64) < 3, JSON.stringify(corner));
+    const op = () => js(`getComputedStyle(document.querySelector('.ax-edit-corner > span')).opacity`);
+    const op0 = await op();
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 20, y: 20 }); await sleep(1000);
+    const op1 = await op();
+    await shot('edit-corner');
+    check('corner: hovering fades in "Overview (E)"', op0 === '0' && op1 === '1'
+      && await js(`document.querySelector('.ax-edit-corner').textContent`) === 'Overview (E)', `${op0} -> ${op1}`);
+    await click(20, 20);
+    await waitEdit();
+    check('corner: a click opens ?edit on the same slide, ?dev kept', await js(`location.search === '?dev&edit' && location.hash === '#list'
+      && document.querySelector('slide.ax-edit-selected')?.id === 'list'`), await js('location.href'));
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 900, y: 500 });
+    await key('Escape');
+    for (let i = 0; i < 50; i++) { if (await js(`!location.search.includes('edit') && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
+    await js('window.alexplain.ready');
+    check('?edit: Escape keeps ?dev as written', await js(`location.search === '?dev' && location.hash === '#list'`), await js('location.href'));
+    await js('window.alexplain.go(7)'); await settle();
+    const hash = await js('location.hash');
+    await key('e');
+    await waitEdit();
+    check('E in the talk opens ?edit with the hash and ?dev kept', await js(`location.search === '?dev&edit' && location.hash === ${JSON.stringify(hash)}
+      && document.querySelectorAll('slide')[7].classList.contains('ax-edit-selected')`), await js('location.href') + ' / ' + hash);
+
+    // T in the overview: theme cycles, textured slides get new print pictures.
+    const themeErrFrom = errors.length;
+    const texOf = id => js(`document.querySelector('slide#${id} .ax-print-texture')?.style.backgroundImage || ''`);
+    for (let i = 0; i < 3 && (await js('document.documentElement.dataset.axTheme')) !== 'light'; i++) { await key('t'); await sleep(200); }
+    const t0 = await js('document.documentElement.dataset.axTheme');
+    const tex0 = await texOf('chapter');
+    await key('t'); await sleep(300);
+    const t1 = await js('document.documentElement.dataset.axTheme');
+    const tex1 = await texOf('chapter');
+    await js(`document.querySelector('slide#chapter').scrollIntoView({ block: 'center' })`); await sleep(200);
+    await shot('edit-theme');
+    check('?edit: T switches the theme', t0 === 'light' && t1 === 'dark', `${t0} -> ${t1}`);
+    check('?edit: T repaints the texture copy of <slide texture> (red to black)', tex0 !== '' && tex1 !== '' && tex0 !== tex1
+      && await js(`document.querySelector('slide#chapter').dataset.axTexture`) === 'black'
+      && await js(`document.querySelectorAll('slide#chapter .ax-print-texture').length`) === 1,
+      JSON.stringify([tex0.length, tex1.length, tex0.slice(-40), tex1.slice(-40), await js(`document.querySelector('slide#chapter').dataset.axTexture`)]));
+    for (let i = 0; i < 3 && (await js('document.documentElement.dataset.axTheme')) !== 'grey'; i++) { await key('t'); await sleep(200); }
+    check('?edit: T without console errors', errors.slice(themeErrFrom).filter(e => !/_alexplain\/edit$/.test(e)).length === 0, errors.slice(themeErrFrom).join(' / '));
+    await key('Escape');
+    for (let i = 0; i < 50; i++) { if (await js(`!location.search.includes('edit') && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
+    await js('window.alexplain.ready');
+
     // The GET of the endpoint 404s on the static server: wanted.
     for (let i = errors.length - 1; i >= editErrFrom; i--) if (/^Failed to load resource: .*404.* \S+\/_alexplain\/edit$/.test(errors[i])) errors.splice(i, 1);
 
@@ -1647,6 +1729,11 @@ try {
         check('?edit writable: serve.py answers, the overview is writable', (await waitEdit()) === true
           && await js(`document.documentElement.classList.contains('ax-edit-writable')`));
         await sleep(300);
+        const handle = await js(`(() => { const h = document.querySelectorAll('slide')[12].querySelector('.ax-edit-handle');
+          if (!h) return null; const r = h.getBoundingClientRect(), s = h.parentNode.getBoundingClientRect();
+          return { text: h.textContent, title: h.title, dl: r.left - s.left, db: s.bottom - r.bottom, w: r.width }; })()`);
+    check('?edit writable: chain handle is the link emoji at the bottom left of the chain start', handle && handle.text === '\u{1F517}'
+          && handle.dl >= 8 && handle.dl <= 20 && handle.db >= 0 && handle.db <= 16 && handle.title.includes('slides 13-15'), JSON.stringify(handle));
         // Drag morph-b toward the shapes chain and hold: the warning, then Escape cancels.
         await js(`document.querySelectorAll('slide')[13].scrollIntoView({ block: 'center' })`); await sleep(150);
         await dragTo(await slideAt(13), await slideAt(16), true);
@@ -1669,9 +1756,13 @@ try {
         const text = await readFile(join(deckDir, 'index.html'), 'utf8');
         check('?edit writable: drag slide 2 after slide 5 rewrites the file and reloads', order === 'title,no-heading,list,image,heading'
           && text !== before && existsSync(join(deckDir, 'index.html.bak')), order);
+        await sleep(300);
+        const f1 = await frames();
+        check('?edit writable: no flash of the single slide view on the reload after a move', f1.single === 0 && f1.last === 'grid', JSON.stringify(f1));
         await shot('edit-after-move');
       }
     } finally {
+      await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: recId }).catch(() => {});
       py?.kill();
       await rm(tmp, { recursive: true, force: true }).catch(() => {});
     }

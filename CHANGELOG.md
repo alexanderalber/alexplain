@@ -107,3 +107,8 @@ Engine version: `engine/VERSION`.
   blocks with their comments move, everything else stays byte for byte, `index.html.bak`); `update_deck.py` replaces
   an unchanged old `serve.py`. `window.alexplain.edit` for scripts. Tests `tests/deckedit_selftest.py`, outline
   logic in `_selftest.mjs`, overview (read-only and writable) in `browser_check.mjs`.
+- 0.37.1 done: slide overview after first use. E in the talk (or a click in the invisible top left
+  corner, "Overview (E)" on hover) opens `?edit` on the current slide, other URL parameters kept; T
+  switches the theme in the overview (print texture copies are repainted); no more flash of the single
+  slide view while the overview loads or reloads after a move (`html.ax-edit-loading`); the chain
+  handle is a 🔗 at the bottom left of the chain's first slide.

@@ -607,7 +607,13 @@ html.ax-print demo:has(> .ax-still) > iframe { display: none; }
    zoom needs a number, hence --ax-edit-scale next to --ax-edit-cell.
    Badges, handles and frames undo the zoom (or divide by it) and so keep
    their size in screen pixels at every zoom. */
-html.ax-edit, html.ax-edit body, html.ax-edit deck { background: var(--ax-edit-bg); }
+html.ax-edit, html.ax-edit body, html.ax-edit deck,
+html.ax-edit-loading, html.ax-edit-loading body, html.ax-edit-loading deck { background: var(--ax-edit-bg); }
+/* While the overview is being built (html.ax-edit-loading, from the start of
+   the engine until the grid is laid out and scrolled), nothing of the deck
+   (stage, live texture) or the panel is painted: no flash of the single
+   slide view after a move. */
+html.ax-edit-loading :is(deck > *, .ax-edit-panel) { visibility: hidden; }
 html.ax-edit .ax-stage { width: auto; }
 html.ax-edit .ax-main { display: grid; grid-template-columns: repeat(auto-fill, var(--ax-edit-cell, 320px));
   gap: 46px 20px; padding: 46px 24px 24px; margin-right: 260px; justify-content: start; user-select: none; }
@@ -649,8 +655,9 @@ html.ax-edit slide.ax-edit-chain-end::after { right: 0; }
 .ax-edit-badge > b { font-variant-numeric: tabular-nums; }
 .ax-edit-badge > .ax-edit-tr { color: var(--ax-muted); }
 .ax-edit-badge > .ax-edit-pos { color: var(--ax-edit-c, var(--ax-muted)); }
-.ax-edit-handle { right: 8px; bottom: 6px; padding: 2px 8px; border: 1px solid var(--ax-edit-c);
-  color: var(--ax-edit-c); cursor: grab; }
+/* The chain handle (link emoji) at the bottom left, clear of the chain's start bar (6 px). */
+.ax-edit-handle { left: 12px; bottom: 6px; padding: 1px 5px; font-size: 14px; border-radius: 4px; cursor: grab;
+  box-shadow: 0 0 0 1px var(--ax-edit-c); }
 html.ax-edit:not(.ax-edit-writable) .ax-edit-handle { display: none; }
 .ax-edit-marker { position: fixed; z-index: 20; width: 4px; margin-left: -2px; background: var(--ax-edit-marker);
   pointer-events: none; display: none; }
@@ -694,6 +701,19 @@ html.ax-edit:not(.ax-edit-writable) .ax-edit-handle { display: none; }
 /* ?dev: slide number and id, small in the bottom right corner, also on bare slides. */
 .ax-dev { position: absolute; right: calc(16px - var(--ax-bleed-x)); bottom: calc(12px - var(--ax-bleed-y));
   font-size: 0.3em; color: var(--ax-muted); white-space: pre; font-variant-numeric: tabular-nums; }
+
+/* Top left corner of the screen: hover shows "Overview (E)", a click opens
+   ?edit. 64 x 64 screen px (--ax-scale is the stage scale); not on touch
+   screens, not on paper (the stage HUD is hidden there). */
+.ax-edit-corner { position: absolute; left: calc(-1 * var(--ax-bleed-x)); top: calc(-1 * var(--ax-bleed-y));
+  width: calc(64px / var(--ax-scale, 1)); height: calc(64px / var(--ax-scale, 1)); pointer-events: auto;
+  cursor: pointer; z-index: 7; }
+.ax-edit-corner > span { position: absolute; left: calc(14px / var(--ax-scale, 1)); top: calc(12px / var(--ax-scale, 1));
+  font: calc(12px / var(--ax-scale, 1)) / 1.3 var(--ax-sans); white-space: nowrap; color: var(--ax-muted);
+  background: color-mix(in srgb, var(--ax-bg) 75%, transparent); padding: 0.2em 0.6em; border-radius: 0.3em;
+  opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.ax-edit-corner:hover > span { opacity: 1; transition: opacity 0.3s 0.4s; }
+@media (hover: none) { .ax-edit-corner { display: none; } }
 
 .ax-goto {
   position: absolute; right: 40px; top: 30px; padding: 10px 24px; font-size: 0.7em;

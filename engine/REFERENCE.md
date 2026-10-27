@@ -1290,6 +1290,11 @@ python export.py --log --json    messages additionally to export/<talk>.log and 
 python serve.py                  in the talk folder, then open index.html?edit
 ```
 
+From the talk: press **E**, or rest the mouse in the top left corner of the screen until
+"Overview (E)" appears and click there. Both open the overview on the current slide and keep
+the other URL parameters (`?dev`, `?theme`). The corner is invisible, not on touch screens and
+not on paper.
+
 - All slides as a grid of small cells, the order of `index.html`. Above every cell a badge:
   number, `#id`, the `transition` if set and, for slides in a chain, `chain 2/5`.
 - **Chains:** consecutive slides joined by morph pairs other than the title (see Transitions
@@ -1297,7 +1302,7 @@ python serve.py                  in the talk folder, then open index.html?edit
   neighbouring chains alternate between two colours. Slides joined only by a title morph
   (`<h1 morph>`) form no chain and get a thin mark on the left edge instead.
 - **Reordering:** drag a slide to a gap; a bar shows where it will land. A slide of a chain
-  moves alone; the handle "drag chain a-b" on the first slide of a chain moves the whole chain.
+  moves alone; the handle 🔗 at the bottom left of the first slide of a chain moves the whole chain.
   If a move separates slides that morph into each other, the bar turns orange and says which
   morphs it breaks ("breaks morph 13 ↔ 14"); dropping is still allowed.
 - **Saving:** on drop `serve.py` rewrites `index.html` on disk and the page reloads. Slides move
@@ -1317,10 +1322,13 @@ python serve.py                  in the talk folder, then open index.html?edit
 |---|---|
 | + / - | larger / smaller cells (also the slider in the panel; remembered per browser) |
 | 0 | default cell size |
+| T | switch theme (as in the talk, without the sweep) |
 | Esc | cancel a drag, otherwise leave the overview |
 | click | open that slide in the normal view |
+| drag | move the slide |
+| drag the 🔗 handle | move the whole chain |
 
-The talk keys (arrows, T, F and so on) are off in the overview.
+The other talk keys (arrows, F and so on) are off in the overview.
 
 ## Importing PowerPoint
 
@@ -1349,6 +1357,7 @@ python pptx_import.py SOURCE.pptx --list           only list the slides
 | Home / End | first / last slide |
 | number, then Enter | jump to that slide |
 | T | switch theme |
+| E | slide overview (`?edit`) on this slide, also by clicking the top left corner |
 | F | fullscreen on/off (F11 works too) |
 | B or . | blank screen (empty canvas), again: back on |
 | P | player on this slide: play/pause |

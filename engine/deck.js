@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.37.0';
+export const VERSION = '0.37.1';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -27,6 +27,7 @@ const HELP = [
   ['Home / End', 'first / last slide'],
   ['number + Enter', 'go to slide'],
   ['T', 'switch theme'],
+  ['E', 'slide overview (editing)'],
   ['F', 'fullscreen'],
   ['B or .', 'blank screen'],
   ['P', 'player on this slide: play/pause'],
@@ -77,6 +78,9 @@ function build(deck, effects) {
   const params = new URLSearchParams(location.search);
   const printParam = params.get('print');
   const editParam = printParam === null && params.has('edit');
+  // Until the overview is built nothing of the deck is painted (CSS), so a
+  // reload after a move does not flash the single slide view first.
+  if (editParam) document.documentElement.classList.add('ax-edit-loading');
   const userGap = Number(deck.getAttribute('gap') || 0);
 
   // --- DOM skeleton -----------------------------------------------------
@@ -106,7 +110,7 @@ function build(deck, effects) {
   // H help. RESERVED mirrors the switch in the keydown handler below.
   const moduleKeys = new Map();
   const helpRows = [...HELP];
-  const RESERVED = new Set(['t', 'f', 'b', '.', 'h', '?', 'p', 'm', ' ', 'enter', 'escape', 'backspace', 'home', 'end', 'f5']);
+  const RESERVED = new Set(['t', 'e', 'f', 'b', '.', 'h', '?', 'p', 'm', ' ', 'enter', 'escape', 'backspace', 'home', 'end', 'f5']);
   const api = {
     version: VERSION, deck, slides, hud, overlay,
     get index() { return current; },
@@ -239,6 +243,20 @@ function build(deck, effects) {
   // also on bare slides and without a footer. Never on paper.
   const dev = params.has('dev') ? el('div', 'ax-dev') : null;
   if (dev) hud.append(dev);
+  // E or a click in the top left corner opens the slide overview (?edit) on
+  // this slide; the other parameters (?dev, ?theme) stay.
+  function openEdit() {
+    const q = location.search.replace(/^\?/, '');
+    location.href = location.pathname + '?' + (q ? q + '&' : '') + 'edit' + formatHash(current, ids);
+  }
+  if (printParam === null && !editParam) {
+    const corner = el('div', 'ax-edit-corner');
+    const label = el('span');
+    label.textContent = 'Overview (E)';
+    corner.append(label);
+    corner.addEventListener('click', openEdit);
+    hud.append(corner);
+  }
   const progress = el('div', 'ax-progress');
   progress.append(el('div'));
   const progressWidth = i => (total > 1 ? (i / (total - 1)) * 100 : 100) + '%';
@@ -271,6 +289,7 @@ function build(deck, effects) {
     const by = Math.ceil(Math.max(0, (H / s - SLIDE_H) / 2));
     stage.style.setProperty('--ax-bleed-x', bx + 'px');
     stage.style.setProperty('--ax-bleed-y', by + 'px');
+    stage.style.setProperty('--ax-scale', String(s));
     if (camera) { scatters.refresh(slides[current], duration); diagrams.refresh(); charts.refresh(); emit('fit'); }
     if (bx !== bleedX) {
       bleedX = bx;
@@ -308,6 +327,7 @@ function build(deck, effects) {
       scatters.refresh(slides[current], 0);
       charts.refresh();
       graded = grading.apply();
+      if (printed) printTextures();
       emit('theme', t);
       return graded;
     };
@@ -424,14 +444,10 @@ function build(deck, effects) {
     const before = bands.filter(b => b.f > 1).sort((a, b) => a.f - b.f);
     texture.pause();
     sounds.stop();
+    printTex = [];
+    printTextures();
     slides.forEach((slide, i) => {
       const add = node => { slide.append(node); printed.push(node); };
-      const tex = texture.printUrl(i);
-      if (tex) {
-        const t = el('div', 'ax-print-texture');
-        t.style.backgroundImage = `url("${tex}")`;
-        add(t);
-      }
       for (const [list, cls] of [[behind, 'ax-print-back'], [before, 'ax-print-front']]) {
         if (!list.length) continue;
         const box = el('div', cls);
@@ -455,6 +471,18 @@ function build(deck, effects) {
     });
     // Effect modules put still versions of their effects onto the pages.
     emit('print', { printing: true, add: (i, node) => { slides[i].append(node); printed.push(node); } });
+  }
+  // The folds of each slide as a still picture. Again after a theme switch in
+  // print mode (?edit has T): the theme picks the colour of <slide texture>.
+  let printTex = [];
+  function printTextures() {
+    slides.forEach((slide, i) => {
+      const url = texture.printUrl(i);
+      let t = printTex[i];
+      if (!url) { t?.remove(); printTex[i] = null; return; }
+      if (!t) { t = printTex[i] = el('div', 'ax-print-texture'); slide.append(t); printed.push(t); }
+      t.style.backgroundImage = `url("${url}")`;
+    });
   }
   function leavePrint() {
     if (!printed || printParam !== null || editParam) return;
@@ -485,11 +513,14 @@ function build(deck, effects) {
       enterPrint();
       if (editParam) {
         // The overview module is loaded only here, so a talk never fetches it.
-        document.documentElement.classList.add('ax-edit');
+        // The stage shows once the grid is laid out and scrolled (edit.js
+        // scrolls in its first frame, this frame callback runs after it).
+        const root = document.documentElement;
+        root.classList.add('ax-edit');
         return import('./edit.js').then(({ setupEdit }) => {
-          window.alexplain.edit = setupEdit({ slides, ids, current,
+          window.alexplain.edit = setupEdit({ slides, ids, current, themes, setTheme,
             add: (i, node) => { slides[i].append(node); printed.push(node); } });
-        });
+        }).finally(() => requestAnimationFrame(() => root.classList.remove('ax-edit-loading')));
       }
       const n = Number(printParam);
       if (printParam && n >= 1 && n <= total) printOnly(n - 1);
@@ -550,6 +581,7 @@ function build(deck, effects) {
       case 'End': go(total - 1); break;
       case 't': case 'T':
         setTheme(themes[(themes.indexOf(theme) + 1) % themes.length], { sweep: true }); break;
+      case 'e': case 'E': if (!printed) openEdit(); break;
       case 'f': case 'F': toggleFullscreen(); break;
       case 'b': case 'B': case '.': blank.classList.toggle('ax-on'); break;
       case 'h': case 'H': case '?': help.classList.toggle('ax-on'); break;

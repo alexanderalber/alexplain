@@ -4,8 +4,8 @@
 // endpoint /_alexplain/edit); without it the overview is read-only.
 //
 // Consecutive slides joined by camera morph pairs form a chain
-// (core/outline.js). Dragging a slide moves that slide alone, the "chain"
-// handle on the first slide of a chain moves the whole chain.
+// (core/outline.js). Dragging a slide moves that slide alone, the chain
+// handle (a link emoji) on the first slide of a chain moves the whole chain.
 //
 // window.alexplain.edit, for tests and later editor work:
 //   order      ids of the slides in DOM order ("" for slides without id)
@@ -27,10 +27,12 @@ const ZOOM_KEY = 'alexplain.edit.zoom';
 const MIN_CELL = 120, MAX_CELL = 960;
 const PANEL_W = 260, PAD = 24, GAP = 20;   // keep in step with the CSS
 const THRESHOLD = 6;                       // px before a press counts as a drag
+const LINK = '\u{1F517}';                  // the chain handle, a link emoji
 
-// ctx: { slides, ids, current, add(i, node) }. add appends a node to slide i
-// the way print mode does, so it goes away with the print nodes.
-export function setupEdit({ slides, ids, current = 0, add }) {
+// ctx: { slides, ids, current, themes, setTheme, add(i, node) }. add appends
+// a node to slide i the way print mode does, so it goes away with the print
+// nodes. themes and setTheme are the deck's T cycle.
+export function setupEdit({ slides, ids, current = 0, themes = [], setTheme = null, add }) {
   const n = slides.length;
   const root = document.documentElement;
   const links = [];
@@ -58,9 +60,9 @@ export function setupEdit({ slides, ids, current = 0, add }) {
       if (i === ch.to) slide.classList.add('ax-edit-chain-end');
       badge.append(el('span', 'ax-edit-pos', `chain ${i - ch.from + 1}/${ch.to - ch.from + 1}`));
       if (i === ch.from) {
-        const handle = el('div', 'ax-edit-handle', `drag chain ${ch.from + 1}-${ch.to + 1}`);
+        const handle = el('div', 'ax-edit-handle', LINK);
         handle.dataset.axChain = String(c);
-        handle.title = 'Drag the whole chain';
+        handle.title = `Drag the whole chain (slides ${ch.from + 1}-${ch.to + 1})`;
         add(i, handle);
       }
     } else if (i > 0 && links[i - 1].pairs > 0) {
@@ -81,8 +83,8 @@ export function setupEdit({ slides, ids, current = 0, add }) {
   zoomBox.append(slider);
   const msg = el('div', 'ax-edit-msg');
   const keys = el('dl', 'ax-edit-keys');
-  for (const [k, v] of [['+ / -', 'zoom in / out'], ['0', 'default zoom'], ['Esc', 'leave the overview'],
-    ['click', 'open that slide'], ['drag', 'move the slide'], ['chain handle', 'move the whole chain']]) {
+  for (const [k, v] of [['+ / -', 'zoom in / out'], ['0', 'default zoom'], ['T', 'switch theme'], ['Esc', 'leave the overview'],
+    ['click', 'open that slide'], ['drag', 'move the slide'], [LINK + ' handle', 'move the whole chain']]) {
     keys.append(el('dt', '', k), el('dd', '', v));
   }
   panel.append(el('h2', 'ax-edit-title', 'Slide overview'),
@@ -119,10 +121,9 @@ export function setupEdit({ slides, ids, current = 0, add }) {
   slider.addEventListener('input', () => setCell(Number(slider.value)));
 
   // --- Leaving -------------------------------------------------------------
+  // The other parameters stay as written (?dev, not ?dev=).
   function leave(i) {
-    const params = new URLSearchParams(location.search);
-    params.delete('edit');
-    const q = params.toString();
+    const q = location.search.replace(/^\?/, '').split('&').filter(p => p && p.split('=')[0] !== 'edit').join('&');
     location.href = location.pathname + (q ? '?' + q : '') + formatHash(i, ids);
   }
   function select(i) {
@@ -144,6 +145,10 @@ export function setupEdit({ slides, ids, current = 0, add }) {
     else if (k === '+' || k === '=') setCell(cell * 1.2);
     else if (k === '-') setCell(cell / 1.2);
     else if (k === '0') { localStorage.removeItem(ZOOM_KEY); setCell(defaultCell(), false); }
+    else if ((k === 't' || k === 'T') && setTheme && themes.length) {
+      // No sweep: a view transition over the whole grid is slow and adds nothing.
+      setTheme(themes[(themes.indexOf(root.dataset.axTheme) + 1) % themes.length]);
+    }
     else return;
     e.preventDefault();
   });
