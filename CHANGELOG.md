@@ -165,3 +165,4 @@ Engine version: `engine/VERSION`.
 - 0.41.1 done: `?edit` zoom in column steps (2 to 10, the cells always fill the width), chain brackets closer to the
   cells, the overview background a step off the slide background in every theme, server messages say what the
   talk does ("progress bar off", "font: serif", "1 slide to the backup").
+- 0.41.2 done: the cells of `?edit` paint the slide background themselves (0.41.1 had let the overview colour through).

@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.41.1';
+export const VERSION = '0.41.2';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],

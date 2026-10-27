@@ -637,6 +637,7 @@ html.ax-edit .ax-main { display: grid; grid-template-columns: repeat(auto-fill, 
    with overflow but with a clip path that reaches 26 px above it and 10 px to
    the sides (room for badge and frames); backdrop copies are clipped exactly. */
 html.ax-edit slide { zoom: var(--ax-edit-scale, 0.1667); break-after: auto; cursor: grab; overflow: visible;
+  background: var(--ax-bg);   /* the cell shows the slide's own background, the overview behind it is a step off it */
   clip-path: inset(calc(-26px / var(--ax-edit-scale)) calc(-10px / var(--ax-edit-scale)));
   outline: calc(1px / var(--ax-edit-scale, 0.1667)) solid var(--ax-edit-border); }
 html.ax-edit :is(.ax-print-back, .ax-print-front, .ax-print-texture) { overflow: hidden; }
