@@ -155,3 +155,4 @@ Engine version: `engine/VERSION`.
   ops, 409 when the file changed on disk); pure logic in `core/editops.js`.
 - 0.40.1 done: the info tooltips of the `?edit` panel hang below their row instead of to the left, so the
   panel no longer cuts them off.
+- 0.40.2 done: Duplicate and New after in the `?edit` panel carry a copy and a plus icon (inline SVG), like Delete.

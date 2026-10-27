@@ -107,6 +107,8 @@ const ICON_LINK = `<svg ${SVG} viewBox="0 0 16 16" width="14" height="14" stroke
 const ICON_CHEV = `<svg ${SVG} class="ax-edit-chev" viewBox="0 0 10 10" stroke-width="1.4"><path d="M3.5 2l3 3-3 3"/></svg>`;
 const ICON_INFO = `<svg ${SVG} viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" stroke-width="1.1"/><path d="M7 6.2v4M7 4v.1" stroke-width="1.3"/></svg>`;
 const ICON_WARN = `<svg ${SVG} viewBox="0 0 14 14" stroke-width="1.3"><path d="M7 1.5L13 12.5H1z"/><path d="M7 5.5v3.2M7 10.6v.1"/></svg>`;
+const ICON_COPY = `<svg ${SVG} viewBox="0 0 14 14" stroke-width="1.4"><rect x="5" y="5" width="7.5" height="7.5" rx="1.2"/><path d="M9 5V2.7A1.2 1.2 0 0 0 7.8 1.5H2.7A1.2 1.2 0 0 0 1.5 2.7v5.1A1.2 1.2 0 0 0 2.7 9H5"/></svg>`;
+const ICON_PLUS = `<svg ${SVG} viewBox="0 0 14 14" stroke-width="1.5"><path d="M7 2.5v9M2.5 7h9"/></svg>`;
 const ICON_X = `<svg ${SVG} viewBox="0 0 14 14" stroke-width="1.5"><path d="M3 3l8 8M11 3l-8 8"/></svg>`;
 
 // Tooltip texts (engine/REFERENCE.md semantics). HTML, code in <code>.
@@ -362,14 +364,14 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   const switches = el('div', 'ax-edit-switches');
   switches.append(row('Bare', fBare, TIP.bare, fBare.id), row('Backup', fBackup, TIP.backup, fBackup.id));
   const btns = el('div', 'ax-edit-btns');
-  for (const [label, cls, act, title] of [['Duplicate', '', 'duplicate', 'Copies after the selection, without ids (Ctrl+D)'],
-    ['New after', '', 'new', 'A new slide after the selection (N)'],
-    ['Delete', 'ax-edit-btn-danger', 'delete', 'Delete the selection from the file (Shift+Del; Ctrl+Z undoes)']]) {
+  for (const [label, cls, act, title, icon] of [['Duplicate', '', 'duplicate', 'Copies after the selection, without ids (Ctrl+D)', ICON_COPY],
+    ['New after', '', 'new', 'A new slide after the selection (N)', ICON_PLUS],
+    ['Delete', 'ax-edit-btn-danger', 'delete', 'Delete the selection from the file (Shift+Del; Ctrl+Z undoes)', ICON_X]]) {
     const b = ctl(el('button', 'ax-edit-btn' + (cls ? ' ' + cls : '')));
     b.type = 'button';
     b.dataset.axAction = act;
     b.title = title;
-    if (cls) b.innerHTML = ICON_X;
+    b.innerHTML = icon;
     b.append(label);
     b.addEventListener('click', () => { b.blur(); ({ duplicate, new: newAfter, delete: removeSel })[act](); });
     btns.append(b);
