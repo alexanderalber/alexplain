@@ -1346,7 +1346,8 @@ info icon at the end of a row explains it.
   and a change applies to every slide of the range; Id is then off. Duplicate copies the
   selection after itself without the ids, New after adds a slide with a heading and a
   sentence, Delete removes the selection from the file.
-- **Source:** the slide's block exactly as it stands in the file. While you type, plain slides
+- **Source:** the slide's block as it stands in the file, shown without the common indent of its
+  lines (put back on save) and with long lines wrapped softly. While you type, plain slides
   show the change in their cell; the others after saving. Ctrl+S saves, Ctrl+Z reverts to the
   saved text. Under the field, unknown tags and misspelt attributes are listed (as the browser
   console does on load). Selecting another slide or leaving the overview saves first. With a

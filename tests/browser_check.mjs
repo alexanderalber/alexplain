@@ -2316,6 +2316,10 @@ section('edit-writable', async () => {
     const srcH = await js(`${E}.source(${hi})`);
     const cellText = i => js(`document.querySelectorAll('.ax-main > slide')[${i}].querySelector('p')?.textContent`);
     await js(`${E}.setSource(${hi}, ${JSON.stringify(srcH.replace('Everything in one typeface and one size.', 'Edited in the panel.'))})`);
+    // The field shows the block without the file's common indent, soft wrapped.
+    const shown = await js(`(() => { const f = document.querySelector('.ax-edit-src'); return { v: f.value, wrap: f.getAttribute('wrap') }; })()`);
+    check('panel writable: the source field drops the common indent and wraps softly',
+      shown.v === srcH.replace('Everything in one typeface and one size.', 'Edited in the panel.').replace(/\n  /g, '\n') && shown.wrap === 'soft', JSON.stringify(shown.v.slice(0, 80)));
     const pv = { cell: await cellText(hi), unsaved: await js(`!document.querySelector('.ax-edit-unsaved').hidden`), sel: await js(`${E}.selected`) };
     check('panel writable: a source edit of a plain slide previews in its cell, the file is unchanged', pv.cell === 'Edited in the panel.'
       && pv.unsaved && pv.sel === hi && !(await file()).includes('Edited in the panel.'), JSON.stringify(pv));
@@ -2339,7 +2343,7 @@ section('edit-writable', async () => {
     await js(`document.querySelector('textarea.ax-edit-src').focus()`);
     await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 });
     await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 });
-    const rv = { field: await js(`document.querySelector('textarea.ax-edit-src').value === ${E}.source(${hi})`), cell: await cellText(hi),
+    const rv = { field: await js(`document.querySelector('textarea.ax-edit-src').value === ${E}.source(${hi}).replace(/\\n  /g, '\\n')`), cell: await cellText(hi),
       lint: await js(`document.querySelector('.ax-edit-lint').hidden`), attr: await js(`document.querySelectorAll('.ax-main > slide')[${hi}].hasAttribute('layuot')`) };
     check('panel writable: Ctrl+Z in the dirty field reverts the text and the cell', rv.field && rv.cell === 'Edited in the panel.' && rv.lint && !rv.attr, JSON.stringify(rv));
     // Esc in the field leaves the field, not the overview.

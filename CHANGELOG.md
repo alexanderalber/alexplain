@@ -167,3 +167,5 @@ Engine version: `engine/VERSION`.
   talk does ("progress bar off", "font: serif", "1 slide to the backup").
 - 0.41.2 done: the cells of `?edit` paint the slide background themselves (0.41.1 had let the overview colour through).
 - 0.41.3 done: `?edit` column zoom measures the width without the scrollbar, so the row really fills it.
+- 0.41.4 done: the `?edit` source field wraps long lines softly and shows the block without the file's common
+  indent (put back on save, the file keeps its layout).

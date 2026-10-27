@@ -71,7 +71,7 @@
 //   post(ops)  POST the ops to the server, returns the fetch promise (state not taken)
 //   run(ops)   POST, take the new state, reload; promise of the answer
 //   source(i)  source text of slide i from the server
-//   setSource(i, text)  select slide i and fill the source field as if typed
+//   setSource(i, text)  select slide i and fill the source field as if typed (text in file form)
 //              (the preview runs at once); promise
 //   save()     Ctrl+S: write the source field; promise of success
 //   section(name, open)  open or close a panel section (deck, slide, source, keys)
@@ -426,7 +426,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   srcSec.s.append(srcNote, info(TIP.source));
   const src = ctl(el('textarea', 'ax-edit-src'));
   Object.assign(src, { spellcheck: false, rows: 14 });
-  src.setAttribute('wrap', 'off');
+  src.setAttribute('wrap', 'soft');
   const srcHint = el('p', 'ax-edit-src-none');
   const lintLine = el('p', 'ax-edit-lint');
   const lintText = el('span');
@@ -1255,10 +1255,24 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // a server); the field is dirty when its text differs from it. A change by
   // the server (set-attr) refills a field that is not dirty. previewed: the
   // cell shows the unsaved text.
-  let srcSlide = null, base = undefined, previewed = false, previewTimer = null;
+  let srcSlide = null, base = undefined, previewed = false, previewTimer = null, srcIndent = '';
   const srcIndex = () => slides.indexOf(srcSlide);
   const saved = () => base;
-  const dirty = () => srcSlide !== null && base !== undefined && src.value !== base;
+  // The file indents every line of a block but the first (which starts at
+  // <slide); the field shows the block without that common indent and puts
+  // it back on the way out, so the file keeps its layout. Lines are soft
+  // wrapped in the field (CSS), nothing is inserted into the text.
+  const indentOf = s => {
+    const lines = s.split('\n').slice(1).filter(l => l.trim());
+    if (!lines.length) return '';
+    let ind = lines[0].match(/^[ \t]*/)[0];
+    for (const l of lines) while (ind && !l.startsWith(ind)) ind = ind.slice(0, -1);
+    return ind;
+  };
+  const fromFile = (s, ind) => s.split('\n').map((l, i) => (i && l.startsWith(ind) ? l.slice(ind.length) : l)).join('\n');
+  const toFile = (s, ind) => s.split('\n').map((l, i) => (i && l.trim() ? ind + l : l)).join('\n');
+  const fieldText = () => toFile(src.value, srcIndent);
+  const dirty = () => srcSlide !== null && base !== undefined && fieldText() !== base;
   // With several slides selected the field is gone (srcSlide null).
   function fillSource(force = false) {
     const [lo, hi] = range();
@@ -1267,7 +1281,8 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     if (previewed && srcSlide && srcSlide !== s) restorePreview();
     srcSlide = s;
     base = s ? sources[selected] : undefined;
-    src.value = base ?? '';
+    srcIndent = base === undefined ? '' : indentOf(base);
+    src.value = base === undefined ? '' : fromFile(base, srcIndent);
     previewed = false;
     srcState();
   }
@@ -1277,7 +1292,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     unsaved.hidden = !d;
     srcNote.querySelector('.ax-edit-src-sep').hidden = !d;
     srcNote.hidden = !canWrite();
-    const text = src.value, old = saved();
+    const text = fieldText(), old = saved();
     const [lo, hi] = range();
     if (hi > lo) {
       srcHint.textContent = `${hi - lo + 1} slides selected, pick one to edit its source`;
@@ -1314,7 +1329,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   function preview() {
     clearTimeout(previewTimer);
     previewTimer = null;
-    const i = srcIndex(), old = saved(), text = src.value;
+    const i = srcIndex(), old = saved(), text = fieldText();
     srcState();
     if (i < 0 || old === undefined) return;
     if (text === old) { if (previewed) restorePreview(); return; }
@@ -1327,7 +1342,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     clearTimeout(previewTimer);
     const old = saved();
     if (old === undefined) return;
-    src.value = old;
+    src.value = fromFile(old, srcIndent);
     if (previewed) restorePreview();
     srcState();
   }
@@ -1338,7 +1353,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     if (!dirty()) return true;
     clearTimeout(previewTimer);
     const s = srcSlide, i = srcIndex(), old = saved();
-    const data = await run([{ op: 'replace', from: [i, i], source: src.value }], { apply: (d, before) => {
+    const data = await run([{ op: 'replace', from: [i, i], source: fieldText() }], { apply: (d, before) => {
       const k = slides.indexOf(s);
       const how = liveApply([{ op: 'replace', from: [k, k], source: sources[k] }], before);
       if (how) return how;
@@ -1557,7 +1572,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     source: i => sources[i] ?? null,
     async setSource(i, text) {
       if (!(await choose(i))) return false;
-      src.value = text;
+      src.value = fromFile(text, srcIndent);   // text as it would stand in the file
       preview();
       return true;
     },

@@ -806,7 +806,7 @@ details[open] > .ax-edit-sec-h { margin-bottom: 12px; }
 .ax-edit-btn svg { width: 14px; height: 14px; }
 /* Source: monospace, no wrapping, hint and lint line below. */
 .ax-edit-src { display: block; box-sizing: border-box; width: 100%; resize: vertical; padding: 6px 8px;
-  font: 12px/1.45 var(--ax-edit-mono); white-space: pre; overflow-x: auto; overflow-wrap: normal; tab-size: 2;
+  font: 12px/1.45 var(--ax-edit-mono); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;
   color: var(--ax-edit-panel-fg); background: var(--ax-edit-field-bg); border: 1px solid var(--ax-edit-border);
   border-radius: 4px; }
 .ax-edit-src:focus { outline: 1px solid var(--ax-edit-marker); outline-offset: -1px; }
