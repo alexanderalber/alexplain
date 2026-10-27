@@ -41,6 +41,8 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
 - `python tests/pptx_selftest.py`: PowerPoint import (`engine/pptx_import.py`). Builds
   `examples/pptx/source.pptx` by hand and imports it to `examples/pptx/pptx-source.html`;
   commit both afterwards. Images to look at: `python engine/export.py examples/pptx --pptx --page pptx-source.html`.
+- `python tests/deckedit_selftest.py`: slide reordering (`engine/deckedit.py`) and the `/_alexplain/edit`
+  endpoint of `template/serve.py`, on temporary copies of the tour.
 - `node tests/browser_check.mjs`: starts its own static server and headless Chrome/Edge via the
-  DevTools protocol, checks navigation, theme, demo focus, parallax, morph, path morph, scatter plots, bars and pies, diagrams, tables, matrix and Sankey, Venn and UpSet, player and sound, print view, console errors; screenshots go to
+  DevTools protocol, checks navigation, theme, demo focus, parallax, morph, path morph, scatter plots, bars and pies, diagrams, tables, matrix and Sankey, Venn and UpSet, player and sound, print view, slide overview, console errors; screenshots go to
   `tests/_shots/` (gitignored). Look at the screenshots after layout changes.

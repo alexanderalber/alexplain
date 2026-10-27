@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.36.2';
+export const VERSION = '0.37.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -72,9 +72,11 @@ function build(deck, effects) {
   const total = slides.length;
   const duration = Number(deck.getAttribute('speed') || 1200);
   // ?print shows the print layout on screen (export.py uses it), ?theme=light
-  // starts in that theme, ?dev shows slide number and id.
+  // starts in that theme, ?dev shows slide number and id, ?edit the slide
+  // overview (engine/edit.js, built on the print layout; ?print wins).
   const params = new URLSearchParams(location.search);
   const printParam = params.get('print');
+  const editParam = printParam === null && params.has('edit');
   const userGap = Number(deck.getAttribute('gap') || 0);
 
   // --- DOM skeleton -----------------------------------------------------
@@ -151,7 +153,7 @@ function build(deck, effects) {
   const charts = setupCharts(deck, tables);
   charts.ready.then(() => chartsDone());
   setupTables(deck, tables);
-  const sounds = setupSounds(deck, slides, { print: printParam !== null });
+  const sounds = setupSounds(deck, slides, { print: printParam !== null || editParam });
 
   // --- Parallax backdrops ---------------------------------------------------
   // <backdrop layer="bg|fg|factor"> is a band across the whole deck. Its
@@ -391,7 +393,7 @@ function build(deck, effects) {
     progress.firstChild.style.width = progressWidth(current);
     hud.classList.toggle('ax-bare', slides[current].hasAttribute('bare'));
     history.replaceState(null, '', formatHash(current, ids));
-    demos.prepare(current);
+    if (!editParam) demos.prepare(current);
     sounds.prepare(current);
     if (!printed) { sounds.show(current); sounds.arrive(current, jump ? null : from); }
     document.dispatchEvent(new CustomEvent('alexplain:slide', { detail: { index: current, slide: slides[current] } }));
@@ -455,7 +457,7 @@ function build(deck, effects) {
     emit('print', { printing: true, add: (i, node) => { slides[i].append(node); printed.push(node); } });
   }
   function leavePrint() {
-    if (!printed || printParam !== null) return;
+    if (!printed || printParam !== null || editParam) return;
     for (const n of printed) n.remove();
     printed = null;
     document.documentElement.classList.remove('ax-print');
@@ -479,8 +481,16 @@ function build(deck, effects) {
   const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, charts.ready, ...images, graded, texture.ready(), ...fxWaits])
     .then(() => (printParam !== null ? demos.loadAll() : null))
     .then(() => {
-      if (printParam === null) return;
+      if (printParam === null && !editParam) return;
       enterPrint();
+      if (editParam) {
+        // The overview module is loaded only here, so a talk never fetches it.
+        document.documentElement.classList.add('ax-edit');
+        return import('./edit.js').then(({ setupEdit }) => {
+          window.alexplain.edit = setupEdit({ slides, ids, current,
+            add: (i, node) => { slides[i].append(node); printed.push(node); } });
+        });
+      }
       const n = Number(printParam);
       if (printParam && n >= 1 && n <= total) printOnly(n - 1);
     })
@@ -488,7 +498,7 @@ function build(deck, effects) {
   // Then grade the pictures for the other themes of the T cycle ahead. The
   // theme attribute is swapped only to read their palettes, nothing is painted.
   ready.then(() => {
-    if (printParam !== null) return;
+    if (printParam !== null || editParam) return;
     const root = document.documentElement, was = root.dataset.axTheme, jobs = [];
     for (const t of themes) {
       if (t === was) continue;
@@ -508,6 +518,7 @@ function build(deck, effects) {
   }
 
   window.addEventListener('keydown', e => {
+    if (editParam) return;   // edit.js has keys of its own
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const t = e.target;
     const k = e.key;

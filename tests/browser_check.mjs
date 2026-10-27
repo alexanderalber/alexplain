@@ -1,11 +1,12 @@
 // Drives the example decks in headless Chrome/Edge over the DevTools protocol
-// and checks navigation, theme, demo focus handling, charts and console errors.
+// and checks navigation, theme, demo focus handling, charts, the slide overview
+// (?edit) and console errors.
 // Screenshots of every slide land in tests/_shots/.
 //
 // Run: node tests/browser_check.mjs          (no npm packages needed)
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFile, mkdir, writeFile, rm } from 'node:fs/promises';
+import { readFile, mkdir, writeFile, rm, cp } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, extname, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1547,6 +1548,134 @@ try {
   const sansFamily = await js(`getComputedStyle(document.querySelector('slide p')).fontFamily`);
   check('sans-src: font files loaded and ahead of Inter', sansFaces === 'loaded 400, loaded 700' && /^"?AX Deck Sans"?, "Not Installed", Inter/.test(sansFamily), `${sansFaces} | ${sansFamily}`);
   await shot('sans-src');
+
+  // ?edit, the slide overview (engine/edit.js) on the tour, served read-only
+  // by the static server above; then writable through template/serve.py.
+  {
+    const editErrFrom = errors.length;
+    const tourUrl = `${base}/examples/tour/index.html`;
+    const waitEdit = async () => {
+      for (let i = 0; i < 100; i++) { if (await js('!!(window.alexplain && window.alexplain.edit)').catch(() => false)) break; await sleep(100); }
+      return js('window.alexplain.edit.ready');
+    };
+    const slideAt = (i, fx = 0.5) => js(`(() => { const r = document.querySelectorAll('slide')[${i}].getBoundingClientRect();
+      return [r.left + r.width * ${fx}, r.top + r.height / 2]; })()`);
+    // Press at a, ten moves to b, release at b unless hold.
+    const dragTo = async ([x0, y0], [x1, y1], hold = false) => {
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 });
+      await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: x0, y: y0, button: 'left', buttons: 1, clickCount: 1 });
+      for (let t = 1; t <= 10; t++) {
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0 + (x1 - x0) * t / 10, y: y0 + (y1 - y0) * t / 10, button: 'left', buttons: 1 });
+        await sleep(30);
+      }
+      if (!hold) await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x1, y: y1, button: 'left', buttons: 0, clickCount: 1 });
+    };
+
+    await openUrl(tourUrl + '?edit');
+    const writable = await waitEdit();
+    await sleep(300);
+    check('?edit: html.ax-edit set', await js(`document.documentElement.classList.contains('ax-edit')`));
+    const grid = await js(`(() => { const r = [...document.querySelectorAll('slide')].map(s => s.getBoundingClientRect());
+      return { n: r.length, rows: new Set(r.map(b => Math.round(b.top))).size, ok: r.every(b => b.width > 0 && b.height > 0 && b.width < 1920) }; })()`);
+    check('?edit: 48 slides in a grid of cells', grid.n === 48 && grid.rows > 1 && grid.ok, JSON.stringify(grid));
+    check('?edit: static server is read-only, panel says so', writable === false && await js('window.alexplain.edit.writable') === false
+      && (await js(`document.querySelector('.ax-edit-panel').textContent`)).includes('Read-only'));
+    const chains = await js('JSON.stringify(window.alexplain.edit.chains)');
+    check('?edit: chains morph-a..morph-travel and triangle..line', chains.includes('{"from":12,"to":14}') && chains.includes('{"from":16,"to":22}'), chains);
+    const titleLink = await js(`window.alexplain.edit.links.findIndex(l => l.pairs > 0 && l.camera === 0)`);
+    if (titleLink < 0) console.log('skip ?edit: title-only link mark (the tour has no slide pair with only a title morph)');
+    else check('?edit: title-only link gets the thin mark, no chain', await js(`(() => { const s = document.querySelectorAll('slide')[${titleLink + 1}];
+      return !!s.querySelector('.ax-edit-link') && !s.classList.contains('ax-edit-chained'); })()`), `link ${titleLink}`);
+    check('?edit: badge of slide 15 shows the transition', (await js(`document.querySelectorAll('slide')[14].querySelector('.ax-edit-badge').textContent`)).includes('travel'));
+    const breaks = await js('window.alexplain.edit.plan({ from: 13, to: 13 }, 10).breaks.length');
+    check('?edit: moving morph-b alone breaks 2 morphs', breaks === 2, `breaks=${breaks}`);
+    await js('window.scrollTo(0, 0)'); await sleep(100);
+    await shot('edit-overview');
+
+    await js('window.__axMark = 1');
+    await dragTo(await slideAt(1), await slideAt(4, 0.9));
+    await sleep(500);
+    const after = await js(`({ mark: window.__axMark, edit: location.search.includes('edit'),
+      msg: document.querySelector('.ax-edit-msg').textContent, order: window.alexplain.edit.order.slice(0, 3).join() })`);
+    check('?edit: drag on read-only does not reload, shows the hint', after.mark === 1 && after.edit && after.msg.includes('Read-only')
+      && after.order === 'title,heading,no-heading', JSON.stringify(after));
+
+    const cell = () => js(`parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ax-edit-cell'))`);
+    const c0 = await cell();
+    await key('-'); await sleep(50);
+    const c1 = await cell();
+    check('?edit: - shrinks --ax-edit-cell', c1 < c0, `${c0} -> ${c1}`);
+    await key('0');
+    await key('Escape');
+    for (let i = 0; i < 50; i++) { if (await js(`!location.search.includes('edit') && !!window.alexplain && !window.__axMark`).catch(() => false)) break; await sleep(100); }
+    await js('window.alexplain.ready');
+    check('?edit: Escape leaves the overview', await js(`!location.search.includes('edit') && !document.documentElement.classList.contains('ax-edit')`),
+      await js('location.href'));
+    // The GET of the endpoint 404s on the static server: wanted.
+    for (let i = errors.length - 1; i >= editErrFrom; i--) if (/^Failed to load resource: .*404.* \S+\/_alexplain\/edit$/.test(errors[i])) errors.splice(i, 1);
+
+    // Writable: template/serve.py's Handler on a temp copy of the tour plus engine.
+    const tmp = join(tmpdir(), 'alexplain-edit-' + process.pid);
+    const deckDir = join(tmp, 'examples', 'tour');
+    let py = null;
+    try {
+      await mkdir(deckDir, { recursive: true });
+      for (const name of ['index.html', 'assets', 'demos']) await cp(join(REPO, 'examples', 'tour', name), join(deckDir, name), { recursive: true });
+      await cp(join(REPO, 'examples', 'charts', 'assets'), join(tmp, 'examples', 'charts', 'assets'), { recursive: true });
+      await cp(join(REPO, 'engine'), join(tmp, 'engine'), { recursive: true, filter: s => !s.includes('__pycache__') });
+      const serverPy = [
+        'import functools, http.server, importlib.util, pathlib, sys',
+        'spec = importlib.util.spec_from_file_location("serve", sys.argv[1])',
+        'mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)',
+        'root = pathlib.Path(sys.argv[2]); mod.HERE = root; mod.ROOT = root',
+        'srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(mod.Handler, directory=str(root)))',
+        'print(srv.server_address[1], flush=True)',
+        'srv.serve_forever()',
+      ].join('\n');
+      const pyPort = await new Promise(res => {
+        try { py = spawn('python', ['-c', serverPy, join(REPO, 'template', 'serve.py'), tmp], { stdio: ['ignore', 'pipe', 'pipe'] }); }
+        catch { res(null); return; }
+        const t = setTimeout(() => res(null), 10000);
+        py.on('error', () => { clearTimeout(t); res(null); });
+        py.on('exit', () => { clearTimeout(t); res(null); });
+        py.stdout.once('data', d => { clearTimeout(t); res(Number(String(d).trim()) || null); });
+      });
+      if (!pyPort) console.log('skip ?edit writable: python not found or the serve.py server did not start');
+      else {
+        const before = await readFile(join(deckDir, 'index.html'), 'utf8');
+        await openUrl(`http://127.0.0.1:${pyPort}/examples/tour/index.html?edit`);
+        check('?edit writable: serve.py answers, the overview is writable', (await waitEdit()) === true
+          && await js(`document.documentElement.classList.contains('ax-edit-writable')`));
+        await sleep(300);
+        // Drag morph-b toward the shapes chain and hold: the warning, then Escape cancels.
+        await js(`document.querySelectorAll('slide')[13].scrollIntoView({ block: 'center' })`); await sleep(150);
+        await dragTo(await slideAt(13), await slideAt(16), true);
+        const warn = await js(`document.querySelector('.ax-edit-marker.ax-on .ax-edit-warn')?.textContent || ''`);
+        check('?edit writable: dragging morph-b out warns about the morphs it breaks', warn.includes('breaks morph 13') && warn.includes('14 ↔ 15'), JSON.stringify(warn));
+        await shot('edit-warning');
+        await key('Escape'); await sleep(100);
+        const [ex, ey] = await slideAt(16);
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: ex, y: ey, button: 'left', buttons: 0, clickCount: 1 });
+        await sleep(300);
+        check('?edit writable: Escape during a drag cancels it, nothing saved', await js(`!document.querySelector('.ax-edit-marker.ax-on') && location.search.includes('edit')`)
+          && (await readFile(join(deckDir, 'index.html'), 'utf8')) === before);
+        await js('window.scrollTo(0, 0)'); await sleep(150);
+
+        await js('window.__axMark = 1');
+        await dragTo(await slideAt(1), await slideAt(4, 0.9));
+        for (let i = 0; i < 100; i++) { if (await js('!window.__axMark && !!(window.alexplain && window.alexplain.edit)').catch(() => false)) break; await sleep(100); }
+        await waitEdit();
+        const order = await js(`window.alexplain.edit.order.slice(0, 5).join()`);
+        const text = await readFile(join(deckDir, 'index.html'), 'utf8');
+        check('?edit writable: drag slide 2 after slide 5 rewrites the file and reloads', order === 'title,no-heading,list,image,heading'
+          && text !== before && existsSync(join(deckDir, 'index.html.bak')), order);
+        await shot('edit-after-move');
+      }
+    } finally {
+      py?.kill();
+      await rm(tmp, { recursive: true, force: true }).catch(() => {});
+    }
+  }
 
   check('no console errors', errors.length === 0, '\n  ' + errors.join('\n  '));
   check('no engine warnings', warnings.length === 0, '\n  ' + [...new Set(warnings)].join('\n  '));

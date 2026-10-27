@@ -5,7 +5,9 @@
 Without an argument (Run button) a dialog asks for the deck folder. The old
 engine stays in engine.bak/ until the next update. Slides, assets and demos
 are left alone; if a start script from the template is missing (for example
-export.py in older decks), it is added. Standard library only.
+export.py in older decks), it is added. An unchanged serve.py from before the
+slide overview endpoint (/_alexplain/edit) is replaced by the template's, the
+old one stays in serve.py.bak. Standard library only.
 """
 import pathlib
 import shutil
@@ -49,6 +51,25 @@ def update(deck: pathlib.Path):
         if not (deck / name).exists():
             shutil.copy2(TEMPLATE / name, deck / name)
             print(f"Added: {name}")
+    update_serve(deck)
+
+
+def update_serve(deck: pathlib.Path):
+    """Replaces a serve.py without the edit endpoint if its ROOT line is the template's."""
+    serve, template = deck / "serve.py", TEMPLATE / "serve.py"
+    if not serve.exists():
+        return
+    text = serve.read_text(encoding="utf-8")
+    if "_alexplain/" in text:
+        return
+    root_line = next(l for l in template.read_text(encoding="utf-8").splitlines() if l.startswith("ROOT ="))
+    if any(l.rstrip() == root_line.rstrip() for l in text.splitlines()):
+        shutil.copy2(serve, deck / "serve.py.bak")
+        shutil.copy2(template, serve)
+        print("Updated: serve.py (slide overview endpoint), the old one is in serve.py.bak")
+    else:
+        print("Note: serve.py has a custom ROOT and was left alone. Reordering in ?edit needs the "
+              f"/_alexplain/ endpoint from {template}: copy it over and set ROOT again.")
 
 
 def main():

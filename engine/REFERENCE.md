@@ -25,7 +25,7 @@ python serve.py                      in the talk folder: starts the server and o
 - **Charts:** [Scatter plots: `<data>` and `<scatter>`](#scatter-plots-data-and-scatter) · [Bars and pies: `<bars>` and `<pie>`](#bars-and-pies-bars-and-pie) · [Curves: `<lines>`](#curves-lines) · [Diagrams: `<diagram>`, `<box>`, `<arrow>`](#diagrams-diagram-box-arrow) · [Tables: `<table>` and `<datatable>`](#tables-table-and-datatable) · [Joining tables: `<join>`](#joining-tables-join) · [Confusion matrix and Sankey: `<matrix>` and `<sankey>`](#confusion-matrix-and-sankey-matrix-and-sankey) · [Sets: `<venn>` and `<upset>`](#sets-venn-and-upset) · [Radar and histogram: `<radar>` and `<histogram>`](#radar-and-histogram-radar-and-histogram) · [Dendrogram: `<dendrogram>`](#dendrogram-dendrogram)
 - **Look:** [Colours and themes](#colours-and-themes) · [Glass: text over photos](#glass-text-over-photos) · [Parallax: `<backdrop>`](#parallax-backdrop)
 - **Sound:** [Sound: `<slide sound>` and `<player>`](#sound-slide-sound-and-player)
-- **Output and presenting:** [Export: PDF and PPTX](#export-pdf-and-pptx) · [Importing PowerPoint](#importing-powerpoint) · [Keys during the talk](#keys-during-the-talk) · [For scripts and demos: `window.alexplain`](#for-scripts-and-demos-windowalexplain)
+- **Output and presenting:** [Export: PDF and PPTX](#export-pdf-and-pptx) · [Slide overview and reordering: `?edit`](#slide-overview-and-reordering-edit) · [Importing PowerPoint](#importing-powerpoint) · [Keys during the talk](#keys-during-the-talk) · [For scripts and demos: `window.alexplain`](#for-scripts-and-demos-windowalexplain)
 - **Effects modules:** [Effects modules: `<deck fx>`](#effects-modules-deck-fx) · [`fx="halloween"`: spiders and ghosts](#fxhalloween-spiders-and-ghosts)
 
 ## What alexplain does not do
@@ -1284,6 +1284,44 @@ python export.py --log --json    messages additionally to export/<talk>.log and 
   loaded are missing; `export.py` waits for everything.
 - `export/` does not belong in the talk's repo (the template ships a `.gitignore`).
 
+## Slide overview and reordering: `?edit`
+
+```
+python serve.py                  in the talk folder, then open index.html?edit
+```
+
+- All slides as a grid of small cells, the order of `index.html`. Above every cell a badge:
+  number, `#id`, the `transition` if set and, for slides in a chain, `chain 2/5`.
+- **Chains:** consecutive slides joined by morph pairs other than the title (see Transitions
+  and morph) get a common coloured frame, with a thick bar at the start and at the end;
+  neighbouring chains alternate between two colours. Slides joined only by a title morph
+  (`<h1 morph>`) form no chain and get a thin mark on the left edge instead.
+- **Reordering:** drag a slide to a gap; a bar shows where it will land. A slide of a chain
+  moves alone; the handle "drag chain a-b" on the first slide of a chain moves the whole chain.
+  If a move separates slides that morph into each other, the bar turns orange and says which
+  morphs it breaks ("breaks morph 13 ↔ 14"); dropping is still allowed.
+- **Saving:** on drop `serve.py` rewrites `index.html` on disk and the page reloads. Slides move
+  as whole blocks, `<slide>` to `</slide>` together with the comments and blank lines directly
+  above them; everything else (`<data>` between slides, indentation, line endings) stays
+  untouched. The previous version is kept as `index.html.bak` (one step, overwritten by the
+  next move). If the file was changed in the meantime, nothing is written: reload first.
+- **Read-only:** served by anything but the deck's own `serve.py` (another server, `file://`),
+  the overview only shows; the panel says so and dragging does nothing. Decks created before
+  the overview have an older `serve.py`: `update_deck.py` replaces it if its `ROOT` line is
+  still the template's (the old one goes to `serve.py.bak`), otherwise copy `serve.py` from
+  the template and set `ROOT` again.
+- Demos are not loaded in the overview, their cells stay empty. `?print` wins over `?edit`.
+- Needs CSS `zoom`: Chrome and Edge are fine, Firefox from version 126.
+
+| Key | Effect |
+|---|---|
+| + / - | larger / smaller cells (also the slider in the panel; remembered per browser) |
+| 0 | default cell size |
+| Esc | cancel a drag, otherwise leave the overview |
+| click | open that slide in the normal view |
+
+The talk keys (arrows, T, F and so on) are off in the overview.
+
 ## Importing PowerPoint
 
 ```
@@ -1337,7 +1375,12 @@ images are loaded.
 URL parameters: `?theme=light` starts in that theme, `?print` shows the print view (all slides
 one below the other, as in the export), `?print=5` only slide 5. `?dev` shows the slide number
 and id small in the bottom right corner (`12 / 40  #intro`), also on `bare` slides and without
-a `footer`; never in print. Parameters combine: `?dev&theme=light`.
+a `footer`; never in print. `?edit` opens the slide overview (see
+[Slide overview and reordering](#slide-overview-and-reordering-edit)). Parameters combine: `?dev&theme=light`.
+
+In the overview `alexplain.edit` exists: `.order` (slide ids in file order), `.chains`
+(`[{from, to}]`, 0-based, inclusive), `.writable`, `.ready` (promise, resolves to `writable`)
+and `.post(ops)` (sends `[{op: "move", from: [i, j], to: k}]` to `serve.py`).
 
 ## Effects modules: `<deck fx>`
 

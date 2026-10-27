@@ -100,3 +100,10 @@ Engine version: `engine/VERSION`.
   `__pycache__`, `*.pyc`, `*.bak`; `<bars range>` always includes 0 (warning if the range leaves it out); help overlay
   built as text; `<demo>` posts messages only to the demo's origin, clipboard only for same-origin demos; full
   Apache 2.0 text in `COLORMAPS.txt`, ECMA-376 copyright notice in `PPTX_PRESETS.txt`.
+- 0.37.0 done: slide overview `?edit` (`engine/edit.js`): all slides as a zoomable grid with badges (number, id,
+  transition), drag and drop reordering of single slides or whole morph chains (consecutive slides with camera morph
+  pairs, `chains`/`planMove` in `core/outline.js`), warning when a move breaks a morph, read-only without the server.
+  `serve.py` gets the endpoint `/_alexplain/edit`, which rewrites the deck file through `engine/deckedit.py` (slide
+  blocks with their comments move, everything else stays byte for byte, `index.html.bak`); `update_deck.py` replaces
+  an unchanged old `serve.py`. `window.alexplain.edit` for scripts. Tests `tests/deckedit_selftest.py`, outline
+  logic in `_selftest.mjs`, overview (read-only and writable) in `browser_check.mjs`.

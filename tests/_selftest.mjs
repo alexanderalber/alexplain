@@ -43,6 +43,7 @@ import { kdeBandwidth, kde, valueAt, clipX, readLines, layoutLines, resolveLines
 import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeWebBlend, spiderRest,
          spiderwebPrims, flyby, makeTwitch, lightningPattern, flashAlpha, graveState, gravePrims, makeGraveBlend, tombstonePoints, posed,
          treeFromPoints, boltLines, boltAlpha, randomTree, samplePolyline, branchPolygon, treeState, treePrims, makeTreeBlend } from '../engine/fx/spooky.js';
+import { chains, unitAt, applyMove, planMove } from '../engine/core/outline.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -2697,6 +2698,64 @@ test('duplicateIds: identical copies pass, different elements are reported', () 
   assert.deepEqual(duplicateIds([{ id: 'g', html: g, slide: 0 }, { id: 'x', html: '<b id="x"></b>', slide: 1 },
     { id: 'g', html: '<clipPath id="g"></clipPath>', slide: 4 }, { id: 'g', html: g, slide: 2 }]), [{ id: 'g', slides: [0, 2, 4] }]);
   assert.deepEqual(duplicateIds([{ id: '', html: 'a', slide: 0 }, { id: '', html: 'b', slide: 1 }]), []);
+});
+
+// --- outline (?edit) --------------------------------------------------------
+
+const lk = cams => cams.map(c => ({ pairs: c || 1, camera: c }));
+
+test('outline chains: runs joined by camera pairs', () => {
+  assert.deepEqual(chains([]), []);
+  assert.deepEqual(chains(lk([0, 0, 0, 0])), [], 'title pairs only: no chain');
+  assert.deepEqual(chains(lk([1, 2, 0, 0])), [{ from: 0, to: 2 }]);
+  assert.deepEqual(chains(lk([1, 0, 0, 3, 1])), [{ from: 0, to: 1 }, { from: 3, to: 5 }]);
+  assert.deepEqual(chains(lk([0, 0, 1])), [{ from: 2, to: 3 }], 'chain reaching the last slide');
+  assert.deepEqual(chains([{ pairs: 0, camera: 0 }, { pairs: 0, camera: 0 }]), []);
+});
+
+test('outline unitAt: chain or single slide', () => {
+  const C = [{ from: 1, to: 3 }, { from: 5, to: 6 }];
+  assert.deepEqual(unitAt(0, C), { from: 0, to: 0 });
+  assert.deepEqual(unitAt(1, C), { from: 1, to: 3 });
+  assert.deepEqual(unitAt(3, C), { from: 1, to: 3 });
+  assert.deepEqual(unitAt(4, C), { from: 4, to: 4 });
+  assert.deepEqual(unitAt(6, C), { from: 5, to: 6 });
+});
+
+test('outline applyMove: gaps counted in the original order', () => {
+  const L = ['a', 'b', 'c', 'd', 'e'];
+  assert.deepEqual(applyMove(L, 1, 2, 4), ['a', 'd', 'b', 'c', 'e']);
+  assert.deepEqual(applyMove(L, 3, 3, 1), ['a', 'd', 'b', 'c', 'e']);
+  assert.deepEqual(applyMove(L, 0, 0, 3), ['b', 'c', 'a', 'd', 'e'], 'forward');
+  assert.deepEqual(applyMove(L, 4, 4, 2), ['a', 'b', 'e', 'c', 'd'], 'backward');
+  assert.deepEqual(applyMove(L, 2, 4, 0), ['c', 'd', 'e', 'a', 'b'], 'range to k=0');
+  assert.deepEqual(applyMove(L, 0, 1, 5), ['c', 'd', 'e', 'a', 'b'], 'range to k=n');
+  for (const k of [1, 2, 3, 4]) assert.deepEqual(applyMove(L, 1, 3, k), L, `noop k=${k}`);
+  const copy = applyMove(L, 2, 2, 2);
+  assert.deepEqual(copy, L);
+  assert.notEqual(copy, L, 'noop returns a copy');
+  assert.deepEqual(L, ['a', 'b', 'c', 'd', 'e'], 'input untouched');
+});
+
+test('outline planMove: breaks of chained links', () => {
+  const C = [{ from: 1, to: 3 }, { from: 5, to: 7 }], n = 9;
+  const br = (unit, k) => planMove(n, C, unit, k).breaks;
+  assert.deepEqual(planMove(n, C, { from: 2, to: 2 }, 0),
+    { from: [2, 2], to: 0, noop: false, breaks: [{ a: 1, b: 2 }, { a: 2, b: 3 }] }, 'out of the middle');
+  assert.deepEqual(br({ from: 3, to: 3 }, 9), [{ a: 2, b: 3 }], 'off the chain end');
+  assert.deepEqual(br({ from: 1, to: 1 }, 0), [{ a: 1, b: 2 }], 'off the chain start');
+  assert.deepEqual(br({ from: 2, to: 2 }, 4), [{ a: 1, b: 2 }, { a: 2, b: 3 }],
+    'out of the middle to the right of the chain');
+  assert.deepEqual(br({ from: 1, to: 3 }, 9), [], 'whole chain');
+  assert.deepEqual(br({ from: 1, to: 3 }, 0), []);
+  assert.deepEqual(br({ from: 0, to: 0 }, 5), [], 'between two chains is no break');
+  assert.deepEqual(br({ from: 0, to: 0 }, 6), [{ a: 5, b: 6 }], 'drop inside a foreign chain');
+  assert.deepEqual(br({ from: 1, to: 3 }, 7), [{ a: 6, b: 7 }], 'chain dropped inside another chain');
+  const nop = planMove(n, C, { from: 2, to: 2 }, 3);
+  assert.equal(nop.noop, true);
+  assert.deepEqual(nop.breaks, [], 'noop breaks nothing');
+  assert.equal(planMove(n, C, { from: 1, to: 3 }, 2).noop, true, 'drop inside itself');
+  assert.deepEqual(planMove(n, [], { from: 4, to: 4 }, 0), { from: [4, 4], to: 0, noop: false, breaks: [] });
 });
 
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }
