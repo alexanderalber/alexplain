@@ -1304,22 +1304,63 @@ not on paper.
   neighbouring chains alternate between two colours. Slides joined only by a title morph
   (`<h1 morph>`) form no chain and get a thin mark on the left edge instead.
 - **Reordering:** drag a slide to a gap; a bar shows where it will land. A slide of a chain
-  moves alone; the handle 🔗 at the bottom left of the first slide of a chain moves the whole chain.
-  If a move separates slides that morph into each other, the bar turns orange and says which
-  morphs it breaks ("breaks morph 13 ↔ 14"); dropping is still allowed.
-- **Saving:** on drop `serve.py` rewrites `index.html` on disk and the grid glides into the new
-  order (no reload; with "reduce motion" set in the system it jumps). Slides move
-  as whole blocks, `<slide>` to `</slide>` together with the comments and blank lines directly
-  above them; everything else (`<data>` between slides, indentation, line endings) stays
-  untouched. The previous version is kept as `index.html.bak` (one step, overwritten by the
-  next move). If the file was changed in the meantime, nothing is written: reload first.
+  moves alone; the link handle at the bottom left of the first slide of a chain moves the
+  whole chain. If a move separates slides that morph into each other, the bar turns orange and
+  says which morphs it breaks ("breaks morph 13 ↔ 14"); dropping is still allowed.
+- **Selection:** a click selects a slide (dashed frame), Shift+click or Shift+arrows extend it
+  to a range of neighbouring slides. Dragging a slide of the range moves the whole range.
+- **Saving:** every change is written by `serve.py` to `index.html` at once; there is no save
+  button. Slides move as whole blocks, `<slide>` to `</slide>` together with the comments and
+  blank lines directly above them; everything else (`<data>` between slides, indentation, line
+  endings) stays untouched. The previous version is kept as `index.html.bak` (one step,
+  overwritten by the next change).
+- **Live or reload:** moves, backup, `transition`, `layout`, `id`, the themes and source edits
+  of plain slides show at once (a move glides, with "reduce motion" set in the system it
+  jumps). Everything the engine builds on load reloads the page: the other deck attributes,
+  `bare`, `texture`, source edits of slides with charts, tables, diagrams, demos, texture or
+  sound, and every insert or delete. The hash and the selection survive the reload.
 - **Read-only:** served by anything but the deck's own `serve.py` (another server, `file://`),
-  the overview only shows; the panel says so and dragging does nothing. Decks created before
-  the overview have an older `serve.py`: `update_deck.py` replaces it if its `ROOT` line is
-  still the template's (the old one goes to `serve.py.bak`), otherwise copy `serve.py` from
-  the template and set `ROOT` again.
+  the overview only shows; the panel says so and every control is off. Decks created before
+  the overview have an older `serve.py`, and one older than the engine makes the panel say
+  "serve.py is older than the engine: update it": `update_deck.py` replaces it if its `ROOT`
+  line is still the template's (the old one goes to `serve.py.bak`), otherwise copy `serve.py`
+  from the template and set `ROOT` again.
+- **Changed elsewhere:** if `index.html` was changed on disk since the overview loaded (an
+  editor, another tab), nothing is written; the panel says "reload the page" and turns every
+  control off until you do.
 - Demos are not loaded in the overview, their cells stay empty. `?print` wins over `?edit`.
 - Needs CSS `zoom`: Chrome and Edge are fine, Firefox from version 126.
+
+**The panel** on the right has four folds (open or closed is remembered per browser); the
+info icon at the end of a row explains it.
+
+- **Deck:** Themes as three checkboxes in the fixed order dark, grey, light; the first checked
+  one is the start theme ("start"), the T key cycles through the checked ones; at least one
+  stays. Written as `themes="dark light"`, an old `theme` attribute is removed. Footer,
+  Progress, Speed (empty = 1200 ms) and Font (Inter or serif), see `<deck>`: attributes.
+  Text fields are written on Enter or when you leave them; Esc puts the old value back.
+- **Slide:** Id, Transition (auto = no attribute), Layout, Texture (none, theme, red, black;
+  an image path set in the source is shown as "custom"), Bare and Backup (the same as a drop
+  at the rule). With a range selected, a row shows the common value (mixed: nothing marked)
+  and a change applies to every slide of the range; Id is then off. Duplicate copies the
+  selection after itself without the ids, New after adds a slide with a heading and a
+  sentence, Delete removes the selection from the file.
+- **Source:** the slide's block exactly as it stands in the file. While you type, plain slides
+  show the change in their cell; the others after saving. Ctrl+S saves, Ctrl+Z reverts to the
+  saved text. Under the field, unknown tags and misspelt attributes are listed (as the browser
+  console does on load). Selecting another slide or leaving the overview saves first. With a
+  range selected the field is hidden.
+- **Keys:** the table below.
+
+**Clipboard.** Ctrl+C copies the selected slides as text (their source blocks), Ctrl+V pastes
+`<slide>` blocks after the selection, also from another deck in another tab or from a text
+editor. A pasted id that the deck already has is dropped; text without a `<slide>` block is
+refused.
+
+**Undo.** Ctrl+Z undoes the last change of the overview, Ctrl+Y redoes it, up to 100 steps
+back. The history belongs to the browser tab and survives
+reloads; it is dropped when the file is changed by other means. `index.html.bak` still holds
+only the last step.
 
 **Backup slides.** Under the grid runs a rule labelled "Backup". Slides dragged below it stay
 in the file but are left out of the talk; dragging them back above the rule puts them back in.
@@ -1340,14 +1381,22 @@ the deck is skipped in the same way and shown dimmed where it is, left of the ru
 | + / - | larger / smaller cells (also the slider in the panel; remembered per browser) |
 | 0 | default cell size |
 | T | switch theme (as in the talk, without the sweep) |
-| Esc | cancel a drag, otherwise leave the overview on the selected slide |
+| Esc | leave a field of the panel; cancel a drag; otherwise leave the overview on the selected slide |
 | click | select the slide (dashed frame; the address follows, except for a backup slide) |
+| Shift+click, Shift+arrows | extend the selection to a range |
 | double click | open that slide in the normal view (a backup slide: the live slide before it) |
 | Enter | open the selected slide in the normal view |
 | arrows | move the selection: left / right one slide, up / down one row; Home / End first / last |
-| drag | move the slide |
-| drag the 🔗 handle | move the whole chain |
+| drag | move the slide, or the whole selected range |
+| drag the link handle | move the whole chain |
 | drop below the rule | make the slide a backup slide (above the rule: back into the talk) |
+| Del | move the selection to the backup |
+| Shift+Del | delete the selection from the file (Ctrl+Z undoes) |
+| Ctrl+D | duplicate the selection (without ids) |
+| N | new slide after the selection |
+| Ctrl+C / Ctrl+X / Ctrl+V | copy / cut / paste slides as text |
+| Ctrl+Z / Ctrl+Y | undo / redo (Ctrl+Shift+Z also redoes); in the source field Ctrl+Z reverts unsaved text |
+| Ctrl+S | save the source field |
 
 The other talk keys (arrows, F and so on) are off in the overview.
 
@@ -1412,14 +1461,25 @@ a `footer`; never in print. `?edit` opens the slide overview (see
 [Slide overview and reordering](#slide-overview-and-reordering-edit)). `?speed=100` plays every transition in
 100 ms, for checking a deck quickly; `?print` ignores it. Parameters combine: `?dev&theme=light`.
 
-In the overview `alexplain.edit` exists: `.order` (slide ids in file order), `.chains`
-(`[{from, to}]`, 0-based, inclusive), `.writable`, `.ready` (promise, resolves to `writable`)
-and `.post(ops)` (sends `[{op: "move", from: [i, j], to: k}]` to `serve.py`), `.hidden`
-(`hidden[i]` true for a backup slide), `.rule` (gap index of the Backup rule) and
-`.selected` (index of the selected slide) and
-`.opsFor(unit, k, belowRule)` (the ops a drop of `unit = {from, to}` at gap `k` sends: a
-`move`, then `{op: "set-attr", from: [i, j], name: "hidden", value: true | false}` at the
+In the overview `alexplain.edit` exists. State: `.order` (slide ids in file order), `.hidden`
+(`hidden[i]` true for a backup slide), `.rule` (gap index of the Backup rule), `.chains`
+(`[{from, to}]`, 0-based, inclusive), `.selected` (index of the focused slide), `.selection`
+(`[lo, hi]`), `.writable`, `.ready` (promise, resolves to `writable`), `.rev` (revision of the
+file), `.deck` (the `<deck ...>` tag as text), `.sources` (the source block of every slide) and
+`.history` (`{undo, redo}`, the number of steps). Writes: `.run(ops)` sends ops to `serve.py`,
+updates the page or reloads it and returns a promise of the answer; the ops are
+`{op: "move", from: [i, j], to: k}`, `{op: "set-attr", from: [i, j], name, value}` (value
+`true`, `false` to remove, or a string; `target: "deck"` instead of `from` for the `<deck>`
+tag), `{op: "replace", from: [i, i], source}`, `{op: "insert", to: k, source}` and
+`{op: "delete", from: [i, j]}`; indices count in the order left by the op before.
+`.post(ops)` sends without updating the page. `.opsFor(unit, k, belowRule)` gives the ops a
+drop of `unit = {from, to}` at gap `k` sends (a `move`, then a `set-attr` of `hidden` at the
 new position when the backup state changes; `belowRule` only matters at `k === rule`).
+Further: `.select(i)`, `.extend(i)` (Shift+click), `.source(i)`, `.setSource(i, text)` (as
+if typed), `.save()`, `.undo()`, `.redo()`, `.copyText()` (what Ctrl+C copies),
+`.pasteText(text)` (a paste of that text), `.duplicate()`, `.newAfter()`, `.backup()`,
+`.remove()` and `.section(name, open)` (open or close a fold of the panel: `deck`, `slide`,
+`source`, `keys`).
 
 ## Effects modules: `<deck fx>`
 

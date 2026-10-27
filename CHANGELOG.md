@@ -147,3 +147,9 @@ Engine version: `engine/VERSION`.
   `browser_check.mjs`: quick set by default (about 1 min), `--full` for every section; sections run side by side
   in their own tabs and browser contexts (`--jobs N`, default 3), each with its own console-error check; full run
   10:27 min before, 2:56 min with 3 jobs (8:14 min with `--jobs 1`).
+- 0.40.0: `?edit` becomes an editor. A panel on the right with the deck settings (themes in the fixed
+  order dark, grey, light, footer, progress, speed, font), the properties of the selected slides (id,
+  transition, layout, texture, bare, backup; Duplicate, New after, Delete) and the slide's source with live
+  preview, Ctrl+S and a lint line. Range selection with Shift, Del to the backup, Shift+Del, Ctrl+D, N,
+  Ctrl+C/X/V as text, undo and redo per browser tab across reloads. Protocol v2 of `deckedit.py` (rev, five
+  ops, 409 when the file changed on disk); pure logic in `core/editops.js`.
