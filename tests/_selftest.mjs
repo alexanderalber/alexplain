@@ -44,6 +44,8 @@ import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghos
          spiderwebPrims, flyby, makeTwitch, lightningPattern, flashAlpha, graveState, gravePrims, makeGraveBlend, tombstonePoints, posed,
          treeFromPoints, boltLines, boltAlpha, randomTree, samplePolyline, branchPolygon, treeState, treePrims, makeTreeBlend } from '../engine/fx/spooky.js';
 import { chains, unitAt, applyMove, planMove, ruleGap, isBackupDrop, rangeAfterMove, planDrop } from '../engine/core/outline.js';
+import { inverse as editInverse, applyOps, parseTag, stripId, selectionRange, extendSelection, isPlain, splitBlocks,
+         pushEntry, undoEntry, redoEntry, pruneHistory } from '../engine/core/editops.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -2804,6 +2806,181 @@ test('outline planDrop: move plus set-attr hidden when the state changes', () =>
   assert.equal(d({ from: 1, to: 1 }, 1, false).noop, true);
   assert.equal(d({ from: 1, to: 1 }, 5, true).hide, true);
   assert.equal(d({ from: 0, to: 0 }, 2, false).hide, null);
+});
+
+// --- editops (?edit editor panel) --------------------------------------------
+
+const S = (id, extra = '', body = '') => `<slide id="${id}"${extra}>${body}</slide>`;
+// Original state and ctx for the inverse tests: attrs come from the sources.
+function edState(sources, deck = new Map()) {
+  return { sources, attrs: sources.map(s => parseTag(s).attrs), deck };
+}
+function edCtx(st) {
+  const v = x => (x === undefined ? null : x);
+  return { sources: st.sources, attr: (i, n) => v(st.attrs[i].get(n)), deckAttr: n => v(st.deck.get(n)) };
+}
+function roundTrip(st, ops) {
+  const inv = editInverse(ops, edCtx(st));
+  assert.deepEqual(applyOps([...ops, ...inv], st), applyOps([], st), JSON.stringify(ops));
+  return inv;
+}
+const ED = edState(['a', 'b', 'c', 'd', 'e'].map(x => S(x)));
+
+test('editops inverse: move forward, backward, noop', () => {
+  assert.deepEqual(roundTrip(ED, [{ op: 'move', from: [1, 2], to: 4 }]), [{ op: 'move', from: [2, 3], to: 1 }]);
+  assert.deepEqual(roundTrip(ED, [{ op: 'move', from: [3, 3], to: 1 }]), [{ op: 'move', from: [1, 1], to: 4 }]);
+  assert.deepEqual(roundTrip(ED, [{ op: 'move', from: [3, 4], to: 0 }]), [{ op: 'move', from: [0, 1], to: 5 }]);
+  assert.deepEqual(roundTrip(ED, [{ op: 'move', from: [1, 2], to: 3 }]), [], 'noop');
+  assert.deepEqual(applyOps([{ op: 'move', from: [1, 2], to: 4 }], ED).sources, [S('a'), S('d'), S('b'), S('c'), S('e')]);
+});
+
+test('editops inverse: set-attr, replace, insert, delete', () => {
+  assert.deepEqual(roundTrip(ED, [{ op: 'set-attr', from: [1, 2], name: 'hidden', value: true }]),
+    [{ op: 'set-attr', from: [1, 2], name: 'hidden', value: false }]);
+  assert.deepEqual(roundTrip(ED, [{ op: 'replace', from: [2, 2], source: S('x', ' bare') }]),
+    [{ op: 'replace', from: [2, 2], source: S('c') }]);
+  assert.deepEqual(roundTrip(ED, [{ op: 'insert', to: 5, source: S('x') }]), [{ op: 'delete', from: [5, 5] }]);
+  assert.deepEqual(roundTrip(ED, [{ op: 'delete', from: [1, 3] }]),
+    [{ op: 'insert', to: 1, source: S('b') }, { op: 'insert', to: 2, source: S('c') }, { op: 'insert', to: 3, source: S('d') }]);
+  const after = applyOps([{ op: 'replace', from: [2, 2], source: S('x', ' bare') }], ED);
+  assert.equal(after.attrs[2].get('bare'), true, 'replace reads the attrs of the new source');
+});
+
+test('editops inverse: set-attr on a range with mixed old values', () => {
+  const st = edState([S('a', ' layout="split"'), S('b', ' layout="split"'), S('c'), S('d', ' layout="full"'), S('e')]);
+  const inv = roundTrip(st, [{ op: 'set-attr', from: [0, 4], name: 'layout', value: 'full' }]);
+  assert.deepEqual(inv, [
+    { op: 'set-attr', from: [0, 1], name: 'layout', value: 'split' },
+    { op: 'set-attr', from: [2, 2], name: 'layout', value: false },
+    { op: 'set-attr', from: [3, 3], name: 'layout', value: 'full' },
+    { op: 'set-attr', from: [4, 4], name: 'layout', value: false }]);
+  roundTrip(st, [{ op: 'set-attr', from: [0, 2], name: 'layout', value: null }]);
+});
+
+test('editops inverse: deck attributes', () => {
+  const st = edState(ED.sources, new Map([['theme', 'dark']]));
+  assert.deepEqual(roundTrip(st, [{ op: 'set-attr', target: 'deck', name: 'theme', value: 'light' }]),
+    [{ op: 'set-attr', target: 'deck', name: 'theme', value: 'dark' }]);
+  assert.deepEqual(roundTrip(st, [{ op: 'set-attr', target: 'deck', name: 'progress', value: true },
+                                  { op: 'set-attr', target: 'deck', name: 'progress', value: 'x' }]),
+    [{ op: 'set-attr', target: 'deck', name: 'progress', value: true },
+     { op: 'set-attr', target: 'deck', name: 'progress', value: false }], 'second op sees the first');
+});
+
+test('editops inverse: a chain of insert, move, set-attr, replace, delete round-trips', () => {
+  const st = edState([S('a'), S('b', ' hidden'), S('c'), S('d'), S('e', ' layout="split"')]);
+  const ops = [
+    { op: 'insert', to: 2, source: S('n', ' hidden') },           // a b n c d e
+    { op: 'move', from: [1, 2], to: 6 },                          // a c d e b n
+    { op: 'set-attr', from: [4, 5], name: 'hidden', value: false },
+    { op: 'set-attr', from: [3, 4], name: 'layout', value: 'full' },
+    { op: 'replace', from: [0, 0], source: S('A', ' bare') },
+    { op: 'delete', from: [3, 4] },                               // A c d n
+  ];
+  const inv = roundTrip(st, ops);
+  assert.equal(inv[0].op, 'insert');
+  assert.equal(inv[inv.length - 1].op, 'delete', 'the insert is undone last');
+  // Lazy ctx: attributes are read on the slide's original index, after the move.
+  const reads = [];
+  editInverse(ops, { sources: st.sources, deckAttr: () => null,
+    attr: (i, n) => { reads.push(`${i}.${n}`); return st.attrs[i].get(n) ?? null; } });
+  assert.deepEqual(reads, ['1.hidden', '4.layout', '1.layout'], 'b and e via ctx on their old index, n from its source');
+  // Several ops on one slide in the same batch.
+  roundTrip(st, [{ op: 'set-attr', from: [2, 2], name: 'hidden', value: true },
+                 { op: 'set-attr', from: [2, 2], name: 'hidden', value: false },
+                 { op: 'move', from: [2, 2], to: 0 }, { op: 'delete', from: [0, 0] }]);
+});
+
+test('editops parseTag', () => {
+  const t = parseTag(`<!-- <x> --><SLIDE ID='t' Bare layout=split title="a > b" data-x = "1">body</SLIDE>`);
+  assert.equal(t.name, 'slide');
+  assert.deepEqual([...t.attrs], [['id', 't'], ['bare', true], ['layout', 'split'], ['title', 'a > b'], ['data-x', '1']]);
+  assert.deepEqual([...parseTag('<slide>').attrs], []);
+  assert.deepEqual([...parseTag('<slide hidden/>').attrs], [['hidden', true]]);
+  assert.equal(parseTag('just text'), null);
+  assert.equal(parseTag('<slide id="x'), null, 'unclosed');
+});
+
+test('editops stripId', () => {
+  assert.equal(stripId('<slide id="a" bare>x</slide>'), '<slide bare>x</slide>', 'first');
+  assert.equal(stripId('<slide bare id="a">x</slide>'), '<slide bare>x</slide>', 'last');
+  assert.equal(stripId('<slide id="a">x</slide>'), '<slide>x</slide>', 'only');
+  assert.equal(stripId("<SLIDE layout=split ID='a' bare>"), '<SLIDE layout=split bare>', 'uppercase, single quotes');
+  assert.equal(stripId('<slide id=a>'), '<slide>', 'unquoted');
+  assert.equal(stripId('<slide bare><p id="p">x</p></slide>'), '<slide bare><p id="p">x</p></slide>', 'no id, inner ids stay');
+  assert.equal(stripId('<slide title="id=x">'), '<slide title="id=x">', 'id in a value');
+});
+
+test('editops selectionRange / extendSelection', () => {
+  assert.deepEqual(selectionRange(3, 1), [1, 3]);
+  assert.deepEqual(selectionRange(2, 2), [2, 2]);
+  assert.equal(extendSelection(2, 2, 1, 5), 3);
+  assert.equal(extendSelection(2, 4, 1, 5), 4, 'clamped at the end');
+  assert.equal(extendSelection(2, 0, -1, 5), 0, 'clamped at the start');
+  assert.deepEqual(selectionRange(2, extendSelection(2, 2, -1, 5)), [1, 2]);
+});
+
+test('editops isPlain', () => {
+  assert.equal(isPlain('<slide id="a"><h1>Hi</h1><p>text</p><img src="x.png"></slide>'), true);
+  assert.equal(isPlain('<slide><scatter data="d" x="a" y="b"></scatter></slide>'), false);
+  assert.equal(isPlain('<slide><demo src="d.html"></demo></slide>'), false);
+  assert.equal(isPlain('<slide><BARS data="d"></BARS></slide>'), false, 'case');
+  assert.equal(isPlain('<slide texture><h1>S</h1></slide>'), false);
+  assert.equal(isPlain('<slide sound="x.mp3"><h1>S</h1></slide>'), false);
+  assert.equal(isPlain('<slide ghost></slide>'), false);
+  assert.equal(isPlain('<slide><script>1</script></slide>'), false);
+  assert.equal(isPlain('<slide><p>a scatter plot, &lt;bars&gt;</p></slide>'), true, 'words in text');
+  assert.equal(isPlain('<slide><!-- <bars data="d"></bars> --><p>x</p></slide>'), true, 'comment');
+  assert.equal(isPlain('<slide title="texture"><p>x</p></slide>'), true, 'attribute value');
+});
+
+test('editops splitBlocks', () => {
+  const a = '<slide id="a"><h1>A</h1></slide>';
+  assert.deepEqual(splitBlocks(a), [a]);
+  assert.deepEqual(splitBlocks(`  <!-- 1 -->\n${a}\n<!-- 2 -->\n${a}\n\n${a} <!-- end -->\n`), [a, a, a]);
+  assert.deepEqual(splitBlocks('hello world'), []);
+  assert.deepEqual(splitBlocks(''), []);
+  assert.deepEqual(splitBlocks(`text ${a}`), [], 'text before');
+  assert.deepEqual(splitBlocks(`${a} text`), [], 'text after');
+  assert.deepEqual(splitBlocks('<slide><h1>x</h1>'), [], 'unclosed');
+  assert.deepEqual(splitBlocks('<slides></slides>'), [], 'other tag');
+  const inner = '<slide><slider value="3"></slider><p>x</p><!-- </slide> --><b>y</b></slide>';
+  assert.deepEqual(splitBlocks(inner), [inner], 'inner tags and comments');
+  assert.deepEqual(splitBlocks('<slide><p title="</slide>">x</p></slide>'), [], 'like deckedit.py, </slide> in a value closes');
+  const mixed = '<SLIDE Bare><h1>M</h1></Slide>';
+  assert.deepEqual(splitBlocks(`${mixed}\n<!--x-->${a}`), [mixed, a], 'mixed case');
+  assert.deepEqual(splitBlocks(`${a}<!-- open`), [], 'unclosed comment');
+});
+
+test('editops history: push, undo, redo, prune, cap', () => {
+  const E = (b, a) => ({ beforeRev: b, afterRev: a, ops: [], inverse: [] });
+  let h = { undo: [], redo: [] };
+  h = pushEntry(h, E('r0', 'r1'));
+  h = pushEntry(h, E('r1', 'r2'));
+  assert.equal(undoEntry(h, 'r1'), null, 'wrong revision');
+  const u = undoEntry(h, 'r2');
+  assert.equal(u.entry.afterRev, 'r2');
+  assert.equal(h.undo.length, 2, 'no mutation');
+  h = u.h;
+  assert.deepEqual([h.undo.length, h.redo.length], [1, 1]);
+  assert.equal(redoEntry(h, 'r2'), null);
+  const r = redoEntry(h, 'r1');
+  assert.equal(r.entry.beforeRev, 'r1');
+  assert.deepEqual([r.h.undo.length, r.h.redo.length], [2, 0]);
+  assert.equal(pushEntry(h, E('r1', 'r3')).redo.length, 0, 'push clears redo');
+  assert.equal(pruneHistory(h, 'r1'), h, 'fits');
+  assert.deepEqual(pruneHistory(h, 'rX'), { undo: [], redo: [] }, 'changed by other means');
+  const onlyRedo = undoEntry(h, 'r1').h;
+  assert.deepEqual([onlyRedo.undo.length, onlyRedo.redo.length], [0, 2]);
+  assert.equal(pruneHistory(onlyRedo, 'r0'), onlyRedo, 'empty undo: top redo beforeRev');
+  assert.deepEqual(pruneHistory(onlyRedo, 'r1'), { undo: [], redo: [] });
+  const empty = { undo: [], redo: [] };
+  assert.equal(pruneHistory(empty, 'r9'), empty);
+  let big = { undo: [], redo: [] };
+  for (let i = 0; i < 105; i++) big = pushEntry(big, E(`r${i}`, `r${i + 1}`));
+  assert.equal(big.undo.length, 100);
+  assert.equal(big.undo[0].beforeRev, 'r5', 'the oldest go');
+  assert.deepEqual(JSON.parse(JSON.stringify(big)), big, 'plain JSON');
 });
 
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }

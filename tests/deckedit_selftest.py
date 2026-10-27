@@ -6,6 +6,7 @@ Works on examples/tour/index.html (read only) and on temporary copies, never
 writes into the repo. Standard library only, exits non-zero on failure.
 """
 import functools
+import hashlib
 import http.server
 import importlib.util
 import json
@@ -129,8 +130,8 @@ def test_set_attr_apply(html):
           and out.replace(" hidden>", ">") == crlf)
     e = raises(lambda: de.apply(html, ids, [{"op": "set-attr", "from": [0, N], "name": "hidden", "value": True}]))
     check("set-attr bad range -> 400", e is not None and e.status == 400)
-    e = raises(lambda: de.apply(html, ids, [{"op": "set-attr", "from": [0, 0], "name": "id", "value": "x"}]))
-    check("set-attr id -> 400", e is not None and e.status == 400)
+    e = raises(lambda: de.apply(html, ids, [{"op": "set-attr", "from": [0, 0], "name": "id", "value": ids[1]}]))
+    check("set-attr id to an existing id -> 400", e is not None and e.status == 400)
 
 
 def test_scanner(html):
@@ -185,7 +186,7 @@ def test_errors(html, tmp):
     bad[3] = "nope"
     e = raises(lambda: de.apply(html, bad, [{"op": "move", "from": [0, 0], "to": 2}]))
     check("id mismatch -> EditError", e is not None and e.status == 409)
-    e = raises(lambda: de.apply(html, ids, [{"op": "delete", "from": [0, 0], "to": 2}]))
+    e = raises(lambda: de.apply(html, ids, [{"op": "frobnicate", "from": [0, 0], "to": 2}]))
     check("unknown op -> EditError", e is not None and e.status == 400)
     e = raises(lambda: de.apply(html, ids, [{"op": "move", "from": [0, N], "to": 2}]))
     check("bad index -> EditError", e is not None)
@@ -201,7 +202,7 @@ def test_handle(html, tmp):
     page = tmp / "index.html"
     ids = ids_of(html)
     status, payload = de.handle("GET", "/_alexplain/edit", b"", tmp)
-    check("GET writable", status == 200 and payload == {"writable": True, "version": 1}, payload)
+    check("GET writable", status == 200 and payload == {"writable": True, "version": 2}, payload)
     body = json.dumps({"file": "/index.html", "slides": ids, "ops": [{"op": "move", "from": [0, 2], "to": 10}]})
     status, payload = de.handle("POST", "/_alexplain/edit", body.encode(), tmp)
     check("POST ok", status == 200 and payload["ok"] and f"Moved 3 slides, {N} slides" in payload["message"], payload)
@@ -268,6 +269,259 @@ def test_server(html, tmp):
         server.server_close()
 
 
+SMALL = ('<html>\n<deck theme="dark">\n  <data id="d">1</data>\n\n'
+         '  <slide id="a">\n    A\n  </slide>\n\n'
+         '  <!-- about b -->\n  <slide id="b">B</slide>\n\n'
+         '  <slide>C</slide>\n</deck>\n</html>\n')
+NEW = '<slide id="n">N</slide>'
+
+
+def ops(html, *op_list):
+    return de.apply(html, ids_of(html), list(op_list))
+
+
+def summary(html, *op_list):
+    return de._apply(html, ids_of(html), list(op_list))[1]
+
+
+def bad(html, *op_list):
+    e = raises(lambda: ops(html, *op_list))
+    return e is not None and e.status == 400
+
+
+def test_rev_state(html):
+    check("rev is sha1 of the utf-8 bytes", de._rev(html) == hashlib.sha1(TOUR.read_bytes()).hexdigest())
+    check("rev is stable", de._rev(html) == de._rev(str(html)))
+    check("rev changes with the content", de._rev(html) != de._rev(html + " "))
+    st = de.state(html)
+    check("state: deck tag", st["deck"] == '<deck themes="grey light dark" footer="alexplain · Tour | {n} / {total}" progress>',
+          st["deck"])
+    check("state: one source per slide", len(st["slides"]) == N and [s["id"] for s in st["slides"]] == ids_of(html))
+    s0 = st["slides"][0]["source"]
+    check("state: slide 0 source", s0.startswith('<slide id="title" bare>') and s0.endswith("</slide>"), s0[:40])
+    shapes = next(s["source"] for s in st["slides"] if s["id"] == "shapes")
+    check("state: lead comment not in the source", shapes.startswith("<slide") and "Shapes: path morph" not in shapes)
+    small = de.state(SMALL)["slides"]
+    check("state: small deck sources", [s["source"] for s in small]
+          == ['<slide id="a">\n    A\n  </slide>', '<slide id="b">B</slide>', "<slide>C</slide>"], small)
+
+
+def test_replace(html):
+    ids = ids_of(html)
+    b = de.slide_blocks(html)[3]
+    src = '<slide id="list">\n    <h2>Replaced</h2>\n  </slide>'
+    out = ops(html, {"op": "replace", "from": [3, 3], "source": src})
+    check("replace: text changed", out == html[:b.open] + src + html[b.end:])
+    check("replace: ids unchanged", ids_of(out) == ids)
+    out = ops(html, {"op": "replace", "from": [3, 3], "source": "\n  " + src.replace("list", "renamed") + "  \n"})
+    check("replace: stripped, id change reflected", ids_of(out) == ids[:3] + ["renamed"] + ids[4:]
+          and out == html[:b.open] + src.replace("list", "renamed") + html[b.end:])
+    check("replace: identical source changes nothing", ops(html, {"op": "replace", "from": [3, 3],
+                                                                    "source": html[b.open:b.end]}) == html)
+    for name, source in (("two slides", "<slide>a</slide><slide>b</slide>"), ("no slide", "<p>x</p>"),
+                         ("garbage", "<slide <<"), ("empty", ""), ("not a string", 3),
+                         ("unclosed", "<slide>a"), ("text after", "<slide>a</slide>x"),
+                         ("stray </slide>", "<slide>a</slide>b</slide>"), ("comment in front", "<!-- c --><slide>a</slide>"),
+                         ("</deck> inside", "<slide>a</deck></slide>")):
+        check(f"replace refuses {name}", bad(html, {"op": "replace", "from": [3, 3], "source": source}))
+    check("replace refuses a range", bad(html, {"op": "replace", "from": [3, 4], "source": src}))
+    check("replace refuses an out-of-range slide", bad(html, {"op": "replace", "from": [N, N], "source": src}))
+    check("replace refuses a duplicate id", bad(html, {"op": "replace", "from": [3, 3], "source": f'<slide id="{ids[0]}">x</slide>'}))
+    check("summary replace", summary(html, {"op": "replace", "from": [3, 3], "source": src}) == "Replaced 1 slide")
+    crlf = SMALL.replace("\n", "\r\n")
+    out = ops(crlf, {"op": "replace", "from": [0, 0], "source": '<slide id="a">\n  X\n</slide>'})
+    check("replace in a CRLF file writes CRLF", '<slide id="a">\r\n  X\r\n</slide>' in out
+          and "\n" not in out.replace("\r\n", ""))
+
+
+def test_insert(html):
+    head = '<html>\n<deck theme="dark">\n  <data id="d">1</data>\n\n'
+    a = '  <slide id="a">\n    A\n  </slide>'
+    b = '\n\n  <!-- about b -->\n  <slide id="b">B</slide>'
+    c = "\n\n  <slide>C</slide>"
+    tail = "\n</deck>\n</html>\n"
+    check("small deck pieces", head + a + b + c + tail == SMALL)
+    n = "\n\n  " + NEW
+    check("insert at 0", ops(SMALL, {"op": "insert", "to": 0, "source": NEW})
+          == head[:-2] + n + "\n\n" + a + b + c + tail)
+    check("insert before a lead comment", ops(SMALL, {"op": "insert", "to": 1, "source": NEW}) == head + a + n + b + c + tail)
+    check("insert at n", ops(SMALL, {"op": "insert", "to": 3, "source": "\n " + NEW + "\n"}) == head + a + b + c + n + tail)
+    check("insert ids", ids_of(ops(SMALL, {"op": "insert", "to": 2, "source": NEW})) == ["a", "b", "n", ""])
+    tabs = '<deck>\n\t<slide id="a">A</slide>\n</deck>'
+    check("insert indent from the previous slide (tab)", ops(tabs, {"op": "insert", "to": 1, "source": NEW})
+          == '<deck>\n\t<slide id="a">A</slide>\n\n\t' + NEW + "\n</deck>")
+    check("insert indent from the next slide at 0", ops(tabs, {"op": "insert", "to": 0, "source": NEW})
+          == '<deck>\n\n\t' + NEW + '\n\t<slide id="a">A</slide>\n</deck>')
+    mixed = '<deck>\n    <slide id="a">A</slide>\n  <slide id="b">B</slide>\n</deck>'
+    check("insert indent prefers block k-1", ops(mixed, {"op": "insert", "to": 1, "source": NEW})
+          == '<deck>\n    <slide id="a">A</slide>\n\n    ' + NEW + '\n  <slide id="b">B</slide>\n</deck>')
+    check("insert into an empty deck", ops('<deck x>\n</deck>', {"op": "insert", "to": 0, "source": NEW})
+          == '<deck x>\n\n  ' + NEW + '\n</deck>')
+    check("insert into an empty deck with a comment left", ops('<deck>\n  <!-- c -->\n\n</deck>', {"op": "insert", "to": 0, "source": NEW})
+          == '<deck>\n  <!-- c -->\n\n  ' + NEW + '\n\n</deck>')
+    crlf = SMALL.replace("\n", "\r\n")
+    out = ops(crlf, {"op": "insert", "to": 3, "source": '<slide>\n  X\n</slide>'})
+    check("insert in a CRLF file writes CRLF", out.endswith("</slide>\r\n\r\n  <slide>\r\n  X\r\n</slide>\r\n</deck>\r\n</html>\r\n"))
+    check("insert refuses a duplicate id", bad(SMALL, {"op": "insert", "to": 0, "source": '<slide id="b">x</slide>'}))
+    check("insert refuses gap n + 1", bad(SMALL, {"op": "insert", "to": 4, "source": NEW}))
+    check("insert refuses a missing gap", bad(SMALL, {"op": "insert", "source": NEW}))
+    check("insert refuses two slides", bad(SMALL, {"op": "insert", "to": 0, "source": NEW + NEW.replace("n", "m")}))
+    check("insert into the tour", ids_of(ops(html, {"op": "insert", "to": 5, "source": NEW}))
+          == ids_of(html)[:5] + ["n"] + ids_of(html)[5:])
+    check("summary insert", summary(SMALL, {"op": "insert", "to": 0, "source": NEW},
+                                    {"op": "insert", "to": 0, "source": "<slide>x</slide>"}) == "Inserted 2 slides")
+
+
+def test_delete(html):
+    check("delete single", ops(SMALL, {"op": "delete", "from": [2, 2]})
+          == SMALL.replace("\n\n  <slide>C</slide>", ""))
+    out = ops(SMALL, {"op": "delete", "from": [1, 1]})
+    check("delete takes the lead comment along", out == SMALL.replace('\n\n  <!-- about b -->\n  <slide id="b">B</slide>', "")
+          and "about b" not in out)
+    check("delete range", ids_of(ops(html, {"op": "delete", "from": [2, 4]})) == ids_of(html)[:2] + ids_of(html)[5:])
+    out = ops(SMALL, {"op": "delete", "from": [0, 2]})
+    check("delete everything", out == '<html>\n<deck theme="dark">\n  <data id="d">1</data>\n</deck>\n</html>\n', out)
+    check("insert into the emptied deck goes after the <data>", ops(out, {"op": "insert", "to": 0, "source": NEW})
+          == '<html>\n<deck theme="dark">\n  <data id="d">1</data>\n\n  ' + NEW + '\n</deck>\n</html>\n')
+    check("delete refuses a bad range", bad(SMALL, {"op": "delete", "from": [1, 3]}) and bad(SMALL, {"op": "delete", "from": [2, 1]}))
+    check("summary delete", summary(SMALL, {"op": "delete", "from": [1, 1]}) == "Deleted 1 slide")
+
+
+def test_deck_attr():
+    st = lambda html: de.state(html)["deck"]
+    check("deck attr: set theme", st(ops(SMALL, {"op": "set-attr", "target": "deck", "name": "theme", "value": "light"}))
+          == '<deck theme="light">')
+    out = ops(SMALL, {"op": "set-attr", "target": "deck", "name": "theme", "value": None})
+    check("deck attr: remove theme", st(out) == "<deck>" and out == SMALL.replace(' theme="dark"', ""))
+    check("deck attr: bare progress", st(ops(SMALL, {"op": "set-attr", "target": "deck", "name": "progress", "value": True}))
+          == '<deck theme="dark" progress>')
+    check("deck attr: refuses id", bad(SMALL, {"op": "set-attr", "target": "deck", "name": "id", "value": "x"}))
+    check("deck attr: refuses another target", bad(SMALL, {"op": "set-attr", "target": "page", "name": "theme", "value": "x"}))
+    check("deck attr: slides untouched", ops(SMALL, {"op": "set-attr", "target": "deck", "name": "theme", "value": "x"})
+          .split("</data>")[1] == SMALL.split("</data>")[1])
+    check("summary deck set", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "theme", "value": "x"})
+          == "Set theme on the deck")
+    check("summary deck remove", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "theme", "value": False})
+          == "Removed theme from the deck")
+
+
+def test_id_attr():
+    out = ops(SMALL, {"op": "set-attr", "from": [1, 1], "name": "id", "value": "bee_2"})
+    check("id rename", ids_of(out) == ["a", "bee_2", ""] and out == SMALL.replace('id="b"', 'id="bee_2"'))
+    check("id on a slide without one", ids_of(ops(SMALL, {"op": "set-attr", "from": [2, 2], "name": "id", "value": "c"}))
+          == ["a", "b", "c"])
+    check("id removed", ids_of(ops(SMALL, {"op": "set-attr", "from": [0, 0], "name": "id", "value": False})) == ["", "b", ""])
+    check("id rename to itself unchanged", ops(SMALL, {"op": "set-attr", "from": [1, 1], "name": "id", "value": "b"}) == SMALL)
+    check("id duplicate refused", bad(SMALL, {"op": "set-attr", "from": [1, 1], "name": "id", "value": "a"}))
+    check("id case differs is allowed", ids_of(ops(SMALL, {"op": "set-attr", "from": [1, 1], "name": "id", "value": "A"}))[1] == "A")
+    for value in ("1x", "a b", "", "a.b", True, 3):
+        check(f"id bad value {value!r} refused", bad(SMALL, {"op": "set-attr", "from": [1, 1], "name": "id", "value": value}))
+    check("id range of 2 refused", bad(SMALL, {"op": "set-attr", "from": [0, 1], "name": "id", "value": "x"}))
+    check("summary rename", summary(SMALL, {"op": "set-attr", "from": [1, 1], "name": "id", "value": "x"}) == "Renamed 1 slide")
+
+
+def test_chain(html):
+    ids = ids_of(SMALL)
+    out = ops(SMALL, {"op": "insert", "to": 0, "source": NEW},          # n a b c
+              {"op": "move", "from": [0, 0], "to": 4},                    # a b c n
+              {"op": "delete", "from": [1, 1]},                           # a c n
+              {"op": "set-attr", "from": [2, 2], "name": "hidden", "value": True})
+    check("chain: indices in current order", ids_of(out) == ["a", "", "n"], ids_of(out))
+    check("chain: hidden on the inserted slide", de.slide_blocks(out)[2].tag == '<slide id="n" hidden>')
+    check("chain: summary order", summary(SMALL, {"op": "set-attr", "from": [0, 0], "name": "hidden", "value": True},
+                                          {"op": "replace", "from": [2, 2], "source": "<slide>D</slide>"},
+                                          {"op": "set-attr", "from": [1, 1], "name": "id", "value": "x"},
+                                          {"op": "delete", "from": [0, 0]},
+                                          {"op": "insert", "to": 0, "source": NEW},
+                                          {"op": "move", "from": [0, 0], "to": 2})
+          == "Moved 1 slide, inserted 1 slide, deleted 1 slide, replaced 1 slide, renamed 1 slide, set hidden on 1 slide")
+    check("chain: a late bad op writes nothing", raises(lambda: de.apply(SMALL, ids, [
+        {"op": "delete", "from": [0, 0]}, {"op": "delete", "from": [2, 2]}])) is not None)
+    check("chain: duplicate created by insert then rename refused", bad(SMALL, {"op": "insert", "to": 0, "source": NEW},
+                                                                       {"op": "set-attr", "from": [1, 1], "name": "id", "value": "n"}))
+
+
+def test_handle_v2(html, tmp):
+    page = tmp / "index.html"
+    write(page, html)
+    ids = ids_of(html)
+
+    def call(method, path, data=None):
+        raw = b"" if data is None else json.dumps(data).encode()
+        return de.handle(method, path, raw, tmp)
+    status, payload = call("GET", "/_alexplain/edit?file=/index.html")
+    check("GET ?file: state", status == 200 and payload["version"] == 2 and payload["rev"] == de._rev(html)
+          and payload["deck"].startswith("<deck ") and len(payload["slides"]) == N, status)
+    check("GET ?file=/nope.html -> 404", call("GET", "/_alexplain/edit?file=/nope.html")[0] == 404)
+    check("GET ?file outside root -> 403", call("GET", "/_alexplain/edit?file=/../x.html")[0] == 403)
+    rev = payload["rev"]
+    status, payload = call("POST", "/_alexplain/edit", {"file": "/index.html", "rev": "0" * 40, "slides": ids,
+                                                        "ops": [{"op": "move", "from": [0, 0], "to": 2}]})
+    check("POST wrong rev -> 409, nothing written", status == 409 and payload == {"ok": False, "message":
+          "The file changed on disk since the page was loaded: reload the page."} and read(page) == html, payload)
+    status, payload = call("POST", "/_alexplain/edit", {"file": "/index.html", "rev": rev, "slides": ["x"], "ops": []})
+    check("POST right rev, wrong slides -> 409", status == 409 and "reload the page" in payload["message"], payload)
+    status, payload = call("POST", "/_alexplain/edit", {"file": "/index.html", "rev": 5, "slides": ids, "ops": []})
+    check("POST non-string rev -> 400", status == 400)
+    status, payload = call("POST", "/_alexplain/edit", {"file": "/index.html", "rev": rev, "slides": ids,
+                                                        "ops": [{"op": "delete", "from": [0, 0]}]})
+    now = page.read_bytes()
+    check("POST right rev: new rev = sha1 of the file", status == 200 and payload["rev"] == hashlib.sha1(now).hexdigest()
+          and payload["rev"] != rev, payload.get("message"))
+    check("POST answer: message and state", payload["message"] == f"Deleted 1 slide, {N - 1} slides written to index.html."
+          and [s["id"] for s in payload["slides"]] == ids[1:] and payload["deck"] == de.state(html)["deck"], payload["message"])
+    status, again = call("POST", "/_alexplain/edit", {"file": "/index.html", "rev": rev, "slides": ids, "ops": []})
+    check("POST with the old rev -> 409", status == 409 and page.read_bytes() == now)
+    status, same = call("POST", "/_alexplain/edit", {"file": "/index.html", "rev": payload["rev"], "slides": ids[1:], "ops": []})
+    check("POST nothing changed: state of the unchanged file", status == 200 and same["message"]
+          == "Nothing changed, index.html unchanged." and same["rev"] == payload["rev"] and same["slides"] == payload["slides"], same)
+    write(page, SMALL)
+    status, payload = call("POST", "/_alexplain/edit", {"file": "/index.html", "slides": ["a", "b", ""],
+                                                        "ops": [{"op": "delete", "from": [0, 1]}]})
+    check("POST message singular for 1 slide", payload.get("message") == "Deleted 2 slides, 1 slide written to index.html.", payload)
+    for name, op in (("replace", {"op": "replace", "from": [0, 0], "source": "<slide>a</slide><slide>b</slide>"}),
+                     ("insert", {"op": "insert", "to": 0, "source": "<p>x</p>"})):
+        before = read(page)
+        status, _ = call("POST", "/_alexplain/edit", {"file": "/index.html", "slides": ids_of(before), "ops": [op]})
+        check(f"POST bad {name} -> 400, nothing written", status == 400 and read(page) == before)
+    write(page, html)
+
+
+def test_server_v2(html, tmp):
+    serve = load("alexplain_test_serve2", REPO / "template" / "serve.py")
+    serve.ROOT = tmp
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(serve.Handler, directory=str(tmp)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    stderr, sys.stderr = sys.stderr, open(tmp / "server2.log", "w")
+    try:
+        with urllib.request.urlopen(base + "/_alexplain/edit?file=/index.html", timeout=10) as r:
+            got = json.loads(r.read())
+        check("server: GET ?file state", got.get("version") == 2 and got.get("rev") == de._rev(html)
+              and got["slides"][0]["source"].startswith('<slide id="title" bare>'), got.get("rev"))
+        body = json.dumps({"file": "/index.html", "rev": got["rev"], "slides": [s["id"] for s in got["slides"]],
+                           "ops": [{"op": "insert", "to": 1, "source": NEW}]}).encode()
+        req = urllib.request.Request(base + "/_alexplain/edit", data=body,
+                                     headers={"Content-Type": "application/json", "Origin": base})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            ans = json.loads(r.read())
+        check("server: POST with rev", ans.get("ok") and ans["rev"] == hashlib.sha1((tmp / "index.html").read_bytes()).hexdigest()
+              and [s["id"] for s in ans["slides"]][:3] == [ids_of(html)[0], "n", ids_of(html)[1]], ans.get("message"))
+        req = urllib.request.Request(base + "/_alexplain/edit", data=body,
+                                     headers={"Content-Type": "application/json", "Origin": base})
+        try:
+            urllib.request.urlopen(req, timeout=10)
+            status = 200
+        except urllib.error.HTTPError as e:
+            status = e.code
+        check("server: same POST again (stale rev) -> 409", status == 409, status)
+    finally:
+        sys.stderr.close()
+        sys.stderr = stderr
+        server.shutdown()
+        server.server_close()
+
+
 def main():
     html = read(TOUR)
     test_apply_move()
@@ -276,6 +530,13 @@ def main():
     test_scanner(html)
     test_moves(html)
     test_crlf(html)
+    test_rev_state(html)
+    test_replace(html)
+    test_insert(html)
+    test_delete(html)
+    test_deck_attr()
+    test_id_attr()
+    test_chain(html)
     with tempfile.TemporaryDirectory() as d:
         tmp = pathlib.Path(d) / "tour"
         shutil.copytree(TOUR.parent, tmp, ignore=shutil.ignore_patterns("assets", "*.bak"))
@@ -285,6 +546,9 @@ def main():
         test_handle(html, tmp)
         write(tmp / "index.html", html)
         test_server(html, tmp)
+        write(tmp / "index.html", html)
+        test_handle_v2(html, tmp)
+        test_server_v2(html, tmp)
     print("All good." if not failed else f"{failed} failures.")
     sys.exit(1 if failed else 0)
 
