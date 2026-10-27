@@ -136,3 +136,8 @@ Engine version: `engine/VERSION`.
   holds the former `landscape` deck: its four `<backdrop>` bands as a night scene behind the whole deck (moon
   and bat, mountains, hills with a cross, cemetery fence, colours from `--ax-*` and `--axh-*`) and its parallax
   and morph slides from `#night` on (21 slides). Tests, README, REFERENCE.md and CLAUDE.md follow.
+- 0.39.1: parallax bands count their tiles with the real period (tile width minus the 1 px overlap), so a
+  deck whose camera travel x factor is a whole number of tiles no longer ends a few px short of the last slide;
+  the 2000 px hills tile in `examples/halloween` is back to 1920. `tests/browser_check.mjs` in named sections
+  (`--list`, `--only edit,print`, timing per section), fewer screenshots by default (`--shots all` for every
+  slide), the charts walk by cuts, the temp copy for `edit-writable` built once on first use.

@@ -146,14 +146,12 @@ Candle,3
     </svg>
   </backdrop>
 
-  <!-- Hills with a crooked cross (layer="bg" = default factor 0.15). The tile is 2000 wide, not
-       1920: 20 slides x 1920 x 0.15 is exactly three tiles, and the engine then comes up a few
-       pixels short at the end (tiles overlap by 1 px). -->
+  <!-- Hills with a crooked cross (layer="bg" = default factor 0.15) -->
   <backdrop layer="bg">
-    <svg viewBox="0 0 2000 1080" fill="none" stroke="var(--axh-stone-line)" stroke-opacity="0.5" stroke-width="5" stroke-linecap="round">
-      <path d="M0 955 C 500 905, 1500 1005, 2000 955"/>
-      <path d="M0 1000 C 667 1030, 1333 970, 2000 1000"/>
-      <path d="M1481 970 L1487 918 M1467 937 L1505 940"/>
+    <svg viewBox="0 0 1920 1080" fill="none" stroke="var(--axh-stone-line)" stroke-opacity="0.5" stroke-width="5" stroke-linecap="round">
+      <path d="M0 955 C 480 905, 1440 1005, 1920 955"/>
+      <path d="M0 1000 C 640 1030, 1280 970, 1920 1000"/>
+      <path d="M1422 970 L1428 918 M1408 937 L1446 940"/>
     </svg>
   </backdrop>
 

@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.39.0';
+export const VERSION = '0.39.1';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -199,8 +199,13 @@ function build(deck, effects) {
   function fillBand(band) {
     const { el: node, f, tile } = band;
     node.replaceChildren(...tile);
-    const w = node.scrollWidth;
-    if (!w) return;
+    // Period of the tile: scrollWidth ends at the last child's right edge, but
+    // the next copy starts its (negative) margin-right earlier, since tiles
+    // overlap by 1 px (alexplain.css). Counting with scrollWidth left the band
+    // a few px short of the last slide when the span was a whole number of tiles.
+    const overlap = Math.min(0, parseFloat(getComputedStyle(tile.at(-1) || node).marginRight) || 0);
+    const w = node.scrollWidth + overlap;
+    if (w <= 0) return;
     const span = tileSpan(poses, f, w, SLIDE_W + 2 * bleedX);
     node.style.left = span.left + 'px';
     for (let k = 1; k < span.count; k++) {

@@ -46,3 +46,4 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
 - `node tests/browser_check.mjs`: starts its own static server and headless Chrome/Edge via the
   DevTools protocol, checks navigation, theme, demo focus, parallax, morph, path morph, scatter plots, bars and pies, diagrams, tables, matrix and Sankey, Venn and UpSet, player and sound, print view, slide overview, console errors; screenshots go to
   `tests/_shots/` (gitignored). Look at the screenshots after layout changes.
+- While working on one area run only its sections: `node tests/browser_check.mjs --only edit` (comma list, names from `--list`); the full run before a commit. By default only section slides, one slide per chart kind and the named shots are screenshotted; `--shots all` shoots every slide.
