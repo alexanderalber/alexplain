@@ -449,20 +449,49 @@ def apply(html, slides, ops):
 
 
 def _summary(counts, attrs):
-    """'Moved 1 slide, set hidden on 2 slides' style text.
+    """'Moved 1 slide, 2 slides to the backup' style text.
 
     counts maps moved/inserted/deleted/replaced/renamed to a number of slides, attrs
-    maps (verb, name, on the deck) to the number of changed slides (unused for the deck)."""
+    maps (name, value, on the deck) to the number of changed slides (unused for the
+    deck); value is None for a removed attribute, True for a bare one, else a string.
+    The wording says what the talk now does, not which attribute moved."""
     def n(c):
         return f"{c} slide" + ("" if c == 1 else "s")
     out = [f"{word} {n(c)}" for word, c in counts.items() if c]
     if not out and not attrs:
         out = [f"moved {n(0)}"]
-    for (verb, name, deck), c in attrs.items():
-        where = "the deck" if deck else n(c)
-        out.append(f"set {name} on {where}" if verb == "set" else f"removed {name} from {where}")
-    text = ", ".join(out)
-    return text[0].upper() + text[1:]
+    for (name, value, deck), c in attrs.items():
+        out.append(_attr_phrase(name, value, deck, n(c)))
+    text = ", ".join(x for x in out if x)
+    return text[0].upper() + text[1:] if text else "Nothing changed"
+
+
+def _attr_phrase(name, value, deck, slides):
+    """One phrase for a changed attribute, see _summary."""
+    off = value is None
+    if deck:
+        if name == "progress":
+            return "progress bar off" if off else "progress bar on"
+        if name == "font":
+            return "font: Inter" if off else f"font: {value}"
+        if name == "themes":
+            return "themes: default" if off else f"themes: {value}"
+        if name == "theme":
+            return ""   # written together with themes, which says it all
+        if name == "footer":
+            return "footer removed" if off else "footer set"
+        if name == "speed":
+            return "speed: default" if off else f"speed: {value} ms"
+        return f"{name} removed from the deck" if off else (f"{name} on the deck" if value is True else f'{name}="{value}" on the deck')
+    if name == "hidden":
+        return f"{slides} back into the talk" if off else f"{slides} to the backup"
+    if name == "bare":
+        return f"footer shown on {slides}" if off else f"footer hidden on {slides}"
+    if name == "texture":
+        return f"texture off on {slides}" if off else (f"texture on {slides}" if value is True else f'texture="{value}" on {slides}')
+    if name in ("transition", "layout"):
+        return f"{name} default on {slides}" if off else f'{name}="{value}" on {slides}'
+    return f"{name} removed from {slides}" if off else (f"{name} on {slides}" if value is True else f'{name}="{value}" on {slides}')
 
 
 def _apply(html, slides, ops):
@@ -499,7 +528,8 @@ def _apply(html, slides, ops):
             new = set_attr(out[s:e], op["name"], op["value"])
             if new != out[s:e]:
                 out = out[:s] + new + out[e:]
-                key = ("removed" if op["value"] in (None, False) else "set", op["name"].lower(), True)
+                v = op["value"]
+                key = (op["name"].lower(), None if v in (None, False) else v, True)
                 attrs[key] = 1
         elif kind == "set-attr":
             i, j, name, value = op["i"], op["j"], op["name"], op["value"]
@@ -512,7 +542,7 @@ def _apply(html, slides, ops):
             if changed and name.lower() == "id":
                 counts["renamed"] += 1
             elif changed:
-                key = ("removed" if value is None or value is False else "set", name.lower(), False)
+                key = (name.lower(), None if value is None or value is False else value, False)
                 attrs[key] = attrs.get(key, 0) + changed
         elif kind == "replace":
             i = op["i"]

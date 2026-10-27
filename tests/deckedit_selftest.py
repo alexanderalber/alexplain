@@ -212,12 +212,12 @@ def test_handle(html, tmp):
     ops = [{"op": "move", "from": [1, 1], "to": N}, {"op": "set-attr", "from": [N - 1, N - 1], "name": "hidden", "value": True}]
     status, payload = de.handle("POST", "/_alexplain/edit", json.dumps({"file": "/index.html", "slides": ids, "ops": ops}).encode(), tmp)
     check("POST move + set-attr message", status == 200 and payload["message"]
-          == f"Moved 1 slide, set hidden on 1 slide, {N} slides written to index.html.", payload)
+          == f"Moved 1 slide, 1 slide to the backup, {N} slides written to index.html.", payload)
     now = read(page)
     ops = [{"op": "set-attr", "from": [N - 1, N - 1], "name": "hidden", "value": False}]
     status, payload = de.handle("POST", "/_alexplain/edit", json.dumps({"file": "/index.html", "slides": ids_of(now), "ops": ops}).encode(), tmp)
     check("POST remove message", status == 200 and payload["message"]
-          == f"Removed hidden from 1 slide, {N} slides written to index.html.", payload)
+          == f"1 slide back into the talk, {N} slides written to index.html.", payload)
     write(page, html)
 
     def post(data):
@@ -399,10 +399,14 @@ def test_deck_attr():
     check("deck attr: refuses another target", bad(SMALL, {"op": "set-attr", "target": "page", "name": "theme", "value": "x"}))
     check("deck attr: slides untouched", ops(SMALL, {"op": "set-attr", "target": "deck", "name": "theme", "value": "x"})
           .split("</data>")[1] == SMALL.split("</data>")[1])
-    check("summary deck set", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "theme", "value": "x"})
-          == "Set theme on the deck")
-    check("summary deck remove", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "theme", "value": False})
-          == "Removed theme from the deck")
+    check("summary deck set", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "themes", "value": "dark grey"})
+          == "Themes: dark grey")
+    check("summary deck progress on", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "progress", "value": True})
+          == "Progress bar on")
+    check("summary deck font", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "font", "value": "serif"})
+          == "Font: serif")
+    check("summary theme alone says nothing", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "theme", "value": False})
+          == "Nothing changed")
 
 
 def test_id_attr():
@@ -434,7 +438,7 @@ def test_chain(html):
                                           {"op": "delete", "from": [0, 0]},
                                           {"op": "insert", "to": 0, "source": NEW},
                                           {"op": "move", "from": [0, 0], "to": 2})
-          == "Moved 1 slide, inserted 1 slide, deleted 1 slide, replaced 1 slide, renamed 1 slide, set hidden on 1 slide")
+          == "Moved 1 slide, inserted 1 slide, deleted 1 slide, replaced 1 slide, renamed 1 slide, 1 slide to the backup")
     check("chain: a late bad op writes nothing", raises(lambda: de.apply(SMALL, ids, [
         {"op": "delete", "from": [0, 0]}, {"op": "delete", "from": [2, 2]}])) is not None)
     check("chain: duplicate created by insert then rename refused", bad(SMALL, {"op": "insert", "to": 0, "source": NEW},

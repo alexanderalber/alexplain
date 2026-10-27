@@ -132,12 +132,12 @@
   --ax-stroke: 4px;       /* line width for diagrams and outlines */
   /* ?edit, the slide overview (engine/edit.js). --ax-edit-cell (cell width)
      and --ax-edit-scale (cell / 1920) are set by the engine. */
-  --ax-edit-bg: color-mix(in srgb, var(--ax-bg) 78%, #000000);
+  --ax-edit-bg: color-mix(in srgb, var(--ax-bg) 85%, var(--ax-fg));   /* a step towards the text colour, so the cells stand off it in every theme */
   --ax-edit-border: color-mix(in srgb, var(--ax-fg) 22%, transparent);
   --ax-edit-link: color-mix(in srgb, var(--ax-fg) 45%, transparent);
   --ax-edit-badge-bg: color-mix(in srgb, var(--ax-bg) 88%, #000000);
   --ax-edit-badge-fg: var(--ax-fg);
-  --ax-edit-panel-bg: color-mix(in srgb, var(--ax-bg) 92%, var(--ax-fg));
+  --ax-edit-panel-bg: color-mix(in srgb, var(--ax-bg) 94%, var(--ax-fg));
   --ax-edit-panel-fg: var(--ax-fg);
   --ax-edit-marker: var(--ax-accent);
   --ax-edit-warn: #ffb020;
@@ -675,7 +675,7 @@ html.ax-edit slide.ax-edit-selected { outline: calc(2px / var(--ax-edit-scale)) 
    grid glides they are hidden. */
 .ax-edit-brackets { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 html.ax-edit-gliding .ax-edit-brackets { visibility: hidden; }
-.ax-edit-bracket { position: absolute; height: 8px; box-sizing: border-box;
+.ax-edit-bracket { position: absolute; height: 7px; box-sizing: border-box;
   border: 2px solid var(--ax-edit-rule); border-top: 0; }
 /* Title-only morph from the previous slide: a thin faint mark on the left edge. */
 .ax-edit-link { position: absolute; left: 0; top: 25%; bottom: 25%; width: calc(3px / var(--ax-edit-scale));

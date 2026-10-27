@@ -1379,8 +1379,8 @@ the deck is skipped in the same way and shown dimmed where it is, left of the ru
 
 | Key | Effect |
 |---|---|
-| + / - | larger / smaller cells (also the slider in the panel; remembered per browser) |
-| 0 | default cell size |
+| + / - | one column fewer / more: the cells always fill the width (also the slider in the panel; 2 to 10 columns, remembered per browser) |
+| 0 | five columns |
 | T | switch theme (as in the talk, without the sweep) |
 | Esc | leave a field of the panel; cancel a drag; otherwise leave the overview on the selected slide |
 | click | select the slide (dashed frame; the address follows, except for a backup slide) |

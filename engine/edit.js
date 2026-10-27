@@ -86,7 +86,7 @@ import { TAGS, checkAttrs, closest } from './core/check.js';
 
 const ENDPOINT = '/_alexplain/edit';
 const PROTOCOL = 2;                        // deckedit.py VERSION this engine needs
-const ZOOM_KEY = 'alexplain.edit.zoom';
+const ZOOM_KEY = 'alexplain.edit.cols';     // columns of the grid (the zoom)
 const SEC_KEY = 'alexplain.edit.sec.';     // + section name: '1' open, '0' closed
 const SEL_KEY = 'alexplain.edit.sel:';     // + page path: selection across a reload ({ a, f })
 const HIST_KEY = 'alexplain.edit.history:'; // + page path: undo/redo history (JSON)
@@ -94,7 +94,7 @@ const NEW_SLIDE = '<slide>\n  <h1>Heading</h1>\n  <p>One statement.</p>\n</slide
 const LIVE_ATTRS = new Set(['transition', 'layout', 'id', 'hidden', 'bare', 'texture']);   // slide set-attr applied without a reload
 const LIVE_DECK = new Set(['themes', 'theme', 'footer', 'progress', 'speed', 'font']);   // the same for <deck>
 const SCROLL_KEY = 'alexplain.edit.scroll:';   // + page path: scroll position across a reload
-const MIN_CELL = 120, MAX_CELL = 960;
+const MIN_COLS = 2, MAX_COLS = 10, DEFAULT_COLS = 5;   // zoom steps: columns per row, the row always fills the width
 const PAD = 24, GAP = 20, ROW_GAP = 46;    // keep in step with the CSS
 const RULE_SLACK = 6;                      // px around the rule that count as on it
 const THRESHOLD = 6;                       // px before a press counts as a drag
@@ -102,7 +102,7 @@ const FLIP_MS = 300;                       // keep in step with .ax-edit-flip in
 const PREVIEW_MS = 150;                    // debounce of the source preview
 const THEMES = ['dark', 'grey', 'light'];
 const CHAIN_CLASSES = ['ax-edit-chained', 'ax-edit-chain-start', 'ax-edit-chain-end'];
-const BRACKET_GAP = 6;                     // px between a cell's bottom and its chain bracket
+const BRACKET_GAP = 2;                     // px between a cell's bottom and its chain bracket
 
 // Icons (inline SVG, stroke in currentColor).
 const SVG = 'xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
@@ -267,7 +267,9 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   const state = el('p', 'ax-edit-state', 'Asking the server ...');
   const zoomBox = el('label', 'ax-edit-zoom', 'Zoom ');
   const slider = document.createElement('input');
-  Object.assign(slider, { type: 'range', min: MIN_CELL, max: MAX_CELL, step: 10 });
+  // Steps are columns per row; the slider runs right to left so that right = larger cells.
+  Object.assign(slider, { type: 'range', min: MIN_COLS, max: MAX_COLS, step: 1, dir: 'rtl' });
+  slider.title = 'Columns per row';
   zoomBox.append(slider);
   const msg = el('div', 'ax-edit-msg');
   panel.append(el('h2', 'ax-edit-title', 'Slide overview'), counts, state, zoomBox);
@@ -435,7 +437,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // --- KEYS ------------------------------------------------------------------
   const keysSec = section('keys', 'Keys', false);
   const keys = el('dl', 'ax-edit-keys');
-  for (const [k, v] of [['+ / -', 'zoom in / out'], ['0', 'default zoom'], ['T', 'switch theme'],
+  for (const [k, v] of [['+ / -', 'one column fewer / more'], ['0', 'five columns'], ['T', 'switch theme'],
     ['Esc', 'leave a field / leave the overview'],
     ['click', 'select the slide'], ['Shift+click', 'extend the selection'], ['double-click', 'open that slide'],
     ['Enter', 'open the selected slide'], ['arrows', 'move the selection'], ['Shift+arrows', 'extend the selection'],
@@ -469,25 +471,27 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   }
 
   // --- Zoom ----------------------------------------------------------------
-  // The cell width in screen px; --ax-edit-scale = cell / 1920 is the CSS zoom
-  // of a slide (CSS cannot divide a length by a length).
+  // The zoom is a number of columns: the cell width is what fills the row at
+  // that count, so the grid always uses the whole width. --ax-edit-scale =
+  // cell / 1920 is the CSS zoom of a slide (CSS cannot divide a length by a
+  // length). Resizing the window keeps the columns and refits the cells.
   const panelW = () => parseFloat(getComputedStyle(root).getPropertyValue('--ax-edit-panel-w')) || 400;
-  const defaultCell = () => {
-    const avail = window.innerWidth - panelW() - 2 * PAD;
-    return clampCell(Math.floor((avail - 4 * GAP) / 5));
-  };
-  const clampCell = w => Math.max(MIN_CELL, Math.min(MAX_CELL, Math.round(w)));
-  let cell = Number(localStorage.getItem(ZOOM_KEY)) || defaultCell();
-  function setCell(w, save = true) {
-    cell = clampCell(w);
+  const clampCols = c => Math.max(MIN_COLS, Math.min(MAX_COLS, Math.round(c) || DEFAULT_COLS));
+  const cellFor = c => Math.max(40, Math.floor((window.innerWidth - panelW() - 2 * PAD - (c - 1) * GAP) / c));
+  let cols = clampCols(Number(localStorage.getItem(ZOOM_KEY)) || DEFAULT_COLS);
+  let cell = cellFor(cols);
+  function setCols(c, save = true) {
+    cols = clampCols(c);
+    cell = cellFor(cols);
     root.style.setProperty('--ax-edit-cell', cell + 'px');
     root.style.setProperty('--ax-edit-scale', String(cell / 1920));
-    slider.value = String(cell);
-    if (save) localStorage.setItem(ZOOM_KEY, String(cell));
+    slider.value = String(cols);
+    if (save) localStorage.setItem(ZOOM_KEY, String(cols));
     placeBrackets();
   }
-  setCell(cell, false);
-  slider.addEventListener('input', () => setCell(Number(slider.value)));
+  setCols(cols, false);
+  window.addEventListener('resize', () => setCols(cols, false));
+  slider.addEventListener('input', () => setCols(Number(slider.value)));
 
   // --- Selection and leaving -----------------------------------------------
   // The hash counts in the talk: the talk index of grid slide i; for a backup
@@ -613,9 +617,9 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     else if (k === 'End') step(n - 1, shift);
     else if (k === 'Delete') { if (shift) removeSel(); else backupSel(); }
     else if (low === 'n' && !shift) newAfter();
-    else if (k === '+' || k === '=') setCell(cell * 1.2);
-    else if (k === '-') setCell(cell / 1.2);
-    else if (k === '0') { localStorage.removeItem(ZOOM_KEY); setCell(defaultCell(), false); }
+    else if (k === '+' || k === '=') setCols(cols - 1);
+    else if (k === '-') setCols(cols + 1);
+    else if (k === '0') { localStorage.removeItem(ZOOM_KEY); setCols(DEFAULT_COLS, false); }
     else if (low === 't' && setTheme && themes.length) {
       // No sweep: a view transition over the whole grid is slow and adds nothing.
       setTheme(themes[(themes.indexOf(root.dataset.axTheme) + 1) % themes.length]);
