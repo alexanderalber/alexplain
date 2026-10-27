@@ -22,7 +22,7 @@ import sys
 import webbrowser
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[1]  # repo root: the example loads the engine from ../../engine
+ROOT = HERE.parents[2]  # repo root: the fixture loads the engine from ../../../engine
 PAGE = "index.html"
 FIRST_PORT = 8000
 

@@ -4,7 +4,7 @@
     python pptx_import.py SOURCE.pptx --list
 
 Without arguments (Run button) a dialog asks for the .pptx. The target is the
-deck that holds this engine copy (in the framework repo: examples/pptx).
+deck that holds this engine copy (in the framework repo: tests/fixtures/pptx).
 
 The result is a rough draft for reworking, not a finished deck:
   pptx-NAME.html          a deck with only the imported slides, for viewing
@@ -1802,7 +1802,7 @@ def default_deck():
     deck = ENGINE.parent
     if (deck / "index.html").exists():
         return deck
-    return ENGINE.parent / "examples" / "pptx"      # framework repo
+    return ENGINE.parent / "tests" / "fixtures" / "pptx"   # framework repo
 
 
 def main(argv=None):

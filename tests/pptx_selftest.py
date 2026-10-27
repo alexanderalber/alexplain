@@ -2,13 +2,13 @@
 
     python tests/pptx_selftest.py
 
-Builds examples/pptx/source.pptx (water cycle, made up) by hand as OOXML,
-imports it into examples/pptx/ and checks the result. The .pptx deliberately
+Builds tests/fixtures/pptx/source.pptx (water cycle, made up) by hand as OOXML,
+imports it into tests/fixtures/pptx/ and checks the result. The .pptx deliberately
 contains everything the import is supposed to handle: title and bullet list as
 placeholders, preset shapes with adjust values, custom paths with arcs, groups
 with scaling, rotation, flipping, arrowheads, dash patterns, gradient, cropped
 picture, table, chart, notes, animation and a morph transition.
-Standard library only. View: python examples/pptx/serve.py, then /examples/pptx/pptx-source.html.
+Standard library only. View: python tests/fixtures/pptx/serve.py, then /tests/fixtures/pptx/pptx-source.html.
 """
 import pathlib
 import re
@@ -21,7 +21,7 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "engine"))
 import pptx_import  # noqa: E402
 
-DECK = REPO / "examples" / "pptx"
+DECK = REPO / "tests" / "fixtures" / "pptx"
 SOURCE = DECK / "source.pptx"
 
 NS = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
@@ -421,7 +421,7 @@ def main():
     else:
         check(f"all {len(pptx_import.PRESETS) - 1} preset shapes can be computed", True)
 
-    print(f"{'All good' if not failed else f'{failed} failures'}. View: python examples/pptx/serve.py, then /examples/pptx/pptx-source.html")
+    print(f"{'All good' if not failed else f'{failed} failures'}. View: python tests/fixtures/pptx/serve.py, then /tests/fixtures/pptx/pptx-source.html")
     sys.exit(1 if failed else 0)
 
 

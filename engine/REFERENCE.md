@@ -1367,7 +1367,8 @@ python pptx_import.py SOURCE.pptx --list           only list the slides
   `<foreignObject>`, titles `<h1>`, text placeholders `<p>`/`<ul>`. Charts arrive as CSV data plus a
   placeholder and a hint which tag to rebuild them with (`<bars>`, `<pie>`, `<lines>`, `<scatter>`).
   Whatever cannot be carried over is left as a hint in the result and in the output.
-- Example: `examples/pptx/` in the framework repo (`source.pptx` and its import `pptx-source.html`).
+- Example: `tests/fixtures/pptx/` in the framework repo (`source.pptx` and its import `pptx-source.html`,
+  the fixture of `tests/pptx_selftest.py`).
 
 ## Keys during the talk
 
@@ -1408,7 +1409,8 @@ URL parameters: `?theme=light` starts in that theme, `?print` shows the print vi
 one below the other, as in the export), `?print=5` only slide 5. `?dev` shows the slide number
 and id small in the bottom right corner (`12 / 40  #intro`), also on `bare` slides and without
 a `footer`; never in print. `?edit` opens the slide overview (see
-[Slide overview and reordering](#slide-overview-and-reordering-edit)). Parameters combine: `?dev&theme=light`.
+[Slide overview and reordering](#slide-overview-and-reordering-edit)). `?speed=100` plays every transition in
+100 ms, for checking a deck quickly; `?print` ignores it. Parameters combine: `?dev&theme=light`.
 
 In the overview `alexplain.edit` exists: `.order` (slide ids in file order), `.chains`
 (`[{from, to}]`, 0-based, inclusive), `.writable`, `.ready` (promise, resolves to `writable`)

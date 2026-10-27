@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.39.1';
+export const VERSION = '0.39.2';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -69,9 +69,16 @@ function build(deck, effects) {
   // ?print shows the print layout on screen (export.py uses it), ?theme=light
   // starts in that theme, ?dev shows slide number and id, ?edit the slide
   // overview (engine/edit.js, built on the print layout; ?print wins).
+  // ?speed=100 overrides <deck speed> for this page load (for checking a deck
+  // quickly); it is written into the attribute so every module that reads
+  // speed (charts, morphs, fx) follows. Ignored in print.
   const params = new URLSearchParams(location.search);
   const printParam = params.get('print');
   const editParam = printParam === null && params.has('edit');
+  const speedParam = Number(params.get('speed'));
+  if (printParam === null && params.has('speed') && Number.isFinite(speedParam) && speedParam > 0) {
+    deck.setAttribute('speed', String(Math.max(1, speedParam)));
+  }
   // Backup slides (<slide hidden>) are not part of the talk: not in slides,
   // not counted in total, not in the hash, not printed or exported, and no
   // texture, sound or demo is set up for them. They stay in <deck>, outside

@@ -4,7 +4,8 @@
 
 Without arguments (Run button) it exports the deck that holds this engine copy,
 in both formats, to export/ inside the deck folder. In the framework repo that
-is examples/tour.
+is examples/tour. --page exports another page of the folder, for example the
+PowerPoint import fixture: python engine/export.py tests/fixtures/pptx --pptx --page pptx-source.html
 
 Needs Chrome or Edge, otherwise only the standard library. The browser runs
 invisibly (headless) and shows the page with ?print: the same print view that

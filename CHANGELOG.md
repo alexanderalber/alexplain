@@ -141,3 +141,9 @@ Engine version: `engine/VERSION`.
   the 2000 px hills tile in `examples/halloween` is back to 1920. `tests/browser_check.mjs` in named sections
   (`--list`, `--only edit,print`, timing per section), fewer screenshots by default (`--shots all` for every
   slide), the charts walk by cuts, the temp copy for `edit-writable` built once on first use.
+- 0.39.2: URL parameter `?speed=100` overrides `<deck speed>` for one page load (ignored in print), for checking
+  a deck quickly; `tests/browser_check.mjs` walks with it where only coverage counts. The PowerPoint import
+  fixture moved from `examples/pptx/` to `tests/fixtures/pptx/`, `examples/` holds only real decks.
+  `browser_check.mjs`: quick set by default (about 1 min), `--full` for every section; sections run side by side
+  in their own tabs and browser contexts (`--jobs N`, default 3), each with its own console-error check; full run
+  10:27 min before, 2:56 min with 3 jobs (8:14 min with `--jobs 1`).

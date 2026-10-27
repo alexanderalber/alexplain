@@ -2,19 +2,32 @@
 // and checks navigation, theme, demo focus handling, morphs, charts, print, the
 // fixtures in tests/fixtures/, the slide overview (?edit) and console errors.
 //
-// Run: node tests/browser_check.mjs                  everything (no npm packages needed)
-//      node tests/browser_check.mjs --list           names of the sections
+// Run: node tests/browser_check.mjs                  the quick set (about a minute):
+//                                                    nav, walk, theme, morph, bands,
+//                                                    hash, print, the fixture sections,
+//                                                    edit, edit-writable
+//      node tests/browser_check.mjs --full           every section (before a release or a
+//                                                    commit of engine changes)
+//      node tests/browser_check.mjs --list           names of the sections, (quick) marked
 //      node tests/browser_check.mjs --only edit      only these sections, comma list allowed
 //                                                    (--only edit,print; "charts" = scatter to stack)
+//      node tests/browser_check.mjs --jobs N         N sections side by side in tabs (default 3)
 //      node tests/browser_check.mjs --shots all      screenshot every slide of the walks too
+// No npm packages needed.
 //
-// The sections run in the order of --list. Each one sets up the page it needs
-// itself (loads its deck, draws every chart, builds the temp copy for
-// edit-writable), so any subset runs on its own. After each section a line
-// "--- section <name>: <seconds> s"; the console-error check and the summary
-// always run. A section that throws counts as one failure, the rest goes on.
+// Each section runs in a tab of its own (a fresh browser context, so no shared
+// sessionStorage/localStorage, its own CDP session) and sets up the page it
+// needs itself (loads its deck, draws every chart, uses the temp copy for
+// edit-writable, built once). Up to --jobs sections run at once, handed out
+// from a queue that starts with the long ones; sections in SERIAL (none so
+// far) run alone at the end. Every ok/FAIL line starts with [section], since
+// lines of parallel sections interleave. After each section its own
+// console-error and engine-warning checks and a line "--- section <name>:
+// <seconds> s"; at the end the times of all sections. A section that throws
+// counts as one failure, the rest goes on. The walk runs with ?speed=100
+// (coverage only); sections that check timing keep the deck's speed.
 //
-// Screenshots go to tests/_shots/ (emptied on a full run, kept with --only).
+// Screenshots go to tests/_shots/ (emptied on a --full run, kept otherwise).
 // Shot by default: every named screenshot of a check (morph midpoints, themes,
 // texture, bands, print, every fixture, edit-*), and of the per-slide walks
 // only the section and title slides (texture, or bare without layout) and the
@@ -30,6 +43,7 @@ import { join, extname, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { inflateSync } from 'node:zlib';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = join(REPO, 'tests', '_shots');
@@ -43,9 +57,20 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.csv': 'text/csv' };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Every section runs in its own context: its own tab (DevTools target in its
+// own browser context, so no shared storage), CDP session, console-error and
+// warning buffers. AsyncLocalStorage carries it through every await, so the
+// helpers below (cdp, js, check, errors, warnings) need no extra argument.
+const als = new AsyncLocalStorage();
+const outer = { name: '', sessionId: null, errors: [], warnings: [], mockId: null };
+const cur = () => als.getStore() || outer;
+const bySession = new Map();   // sessionId -> context of the section running there
+
 let failed = 0, passed = 0;
 function check(name, ok, extra = '') {
-  console.log(ok ? 'ok  ' : 'FAIL', name, ok ? '' : extra);
+  const s = cur().name;
+  console.log(ok ? 'ok  ' : 'FAIL', s ? `[${s}]` : '', name, ok ? '' : extra);
   if (ok) passed++; else failed++;
 }
 
@@ -70,6 +95,8 @@ const argOf = name => {
 const LIST = argv.includes('--list');
 const ONLY = argOf('--only');
 const SHOTS_ALL = argOf('--shots') === 'all';
+const FULL = argv.includes('--full');
+const JOBS = Math.max(1, Number(argOf('--jobs')) || 3);
 
 // --- static server and browser (started after the arguments are read) ------
 let server, base, browser, profile, ws;
@@ -95,32 +122,43 @@ async function start() {
     '--window-size=1920,1080', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
     // Headless Chrome on a machine without a detected mouse reports (hover: none),
     // which hides the overview corner: declare a hovering fine pointer.
-    '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4', 'about:blank'],
+    '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
+    // Several tabs run at once: none of them may be throttled as a background tab.
+    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+    'about:blank'],
     { stdio: 'ignore' });
-  let targets;
-  for (let i = 0; i < 50 && !targets; i++) {
-    try { targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); } catch { await sleep(200); }
+  let version;
+  for (let i = 0; i < 50 && !version; i++) {
+    try { version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { await sleep(200); }
   }
-  const page = targets.find(t => t.type === 'page');
-  ws = new WebSocket(page.webSocketDebuggerUrl);
+  // One connection to the browser; each section's tab is a flat session on it.
+  ws = new WebSocket(version.webSocketDebuggerUrl);
   await new Promise(r => ws.addEventListener('open', r, { once: true }));
   ws.addEventListener('message', ev => {
     const msg = JSON.parse(ev.data);
     if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); return; }
-    if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
-    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
-    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'warning' && String(msg.params.args[0]?.value).startsWith('alexplain:')) warnings.push(msg.params.args[0].value);
-    if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') errors.push(msg.params.entry.text + ' ' + (msg.params.entry.url || ''));
+    const c = bySession.get(msg.sessionId);
+    if (!c) return;
+    if (msg.method === 'Runtime.exceptionThrown') c.errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') c.errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
+    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'warning' && String(msg.params.args[0]?.value).startsWith('alexplain:')) c.warnings.push(msg.params.args[0].value);
+    if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') c.errors.push(msg.params.entry.text + ' ' + (msg.params.entry.url || ''));
   });
 }
 
 let seq = 0;
 const pending = new Map();
-const errors = [];
-const warnings = [];
-function cdp(method, params = {}) {
+// errors and warnings of the running section (arrays of its context).
+const perSection = key => new Proxy([], {
+  get(_, p) { const a = cur()[key]; const v = a[p]; return typeof v === 'function' ? v.bind(a) : v; },
+  set(_, p, v) { cur()[key][p] = v; return true; },
+});
+const errors = perSection('errors');
+const warnings = perSection('warnings');
+// A command to the running section's tab (to the browser outside a section).
+function cdp(method, params = {}, sessionId = cur().sessionId) {
   const id = ++seq;
-  ws.send(JSON.stringify({ id, method, params }));
+  ws.send(JSON.stringify(sessionId ? { id, method, params, sessionId } : { id, method, params }));
   return new Promise((res, rej) => pending.set(id, m => (m.error ? rej(new Error(method + ': ' + m.error.message)) : res(m.result))));
 }
 async function js(expr) {
@@ -267,13 +305,12 @@ async function drawnTour() {
 }
 
 // From the fx section on, play() of media elements is mocked on every new
-// page (the script stays installed, so every later section sees it as well).
-let playMocked = false;
+// page of the section's tab (the tab is closed with the section).
 async function mockPlay() {
-  if (playMocked) return;
-  playMocked = true;
-  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `HTMLMediaElement.prototype.play = function () {
-    (window.__played ||= []).push(this.src.split('/').pop()); return Promise.resolve(); };` });
+  const c = cur();
+  if (c.mockId) return;
+  c.mockId = (await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `HTMLMediaElement.prototype.play = function () {
+    (window.__played ||= []).push(this.src.split('/').pop()); return Promise.resolve(); };` })).identifier;
 }
 
 // ?edit helpers.
@@ -297,9 +334,9 @@ const dragTo = async ([x0, y0], [x1, y1], hold = false) => {
 
 // edit-writable: template/serve.py's Handler on a temp copy of the tour plus
 // engine (and tests/fixtures/backup), built on first use, once per run.
-let writable = null;
-async function writableServer() {
-  if (writable) return writable;
+let writable = null, writableBuilt = null;
+function writableServer() { return (writableBuilt ||= buildWritable()); }
+async function buildWritable() {
   const tmp = join(tmpdir(), 'alexplain-edit-' + process.pid);
   const deckDir = join(tmp, 'examples', 'tour');
   writable = { tmp, deckDir, port: null, py: null };
@@ -361,10 +398,13 @@ section('nav', async () => {
 
 section('walk', async () => {
   // Every slide of both example decks, one step at a time: each transition
-  // runs once (console errors are checked at the end).
-  await ensureTour();
+  // runs once (console errors are checked at the end). Coverage only, no
+  // timing, so with ?speed=100 (every transition in 100 ms); walkDeck waits
+  // on alexplain.moving after each step.
+  await open('tour', '?speed=100');
+  check('walk: ?speed=100 overrides <deck speed>', (await deckSpeed()) === 100);
   await walkDeck('tour-', 150);
-  await open('halloween');
+  await open('halloween', '?speed=100');
   await walkDeck('night-', 100);
 });
 
@@ -1343,7 +1383,8 @@ section('print', async () => {
   check('talk view again after printing', await js(`!document.documentElement.classList.contains('ax-print') && !document.querySelector('.ax-print-hud')
     && document.querySelectorAll('slide.ax-far').length > 0 && getComputedStyle(document.querySelector('slide#color scatter canvas')).display !== 'none'
     && document.querySelectorAll('slide#color scatter circle:not(.ax-scatter-ring)').length === 0`));
-  await openUrl(`${base}/examples/tour/index.html?print`);
+  await openUrl(`${base}/examples/tour/index.html?print&speed=100`);
+  check('?print: ?speed is ignored', (await deckSpeed()) === 1200);
   check('?print: slides stacked, 1080 high each', await js(`[...document.querySelectorAll('slide')].every((s, i) => Math.abs(s.getBoundingClientRect().top - i * 1080) < 0.5)`));
   check('?print: shadow in theme grey, shadow="off" switches it off', await js(`document.querySelectorAll('slide#color scatter filter').length === 1
     && document.querySelectorAll('slide#distance scatter filter').length === 0`));
@@ -2202,12 +2243,22 @@ section('edit-writable', async () => {
 
 
 // --- run ---------------------------------------------------------------------
+// The quick set (the default): navigation, the walk with ?speed, theme, morph,
+// bands, hash, print, every fixture section and the overview. --full runs all.
+const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'edit', 'edit-writable']);
+// Sections run alone at the end, after the parallel ones (none so far).
+const SERIAL = new Set([]);
+// Rough seconds per section (one job): the queue starts with the long ones,
+// so no long section is left over for the end.
+const COST = { walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, lines: 25, scatter: 20, edit: 21, print: 21, shapes: 18 };
+
 if (LIST) {
-  console.log(SECTIONS.map(s => s.name).join('\n'));
+  console.log(SECTIONS.map(s => s.name + (QUICK.has(s.name) ? '   (quick)' : '')).join('\n'));
   for (const [g, list] of Object.entries(GROUPS)) console.log(`(group ${g} = ${list.join(',')})`);
+  console.log('(quick) = in the default run; --full runs every section');
   process.exit(0);
 }
-let chosen = SECTIONS;
+let chosen = SECTIONS.filter(s => FULL || QUICK.has(s.name));
 if (ONLY !== null) {
   const want = new Set(), unknown = [];
   for (const n of ONLY.split(',').map(s => s.trim()).filter(Boolean)) {
@@ -2219,28 +2270,48 @@ if (ONLY !== null) {
   chosen = SECTIONS.filter(s => want.has(s.name));
 }
 
+// One section: a fresh browser context with one tab, attached as a flat
+// session; domains and emulation set up; afterwards its own console-error
+// and warning checks, then the context (and with it the tab) is disposed.
+const times = new Map();
+async function runSection(s) {
+  const t0 = Date.now();
+  const { browserContextId } = await cdp('Target.createBrowserContext', {}, null);
+  const { targetId } = await cdp('Target.createTarget', { url: 'about:blank', browserContextId, newWindow: true }, null);
+  const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true }, null);
+  const c = { name: s.name, sessionId, errors: [], warnings: [], mockId: null };
+  bySession.set(sessionId, c);
+  await als.run(c, async () => {
+    try {
+      await cdp('Runtime.enable'); await cdp('Log.enable'); await cdp('Page.enable');
+      // Headless pages are not "focused"; without this :focus-within never matches.
+      await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
+      await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+      await s.run();
+    } catch (e) {
+      failed++;
+      console.log(`FAIL [${s.name}] section aborted:`, e.message);
+    }
+    check('no console errors', c.errors.length === 0, '\n  ' + c.errors.join('\n  '));
+    check('no engine warnings', c.warnings.length === 0, '\n  ' + [...new Set(c.warnings)].join('\n  '));
+  });
+  bySession.delete(sessionId);
+  await cdp('Target.disposeBrowserContext', { browserContextId }, null).catch(() => {});
+  times.set(s.name, (Date.now() - t0) / 1000);
+  console.log(`--- section ${s.name}: ${times.get(s.name).toFixed(1)} s`);
+}
+
 const runStart = Date.now();
 try {
   await start();
-  if (ONLY === null) await rm(SHOTS, { recursive: true, force: true });
+  if (FULL && ONLY === null) await rm(SHOTS, { recursive: true, force: true });
   await mkdir(SHOTS, { recursive: true });
-  await cdp('Runtime.enable'); await cdp('Log.enable'); await cdp('Page.enable');
-  // Headless pages are not "focused"; without this :focus-within never matches.
-  await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
-  await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-  for (const s of chosen) {
-    const t0 = Date.now();
-    try { await s.run(); }
-    catch (e) {
-      failed++;
-      console.log(`FAIL section ${s.name} aborted:`, e.message);
-      await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }).catch(() => {});
-    }
-    console.log(`--- section ${s.name}: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  }
-
-  check('no console errors', errors.length === 0, '\n  ' + errors.join('\n  '));
-  check('no engine warnings', warnings.length === 0, '\n  ' + [...new Set(warnings)].join('\n  '));
+  const parallel = chosen.filter(s => !SERIAL.has(s.name)).sort((a, b) => (COST[b.name] || 5) - (COST[a.name] || 5));
+  const queue = parallel.slice();
+  await Promise.all(Array.from({ length: Math.min(JOBS, queue.length) }, async () => {
+    while (queue.length) await runSection(queue.shift());
+  }));
+  for (const s of chosen.filter(s => SERIAL.has(s.name))) await runSection(s);
 } catch (e) {
   failed++;
   console.log('FAIL aborted:', e.message);
@@ -2255,5 +2326,9 @@ try {
 }
 
 const took = `${((Date.now() - runStart) / 1000).toFixed(1)} s`;
+const sum = [...times.values()].reduce((a, b) => a + b, 0);
+console.log(`\nsections (${FULL || ONLY !== null ? (ONLY !== null ? '--only' : '--full') : 'quick'}, --jobs ${JOBS}${SERIAL.size ? ', serial at the end: ' + [...SERIAL].join(', ') : ''}):`);
+for (const s of chosen) if (times.has(s.name)) console.log(`  ${s.name.padEnd(14)} ${times.get(s.name).toFixed(1).padStart(6)} s`);
+console.log(`  ${'sum'.padEnd(14)} ${sum.toFixed(1).padStart(6)} s, wall ${took}`);
 console.log(failed ? `\n${failed} check(s) failed, ${passed} ok, ${took}` : `\nall ok (${passed} checks, ${took}), screenshots in ${SHOTS}`);
 process.exit(failed ? 1 : 0);
