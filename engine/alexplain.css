@@ -688,7 +688,8 @@ html.ax-edit slide.ax-edit-chain-end::after { right: 0; }
   white-space: nowrap; text-align: left; }
 .ax-edit-badge { left: -4px; bottom: calc(100% + 6px); max-width: calc(100% + 8px); box-sizing: border-box;
   overflow: hidden; padding: 2px 6px; display: flex; gap: 6px; background: none; }
-.ax-edit-selected > .ax-edit-badge > b { color: var(--ax-edit-badge-bg); background: var(--ax-edit-selected); padding: 0 4px; }
+/* Every selected slide has the dashed frame, the focus (the one the keys move) the inverted number. */
+.ax-edit-focus > .ax-edit-badge > b { color: var(--ax-edit-badge-bg); background: var(--ax-edit-selected); padding: 0 4px; }
 .ax-edit-badge > b { font-variant-numeric: tabular-nums; }
 .ax-edit-badge > .ax-edit-tr { color: var(--ax-muted); }
 .ax-edit-badge > .ax-edit-pos { color: var(--ax-edit-c, var(--ax-muted)); }
@@ -788,6 +789,8 @@ details[open] > .ax-edit-sec-h { margin-bottom: 12px; }
   border-radius: 50%; background: var(--ax-muted); }
 .ax-edit-switch:checked { border-color: var(--ax-edit-marker); background: var(--ax-edit-active-bg); }
 .ax-edit-switch:checked::before { left: 14px; background: var(--ax-edit-marker); }
+/* A range with mixed states: off, dimmed. */
+.ax-edit-switch.ax-edit-mixed { opacity: 0.5; }
 /* Buttons: outline only; danger in the error colour, pushed to the right. */
 .ax-edit-btns { display: flex; gap: 6px; margin-top: 12px; }
 .ax-edit-btns > .ax-edit-btn-danger { margin-left: auto; }

@@ -2362,6 +2362,124 @@ section('edit-writable', async () => {
       && rl.sel === ci && rl.h1 === 'Colormap, edited' && rl.field && (await file()).includes('<h1>Colormap, edited</h1>'), JSON.stringify(rl));
     await js('window.__axMark = 1');
 
+    // --- Multi-selection, actions on the selection, undo and redo -------------
+    const press = async (k, code, vk, modifiers = 0) => {
+      await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk, modifiers, text: k.length === 1 && !(modifiers & 2) ? k : undefined });
+      await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk, modifiers });
+    };
+    const SHIFT = 8, CTRL = 2;
+    const ctrlKey = (k, mods = 0) => press(k, 'Key' + k.toUpperCase(), k.toUpperCase().charCodeAt(0), CTRL | mods);
+    const count = t => [...t.matchAll(/<slide\b/g)].length;
+    const sel3 = () => js(`(() => { const E = window.alexplain.edit, cells = [...document.querySelectorAll('.ax-main > slide')];
+      return { selection: E.selection.join(), focus: E.selected, sel: cells.map((s, i) => s.classList.contains('ax-edit-selected') ? i : -1).filter(i => i >= 0).join(),
+        foc: cells.map((s, i) => s.classList.contains('ax-edit-focus') ? i : -1).filter(i => i >= 0).join(),
+        head: document.querySelector('details[data-ax-sec="slide"] > summary').textContent, id: document.querySelector('#ax-edit-f-id'),
+        idOff: document.querySelector('#ax-edit-f-id').disabled, src: document.querySelector('.ax-edit-src-none').textContent,
+        srcHidden: document.querySelector('textarea.ax-edit-src').hidden }; })()`);
+    await js('window.scrollTo(0, 0)'); await sleep(100);
+    const s0 = await idx('illustration');
+    const three = await js(`${E}.order.slice(${s0}, ${s0 + 3})`);
+    await js(`${E}.select(${s0}, false)`);
+    const [qx, qy] = await slideAt(s0 + 2);
+    for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x: qx, y: qy, button: 'left', clickCount: 1, modifiers: SHIFT });
+    await sleep(100);
+    const m1 = await sel3();
+    check('multi: Shift+click selects a range (classes, focus, .selection, panel, no source field)', m1.selection === `${s0},${s0 + 2}`
+      && m1.sel === [s0, s0 + 1, s0 + 2].join() && m1.foc === String(s0 + 2) && m1.head === `Slides ${s0 + 1}-${s0 + 3} (3 selected)`
+      && m1.idOff && m1.srcHidden && m1.src === '3 slides selected, pick one to edit its source', JSON.stringify(m1));
+    await press('ArrowRight', 'ArrowRight', 39, SHIFT);
+    const m2 = await sel3();
+    await press('ArrowLeft', 'ArrowLeft', 37, SHIFT);
+    const m3 = await sel3();
+    check('multi: Shift+arrows move the focus, the anchor stays', m2.selection === `${s0},${s0 + 3}` && m3.selection === `${s0},${s0 + 2}`, JSON.stringify([m2.selection, m3.selection]));
+    await shot('edit-multi');
+    await segBtn('transition', 'stay');
+    const t3 = await file();
+    check('multi: a segment writes one set-attr over the range (transition="stay" on all three)',
+      three.every(id => tagOf(t3, id) === `<slide id="${id}" transition="stay">`), JSON.stringify(three.map(id => tagOf(t3, id))));
+    await segBtn('transition', 'auto');
+    // Dragging a slide of the selection moves the whole selection; the selection follows.
+    const im = await idx('image');
+    let prevO = await js(`${E}.order.join()`);
+    await dragTo(await slideAt(s0 + 1), await slideAt(im, 0.1));
+    await waitOrder(prevO); await sleep(450);
+    const dm = { order: await js(`${E}.order.slice(${im}, ${im + 4}).join()`), selection: await js(`${E}.selection.join()`) };
+    check('multi: dragging a selected slide moves the whole range, the selection follows', dm.order === [...three, 'image'].join()
+      && dm.selection === `${im},${im + 2}` && (await domIds()) === fileIds(await file()), JSON.stringify(dm));
+    // Del: the range to the backup; Ctrl+Z back (file identical), Ctrl+Y again, Ctrl+Z again.
+    const beforeDel = await file();
+    const h0 = await js(`${E}.history`);
+    await press('Delete', 'Delete', 46); await idle(); await sleep(400);
+    const bk = await file();
+    check('Del: the selection goes to the backup (hidden in the file, after the rule)', three.every(id => tagOf(bk, id) === `<slide id="${id}" hidden>`)
+      && (await js(`${E}.order.slice(${E}.rule, ${E}.rule + 3).join()`)) === three.join() && (await domIds()) === fileIds(bk), JSON.stringify(three.map(id => tagOf(bk, id))));
+    await ctrlKey('z'); await idle(); await sleep(400);
+    const un = { same: (await file()) === beforeDel, hist: await js(`${E}.history`), msg: await js(`document.querySelector('.ax-edit-msg').textContent`),
+      mark: await js('window.__axMark'), order: (await domIds()) === fileIds(beforeDel) };
+    check('Ctrl+Z: the backup move is undone, the file is as before, live', un.same && un.order && un.mark === 1 && un.msg.startsWith('Undone')
+      && un.hist.redo === 1 && un.hist.undo === h0.undo, JSON.stringify(un));
+    await js(`document.querySelectorAll('.ax-main > slide')[${im}].scrollIntoView({ block: 'center' })`); await sleep(150);
+    await shot('edit-after-undo');
+    await ctrlKey('y'); await idle(); await sleep(400);
+    const re = await file();
+    check('Ctrl+Y: redone, the slides are backup again', three.every(id => tagOf(re, id) === `<slide id="${id}" hidden>`) && (await js(`${E}.history`)).redo === 0,
+      JSON.stringify(await js(`${E}.history`)));
+    await ctrlKey('z'); await idle(); await sleep(400);
+    check('Ctrl+Z after Ctrl+Y: as before again', (await file()) === beforeDel);
+
+    // Shift+Del deletes (reload), Ctrl+Z inserts it back with its id (reload), Ctrl+Y deletes again.
+    const pi = await idx('placed');
+    await js(`${E}.select(${pi})`);
+    const beforeRm = await file();
+    await press('Delete', 'Delete', 46, SHIFT);
+    const r1 = await reloaded();
+    const rm = await file();
+    const rmS = { ...r1, gone: !rm.includes('id="placed"'), n: count(rm), was: count(beforeRm), hist: await js(`${E}.history`), slides: await js(`${E}.order.length`) };
+    check('Shift+Del: the slide is deleted from the file, the page reloads, the slide after it is selected, the history survives',
+      rmS.mark === undefined && rmS.gone && rmS.n === rmS.was - 1 && rmS.slides === TOUR - 1 && rmS.sel === pi && rmS.hist.undo >= 1, JSON.stringify(rmS));
+    await ctrlKey('z');
+    const r2 = await reloaded();
+    check('Ctrl+Z after a delete: the slide is back with its id at its place (file as before)', (await file()) === beforeRm && r2.sel === pi
+      && (await js(`${E}.order[${pi}]`)) === 'placed', JSON.stringify(r2));
+    await ctrlKey('y');
+    await reloaded();
+    check('Ctrl+Y: deleted again', !(await file()).includes('id="placed"') && (await js(`${E}.order.length`)) === TOUR - 1);
+    await ctrlKey('z');
+    await reloaded();
+
+    // Ctrl+D duplicates without the id, N adds the template slide after the selection.
+    const hd2 = await idx('heading');
+    await js(`${E}.select(${hd2})`);
+    const beforeDup = await file();
+    await ctrlKey('d');
+    const r3 = await reloaded();
+    const dup = await file();
+    const dupS = { ...r3, n: count(dup) - count(beforeDup), id: await js(`${E}.order[${hd2 + 1}]`),
+      src: await js(`${E}.source(${hd2 + 1})`), orig: await js(`${E}.source(${hd2})`) };
+    check('Ctrl+D: a copy without id right after the slide, selected', dupS.mark === undefined && dupS.n === 1 && dupS.id === '' && dupS.sel === hd2 + 1
+      && dupS.src === dupS.orig.replace(' id="heading"', '') && existsSync(join(deckDir, 'index.html.bak')), JSON.stringify(dupS));
+    await press('n', 'KeyN', 78);
+    const r4 = await reloaded();
+    const nw = { ...r4, src: await js(`${E}.source(${hd2 + 2})`), n: count(await file()) - count(dup) };
+    check('N: the new slide template after the selection, selected', nw.mark === undefined && nw.n === 1 && nw.sel === hd2 + 2
+      && /^<slide>\s*<h1>Heading<\/h1>\s*<p>One statement\.<\/p>\s*<\/slide>$/.test(nw.src), JSON.stringify(nw));
+
+    // Copy and paste as text (copyText / pasteText, no system clipboard).
+    await js(`${E}.select(${hd2})`); await js(`${E}.extend(${hd2 + 1})`);
+    const ct = await js(`${E}.copyText()`);
+    check('copyText: the sources of the selection with a blank line between', ct === (await js(`${E}.source(${hd2})`)) + '\n\n' + (await js(`${E}.source(${hd2 + 1})`)), JSON.stringify(ct.slice(0, 80)));
+    const beforePaste = await file();
+    const pasteRet = await js(`${E}.pasteText('hello, no slides here')`);
+    const pm = await js(`document.querySelector('.ax-edit-msg').textContent`);
+    check('paste of text without <slide> blocks says so and changes nothing', pasteRet.ok === false && pm.includes('no <slide> blocks') && (await file()) === beforePaste, pm);
+    await js(`(${E}.pasteText(${JSON.stringify('<slide id="title"><h1>Pasted one</h1></slide>\n\n<!-- c -->\n<slide id="pasted-new"><h1>Pasted two</h1></slide>')}), true)`);
+    const r5 = await reloaded();
+    const pt = await file();
+    check('pasteText: both blocks inserted after the selection, an existing id stripped, a new one kept, the pasted range selected',
+      r5.mark === undefined && pt.includes('<slide><h1>Pasted one</h1></slide>') && pt.includes('<slide id="pasted-new"><h1>Pasted two</h1></slide>')
+      && count(pt) === count(beforePaste) + 2 && (await js(`${E}.selection.join()`)) === `${hd2 + 2},${hd2 + 3}`
+      && (await js(`${E}.order[${hd2 + 3}]`)) === 'pasted-new', JSON.stringify([r5, await js(`${E}.selection`)]));
+
     // The file changes on disk behind the page's back: 409, the panel needs a reload.
     await writeFile(join(deckDir, 'index.html'), (await file()) + '\n<!-- edited elsewhere -->\n');
     const changed = await file();
@@ -2452,7 +2570,7 @@ const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print'
 const SERIAL = new Set([]);
 // Rough seconds per section (one job): the queue starts with the long ones,
 // so no long section is left over for the end.
-const COST = { walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, lines: 25, scatter: 20, edit: 21, print: 21, shapes: 18 };
+const COST = { 'edit-writable': 49, walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, lines: 25, scatter: 20, edit: 21, print: 21, shapes: 18 };
 
 if (LIST) {
   console.log(SECTIONS.map(s => s.name + (QUICK.has(s.name) ? '   (quick)' : '')).join('\n'));

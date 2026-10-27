@@ -79,14 +79,18 @@ import { findPairs } from './morph.js';
 import { cameraPairs } from './core/morph.js';
 import { chains as chainsOf, unitAt, planMove, planDrop, ruleGap, isBackupDrop, applyMove } from './core/outline.js';
 import { formatHash, parseAt } from './core/nav.js';
-import { parseTag, isPlain, splitBlocks } from './core/editops.js';
+import { parseTag, isPlain, splitBlocks, stripId, selectionRange, extendSelection, inverse,
+         pushEntry, undoEntry, redoEntry, pruneHistory } from './core/editops.js';
 import { TAGS, checkAttrs, closest } from './core/check.js';
 
 const ENDPOINT = '/_alexplain/edit';
 const PROTOCOL = 2;                        // deckedit.py VERSION this engine needs
 const ZOOM_KEY = 'alexplain.edit.zoom';
 const SEC_KEY = 'alexplain.edit.sec.';     // + section name: '1' open, '0' closed
-const SEL_KEY = 'alexplain.edit.sel:';     // + page path: selection across a reload
+const SEL_KEY = 'alexplain.edit.sel:';     // + page path: selection across a reload ({ a, f })
+const HIST_KEY = 'alexplain.edit.history:'; // + page path: undo/redo history (JSON)
+const NEW_SLIDE = '<slide>\n  <h1>Heading</h1>\n  <p>One statement.</p>\n</slide>';
+const LIVE_ATTRS = new Set(['transition', 'layout', 'id', 'hidden']);   // set-attr applied without a reload
 const MIN_CELL = 120, MAX_CELL = 960;
 const PAD = 24, GAP = 20, ROW_GAP = 46;    // keep in step with the CSS
 const RULE_SLACK = 6;                      // px around the rule that count as on it
@@ -140,9 +144,19 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   let busy = false;      // a request or an animation is running: no new drags
   let queue = Promise.resolve();   // writes run one after the other
   let answered = false;  // the server has answered the first GET
-  const keptRaw = sessionStorage.getItem(SEL_KEY + location.pathname), kept = Number(keptRaw);
+  // Selection: anchor (where a Shift selection started) and selected (the
+  // focus, which the keys move); the slides selectionRange(anchor, selected).
+  const clampI = i => Math.max(0, Math.min(n - 1, i));
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem(SEL_KEY + location.pathname)); } catch { kept = null; }
   sessionStorage.removeItem(SEL_KEY + location.pathname);
-  let selected = Math.max(0, Math.min(n - 1, keptRaw !== null && Number.isInteger(kept) ? kept : current));
+  const keptOk = kept && Number.isInteger(kept.a) && Number.isInteger(kept.f);
+  let selected = clampI(keptOk ? kept.f : current);
+  let anchor = clampI(keptOk ? kept.a : selected);
+  const range = () => selectionRange(anchor, selected);
+  // History of the writes (core/editops.js), mirrored to sessionStorage.
+  let hist = { undo: [], redo: [] };
+  const saveHist = () => { try { sessionStorage.setItem(HIST_KEY + location.pathname, JSON.stringify(hist)); } catch { /* full */ } };
 
   // Everything derived from the DOM: hidden, ids, links, chains, the rule.
   // Again after every move.
@@ -348,13 +362,16 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   const switches = el('div', 'ax-edit-switches');
   switches.append(row('Bare', fBare, TIP.bare, fBare.id), row('Backup', fBackup, TIP.backup, fBackup.id));
   const btns = el('div', 'ax-edit-btns');
-  for (const [label, cls] of [['Duplicate', ''], ['New after', ''], ['Delete', 'ax-edit-btn-danger']]) {
-    const b = el('button', 'ax-edit-btn' + (cls ? ' ' + cls : ''));
+  for (const [label, cls, act, title] of [['Duplicate', '', 'duplicate', 'Copies after the selection, without ids (Ctrl+D)'],
+    ['New after', '', 'new', 'A new slide after the selection (N)'],
+    ['Delete', 'ax-edit-btn-danger', 'delete', 'Delete the selection from the file (Shift+Del; Ctrl+Z undoes)']]) {
+    const b = ctl(el('button', 'ax-edit-btn' + (cls ? ' ' + cls : '')));
     b.type = 'button';
+    b.dataset.axAction = act;
+    b.title = title;
     if (cls) b.innerHTML = ICON_X;
     b.append(label);
-    b.disabled = true;
-    b.title = 'coming in the next step';
+    b.addEventListener('click', () => { b.blur(); ({ duplicate, new: newAfter, delete: removeSel })[act](); });
     btns.append(b);
   }
   slideSec.d.append(row('Id', fId, TIP.id, fId.id), row('Transition', fTr.node, TIP.transition),
@@ -381,9 +398,13 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   const keys = el('dl', 'ax-edit-keys');
   for (const [k, v] of [['+ / -', 'zoom in / out'], ['0', 'default zoom'], ['T', 'switch theme'],
     ['Esc', 'leave a field / leave the overview'],
-    ['click', 'select the slide'], ['double-click', 'open that slide'], ['Enter', 'open the selected slide'],
-    ['arrows', 'move the selection'], ['Home / End', 'first / last slide'], ['drag', 'move the slide'],
-    ['chain handle', 'move the whole chain'], ['rule', 'drop below = backup']]) {
+    ['click', 'select the slide'], ['Shift+click', 'extend the selection'], ['double-click', 'open that slide'],
+    ['Enter', 'open the selected slide'], ['arrows', 'move the selection'], ['Shift+arrows', 'extend the selection'],
+    ['Home / End', 'first / last slide'], ['drag', 'move the slide (or the selection)'],
+    ['chain handle', 'move the whole chain'], ['rule', 'drop below = backup'],
+    ['Del', 'move the selection to the backup'], ['Shift+Del', 'delete the selection (Ctrl+Z undoes)'],
+    ['Ctrl+D', 'duplicate'], ['N', 'new slide after the selection'], ['Ctrl+C / X / V', 'copy / cut / paste slides as text'],
+    ['Ctrl+Z / Ctrl+Y', 'undo / redo'], ['Ctrl+S', 'save the source field']]) {
     keys.append(el('dt', '', k), el('dd', '', v));
   }
   keysSec.d.append(keys);
@@ -446,25 +467,48 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // Frame on slide i, the hash follows (not for a backup slide: it has no
   // place in the talk, the hash stays). scroll: bring it into view. The
   // panel shows the slide.
-  function select(i, scroll = true) {
+  // shift: only the focus moves, the anchor stays (a range).
+  function select(i, scroll = true, { shift = false } = {}) {
     if (!(i >= 0 && i < n)) return;
-    for (const s of slides) s.classList.remove('ax-edit-selected');
     selected = i;
-    slides[i].classList.add('ax-edit-selected');
+    if (!shift) anchor = i;
+    mark();
     if (!hidden[i]) history.replaceState(null, '', location.pathname + location.search + formatHash(toTalk(i), talkIds));
     if (scroll) slides[i].scrollIntoView({ block: 'nearest' });
     fillSlide();
     fillSource();
   }
+  // Classes: .ax-edit-selected on every selected slide, .ax-edit-focus on the focus.
+  function mark() {
+    const [lo, hi] = range();
+    slides.forEach((s, k) => {
+      s.classList.toggle('ax-edit-selected', k >= lo && k <= hi);
+      s.classList.toggle('ax-edit-focus', k === selected);
+    });
+  }
+  // Anchor a, focus f at once (after a move, an insert, an undo).
+  function setRange(a, f, scroll = false) {
+    anchor = clampI(a);
+    select(clampI(f), scroll, { shift: true });
+  }
+  // The selection by its elements before a change, back as indices after it
+  // (an element that is gone counts as the slide now at its old index).
+  function keepSelection() {
+    const a = slides[anchor], f = slides[selected], ai = anchor, fi = selected;
+    return () => {
+      const na = slides.indexOf(a), nf = slides.indexOf(f);
+      setRange(na >= 0 ? na : ai, nf >= 0 ? nf : fi);
+    };
+  }
   // select() for the user: an unsaved source field is saved first; if that
   // fails the selection stays. Promise of success.
-  async function choose(i, scroll = true) {
+  async function choose(i, scroll = true, opts = {}) {
     if (!(i >= 0 && i < n)) return false;
-    if (i !== selected && !(await flush())) return false;
-    select(i, scroll);
+    if ((i !== selected || anchor !== selected) && !(await flush())) return false;
+    select(i, scroll, opts);
     return true;
   }
-  slides[selected]?.classList.add('ax-edit-selected');
+  mark();
   requestAnimationFrame(() => slides[selected]?.scrollIntoView({ block: 'nearest' }));
 
   // The slide in the row above (dir -1) or below (+1) of slide i whose middle
@@ -489,28 +533,43 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     return best;
   }
 
+  // Keys. Only the listed Ctrl combinations are taken (Ctrl+R, Ctrl+P and
+  // the rest stay the browser's). A focused control in the panel keeps its
+  // keys (Ctrl+S still saves the source field), Esc leaves it.
   window.addEventListener('keydown', e => {
-    const k = e.key;
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === 's' || k === 'S')) { e.preventDefault(); save(); return; }
-    if (e.ctrlKey || e.altKey || e.metaKey) return;
-    // A control in the panel has the focus: its keys are its own, Esc leaves it.
+    const k = e.key, ctrl = e.ctrlKey || e.metaKey, low = k.length === 1 ? k.toLowerCase() : k, shift = e.shiftKey;
+    if (ctrl && !e.altKey && low === 's') { e.preventDefault(); save(); return; }
     const t = e.target;
     if (t instanceof Element && t !== document.body && t.closest('.ax-edit-panel')) {
-      if (k === 'Escape') { e.preventDefault(); t.blur?.(); }
+      if (k === 'Escape' && !ctrl) { e.preventDefault(); t.blur?.(); }
       return;
     }
+    if (e.altKey || drag && k !== 'Escape') return;
+    if (ctrl) {
+      if (low === 'z' && !shift) undo();
+      else if (low === 'y' || (low === 'z' && shift)) redo();
+      else if (low === 'd' && !shift) duplicate();
+      else if (low === 'c' && !shift) copy();
+      else if (low === 'x' && !shift) cut();
+      else if (low === 'v' && !shift) paste();
+      else return;
+      e.preventDefault();
+      return;
+    }
+    const step = (f, extend) => choose(f, true, { shift: extend });
     if (k === 'Escape') { if (drag) cancelDrag(); else leave(selected); }
-    else if (drag) return;
     else if (k === 'Enter') leave(selected);
-    else if (k === 'ArrowLeft') choose(Math.max(0, selected - 1));
-    else if (k === 'ArrowRight') choose(Math.min(n - 1, selected + 1));
-    else if (k === 'ArrowUp' || k === 'ArrowDown') choose(rowNeighbour(selected, k === 'ArrowDown' ? 1 : -1));
-    else if (k === 'Home') choose(0);
-    else if (k === 'End') choose(n - 1);
+    else if (k === 'ArrowLeft') step(shift ? extendSelection(anchor, selected, -1, n) : Math.max(0, selected - 1), shift);
+    else if (k === 'ArrowRight') step(shift ? extendSelection(anchor, selected, 1, n) : Math.min(n - 1, selected + 1), shift);
+    else if (k === 'ArrowUp' || k === 'ArrowDown') step(rowNeighbour(selected, k === 'ArrowDown' ? 1 : -1), shift);
+    else if (k === 'Home') step(0, shift);
+    else if (k === 'End') step(n - 1, shift);
+    else if (k === 'Delete') { if (shift) removeSel(); else backupSel(); }
+    else if (low === 'n' && !shift) newAfter();
     else if (k === '+' || k === '=') setCell(cell * 1.2);
     else if (k === '-') setCell(cell / 1.2);
     else if (k === '0') { localStorage.removeItem(ZOOM_KEY); setCell(defaultCell(), false); }
-    else if ((k === 't' || k === 'T') && setTheme && themes.length) {
+    else if (low === 't' && setTheme && themes.length) {
       // No sweep: a view transition over the whole grid is slow and adds nothing.
       setTheme(themes[(themes.indexOf(root.dataset.axTheme) + 1) % themes.length]);
     }
@@ -619,7 +678,10 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     const slide = e.currentTarget;
     const i = slides.indexOf(slide);
     const handle = e.target.closest?.('.ax-edit-handle');
-    const unit = handle ? unitAt(i, chains) : { from: i, to: i };
+    // A slide inside a selection of several drags the whole selection
+    // (chains do not count for it), the handle its chain, any other slide itself.
+    const [lo, hi] = range();
+    const unit = handle ? unitAt(i, chains) : hi > lo && i >= lo && i <= hi ? { from: lo, to: hi } : { from: i, to: i };
     drag = { unit, slide, x0: e.clientX, y0: e.clientY, id: e.pointerId, started: false, target: null, plan: null };
     slide.setPointerCapture(e.pointerId);
     // No focus change by the press (preventDefault): a field in the panel
@@ -654,7 +716,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     const d = drag;
     cancelDrag();
     if (!d.started) {
-      if (!d.blocked && e.type === 'pointerup') choose(slides.indexOf(d.slide), false);
+      if (!d.blocked && e.type === 'pointerup') choose(slides.indexOf(d.slide), false, { shift: e.shiftKey });
       return;
     }
     if (e.type !== 'pointerup' || !d.plan || d.plan.noop) return;
@@ -677,25 +739,74 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   function apply(p) {
     const [i, j] = p.from;
     const unit = slides.slice(i, j + 1);
-    const sel = slides[selected];
-    const next = p.move ? applyMove(slides, i, j, p.to) : slides.slice();
+    const back = keepSelection();
     const before = reduced.matches ? null : rects();
     if (p.hide !== null) for (const s of unit) s.toggleAttribute('hidden', p.hide);
-    // Reorder in .ax-main: the rule goes out first, the slides go back in a
-    // row behind a placeholder where the first slide stood.
-    rule.remove();
-    const anchor = document.createComment('');
-    slides[0].before(anchor);
-    anchor.after(...next);
-    anchor.remove();
-    slides.splice(0, n, ...next);
+    if (p.move) reorder(applyMove(slides, i, j, p.to));
     renumber();
     analyse();
     decorate();
-    select(slides.indexOf(sel), false);
+    back();
     if (before) flip(before, unit);
   }
+  // Reorder in .ax-main: the rule goes out first, the slides go back in a
+  // row behind a placeholder where the first slide stood.
+  function reorder(next) {
+    rule.remove();
+    const mark = document.createComment('');
+    slides[0].before(mark);
+    mark.after(...next);
+    mark.remove();
+    slides.splice(0, n, ...next);
+  }
+  // A drop of the selection keeps the moved range selected (keepSelection).
   const commitDrop = p => run(p.ops, { apply: () => apply(p) });
+
+  // Any ops (an undo or redo) applied to the page without a reload, if every
+  // op allows that: move, set-attr of transition, layout, id and hidden, the
+  // deck's themes and theme, replace of a plain slide by a plain one with the
+  // same bare, hidden and texture. Otherwise 'reload' (insert, delete and the
+  // rest are set up by the engine on load). old: the sources before the ops.
+  function liveApply(ops, old) {
+    let list = old.slice();
+    for (const op of ops) {
+      if (op.op === 'move') list = applyMove(list, op.from[0], op.from[1], op.to);
+      else if (op.op === 'set-attr' && op.target === 'deck') { if (op.name !== 'themes' && op.name !== 'theme') return 'reload'; }
+      else if (op.op === 'set-attr') { if (!LIVE_ATTRS.has(op.name)) return 'reload'; }
+      else if (op.op === 'replace') {
+        if (!sameSetup(list[op.from[0]], op.source)) return 'reload';
+        list[op.from[0]] = op.source;
+      } else return 'reload';
+    }
+    const back = keepSelection();
+    const before = reduced.matches ? null : rects();
+    const moved = [];
+    for (const op of ops) {
+      if (op.op === 'move') {
+        moved.push(...slides.slice(op.from[0], op.from[1] + 1));
+        reorder(applyMove(slides, op.from[0], op.from[1], op.to));
+      } else if (op.op === 'set-attr' && op.target === 'deck') {
+        if (op.name === 'themes') {
+          themes.splice(0, themes.length, ...themeList(deckAttrs()));
+          if (setTheme && !themes.includes(root.dataset.axTheme)) setTheme(themes[0]);
+        }
+      } else if (op.op === 'set-attr') {
+        for (let k = op.from[0]; k <= op.from[1]; k++) setAttrOn(slides[k], op.name, op.value);
+      } else renderSlide(op.from[0], op.source);
+    }
+    renumber();
+    analyse();
+    decorate();
+    back();
+    if (before) flip(before, moved);
+    return null;
+  }
+  // Two sources the page can swap without a reload.
+  function sameSetup(a, b) {
+    if (typeof a !== 'string' || !isPlain(a) || !isPlain(b)) return false;
+    const ta = parseTag(a)?.attrs, tb = parseTag(b)?.attrs;
+    return ['bare', 'hidden', 'texture'].every(x => ta?.get(x) === tb?.get(x));
+  }
 
   // FLIP: First (rects before the change), Last (rects after it), Invert
   // (each moved element is put back with a transform, no transition), Play
@@ -794,12 +905,12 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
       body: JSON.stringify({ file: location.pathname, ...(rev ? { rev } : {}), slides: order(), ops }),
     });
   }
-  function take(data) {
+  function take(data, countChanges = false) {
     if (typeof data?.rev !== 'string') return;
     rev = data.rev;
     deckTag = typeof data.deck === 'string' ? data.deck : null;
     sources = Array.isArray(data.slides) ? data.slides.map(s => String(s.source)) : [];
-    if (sources.length !== n) console.error(`alexplain ?edit: the server knows ${sources.length} slides, the page ${n}`);
+    if (!countChanges && sources.length !== n) console.error(`alexplain ?edit: the server knows ${sources.length} slides, the page ${n}`);
   }
   const canWrite = () => writable && !stale && rev !== null;
   function setStale(text) {
@@ -810,15 +921,21 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   }
   // The reload after a change the page cannot show live. The selection
   // comes back from sessionStorage (also for a backup slide, which has no hash).
-  function reload() {
-    sessionStorage.setItem(SEL_KEY + location.pathname, String(selected));
+  function reload(a = anchor, f = selected) {
+    sessionStorage.setItem(SEL_KEY + location.pathname, JSON.stringify({ a, f }));
+    saveHist();
     location.reload();
   }
-  // Posts ops, takes the new state, then apply(data) (may return 'reload')
-  // or, with reload: true, reloads the page. One write at a time (queue).
-  // Promise of the answer ({ ok: false, message } on failure). The panel is
-  // refilled afterwards, so a refused change shows the old value again.
-  function run(ops, { apply: then = null, reload: again = false } = {}) {
+  // Posts ops, takes the new state, then apply(data, oldSources) (may return
+  // 'reload') or, with reload: true, reloads the page (with the selection
+  // sel = [anchor, focus] if given). One write at a time (queue). Promise of
+  // the answer ({ ok: false, message } on failure). The panel is refilled
+  // afterwards, so a refused change shows the old value again.
+  // History: unless record is false (undo, redo), a write that changed the
+  // file goes onto the undo list with its inverse, computed before the post
+  // from the state the ops start from. done(data, beforeRev) runs after a
+  // success, before apply or the reload.
+  function run(ops, { apply: then = null, reload: again = false, sel = null, record = true, done = null } = {}) {
     const job = queue.then(async () => {
       if (!canWrite()) {
         const text = stale ? 'Reload the page first.' : 'Read-only: editing needs serve.py.';
@@ -831,16 +948,26 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
       root.classList.add('ax-edit-busy');
       say('Saving ...');
       let wait = 0, data = {};
+      const beforeRev = rev, old = sources.slice();
+      let inv = null;
+      if (record) {
+        const dAttrs = deckAttrs();
+        try {
+          inv = inverse(ops, { sources: old, attr: (i, name) => attrOf(i, name), deckAttr: name => dAttrs.get(name) ?? null });
+        } catch (e) { console.error(e); }
+      }
       try {
         const res = await post(ops);
         data = await res.json().catch(() => ({}));
         if (res.status === 409) { setStale(data.message); data.ok = false; }
         else if (res.ok && data.ok) {
-          take(data);
+          take(data, ops.some(o => o.op === 'insert' || o.op === 'delete'));
           say(data.message || 'Saved.', 'ok');
+          if (inv && rev !== beforeRev) { hist = pushEntry(hist, { beforeRev, afterRev: rev, ops, inverse: inv }); saveHist(); }
+          if (done) done(data, beforeRev);
           let how = again ? 'reload' : null;
-          try { if (!how && then) how = then(data); } catch (e) { console.error(e); how = 'reload'; }
-          if (how === 'reload') { reload(); return data; }
+          try { if (!how && then) how = then(data, old); } catch (e) { console.error(e); how = 'reload'; }
+          if (how === 'reload') { if (sel) reload(sel[0], sel[1]); else reload(); return data; }
           wait = flipping.length ? FLIP_MS + 80 : 0;   // no new drag while the grid is still moving
         } else {
           data.ok = false;
@@ -875,6 +1002,8 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     return new Map([...slides[i].attributes].filter(a => !a.name.startsWith('data-ax-') && a.name !== 'class')
       .map(a => [a.name, a.value === '' ? true : a.value]));
   }
+  // One attribute of slide i before a write: true (bare), a string or null.
+  const attrOf = (i, name) => { const v = slideAttrs(i).get(name); return v === undefined ? null : v; };
   const str = v => (typeof v === 'string' ? v : '');
   // The T cycle as deck.js reads it: themes (default "grey light"), the
   // start theme (theme) first.
@@ -898,18 +1027,29 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     setField(fSpeed, str(a.get('speed')));
     fFont.set(a.get('font') === 'serif' ? 'serif' : 'Inter');
   }
+  // The selected slide, or the common values of a selected range: a mixed
+  // segment shows no pressed button, a mixed switch is off and dimmed.
   function fillSlide() {
-    const i = selected, a = slideAttrs(i);
-    slideSec.t.textContent = `Slide ${i + 1}` + (ids[i] ? ` · #${ids[i]}` : '') + (hidden[i] ? ' · backup' : '');
-    setField(fId, ids[i] || '');
-    fTr.set(str(a.get('transition')) || 'auto');
-    fLayout.set(str(a.get('layout')) || 'auto');
-    const tex = a.get('texture');
-    const custom = typeof tex === 'string' && tex !== '' && !['red', 'black'].includes(tex);
-    fTex.set(tex === undefined ? 'none' : tex === true || tex === '' ? 'theme' : tex);
+    const [lo, hi] = range(), i = selected, multi = hi > lo;
+    const all = [];
+    for (let k = lo; k <= hi; k++) all.push(slideAttrs(k));
+    const common = f => { const v = f(all[0]); return all.every(a => f(a) === v) ? v : null; };
+    slideSec.t.textContent = multi ? `Slides ${lo + 1}-${hi + 1} (${hi - lo + 1} selected)`
+      : `Slide ${i + 1}` + (ids[i] ? ` · #${ids[i]}` : '') + (hidden[i] ? ' · backup' : '');
+    setField(fId, multi ? '' : ids[i] || '');
+    fTr.set(common(a => str(a.get('transition')) || 'auto'));
+    fLayout.set(common(a => str(a.get('layout')) || 'auto'));
+    const tex = common(a => { const t = a.get('texture'); return t === undefined ? 'none' : t === true || t === '' ? 'theme' : t; });
+    const custom = tex !== null && !['none', 'theme', 'red', 'black'].includes(tex);
+    fTex.set(tex);
     texNote.textContent = custom ? 'custom: ' + tex : '';
-    fBare.checked = a.has('bare');
-    fBackup.checked = !!hidden[i];
+    const bare = common(a => a.has('bare'));
+    fBare.checked = bare === true;
+    fBare.classList.toggle('ax-edit-mixed', bare === null);
+    const back = all.every((_, k) => hidden[lo + k]) ? true : all.every((_, k) => !hidden[lo + k]) ? false : null;
+    fBackup.checked = back === true;
+    fBackup.classList.toggle('ax-edit-mixed', back === null);
+    fId.disabled = !canWrite() || multi;
   }
 
   // Themes: always written in the fixed order dark, grey, light (the first
@@ -942,12 +1082,14 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
 
   // Slide attributes. An unsaved source field is saved first.
   const setAttrOn = (s, name, value) => (value === false ? s.removeAttribute(name) : s.setAttribute(name, value === true ? '' : value));
+  // One set-attr over the whole selection (id: a single slide only).
   async function writeSlide(name, value, live) {
     if (!(await flush())) { fillSlide(); return { ok: false }; }
-    const i = selected, s = slides[i];
-    return run([{ op: 'set-attr', from: [i, i], name, value }], live === 'reload' ? { reload: true } : { apply: () => {
-      setAttrOn(s, name, value);
-      if (name === 'id') { analyse(); decorate(); select(slides.indexOf(s), false); }
+    const [lo, hi] = range(), els = slides.slice(lo, hi + 1);
+    if (name === 'id' && hi > lo) return { ok: false };
+    return run([{ op: 'set-attr', from: [lo, hi], name, value }], live === 'reload' ? { reload: true } : { apply: () => {
+      for (const s of els) setAttrOn(s, name, value);
+      if (name === 'id') { const back = keepSelection(); analyse(); decorate(); back(); }
       else decorate();
     } });
   }
@@ -960,7 +1102,8 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   fBackup.addEventListener('change', async () => {
     fBackup.blur();
     if (!(await flush())) { fillSlide(); return; }
-    const p = drop({ from: selected, to: selected }, L, fBackup.checked);
+    const [lo, hi] = range();
+    const p = drop({ from: lo, to: hi }, L, fBackup.checked);
     if (p.noop) { fillSlide(); return; }
     commitDrop(p);
   });
@@ -975,12 +1118,14 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   const srcIndex = () => slides.indexOf(srcSlide);
   const saved = () => base;
   const dirty = () => srcSlide !== null && base !== undefined && src.value !== base;
+  // With several slides selected the field is gone (srcSlide null).
   function fillSource(force = false) {
-    const s = slides[selected];
+    const [lo, hi] = range();
+    const s = hi > lo ? null : slides[selected];
     if (!force && s === srcSlide && dirty()) return;
     if (previewed && srcSlide && srcSlide !== s) restorePreview();
     srcSlide = s;
-    base = sources[selected];
+    base = s ? sources[selected] : undefined;
     src.value = base ?? '';
     previewed = false;
     srcState();
@@ -992,6 +1137,15 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     srcNote.querySelector('.ax-edit-src-sep').hidden = !d;
     srcNote.hidden = !canWrite();
     const text = src.value, old = saved();
+    const [lo, hi] = range();
+    if (hi > lo) {
+      srcHint.textContent = `${hi - lo + 1} slides selected, pick one to edit its source`;
+      srcHint.hidden = false;
+      src.hidden = true;
+      srcNote.hidden = true;
+      lintLine.hidden = true;
+      return;
+    }
     if (old === undefined) {
       srcHint.textContent = answered && !writable ? 'The source needs serve.py.' : '';
       srcHint.hidden = !srcHint.textContent;
@@ -1058,6 +1212,124 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     return !!data?.ok;
   }
   const flush = () => (dirty() ? save() : Promise.resolve(true));
+
+  // --- Actions on the selection ------------------------------------------------
+  // Insert and delete reload the page (the print pages are built on load);
+  // the selection after the reload is passed along (sel).
+  // Del: the selection to the backup, as a drop below the rule.
+  async function backupSel() {
+    if (!(await flush())) return null;
+    const [lo, hi] = range();
+    const p = drop({ from: lo, to: hi }, L, true);
+    if (p.noop) { say('Already in the backup.'); return null; }
+    return commitDrop(p);
+  }
+  // Shift+Del, the Delete button: out of the file. Then the slide now at lo.
+  async function removeSel() {
+    if (!(await flush())) return null;
+    const [lo, hi] = range();
+    if (hi - lo + 1 >= n) { say('Not every slide: at least one has to stay.', 'warn'); return null; }
+    const at = Math.min(lo, n - (hi - lo + 1) - 1);
+    return run([{ op: 'delete', from: [lo, hi] }], { reload: true, sel: [at, at] });
+  }
+  // Inserts sources after the selection, then selects them.
+  function insertAfter(list) {
+    const k = range()[1] + 1;
+    const ops = list.map((source, m) => ({ op: 'insert', to: k + m, source }));
+    return run(ops, { reload: true, sel: [k, k + list.length - 1] });
+  }
+  // Ctrl+D: copies of the selection without their ids.
+  async function duplicate() {
+    if (!(await flush())) return null;
+    const [lo, hi] = range();
+    if (!sources.length) return run([]);   // says why it cannot
+    return insertAfter(sources.slice(lo, hi + 1).map(stripId));
+  }
+  // N: a new slide after the selection.
+  async function newAfter() {
+    if (!(await flush())) return null;
+    return insertAfter([NEW_SLIDE]);
+  }
+  // The text Ctrl+C copies: the sources of the selection, a blank line between.
+  const copyText = () => { const [lo, hi] = range(); return sources.slice(lo, hi + 1).join('\n\n'); };
+  async function copy() {
+    if (!sources.length) { say('Copying needs serve.py.', 'warn'); return false; }
+    const [lo, hi] = range();
+    try {
+      await navigator.clipboard.writeText(copyText());
+      say(`Copied ${hi - lo + 1} ${hi > lo ? 'slides' : 'slide'}.`, 'ok');
+      return true;
+    } catch (e) { say(`Could not copy: ${e.message}`, 'error'); return false; }
+  }
+  async function cut() { return (await copy()) ? removeSel() : null; }
+  // Ctrl+V: the <slide> blocks of text after the selection. Ids from the
+  // clipboard stay unless the deck (or an earlier block) already has them.
+  async function pasteText(text) {
+    const blocks = splitBlocks(String(text ?? ''));
+    if (!blocks.length) { say('Clipboard holds no <slide> blocks.', 'warn'); return { ok: false }; }
+    if (!(await flush())) return { ok: false };
+    const taken = new Set(ids.filter(Boolean));
+    const list = blocks.map(b => {
+      const id = parseTag(b)?.attrs.get('id');
+      if (typeof id !== 'string' || !id) return b;
+      if (taken.has(id)) return stripId(b);
+      taken.add(id);
+      return b;
+    });
+    return insertAfter(list);
+  }
+  async function paste() {
+    let text;
+    try { text = await navigator.clipboard.readText(); } catch (e) { say(`Could not read the clipboard: ${e.message}`, 'error'); return null; }
+    return pasteText(text);
+  }
+
+  // --- Undo and redo -------------------------------------------------------------
+  // The entry's inverse (undo) or its ops (redo), applied live where
+  // liveApply can, else with a reload. The revisions of the neighbouring
+  // entries follow the new rev, so the history stays usable when an inverse
+  // gives the same slides with different bytes.
+  async function undo() {
+    if (dirty()) { revert(); return { ok: true, message: 'Source field reverted.' }; }
+    const r = undoEntry(hist, rev);
+    if (!r) { say('Nothing to undo.'); return { ok: false, message: 'Nothing to undo.' }; }
+    return travel(r, r.entry.inverse, 'Undone', h => {
+      const rd = h.redo, u = h.undo;
+      rd[rd.length - 1] = { ...rd[rd.length - 1], beforeRev: rev };
+      if (u.length) u[u.length - 1] = { ...u[u.length - 1], afterRev: rev };
+    });
+  }
+  async function redo() {
+    if (dirty()) { say('Save or revert the source field first.', 'warn'); return { ok: false }; }
+    const r = redoEntry(hist, rev);
+    if (!r) { say('Nothing to redo.'); return { ok: false, message: 'Nothing to redo.' }; }
+    return travel(r, r.entry.ops, 'Redone', h => {
+      const u = h.undo, rd = h.redo;
+      u[u.length - 1] = { ...u[u.length - 1], afterRev: rev };
+      if (rd.length) rd[rd.length - 1] = { ...rd[rd.length - 1], beforeRev: rev };
+    });
+  }
+  function travel(r, ops, word, fix) {
+    return run(ops, {
+      record: false, sel: selAfter(ops),
+      done: data => {
+        hist = { undo: r.h.undo.slice(), redo: r.h.redo.slice() };
+        fix(hist);
+        saveHist();
+        say(`${word}: ${data.message || ''}`.trim(), 'ok');
+      },
+      apply: (data, old) => liveApply(ops, old),
+    });
+  }
+  // Selection after ops that reload: the inserted slides, else the slide at
+  // the first deleted index, else the selection as it is.
+  function selAfter(ops) {
+    const ins = ops.filter(o => o.op === 'insert').map(o => o.to);
+    if (ins.length) return [Math.min(...ins), Math.max(...ins)];
+    const del = ops.find(o => o.op === 'delete');
+    if (del) return [del.from[0], del.from[0]];
+    return null;
+  }
   src.addEventListener('input', () => {
     srcState();
     clearTimeout(previewTimer);
@@ -1078,6 +1350,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   function enable() {
     const on = canWrite();
     for (const c of controls) { if (c === src) c.readOnly = !on; else c.disabled = !on; }
+    fId.disabled = !on || range()[1] > range()[0];
     srcState();
   }
 
@@ -1096,7 +1369,14 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
         writable = false;
         note = 'serve.py is older than the engine: update it.';
       }
-      if (writable) take(data);
+      if (writable) {
+        take(data);
+        let stored = null;
+        try { stored = JSON.parse(sessionStorage.getItem(HIST_KEY + location.pathname)); } catch { stored = null; }
+        const okH = stored && Array.isArray(stored.undo) && Array.isArray(stored.redo);
+        hist = pruneHistory(okH ? stored : { undo: [], redo: [] }, rev);
+        saveHist();
+      }
       state.textContent = writable ? '' : 'Read-only: editing needs serve.py';
       state.hidden = writable;
       state.dataset.kind = writable ? '' : 'warn';
@@ -1116,6 +1396,8 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     get links() { return links; },
     get chains() { return chains; },
     get selected() { return selected; },
+    get selection() { return range(); },
+    get history() { return { undo: hist.undo.length, redo: hist.redo.length }; },
     get writable() { return writable; },
     get rev() { return rev; },
     get deck() { return deckTag; },
@@ -1129,7 +1411,10 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
       })();
     },
     ready,
-    select: i => choose(i),
+    select: (i, scroll = true, opts = {}) => choose(i, scroll, opts),
+    extend: i => choose(i, true, { shift: true }),
+    undo, redo, duplicate, newAfter, copyText, pasteText,
+    backup: backupSel, remove: removeSel,
     plan, drop, opsFor, post, run,
     source: i => sources[i] ?? null,
     async setSource(i, text) {
