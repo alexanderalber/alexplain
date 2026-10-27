@@ -22,9 +22,9 @@ const WIDTH = 960;         // 1920 x 1080 scaled by 0.5
 
 // deck, slide before the morph, file name. Theme: the example's own.
 const CLIPS = [
-  { deck: 'charts', from: 'unroll-ring', name: 'pie-to-bars' },
-  { deck: 'charts', from: 'dots', name: 'scatter-to-pie' },
-  { deck: 'charts', from: 'by-region', name: 'sunburst-regroup' },
+  { deck: 'tour', from: 'unroll-ring', name: 'pie-to-bars' },
+  { deck: 'tour', from: 'dots', name: 'scatter-to-pie' },
+  { deck: 'tour', from: 'by-region', name: 'sunburst-regroup' },
 ];
 
 const BROWSERS = [

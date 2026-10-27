@@ -130,3 +130,9 @@ Engine version: `engine/VERSION`.
   `alexplain.edit.links/chains/hidden/rule` always show the current state, new `.selected`. Print textures in `?edit`
   are matched to slides by `data-ax-index`, so they stay with their slide after a move; print footers and
   progress bars of the cells are renumbered (`renumber` in the ctx).
+- Examples merged (2026-10-28, no engine change): two example decks instead of four. `examples/tour` now
+  holds the former `charts` deck as further parts after the tour (151 slides, chart data in `tour/assets/`; the
+  chart title slide is the texture slide `#charts`, its end slide merged into the tour's). `examples/halloween`
+  holds the former `landscape` deck: its four `<backdrop>` bands as a night scene behind the whole deck (moon
+  and bat, mountains, hills with a cross, cemetery fence, colours from `--ax-*` and `--axh-*`) and its parallax
+  and morph slides from `#night` on (21 slides). Tests, README, REFERENCE.md and CLAUDE.md follow.

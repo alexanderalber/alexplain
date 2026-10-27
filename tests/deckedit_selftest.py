@@ -20,6 +20,7 @@ import urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 TOUR = REPO / "examples" / "tour" / "index.html"
+N = 151   # slides of the tour
 
 
 def load(name, path):
@@ -109,7 +110,7 @@ def test_set_attr_tags():
 
 def test_set_attr_apply(html):
     ids = ids_of(html)
-    ops = [{"op": "move", "from": [1, 1], "to": 48}, {"op": "set-attr", "from": [47, 47], "name": "hidden", "value": True}]
+    ops = [{"op": "move", "from": [1, 1], "to": N}, {"op": "set-attr", "from": [N - 1, N - 1], "name": "hidden", "value": True}]
     out = de.apply(html, ids, ops)
     b = de.slide_blocks(out)
     check("move then set-attr: last slide is former slide 2", b[-1].id == ids[1], b[-1].id)
@@ -117,16 +118,16 @@ def test_set_attr_apply(html):
     check("move then set-attr: no other tag changed", [x.tag for x in b[:-1]]
           == [x.tag for x in de.slide_blocks(html) if x.id != ids[1]])
     check("set-attr keeps the count", len(b) == len(ids))
-    back = de.apply(out, ids_of(out), [{"op": "set-attr", "from": [47, 47], "name": "hidden", "value": False}])
-    check("set-attr false removes it again", back == move(html, 1, 1, 48))
+    back = de.apply(out, ids_of(out), [{"op": "set-attr", "from": [N - 1, N - 1], "name": "hidden", "value": False}])
+    check("set-attr false removes it again", back == move(html, 1, 1, N))
     check("set-attr range", all('transition="stay"' in x.tag for x in de.slide_blocks(
         de.apply(html, ids, [{"op": "set-attr", "from": [2, 5], "name": "transition", "value": "stay"}]))[2:6]))
     crlf = html.replace("\r\n", "\n").replace("\n", "\r\n")
-    out = de.apply(crlf, ids, [{"op": "set-attr", "from": [0, 47], "name": "hidden", "value": True}])
+    out = de.apply(crlf, ids, [{"op": "set-attr", "from": [0, N - 1], "name": "hidden", "value": True}])
     check("set-attr CRLF stays CRLF", out.count("\r\n") == crlf.count("\r\n") and "\n" not in out.replace("\r\n", ""))
-    check("set-attr only adds the attribute", len(out) == len(crlf) + 48 * len(" hidden")
+    check("set-attr only adds the attribute", len(out) == len(crlf) + N * len(" hidden")
           and out.replace(" hidden>", ">") == crlf)
-    e = raises(lambda: de.apply(html, ids, [{"op": "set-attr", "from": [0, 48], "name": "hidden", "value": True}]))
+    e = raises(lambda: de.apply(html, ids, [{"op": "set-attr", "from": [0, N], "name": "hidden", "value": True}]))
     check("set-attr bad range -> 400", e is not None and e.status == 400)
     e = raises(lambda: de.apply(html, ids, [{"op": "set-attr", "from": [0, 0], "name": "id", "value": "x"}]))
     check("set-attr id -> 400", e is not None and e.status == 400)
@@ -135,7 +136,7 @@ def test_set_attr_apply(html):
 def test_scanner(html):
     blocks = de.slide_blocks(html)
     expect = re.findall(r'<slide id="([^"]*)"', html)
-    check("tour: 48 blocks", len(blocks) == 48, len(blocks))
+    check(f"tour: {N} blocks", len(blocks) == N, len(blocks))
     check("tour: ids match <slide id=", [b.id for b in blocks] == expect)
     shapes = next(b for b in blocks if b.id == "shapes")
     check("comment before shapes is owned by it", "<!-- Shapes: path morph -->" in html[shapes.start:shapes.end])
@@ -186,7 +187,7 @@ def test_errors(html, tmp):
     check("id mismatch -> EditError", e is not None and e.status == 409)
     e = raises(lambda: de.apply(html, ids, [{"op": "delete", "from": [0, 0], "to": 2}]))
     check("unknown op -> EditError", e is not None and e.status == 400)
-    e = raises(lambda: de.apply(html, ids, [{"op": "move", "from": [0, 99], "to": 2}]))
+    e = raises(lambda: de.apply(html, ids, [{"op": "move", "from": [0, N], "to": 2}]))
     check("bad index -> EditError", e is not None)
 
     page = tmp / "index.html"
@@ -203,19 +204,19 @@ def test_handle(html, tmp):
     check("GET writable", status == 200 and payload == {"writable": True, "version": 1}, payload)
     body = json.dumps({"file": "/index.html", "slides": ids, "ops": [{"op": "move", "from": [0, 2], "to": 10}]})
     status, payload = de.handle("POST", "/_alexplain/edit", body.encode(), tmp)
-    check("POST ok", status == 200 and payload["ok"] and "Moved 3 slides, 48 slides" in payload["message"], payload)
+    check("POST ok", status == 200 and payload["ok"] and f"Moved 3 slides, {N} slides" in payload["message"], payload)
     check("POST: .bak has the old content", read(tmp / "index.html.bak") == html)
     check("POST: file reordered", ids_of(read(page)) == ids[3:10] + ids[0:3] + ids[10:])
     write(page, html)
-    ops = [{"op": "move", "from": [1, 1], "to": 48}, {"op": "set-attr", "from": [47, 47], "name": "hidden", "value": True}]
+    ops = [{"op": "move", "from": [1, 1], "to": N}, {"op": "set-attr", "from": [N - 1, N - 1], "name": "hidden", "value": True}]
     status, payload = de.handle("POST", "/_alexplain/edit", json.dumps({"file": "/index.html", "slides": ids, "ops": ops}).encode(), tmp)
     check("POST move + set-attr message", status == 200 and payload["message"]
-          == "Moved 1 slide, set hidden on 1 slide, 48 slides written to index.html.", payload)
+          == f"Moved 1 slide, set hidden on 1 slide, {N} slides written to index.html.", payload)
     now = read(page)
-    ops = [{"op": "set-attr", "from": [47, 47], "name": "hidden", "value": False}]
+    ops = [{"op": "set-attr", "from": [N - 1, N - 1], "name": "hidden", "value": False}]
     status, payload = de.handle("POST", "/_alexplain/edit", json.dumps({"file": "/index.html", "slides": ids_of(now), "ops": ops}).encode(), tmp)
     check("POST remove message", status == 200 and payload["message"]
-          == "Removed hidden from 1 slide, 48 slides written to index.html.", payload)
+          == f"Removed hidden from 1 slide, {N} slides written to index.html.", payload)
     write(page, html)
 
     def post(data):

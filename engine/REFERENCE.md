@@ -415,7 +415,7 @@ record. A column counts as numeric if every non-empty value is a number, otherwi
   thus contracts into its violin.
 - Up to about 10 000 points per chart the morph stays smooth, on a powerful machine up to
   about 20 000.
-- Example: `examples/charts/` in the framework repo, section "Scatter plots".
+- Example: `examples/tour/` in the framework repo, section "Scatter plots".
 
 ## Bars and pies: `<bars>` and `<pie>`
 
@@ -518,7 +518,7 @@ important"` finds the column `very important`. With commas it is unambiguous.
     both without `focus`): regrouping, the leaves travel along the ring.
 - Otherwise (simple against stacked or grouped, horizontal against vertical, pie against
   sunburst) there is no morph; the slides crossfade.
-- Example: `examples/charts/` in the framework repo, section "Bars and pies".
+- Example: `examples/tour/` in the framework repo, section "Bars and pies".
 
 ## Curves: `<lines>`
 
@@ -613,7 +613,7 @@ between them, legend as for curves. The data stays the same (long or wide).
   the axis fades between the forms; for `wiggle` the bands may change order on the way.
   Names inside move with their bands.
 - In print and export as vectors, always fully drawn.
-- Example: `examples/charts/` in the framework repo, section "Curves".
+- Example: `examples/tour/` in the framework repo, section "Curves".
 
 ## Diagrams: `<diagram>`, `<box>`, `<arrow>`
 
@@ -681,7 +681,7 @@ for none). It sits above horizontal and to the right of vertical arrows.
   how you build up a diagram over several slides: each slide repeats the whole diagram and
   adds or highlights something.
 - For formulas in boxes the same applies as in text (`<i>x</i>²`, `.serif`).
-- Example: `examples/charts/` in the framework repo, section "Boxes and arrows".
+- Example: `examples/tour/` in the framework repo, section "Boxes and arrows".
 
 ## Tables: `<table>` and `<datatable>`
 
@@ -719,7 +719,7 @@ Larger tables come from `<data>` (see Scatter plots) as a `<datatable>`:
   `lang` is missing), per column with the same number of decimal places (at most three).
 - Every row carries `data-key` with the value of the `key` column (without `key`: the row
   number), for custom CSS or effects modules.
-- Example: `examples/charts/` in the framework repo, section "Tables".
+- Example: `examples/tour/` in the framework repo, section "Tables".
 
 ## Joining tables: `<join>`
 
@@ -780,7 +780,7 @@ lower one (one house has several visits, one visit has several rows of loot).
 - Key columns in `--ax-accent-2`,
   numbers right-aligned, formatted after the page's `lang` attribute (en: 1,234.5; `lang="de"` on `<html>`: 1.234,5; English
   if `lang` is missing), rules as in tables. In print every step as vectors.
-- Example: `examples/charts/` in the framework repo, section "Joining tables".
+- Example: `examples/tour/` in the framework repo, section "Joining tables".
 
 ## Confusion matrix and Sankey: `<matrix>` and `<sankey>`
 
@@ -852,7 +852,7 @@ Only `<sankey>`:
 - More than 5 classes with `color="class"`: warning, the colours repeat. Roughly 8 to 10
   classes fit on a slide.
 - In print and export as vectors.
-- Example: `examples/charts/` in the framework repo, section "Confusion matrix and Sankey".
+- Example: `examples/tour/` in the framework repo, section "Confusion matrix and Sankey".
 
 ## Sets: `<venn>` and `<upset>`
 
@@ -913,7 +913,7 @@ Only `<upset>`:
   - `<upset>` ↔ `<upset>`: bars glide to their new place (`sort`), grow or shrink (`where`),
     combinations on only one side fade out or in.
 - In print and export as vectors.
-- Example: `examples/charts/` in the framework repo, section "Sets: Venn and UpSet".
+- Example: `examples/tour/` in the framework repo, section "Sets: Venn and UpSet".
 
 ## Radar and histogram: `<radar>` and `<histogram>`
 
@@ -978,7 +978,7 @@ has **one row per value**.
   count axis glides along. With different bins (`bins`, `range`) the columns glide one after
   another into their new width; that looks tidy but says less.
 - In print and export as vectors.
-- Example: `examples/charts/` in the framework repo, section "Radar and histogram".
+- Example: `examples/tour/` in the framework repo, section "Radar and histogram".
 
 ## Dendrogram: `<dendrogram>`
 
@@ -1020,7 +1020,7 @@ parentheses for the groups, `Name:length` for every branch, semicolon at the end
   parent node and fade out. Names, cut line and axis glide along; also between `orient="v"`,
   `up` and `h`.
 - In print and export as vectors.
-- Example: `examples/charts/` in the framework repo, section "Dendrogram".
+- Example: `examples/tour/` in the framework repo, section "Dendrogram".
 
 ## Colours and themes
 
@@ -1195,7 +1195,8 @@ engine repeats it endlessly across the whole talk.
   cover the content.
 - If the camera stands still with `transition="stay"`, the bands still glide to their next
   position, so the landscape does not jump.
-- Example: `examples/landscape/` in the framework repo.
+- Example: `examples/halloween/` in the framework repo, section "A night scene" (the bands
+  run behind the whole deck).
 
 ## Sound: `<slide sound>` and `<player>`
 
@@ -1498,4 +1499,4 @@ spaces. An unknown name gives a warning.
 - **Print and export:** everything still. `<spiderweb>`, `<graveyard>` and `<deadtree>` stand in
   their place, no fly-past, no lightning, no flicker, no haunting, no flashlight. The corner
   cobwebs stand still on every page because they are part of the look.
-- Example: `examples/halloween/` in the framework repo.
+- Example: `examples/halloween/` in the framework repo (also the example for `<backdrop>`).

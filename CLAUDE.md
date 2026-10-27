@@ -32,7 +32,7 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
   Every visible change to tags, attributes or keys must be reflected there, in the same commit.
   `skill/SKILL.md` and `template/AGENTS.md` only point to it and stay thin.
 - On changes to the engine, bump `engine/VERSION` and `VERSION` in `engine/deck.js` together.
-- Export: `python engine/export.py examples/charts` (needs Chrome/Edge).
+- Export: `python engine/export.py examples/tour` (needs Chrome/Edge).
 - Python scripts standard library only (no venv needed), runnable without arguments.
 
 ## Tests
