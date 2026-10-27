@@ -119,7 +119,7 @@ They always need a closing tag, including `<demo ...></demo>`. Everything else i
 | `font="serif"` | whole talk in Computer Modern instead of Inter | Inter |
 | `sans="Name"` | a font installed on the machine instead of Inter; if missing, Inter is used | Inter |
 | `sans-src="assets/fonts/x.woff2, …"` | font files from the talk folder instead of Inter, no installation needed (see Custom font) | none |
-| `footer="left \| right"` | footer; `\|` separates the left and right end. `{n}` = slide number, `{total}` = count. For development use `?dev` instead (see For scripts and demos) | none |
+| `footer="left \| right"` | footer; `\|` separates the left and right end. `{n}` = slide number, `{total}` = count (without backup slides). For development use `?dev` instead (see For scripts and demos) | none |
 | `progress` | thin progress bar along the bottom edge | off |
 | `speed="1200"` | duration of a slide change in ms (travel and crossfade; the morph between two steps of `<join>`, between `<matrix>` and `<sankey>`, between `<venn>` and `<upset>` and the Halloween morphs take three times as long) | 1200 |
 | `gap="0"` | distance between slides on the canvas, in px | 0 |
@@ -140,6 +140,7 @@ Images with `layout="full"` and the progress bar extend to the screen edge.
 |---|---|
 | `id="intro"` | name of the slide; appears in the address (`#intro`), more stable than numbers |
 | `bare` | hide footer and progress bar on this slide (title and closing slide) |
+| `hidden` | backup slide: kept in the file, left out of the talk, print and export; shown dimmed in `?edit` (see Slide overview) |
 | `layout="full"` | the first `<img>`/`<video>` fills the whole slide (bleed); an `<h1>` sits on top |
 | `layout="split"` | two columns side by side, one child element each; an `<h1>` sits above |
 | `transition="stay"` | transition from the previous slide to this one: `travel`, `stay` or `cut` (see Transitions) |
@@ -1318,15 +1319,30 @@ not on paper.
 - Demos are not loaded in the overview, their cells stay empty. `?print` wins over `?edit`.
 - Needs CSS `zoom`: Chrome and Edge are fine, Firefox from version 126.
 
+**Backup slides.** Under the grid runs a rule labelled "Backup". Slides dragged below it stay
+in the file but are left out of the talk; dragging them back above the rule puts them back in.
+In the file a backup slide is `<slide hidden ...>`, and backup slides sit at the end of
+`<deck>`, after all live slides. The talk, the print view, PDF/PPTX export and `{total}` skip
+them; morphs, sounds and textures behave as if they were not there (two live slides with a
+backup slide between them are neighbours and morph). The overview shows every slide in file
+order, backup slides dimmed with the badge "backup" and never in a chain. Where the pointer
+is decides: above the rule the drop stays in the talk, anywhere below it (also the empty area
+when there is no backup slide yet) it goes to the backup, on the rule itself the half you
+point at decides. The bar then says "to backup" or "back into the talk". A move within the
+talk or within the backup only reorders. A click on a backup slide opens the talk on the
+live slide before it. You can also write `hidden` by hand; a hidden slide in the middle of
+the deck is skipped in the same way and shown dimmed where it is, left of the rule.
+
 | Key | Effect |
 |---|---|
 | + / - | larger / smaller cells (also the slider in the panel; remembered per browser) |
 | 0 | default cell size |
 | T | switch theme (as in the talk, without the sweep) |
 | Esc | cancel a drag, otherwise leave the overview |
-| click | open that slide in the normal view |
+| click | open that slide in the normal view (a backup slide: the live slide before it) |
 | drag | move the slide |
 | drag the 🔗 handle | move the whole chain |
+| drop below the rule | make the slide a backup slide (above the rule: back into the talk) |
 
 The other talk keys (arrows, F and so on) are off in the overview.
 
@@ -1377,6 +1393,8 @@ the canvas.
 
 `alexplain.index`, `.total`, `.theme`, `.go(i)`, `.next()`, `.prev()`, `.setTheme(name)`,
 `.sounds` (list `{src, slide, paused, volume, muted}` of all sounds and players).
+`.total` and `.index` count the live slides only: backup slides (`<slide hidden>`) are not
+part of the talk (in `?edit` both count every slide in file order).
 On every slide change `document` fires the event `alexplain:slide` with
 `detail = {index, slide}`. `alexplain.ready` is a promise that resolves when fonts, data and
 images are loaded.
@@ -1389,7 +1407,11 @@ a `footer`; never in print. `?edit` opens the slide overview (see
 
 In the overview `alexplain.edit` exists: `.order` (slide ids in file order), `.chains`
 (`[{from, to}]`, 0-based, inclusive), `.writable`, `.ready` (promise, resolves to `writable`)
-and `.post(ops)` (sends `[{op: "move", from: [i, j], to: k}]` to `serve.py`).
+and `.post(ops)` (sends `[{op: "move", from: [i, j], to: k}]` to `serve.py`), `.hidden`
+(`hidden[i]` true for a backup slide), `.rule` (gap index of the Backup rule) and
+`.opsFor(unit, k, belowRule)` (the ops a drop of `unit = {from, to}` at gap `k` sends: a
+`move`, then `{op: "set-attr", from: [i, j], name: "hidden", value: true | false}` at the
+new position when the backup state changes; `belowRule` only matters at `k === rule`).
 
 ## Effects modules: `<deck fx>`
 

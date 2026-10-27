@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.37.1';
+export const VERSION = '0.38.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -66,18 +66,29 @@ async function loadEffects(names) {
 }
 
 function build(deck, effects) {
-  const slides = [...deck.querySelectorAll(':scope > slide')];
-  const backdrops = [...deck.querySelectorAll(':scope > backdrop')];
-  if (!slides.length) return showError('alexplain: <deck> contains no <slide>.');
-  const ids = slides.map(s => s.id || '');
-  const total = slides.length;
-  const duration = Number(deck.getAttribute('speed') || 1200);
   // ?print shows the print layout on screen (export.py uses it), ?theme=light
   // starts in that theme, ?dev shows slide number and id, ?edit the slide
   // overview (engine/edit.js, built on the print layout; ?print wins).
   const params = new URLSearchParams(location.search);
   const printParam = params.get('print');
   const editParam = printParam === null && params.has('edit');
+  // Backup slides (<slide hidden>) are not part of the talk: not in slides,
+  // not counted in total, not in the hash, not printed or exported, and no
+  // texture, sound or demo is set up for them. They stay in <deck>, outside
+  // the .ax-main layer, hidden by CSS; checkDeck still sees them. Morph pairs
+  // are found between neighbours in slides, so a backup slide between two
+  // live ones does not come between them. Only ?edit shows every slide, in
+  // DOM order; there slides and ids count backups too (hidden[i] marks them).
+  const all = [...deck.querySelectorAll(':scope > slide')];
+  const slides = editParam ? all : all.filter(s => !s.hasAttribute('hidden'));
+  const backdrops = [...deck.querySelectorAll(':scope > backdrop')];
+  if (!slides.length) return showError(all.length ? 'alexplain: every <slide> in <deck> is hidden (backup).' : 'alexplain: <deck> contains no <slide>.');
+  const ids = slides.map(s => s.id || '');
+  const hidden = slides.map(s => s.hasAttribute('hidden'));
+  // The talk's ids (live slides only): the hash always counts in the talk.
+  const talkIds = ids.filter((_, i) => !hidden[i]);
+  const total = slides.length;
+  const duration = Number(deck.getAttribute('speed') || 1200);
   // Until the overview is built nothing of the deck is painted (CSS), so a
   // reload after a move does not flash the single slide view first.
   if (editParam) document.documentElement.classList.add('ax-edit-loading');
@@ -93,6 +104,9 @@ function build(deck, effects) {
   stage.append(world, hud);
   deck.append(stage);
   slides.forEach((slide, i) => { slide.dataset.axIndex = String(i); layer.append(slide); });
+  // Backup slides (outside ?edit) move behind the stage, so document order
+  // (querySelectorAll('slide')) still starts with the talk.
+  for (const s of all) if (s.parentNode === deck) deck.append(s);
 
   // --- Effect modules ---------------------------------------------------------
   // Each module's setup(api) runs here, before the deck is checked, so tags
@@ -518,7 +532,7 @@ function build(deck, effects) {
         const root = document.documentElement;
         root.classList.add('ax-edit');
         return import('./edit.js').then(({ setupEdit }) => {
-          window.alexplain.edit = setupEdit({ slides, ids, current, themes, setTheme,
+          window.alexplain.edit = setupEdit({ slides, ids, hidden, current, themes, setTheme,
             add: (i, node) => { slides[i].append(node); printed.push(node); } });
         }).finally(() => requestAnimationFrame(() => root.classList.remove('ax-edit-loading')));
       }
@@ -620,7 +634,13 @@ function build(deck, effects) {
   deck.classList.add('ax-ready');
   fit();
   new ResizeObserver(fit).observe(deck);
-  const start = parseHash(location.hash, ids);
+  // In ?edit the hash still counts in the talk (live slides): map it to the
+  // grid index; an id of a backup slide is found among all ids.
+  let start = parseHash(location.hash, editParam ? talkIds : ids);
+  if (editParam) {
+    const grid = slides.map((_, i) => i).filter(i => !hidden[i]);
+    start = start !== null && grid.length ? grid[start] : parseHash(location.hash, ids);
+  }
   current = start ?? 0;
   range = widenRange(null, current, total, true);
   markVisible();

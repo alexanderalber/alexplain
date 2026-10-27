@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>backup</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for backup slides (<slide hidden>), driven by tests/browser_check.mjs:
+     four live slides, a hidden one in the middle (the talk skips it, and it
+     would chain with its neighbours if it were live) and one at the end. -->
+<deck footer="{n} / {total}">
+  <slide id="one">
+    <h1>One</h1>
+    <div morph="box" at="200 400 300 300" style="background: var(--ax-accent)"></div>
+  </slide>
+  <slide id="two">
+    <h1>Two</h1>
+    <div morph="box" at="700 400 300 300" style="background: var(--ax-accent)"></div>
+  </slide>
+  <slide id="mid" hidden>
+    <h1>Mid (backup)</h1>
+    <div morph="box" at="1200 400 300 300" style="background: var(--ax-accent)"></div>
+  </slide>
+  <slide id="three">
+    <h1>Three</h1>
+    <div morph="box" at="1400 600 300 300" style="background: var(--ax-accent)"></div>
+  </slide>
+  <slide id="four">
+    <h1>Four</h1>
+  </slide>
+  <slide id="spare" hidden>
+    <h1>Spare (backup)</h1>
+  </slide>
+</deck>
+</body>
+</html>

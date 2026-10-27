@@ -31,6 +31,21 @@ Move semantics (apply_move, mirrored by the browser)
     Ops in a request are applied in sequence, each against the order left by the
     previous one.
 
+Attribute semantics (set_attr)
+    {"op": "set-attr", "from": [i, j], "name": "hidden", "value": true} changes the
+    opening <slide> tag of every slide in the inclusive range [i, j]. Like for move,
+    the indices refer to the order CURRENT at that point of the op sequence, so after
+    a move they count in the moved order. name matches ^[a-zA-Z][a-zA-Z0-9-]*$ and
+    must not be "id". value true sets a bare boolean attribute (hidden), false or
+    null removes the attribute, a string sets name="value" (" written as &quot;,
+    control characters refused). Attribute names match as whole names and case
+    insensitively (hidden never matches data-hidden), existing values may be double
+    quoted, single quoted or bare. An existing attribute is rewritten in place (the
+    name keeps its spelling, later duplicates are dropped), a new one is appended
+    after the last attribute (before any trailing whitespace, "/" and ">"), a removed
+    one goes together with the one whitespace character in front of it. Only the
+    touched opening tags change.
+
 Writing
     Before anything changes, the slide ids sent by the browser must match the file
     (same count, same id per position, "" for slides without id). Otherwise the
@@ -177,15 +192,108 @@ def apply_move(items, i, j, k):
     return rest[:at] + seg + rest[at:]
 
 
-def _parse_move(op):
+_ATTR_NAME = re.compile(r"[a-zA-Z][a-zA-Z0-9-]*\Z")
+_ATTR = re.compile(r"""([^\s"'>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?""")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _check_attr(name, value):
+    if not isinstance(name, str) or not _ATTR_NAME.match(name):
+        raise EditError(f"set-attr: bad attribute name {name!r}.")
+    if name.lower() == "id":
+        raise EditError("set-attr: the id attribute cannot be changed here.")
+    if value is not None and not isinstance(value, (bool, str)):
+        raise EditError("set-attr: value must be true, false, null or a string.")
+    if isinstance(value, str) and _CONTROL.search(value):
+        raise EditError("set-attr: value must not contain control characters.")
+
+
+def _attrs(tag):
+    """(attrs, close) for an opening tag: attrs = [(name start, end, name)], close = offset of '/>' or '>'."""
+    m = re.match(r"<[^\s>/]+", tag)
+    if not m:
+        raise EditError(f"Not an opening tag: {tag[:40]!r}.", 500)
+    pos, out = m.end(), []
+    while pos < len(tag):
+        c = tag[pos]
+        if c.isspace():
+            pos += 1
+        elif c == ">" or tag.startswith("/>", pos):
+            return out, pos
+        elif c == "/":
+            pos += 1
+        else:
+            a = _ATTR.match(tag, pos)
+            if not a:   # stray quote: cannot be parsed safely
+                raise EditError(f"Cannot parse the tag {tag[:60]!r}.", 409)
+            out.append((a.start(), a.end(), a.group(1)))
+            pos = a.end()
+    raise EditError(f"Unclosed tag {tag[:60]!r}.", 409)
+
+
+def set_attr(tag, name, value):
+    """Opening tag text with attribute name set (true / string) or removed (false / None)."""
+    _check_attr(name, value)
+    attrs, close = _attrs(tag)
+    hits = [a for a in attrs if a[2].lower() == name.lower()]
+    if value is None or value is False:
+        drop, new = hits, None
+    else:
+        text = name if value is True else f'{name}="{value.replace(chr(34), "&quot;")}"'
+        drop, new = hits[1:], text
+        if hits:
+            s, e, orig = hits[0]
+            new = (s, e, orig + text[len(name):])
+    for s, e, _ in reversed(drop):
+        s -= 1 if s > 0 and tag[s - 1].isspace() else 0
+        tag = tag[:s] + tag[e:]
+    if isinstance(new, tuple):
+        s, e, text = new
+        tag = tag[:s] + text + tag[e:]
+    elif new is not None:
+        at = close
+        while at > 0 and tag[at - 1].isspace():
+            at -= 1
+        tag = tag[:at] + " " + new + tag[at:]
+    return tag
+
+
+def _parse_op(op):
+    """(kind, i, j, extra): extra is the gap for move, (name, value) for set-attr."""
     if not isinstance(op, dict):
         raise EditError("Each op must be an object.")
-    if op.get("op") != "move":
-        raise EditError(f"Unknown op: {op.get('op')!r}.")
+    kind = op.get("op")
+    if kind not in ("move", "set-attr"):
+        raise EditError(f"Unknown op: {kind!r}.")
     frm = op.get("from")
     if not (isinstance(frm, list) and len(frm) == 2):
-        raise EditError("move: from must be [i, j].")
-    return frm[0], frm[1], op.get("to")
+        raise EditError(f"{kind}: from must be [i, j].")
+    if kind == "move":
+        return kind, frm[0], frm[1], op.get("to")
+    if not all(isinstance(x, int) and not isinstance(x, bool) for x in frm):
+        raise EditError("set-attr: from must be integers.")
+    _check_attr(op.get("name"), op.get("value"))
+    return kind, frm[0], frm[1], (op["name"], op.get("value"))
+
+
+def _move_text(html, blocks, i, j, k):
+    parts = apply_move([html[b.start:b.end] for b in blocks], i, j, k)   # validates i, j, k
+    # Text between blocks that no slide owns stays at its position in the sequence.
+    glue = [html[a.end:b.start] for a, b in zip(blocks, blocks[1:])] + [""]
+    return html[:blocks[0].start] + "".join(p + g for p, g in zip(parts, glue)) + html[blocks[-1].end:]
+
+
+def _set_attr_text(html, blocks, i, j, name, value):
+    """(new html, number of tags that changed)."""
+    if not 0 <= i <= j < len(blocks):
+        raise EditError(f"set-attr: range [{i}, {j}] is outside 0..{len(blocks) - 1}.")
+    changed = 0
+    for b in reversed(blocks[i:j + 1]):
+        new = set_attr(b.tag, name, value)
+        if new != b.tag:
+            html = html[:b.open] + new + html[b.open + len(b.tag):]
+            changed += 1
+    return html, changed
 
 
 def apply(html, slides, ops):
@@ -193,7 +301,19 @@ def apply(html, slides, ops):
     return _apply(html, slides, ops)[0]
 
 
+def _summary(moved, attrs):
+    """'Moved 1 slide, set hidden on 2 slides' style text; attrs maps (verb, name) to a count."""
+    def n(c):
+        return f"{c} slide" + ("" if c == 1 else "s")
+    out = [f"Moved {n(moved)}"] if moved or not attrs else []
+    for (verb, name), c in attrs.items():
+        out.append(f"set {name} on {n(c)}" if verb == "set" else f"removed {name} from {n(c)}")
+    text = ", ".join(out)
+    return text[0].upper() + text[1:]
+
+
 def _apply(html, slides, ops):
+    """(new html, summary text, slide count)."""
     blocks = slide_blocks(html)
     if not isinstance(slides, list) or not all(isinstance(s, str) for s in slides):
         raise EditError("slides must be a list of id strings.")
@@ -206,19 +326,26 @@ def _apply(html, slides, ops):
                             "The file was probably changed: reload the page.", 409)
     if not isinstance(ops, list):
         raise EditError("ops must be a list.")
-    parts = [html[b.start:b.end] for b in blocks]
-    moved = 0
-    for op in ops:
-        i, j, k = _parse_move(op)
-        parts = apply_move(parts, i, j, k)   # validates i, j, k
-        if not i <= k <= j + 1:
-            moved += j - i + 1
-    if not blocks:
-        return html, 0, 0
-    # Text between blocks that no slide owns stays at its position in the sequence.
-    glue = [html[a.end:b.start] for a, b in zip(blocks, blocks[1:])] + [""]
-    out = html[:blocks[0].start] + "".join(p + g for p, g in zip(parts, glue)) + html[blocks[-1].end:]
-    return out, moved, len(blocks)
+    parsed = [_parse_op(op) for op in ops]   # validate everything before changing anything
+    moved, attrs, out, n = 0, {}, html, len(blocks)
+    for kind, i, j, extra in parsed:
+        if kind == "move":
+            if not blocks:
+                apply_move([], i, j, extra)   # raises: nothing to move
+            out = _move_text(out, blocks, i, j, extra)
+            if not i <= extra <= j + 1:
+                moved += j - i + 1
+        else:
+            name, value = extra
+            out, changed = _set_attr_text(out, blocks, i, j, name, value)
+            if changed:
+                key = ("removed" if value is None or value is False else "set", name.lower())
+                attrs[key] = attrs.get(key, 0) + changed
+        before = [b.id for b in blocks]
+        blocks = slide_blocks(out)
+        if len(blocks) != n or sorted(b.id for b in blocks) != sorted(before):
+            raise EditError(f"Internal error: {kind} changed the slide structure, nothing written.", 500)
+    return out, _summary(moved, attrs), n
 
 
 def _json_body(body):
@@ -262,17 +389,16 @@ def handle(method, path, body, root):
         target = _resolve(root, data.get("file"))
         with open(target, encoding="utf-8", newline="") as f:
             old = f.read()
-        new, moved, total = _apply(old, data.get("slides"), data.get("ops", []))
+        new, summary, total = _apply(old, data.get("slides"), data.get("ops", []))
         if new == old:
-            return 200, {"ok": True, "message": f"Nothing moved, {target.name} unchanged."}
+            return 200, {"ok": True, "message": f"Nothing changed, {target.name} unchanged."}
         with open(target.with_name(target.name + ".bak"), "w", encoding="utf-8", newline="") as f:
             f.write(old)
         tmp = target.with_name(target.name + ".tmp")
         with open(tmp, "w", encoding="utf-8", newline="") as f:
             f.write(new)
         os.replace(tmp, target)
-        noun = "slide" if moved == 1 else "slides"
-        return 200, {"ok": True, "message": f"Moved {moved} {noun}, {total} slides written to {target.name}."}
+        return 200, {"ok": True, "message": f"{summary}, {total} slides written to {target.name}."}
     except EditError as e:
         return e.status, {"ok": False, "message": e.message}
     except UnicodeDecodeError:

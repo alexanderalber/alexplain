@@ -2,3 +2,4 @@ tests/_shots/
 __pycache__/
 HANDOFF.md
 examples/*/export/
+*.bak

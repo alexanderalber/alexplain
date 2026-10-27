@@ -76,6 +76,62 @@ def test_apply_move():
     check("apply_move bad gap", raises(lambda: de.apply_move(a, 0, 0, 6)) is not None)
 
 
+def test_set_attr_tags():
+    sa = de.set_attr
+    check("set_attr add bare", sa('<slide id="a">', "hidden", True) == '<slide id="a" hidden>')
+    check("set_attr add valued", sa('<slide id="a">', "transition", "stay") == '<slide id="a" transition="stay">')
+    check("set_attr add to bare tag", sa("<slide>", "hidden", True) == "<slide hidden>")
+    check("set_attr valued -> bare", sa('<slide hidden="x" id="a">', "hidden", True) == '<slide hidden id="a">')
+    check("set_attr bare -> valued", sa('<slide hidden id="a">', "hidden", "x") == '<slide hidden="x" id="a">')
+    check("set_attr remove bare", sa('<slide id="a" hidden bare>', "hidden", False) == '<slide id="a" bare>')
+    check("set_attr remove valued", sa('<slide transition="stay" id="a">', "transition", None) == '<slide id="a">')
+    check("set_attr remove missing unchanged", sa('<slide id="a" bare>', "hidden", False) == '<slide id="a" bare>')
+    t = '<slide data-hidden="1" hidden-x id="a">'
+    check("set_attr no false match on data-hidden / hidden-x", sa(t, "hidden", True) == t[:-1] + " hidden>"
+          and sa(t, "hidden", False) == t)
+    check("set_attr single-quoted value", sa("<slide transition='fade' id='a'>", "transition", "stay")
+          == "<slide transition=\"stay\" id='a'>")
+    check("set_attr bare value", sa("<slide transition=fade id=a>", "transition", None) == "<slide id=a>")
+    check("set_attr quoted '>' inside value", sa('<slide title="a > b">', "hidden", True) == '<slide title="a > b" hidden>')
+    check("set_attr trailing />", sa('<slide id="a"/>', "hidden", True) == '<slide id="a" hidden/>')
+    check("set_attr trailing ' />'", sa('<slide id="a" />', "hidden", True) == '<slide id="a" hidden />')
+    check("set_attr case-insensitive name", sa('<slide HIDDEN id="a">', "hidden", "x") == '<slide HIDDEN="x" id="a">'
+          and sa('<slide HIDDEN id="a">', "hidden", False) == '<slide id="a">')
+    check("set_attr duplicates collapse", sa('<slide hidden id="a" hidden>', "hidden", "x") == '<slide hidden="x" id="a">')
+    check("set_attr escapes quotes", sa("<slide>", "title", 'say "hi"') == '<slide title="say &quot;hi&quot;">')
+    check("set_attr multi-line tag", sa('<slide id="a"\r\n       bare>', "hidden", True) == '<slide id="a"\r\n       bare hidden>')
+    for bad, what in ((("id", True), "id"), (("ID", "x"), "ID"), (("1x", True), "bad name"),
+                      (("data hidden", True), "space in name"), (("hidden", 3), "number value"),
+                      (("title", "a\nb"), "control character")):
+        e = raises(lambda: sa("<slide>", *bad))
+        check(f"set_attr refuses {what}", e is not None and e.status == 400)
+
+
+def test_set_attr_apply(html):
+    ids = ids_of(html)
+    ops = [{"op": "move", "from": [1, 1], "to": 48}, {"op": "set-attr", "from": [47, 47], "name": "hidden", "value": True}]
+    out = de.apply(html, ids, ops)
+    b = de.slide_blocks(out)
+    check("move then set-attr: last slide is former slide 2", b[-1].id == ids[1], b[-1].id)
+    check("move then set-attr: it carries hidden", re.search(r"\shidden[\s>]", b[-1].tag) is not None, b[-1].tag)
+    check("move then set-attr: no other tag changed", [x.tag for x in b[:-1]]
+          == [x.tag for x in de.slide_blocks(html) if x.id != ids[1]])
+    check("set-attr keeps the count", len(b) == len(ids))
+    back = de.apply(out, ids_of(out), [{"op": "set-attr", "from": [47, 47], "name": "hidden", "value": False}])
+    check("set-attr false removes it again", back == move(html, 1, 1, 48))
+    check("set-attr range", all('transition="stay"' in x.tag for x in de.slide_blocks(
+        de.apply(html, ids, [{"op": "set-attr", "from": [2, 5], "name": "transition", "value": "stay"}]))[2:6]))
+    crlf = html.replace("\r\n", "\n").replace("\n", "\r\n")
+    out = de.apply(crlf, ids, [{"op": "set-attr", "from": [0, 47], "name": "hidden", "value": True}])
+    check("set-attr CRLF stays CRLF", out.count("\r\n") == crlf.count("\r\n") and "\n" not in out.replace("\r\n", ""))
+    check("set-attr only adds the attribute", len(out) == len(crlf) + 48 * len(" hidden")
+          and out.replace(" hidden>", ">") == crlf)
+    e = raises(lambda: de.apply(html, ids, [{"op": "set-attr", "from": [0, 48], "name": "hidden", "value": True}]))
+    check("set-attr bad range -> 400", e is not None and e.status == 400)
+    e = raises(lambda: de.apply(html, ids, [{"op": "set-attr", "from": [0, 0], "name": "id", "value": "x"}]))
+    check("set-attr id -> 400", e is not None and e.status == 400)
+
+
 def test_scanner(html):
     blocks = de.slide_blocks(html)
     expect = re.findall(r'<slide id="([^"]*)"', html)
@@ -151,6 +207,16 @@ def test_handle(html, tmp):
     check("POST: .bak has the old content", read(tmp / "index.html.bak") == html)
     check("POST: file reordered", ids_of(read(page)) == ids[3:10] + ids[0:3] + ids[10:])
     write(page, html)
+    ops = [{"op": "move", "from": [1, 1], "to": 48}, {"op": "set-attr", "from": [47, 47], "name": "hidden", "value": True}]
+    status, payload = de.handle("POST", "/_alexplain/edit", json.dumps({"file": "/index.html", "slides": ids, "ops": ops}).encode(), tmp)
+    check("POST move + set-attr message", status == 200 and payload["message"]
+          == "Moved 1 slide, set hidden on 1 slide, 48 slides written to index.html.", payload)
+    now = read(page)
+    ops = [{"op": "set-attr", "from": [47, 47], "name": "hidden", "value": False}]
+    status, payload = de.handle("POST", "/_alexplain/edit", json.dumps({"file": "/index.html", "slides": ids_of(now), "ops": ops}).encode(), tmp)
+    check("POST remove message", status == 200 and payload["message"]
+          == "Removed hidden from 1 slide, 48 slides written to index.html.", payload)
+    write(page, html)
 
     def post(data):
         raw = data if isinstance(data, bytes) else json.dumps(data).encode()
@@ -204,6 +270,8 @@ def test_server(html, tmp):
 def main():
     html = read(TOUR)
     test_apply_move()
+    test_set_attr_tags()
+    test_set_attr_apply(html)
     test_scanner(html)
     test_moves(html)
     test_crlf(html)

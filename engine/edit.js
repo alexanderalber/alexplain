@@ -7,36 +7,60 @@
 // (core/outline.js). Dragging a slide moves that slide alone, the chain
 // handle (a link emoji) on the first slide of a chain moves the whole chain.
 //
+// Backup slides (<slide hidden>) are shown dimmed, in DOM order. A rule
+// ("Backup") sits after the last live slide, at gap L = ruleGap(hidden); it is
+// a grid item of its own but gaps are still counted over slides only. The
+// pointer's height decides (gapAt): above the rule the drop stays in the talk
+// (k <= L), below it, down to the page end, it goes to the backup (k >= L; in
+// an empty backup area k = n), on the rule its middle decides at k = L.
+// The move (if any) is followed by a set-attr hidden for the moved slides at
+// their new position, sent only when their state changes. Hidden slides
+// never chain. A click on a backup slide opens the talk on the nearest
+// live slide before it (the first if there is none): it is not navigable.
+// The hash counts in the talk (live slides), as in the talk itself.
+//
 // window.alexplain.edit, for tests and later editor work:
 //   order      ids of the slides in DOM order ("" for slides without id)
+//   hidden     hidden[i] true for a backup slide
+//   rule       gap index of the Backup rule (number of slides before it)
 //   links      links[i] = { pairs, camera } between slides i and i + 1
 //   chains     [{ from, to }], inclusive 0-based indices
 //   writable   true once the server has said it can write the file
 //   ready      promise, resolves when the server has answered
 //   select(i)  mark slide i (0-based) as current, scroll it into view
 //   plan(unit, k)  planMove for unit = { from, to } and gap k (0..n)
+//   drop(unit, k, belowRule)    planDrop for that drop (isBackupDrop decides
+//                  the side; belowRule only matters at k === rule)
+//   opsFor(unit, k, belowRule)  the ops such a drop sends
 //   post(ops)  POST the ops to the server, returns the fetch promise
 
 import { findPairs } from './morph.js';
 import { cameraPairs } from './core/morph.js';
-import { chains as chainsOf, unitAt, planMove } from './core/outline.js';
+import { chains as chainsOf, unitAt, planMove, planDrop, ruleGap, isBackupDrop } from './core/outline.js';
 import { parseHash, formatHash } from './core/nav.js';
 
 const ENDPOINT = '/_alexplain/edit';
 const ZOOM_KEY = 'alexplain.edit.zoom';
 const MIN_CELL = 120, MAX_CELL = 960;
-const PANEL_W = 260, PAD = 24, GAP = 20;   // keep in step with the CSS
+const PANEL_W = 260, PAD = 24, GAP = 20, ROW_GAP = 46;   // keep in step with the CSS
+const RULE_SLACK = 6;                      // px around the rule that count as on it
 const THRESHOLD = 6;                       // px before a press counts as a drag
 const LINK = '\u{1F517}';                  // the chain handle, a link emoji
 
-// ctx: { slides, ids, current, themes, setTheme, add(i, node) }. add appends
-// a node to slide i the way print mode does, so it goes away with the print
-// nodes. themes and setTheme are the deck's T cycle.
-export function setupEdit({ slides, ids, current = 0, themes = [], setTheme = null, add }) {
+// ctx: { slides, ids, hidden, current, themes, setTheme, add(i, node) }. add
+// appends a node to slide i the way print mode does, so it goes away with the
+// print nodes. themes and setTheme are the deck's T cycle. slides and ids
+// include the backup slides, hidden[i] marks them.
+export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], setTheme = null, add }) {
   const n = slides.length;
   const root = document.documentElement;
+  hidden = slides.map((_, i) => !!hidden[i]);
+  const L = ruleGap(hidden);
+  const backups = hidden.filter(Boolean).length;
+  const talkIds = ids.filter((_, i) => !hidden[i]);
   const links = [];
   for (let i = 0; i + 1 < n; i++) {
+    if (hidden[i] || hidden[i + 1]) { links.push({ pairs: 0, camera: 0 }); continue; }   // backups never chain
     const pairs = findPairs(slides[i], slides[i + 1]);
     links.push({ pairs: pairs.length, camera: cameraPairs(pairs).length });
   }
@@ -50,6 +74,7 @@ export function setupEdit({ slides, ids, current = 0, themes = [], setTheme = nu
     const badge = el('div', 'ax-edit-badge');
     badge.append(el('b', '', String(i + 1)));
     if (ids[i]) badge.append(el('span', 'ax-edit-id', '#' + ids[i]));
+    if (hidden[i]) badge.append(el('span', 'ax-edit-backup', 'backup'));
     const tr = slide.getAttribute('transition');
     if (tr) badge.append(el('span', 'ax-edit-tr', tr));
     const c = chains.findIndex(c => c.from <= i && i <= c.to);
@@ -74,6 +99,11 @@ export function setupEdit({ slides, ids, current = 0, themes = [], setTheme = nu
     add(i, badge);
   });
 
+  // --- Backup rule ---------------------------------------------------------
+  const rule = el('div', 'ax-edit-rule');
+  rule.append(el('b', '', 'Backup'), el('span', '', 'drop slides here to keep them out of the talk'));
+  if (L < n) slides[L].before(rule); else slides[n - 1].after(rule);
+
   // --- Side panel --------------------------------------------------------
   const panel = el('aside', 'ax-edit-panel');
   const state = el('p', 'ax-edit-state', 'Asking the server ...');
@@ -84,15 +114,20 @@ export function setupEdit({ slides, ids, current = 0, themes = [], setTheme = nu
   const msg = el('div', 'ax-edit-msg');
   const keys = el('dl', 'ax-edit-keys');
   for (const [k, v] of [['+ / -', 'zoom in / out'], ['0', 'default zoom'], ['T', 'switch theme'], ['Esc', 'leave the overview'],
-    ['click', 'open that slide'], ['drag', 'move the slide'], [LINK + ' handle', 'move the whole chain']]) {
+    ['click', 'open that slide'], ['drag', 'move the slide'], [LINK + ' handle', 'move the whole chain'],
+    ['rule', 'drop below = backup']]) {
     keys.append(el('dt', '', k), el('dd', '', v));
   }
   panel.append(el('h2', 'ax-edit-title', 'Slide overview'),
-    el('p', 'ax-edit-counts', `${n} slides, ${chains.length} ${chains.length === 1 ? 'chain' : 'chains'}`),
+    el('p', 'ax-edit-counts', `${n - backups} ${n - backups === 1 ? 'slide' : 'slides'}, `
+      + (backups ? `${backups} backup, ` : '') + `${chains.length} ${chains.length === 1 ? 'chain' : 'chains'}`),
     state, zoomBox, keys, msg);
   const marker = el('div', 'ax-edit-marker');
+  const notes = el('div', 'ax-edit-notes');
   const warnText = el('div', 'ax-edit-warn');
-  marker.append(warnText);
+  const changeText = el('div', 'ax-edit-change');
+  notes.append(warnText, changeText);
+  marker.append(notes);
   const ghost = el('div', 'ax-edit-ghost');
   document.body.append(panel, marker, ghost);
 
@@ -121,17 +156,25 @@ export function setupEdit({ slides, ids, current = 0, themes = [], setTheme = nu
   slider.addEventListener('input', () => setCell(Number(slider.value)));
 
   // --- Leaving -------------------------------------------------------------
-  // The other parameters stay as written (?dev, not ?dev=).
-  function leave(i) {
-    const q = location.search.replace(/^\?/, '').split('&').filter(p => p && p.split('=')[0] !== 'edit').join('&');
-    location.href = location.pathname + (q ? '?' + q : '') + formatHash(i, ids);
+  // The hash counts in the talk: the talk index of grid slide i; for a backup
+  // slide the nearest live slide before it (the first if there is none).
+  function toTalk(i) {
+    let c = 0;
+    for (let s = 0; s < i; s++) if (!hidden[s]) c++;
+    return hidden[i] ? Math.max(0, c - 1) : c;
   }
+  // t is a talk index. The other parameters stay as written (?dev, not ?dev=).
+  function leaveTalk(t) {
+    const q = location.search.replace(/^\?/, '').split('&').filter(p => p && p.split('=')[0] !== 'edit').join('&');
+    location.href = location.pathname + (q ? '?' + q : '') + formatHash(t, talkIds);
+  }
+  const leave = i => leaveTalk(toTalk(i));
   function select(i) {
     if (!(i >= 0 && i < n)) return;
     slides[selected]?.classList.remove('ax-edit-selected');
     selected = i;
     slides[i].classList.add('ax-edit-selected');
-    history.replaceState(null, '', location.pathname + location.search + formatHash(i, ids));
+    history.replaceState(null, '', location.pathname + location.search + formatHash(toTalk(i), talkIds));
     slides[i].scrollIntoView({ block: 'nearest' });
   }
   slides[selected]?.classList.add('ax-edit-selected');
@@ -141,7 +184,7 @@ export function setupEdit({ slides, ids, current = 0, themes = [], setTheme = nu
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.target instanceof HTMLInputElement && e.key !== 'Escape') return;
     const k = e.key;
-    if (k === 'Escape') { if (drag) cancelDrag(); else leave(parseHash(location.hash, ids) ?? selected); }
+    if (k === 'Escape') { if (drag) cancelDrag(); else { const t = parseHash(location.hash, talkIds); if (t !== null) leaveTalk(t); else leave(selected); } }
     else if (k === '+' || k === '=') setCell(cell * 1.2);
     else if (k === '-') setCell(cell / 1.2);
     else if (k === '0') { localStorage.removeItem(ZOOM_KEY); setCell(defaultCell(), false); }
@@ -157,19 +200,32 @@ export function setupEdit({ slides, ids, current = 0, themes = [], setTheme = nu
   // drag: { unit, x0, y0, id, started, target } while the button is down.
   let drag = null;
   const plan = (unit, k) => planMove(n, chains, unit, k);
+  const drop = (unit, k, belowRule) => planDrop(n, chains, hidden, unit, k, isBackupDrop(k, L, belowRule));
+  const opsFor = (unit, k, belowRule) => drop(unit, k, belowRule).ops;
 
-  // Gap under the pointer: the nearest slide, left half = before it, right
-  // half = after it. Returns { k, x, top, bottom } (marker in client px).
+  // Gap under the pointer, as { k, below, x, top, bottom } (marker in client
+  // px; below: the drop lands in the backup). The rule splits the page:
+  //   - above the rule: the nearest slide left of the rule (index < L), left
+  //     half = before it, right half = after it, so k <= L, never a backup;
+  //   - on the rule (its box plus RULE_SLACK): k = L, the side of its middle
+  //     decides between the end of the talk and the start of the backup;
+  //   - below the rule, down to the page end: the nearest backup slide in the
+  //     same way (k >= L), or k = n if there is none yet (the marker then
+  //     stands in the empty area under the rule).
   function gapAt(x, y) {
+    const rr = rule.getBoundingClientRect();
+    if (y >= rr.top - RULE_SLACK && y <= rr.bottom + RULE_SLACK) return ruleTarget(y > (rr.top + rr.bottom) / 2, rr);
+    const below = y > rr.bottom;
+    const lo = below ? L : 0, hi = below ? n : L;
     let best = -1, bestD = Infinity, rect = null;
-    slides.forEach((s, i) => {
-      const r = s.getBoundingClientRect();
+    for (let i = lo; i < hi; i++) {
+      const r = slides[i].getBoundingClientRect();
       const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
       const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
       const d = dy * 4 + dx;   // rows count more, so a row end wins over the next row
       if (d < bestD) { bestD = d; best = i; rect = r; }
-    });
-    if (best < 0) return null;
+    }
+    if (best < 0) return ruleTarget(below, rr);
     const after = x > (rect.left + rect.right) / 2;
     const k = best + (after ? 1 : 0);
     let mx = after ? rect.right + GAP / 2 : rect.left - GAP / 2;
@@ -179,17 +235,31 @@ export function setupEdit({ slides, ids, current = 0, themes = [], setTheme = nu
       const o = other.getBoundingClientRect();
       if (Math.abs(o.top - rect.top) < 2) mx = after ? (rect.right + o.left) / 2 : (o.right + rect.left) / 2;
     }
-    return { k, x: mx, top: rect.top, bottom: rect.bottom };
+    return { k, below, x: mx, top: rect.top, bottom: rect.bottom };
+  }
+  // k = L on the given side of the rule: the marker next to the slide on that
+  // side, or, with none there, in the empty area under (or over) the rule.
+  function ruleTarget(below, rr) {
+    const side = below ? (L < n ? slides[L] : null) : (L > 0 ? slides[L - 1] : null);
+    if (side) {
+      const r = side.getBoundingClientRect();
+      return { k: L, below, x: below ? r.left - GAP / 2 : r.right + GAP / 2, top: r.top, bottom: r.bottom };
+    }
+    const h = cell * 9 / 16, top = below ? rr.bottom + ROW_GAP / 2 : rr.top - ROW_GAP / 2 - h;
+    return { k: L, below, x: rr.left + GAP / 2, top, bottom: top + h };
   }
 
   function showTarget() {
     const g = drag.target;
-    const p = g && plan(drag.unit, g.k);
+    const p = g && planDrop(n, chains, hidden, drag.unit, g.k, g.below);
     drag.plan = p;
+    rule.classList.toggle('ax-on', !!p && !p.noop && g.below);   // the pointer is below the rule
     if (!p || p.noop) { marker.classList.remove('ax-on'); return; }
     Object.assign(marker.style, { left: g.x + 'px', top: g.top + 'px', height: (g.bottom - g.top) + 'px' });
     warnText.textContent = p.breaks.map(b => `breaks morph ${b.a + 1} ↔ ${b.b + 1}`).join('\n');
+    changeText.textContent = p.hide === true ? 'to backup' : p.hide === false ? 'back into the talk' : '';
     marker.classList.toggle('ax-edit-breaks', p.breaks.length > 0);
+    marker.classList.toggle('ax-edit-left', g.x < 160);   // near the left edge the notes would be cut off
     marker.classList.add('ax-on');
   }
 
@@ -201,6 +271,7 @@ export function setupEdit({ slides, ids, current = 0, themes = [], setTheme = nu
     if (!drag) return;
     if (drag.started) unitClass(false);
     marker.classList.remove('ax-on');
+    rule.classList.remove('ax-on');
     ghost.classList.remove('ax-on');
     root.classList.remove('ax-edit-moving');
     drag = null;
@@ -260,7 +331,7 @@ export function setupEdit({ slides, ids, current = 0, themes = [], setTheme = nu
       return;
     }
     if (e.type !== 'pointerup' || !d.plan || d.plan.noop) return;
-    save([{ op: 'move', from: d.plan.from, to: d.plan.to }]);
+    save(d.plan.ops);
   }
   for (const s of slides) {
     s.addEventListener('pointerdown', onDown);
@@ -310,10 +381,11 @@ export function setupEdit({ slides, ids, current = 0, themes = [], setTheme = nu
 
   return {
     get order() { return order(); },
+    hidden: hidden.slice(), rule: L,
     links, chains,
     get writable() { return writable; },
     ready,
-    select, plan, post,
+    select, plan, drop, opsFor, post,
   };
 }
 

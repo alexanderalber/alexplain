@@ -43,7 +43,7 @@ import { kdeBandwidth, kde, valueAt, clipX, readLines, layoutLines, resolveLines
 import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeWebBlend, spiderRest,
          spiderwebPrims, flyby, makeTwitch, lightningPattern, flashAlpha, graveState, gravePrims, makeGraveBlend, tombstonePoints, posed,
          treeFromPoints, boltLines, boltAlpha, randomTree, samplePolyline, branchPolygon, treeState, treePrims, makeTreeBlend } from '../engine/fx/spooky.js';
-import { chains, unitAt, applyMove, planMove } from '../engine/core/outline.js';
+import { chains, unitAt, applyMove, planMove, ruleGap, isBackupDrop, rangeAfterMove, planDrop } from '../engine/core/outline.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -2756,6 +2756,54 @@ test('outline planMove: breaks of chained links', () => {
   assert.deepEqual(nop.breaks, [], 'noop breaks nothing');
   assert.equal(planMove(n, C, { from: 1, to: 3 }, 2).noop, true, 'drop inside itself');
   assert.deepEqual(planMove(n, [], { from: 4, to: 4 }, 0), { from: [4, 4], to: 0, noop: false, breaks: [] });
+});
+
+test('outline ruleGap and isBackupDrop: the rule after the last live slide', () => {
+  assert.equal(ruleGap([]), 0);
+  assert.equal(ruleGap([false, false, false]), 3, 'no backup: after the last slide');
+  assert.equal(ruleGap([false, false, true, true]), 2);
+  assert.equal(ruleGap([false, true, false, true]), 3, 'a hidden slide in the middle stays left of the rule');
+  assert.equal(ruleGap([true, true]), 0, 'all hidden');
+  assert.equal(isBackupDrop(1, 2, true), false, 'above the rule');
+  assert.equal(isBackupDrop(3, 2, false), true, 'past the rule');
+  assert.equal(isBackupDrop(2, 2, false), false, 'at the rule, pointer above it');
+  assert.equal(isBackupDrop(2, 2, true), true, 'at the rule, pointer below it');
+});
+
+test('outline rangeAfterMove: new position of the moved range', () => {
+  const L = ['a', 'b', 'c', 'd', 'e', 'f'];
+  for (const [i, j, k] of [[1, 2, 5], [3, 4, 0], [0, 0, 6], [2, 3, 1], [1, 3, 2], [4, 5, 6]]) {
+    const [a, b] = rangeAfterMove(i, j, k);
+    assert.deepEqual(applyMove(L, i, j, k).slice(a, b + 1), L.slice(i, j + 1), `${i}-${j} to ${k}`);
+  }
+  assert.deepEqual(rangeAfterMove(1, 2, 5), [3, 4]);
+  assert.deepEqual(rangeAfterMove(3, 4, 0), [0, 1]);
+  assert.deepEqual(rangeAfterMove(1, 3, 2), [1, 3], 'noop');
+});
+
+test('outline planDrop: move plus set-attr hidden when the state changes', () => {
+  // 0..3 live (chain 2-3), 4..5 hidden; the rule is at gap 4.
+  const H = [false, false, false, false, true, true], C = [{ from: 2, to: 3 }], n = 6;
+  const d = (u, k, b) => planDrop(n, C, H, u, k, b);
+  assert.deepEqual(d({ from: 0, to: 0 }, 2, false).ops, [{ op: 'move', from: [0, 0], to: 2 }], 'inside the talk: move only');
+  assert.deepEqual(d({ from: 4, to: 4 }, 6, true).ops, [{ op: 'move', from: [4, 4], to: 6 }], 'inside the backup: move only');
+  assert.deepEqual(d({ from: 1, to: 1 }, 5, true).ops,
+    [{ op: 'move', from: [1, 1], to: 5 }, { op: 'set-attr', from: [4, 4], name: 'hidden', value: true }], 'into the backup');
+  assert.deepEqual(d({ from: 5, to: 5 }, 0, false).ops,
+    [{ op: 'move', from: [5, 5], to: 0 }, { op: 'set-attr', from: [0, 0], name: 'hidden', value: false }], 'back into the talk');
+  const whole = d({ from: 2, to: 3 }, 6, true);
+  assert.deepEqual(whole.ops, [{ op: 'move', from: [2, 3], to: 6 }, { op: 'set-attr', from: [4, 5], name: 'hidden', value: true }], 'whole chain');
+  assert.deepEqual(whole.breaks, []);
+  const inPlace = d({ from: 3, to: 3 }, 4, true);
+  assert.equal(inPlace.noop, false);
+  assert.equal(inPlace.move, false);
+  assert.deepEqual(inPlace.ops, [{ op: 'set-attr', from: [3, 3], name: 'hidden', value: true }], 'last live slide just below the rule');
+  assert.deepEqual(inPlace.breaks, [{ a: 2, b: 3 }], 'hiding a chain end breaks it');
+  assert.deepEqual(d({ from: 4, to: 4 }, 4, false).ops, [{ op: 'set-attr', from: [4, 4], name: 'hidden', value: false }], 'first backup just above the rule');
+  assert.equal(d({ from: 4, to: 4 }, 4, true).noop, true, 'first backup at its place');
+  assert.equal(d({ from: 1, to: 1 }, 1, false).noop, true);
+  assert.equal(d({ from: 1, to: 1 }, 5, true).hide, true);
+  assert.equal(d({ from: 0, to: 0 }, 2, false).hide, null);
 });
 
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }

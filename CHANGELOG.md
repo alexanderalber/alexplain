@@ -112,3 +112,12 @@ Engine version: `engine/VERSION`.
   switches the theme in the overview (print texture copies are repainted); no more flash of the single
   slide view while the overview loads or reloads after a move (`html.ax-edit-loading`); the chain
   handle is a 🔗 at the bottom left of the chain's first slide.
+- 0.38.0 done: backup slides. `<slide hidden>` stays in the file but is left out of the talk (`slides`, `total`,
+  hash, print and export, texture, sound, demos, morph neighbours; the element stays in `<deck>` behind the stage).
+  The overview `?edit` shows every slide in file order, backups dimmed with the badge "backup" and never chained,
+  and a "Backup" rule after the last live slide: a drop below it (also into the empty area) makes the slides backups,
+  a drop above it brings them back (`planDrop`, `ruleGap`, `isBackupDrop`, `rangeAfterMove` in `core/outline.js`;
+  marker says "to backup" / "back into the talk"). New server op `set-attr` in `engine/deckedit.py`
+  (`{op: "set-attr", from: [i, j], name, value}`, counted in the order left by earlier ops), sent after the `move`.
+  `alexplain.edit` gains `hidden`, `rule`, `drop`, `opsFor`. `*.bak` ignored in the repo and the template.
+  Test deck `tests/fixtures/backup/`.

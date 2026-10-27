@@ -62,7 +62,10 @@ if (!exe) { console.log('No Chrome/Edge found.'); process.exit(2); }
 const profile = join(tmpdir(), 'alexplain-cdp-' + process.pid);
 const port = 9300 + (process.pid % 500);
 const browser = spawn(exe, [`--headless=new`, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-  '--window-size=1920,1080', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', 'about:blank'],
+  '--window-size=1920,1080', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+  // Headless Chrome on a machine without a detected mouse reports (hover: none),
+  // which hides the overview corner: declare a hovering fine pointer.
+  '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4', 'about:blank'],
   { stdio: 'ignore' });
 
 let targets;
@@ -1430,7 +1433,7 @@ try {
     await hgo('dead-tree'); await shot('halloween-tree-light');
     await openUrl(`${base}/examples/halloween/index.html?print`);
     check('halloween ?print: corner webs on every page, still; web drawn, no fly-by',
-      await js(`[...document.querySelectorAll('slide')].every(s => s.querySelectorAll(':scope > .axh-print-cobwebs > .axh-cobweb').length === 2)
+      await js(`[...document.querySelectorAll('.ax-main > slide')].every(s => s.querySelectorAll(':scope > .axh-print-cobwebs > .axh-cobweb').length === 2)
         && getComputedStyle(document.querySelector('.axh-print-cobwebs svg')).animationName === 'none'
         && getComputedStyle(document.querySelector('.axh-flier')).animationName === 'none'
         && document.querySelectorAll('spiderweb svg line').length === 7 && !document.querySelector('.axh-flyby')`));
@@ -1693,6 +1696,69 @@ try {
     for (let i = 0; i < 50; i++) { if (await js(`!location.search.includes('edit') && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
     await js('window.alexplain.ready');
 
+    // Backup slides (tests/fixtures/backup): one, two, mid (hidden), three,
+    // four, spare (hidden). The talk skips both, ?edit shows all six.
+    {
+      const bUrl = `${base}/tests/fixtures/backup/index.html`;
+      await openUrl(bUrl + '#two');
+      const talk = await js(`(() => ({ total: window.alexplain.total, main: [...document.querySelectorAll('.ax-main > slide')].map(s => s.id).join(),
+        parked: [...document.querySelectorAll('deck > slide[hidden]')].map(s => s.id + ':' + getComputedStyle(s).display).join() }))()`);
+      check('backup: the talk has 4 slides, the hidden ones stay in <deck>, not displayed', talk.total === 4
+        && talk.main === 'one,two,three,four' && talk.parked === 'mid:none,spare:none', JSON.stringify(talk));
+      await js('window.alexplain.next()'); await settle();
+      check('backup: next from two goes to three (the hidden mid is skipped), footer counts live slides',
+        await js(`document.querySelectorAll('.ax-main > slide')[window.alexplain.index].id === 'three' && location.hash === '#three'
+          && document.querySelector('.ax-stage > .ax-hud .ax-footer').textContent.includes('3 / 4')`),
+        await js(`location.hash + ' ' + document.querySelector('.ax-stage > .ax-hud .ax-footer')?.textContent`));
+      await openUrl(bUrl + '?print');
+      const pr = await js(`(() => ({ n: document.querySelectorAll('.ax-main > slide').length, huds: document.querySelectorAll('.ax-print-hud').length,
+        shown: [...document.querySelectorAll('slide')].filter(s => getComputedStyle(s).display !== 'none').map(s => s.id).join() }))()`);
+      check('backup: the print view renders the 4 live slides only', pr.n === 4 && pr.huds === 4 && pr.shown === 'one,two,three,four', JSON.stringify(pr));
+      await cdp('Page.navigate', { url: bUrl + '?edit#three' });
+      await waitEdit();
+      await sleep(200);
+      const ed = await js(`(() => { const E = window.alexplain.edit, rule = document.querySelector('.ax-main > .ax-edit-rule');
+        const cells = [...document.querySelectorAll('.ax-main > slide')];
+        return { n: cells.length, order: E.order.join(), hidden: E.hidden.join(), rule: E.rule,
+          prev: rule?.previousElementSibling?.id, next: rule?.nextElementSibling?.id,
+          ruleText: rule?.textContent, span: !!rule && rule.getBoundingClientRect().width > 3 * cells[0].getBoundingClientRect().width,
+          badges: cells.map(s => s.querySelector('.ax-edit-badge').textContent.includes('backup') ? 'b' : '-').join(''),
+          dim: cells.map(s => getComputedStyle(s).display !== 'none' && Number(getComputedStyle(s).opacity) < 1 ? 'd' : '-').join(''),
+          selected: document.querySelector('slide.ax-edit-selected')?.id,
+          counts: document.querySelector('.ax-edit-counts').textContent,
+          keys: document.querySelector('.ax-edit-keys').textContent,
+          chains: JSON.stringify(E.chains), links: JSON.stringify(E.links) }; })()`);
+      check('backup ?edit: 6 cells in DOM order, the rule after four, spanning the grid', ed.n === 6 && ed.order === 'one,two,mid,three,four,spare'
+        && ed.hidden === 'false,false,true,false,false,true' && ed.rule === 5 && ed.prev === 'four' && ed.next === 'spare'
+        && ed.ruleText.includes('Backup') && ed.ruleText.includes('keep them out of the talk') && ed.span, JSON.stringify(ed));
+      check('backup ?edit: hidden cells are shown dimmed with the backup badge', ed.badges === '--b--b' && ed.dim === '--d--d', JSON.stringify(ed));
+      check('backup ?edit: the talk hash #three selects grid slide 4', ed.selected === 'three', ed.selected);
+      check('backup ?edit: panel counts and key list', ed.counts === '4 slides, 2 backup, 1 chain' && ed.keys.includes('drop below = backup'), ed.counts);
+      check('backup ?edit: chains do not cross hidden slides', ed.chains === '[{"from":0,"to":1}]'
+        && JSON.parse(ed.links)[1].camera === 0 && JSON.parse(ed.links)[2].camera === 0, ed.links);
+      const ops = await js(`JSON.stringify([
+        window.alexplain.edit.opsFor({ from: 4, to: 4 }, 5, true),
+        window.alexplain.edit.opsFor({ from: 3, to: 3 }, 6, true),
+        window.alexplain.edit.opsFor({ from: 3, to: 3 }, 5, false),
+        window.alexplain.edit.opsFor({ from: 5, to: 5 }, 0, false),
+        window.alexplain.edit.opsFor({ from: 5, to: 5 }, 6, true)])`);
+      check('backup ?edit: opsFor gives set-attr hidden only when a drop crosses the rule', ops === JSON.stringify([
+        [{ op: 'set-attr', from: [4, 4], name: 'hidden', value: true }],
+        [{ op: 'move', from: [3, 3], to: 6 }, { op: 'set-attr', from: [5, 5], name: 'hidden', value: true }],
+        [{ op: 'move', from: [3, 3], to: 5 }],
+        [{ op: 'move', from: [5, 5], to: 0 }, { op: 'set-attr', from: [0, 0], name: 'hidden', value: false }],
+        []]), ops);
+      await js('window.scrollTo(0, 0)'); await sleep(100);
+      await shot('edit-backup');
+      await js('window.__axMark = 1');
+      const [mx, my] = await slideAt(2);
+      await click(mx, my);
+      for (let i = 0; i < 50; i++) { if (await js(`!window.__axMark && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
+      await js('window.alexplain.ready');
+      check('backup ?edit: a click on a backup slide opens the talk on the live slide before it', await js(`!location.search.includes('edit') && location.hash === '#two'`),
+        await js('location.href'));
+    }
+
     // The GET of the endpoint 404s on the static server: wanted.
     for (let i = errors.length - 1; i >= editErrFrom; i--) if (/^Failed to load resource: .*404.* \S+\/_alexplain\/edit$/.test(errors[i])) errors.splice(i, 1);
 
@@ -1705,6 +1771,7 @@ try {
       for (const name of ['index.html', 'assets', 'demos']) await cp(join(REPO, 'examples', 'tour', name), join(deckDir, name), { recursive: true });
       await cp(join(REPO, 'examples', 'charts', 'assets'), join(tmp, 'examples', 'charts', 'assets'), { recursive: true });
       await cp(join(REPO, 'engine'), join(tmp, 'engine'), { recursive: true, filter: s => !s.includes('__pycache__') });
+      await cp(join(REPO, 'tests', 'fixtures', 'backup'), join(tmp, 'tests', 'fixtures', 'backup'), { recursive: true });
       const serverPy = [
         'import functools, http.server, importlib.util, pathlib, sys',
         'spec = importlib.util.spec_from_file_location("serve", sys.argv[1])',
@@ -1760,6 +1827,69 @@ try {
         const f1 = await frames();
         check('?edit writable: no flash of the single slide view on the reload after a move', f1.single === 0 && f1.last === 'grid', JSON.stringify(f1));
         await shot('edit-after-move');
+
+        // Backup slides, writable: three below the rule and back.
+        const bFile = join(tmp, 'tests', 'fixtures', 'backup', 'index.html');
+        await openUrl(`http://127.0.0.1:${pyPort}/tests/fixtures/backup/index.html?edit`);
+        await waitEdit(); await sleep(300);
+        await dragTo(await slideAt(3), await slideAt(5, 0.9), true);
+        const note = await js(`(() => { const m = document.querySelector('.ax-edit-marker.ax-on');
+          return m ? m.querySelector('.ax-edit-change').textContent + '|' + m.querySelector('.ax-edit-warn').textContent : null; })()`);
+        check('backup ?edit writable: dragging past the rule shows "to backup"', note === 'to backup|', JSON.stringify(note));
+        await shot('edit-backup-drag');
+        const [rx, ry] = await slideAt(5, 0.9);
+        await js('window.__axMark = 1');
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rx, y: ry, button: 'left', buttons: 0, clickCount: 1 });
+        for (let i = 0; i < 100; i++) { if (await js('!window.__axMark && !!(window.alexplain && window.alexplain.edit)').catch(() => false)) break; await sleep(100); }
+        await waitEdit(); await sleep(200);
+        const b1 = await js(`(() => { const E = window.alexplain.edit, rule = document.querySelector('.ax-edit-rule');
+          return { order: E.order.join(), hidden: E.hidden.join(), rule: E.rule, prev: rule.previousElementSibling.id,
+            badge: document.querySelector('slide#three .ax-edit-badge').textContent }; })()`);
+        const t1 = await readFile(bFile, 'utf8');
+        check('backup ?edit writable: three dropped below the rule gets hidden in the file and lands in the backup row',
+          b1.order === 'one,two,mid,four,spare,three' && b1.hidden === 'false,false,true,false,true,true' && b1.rule === 4 && b1.prev === 'four'
+          && b1.badge.includes('backup') && /<slide id="three" hidden>/.test(t1), JSON.stringify(b1));
+        await shot('edit-backup-after');
+        await js('window.__axMark = 1');
+        await dragTo(await slideAt(5), await slideAt(0, 0.1));
+        for (let i = 0; i < 100; i++) { if (await js('!window.__axMark && !!(window.alexplain && window.alexplain.edit)').catch(() => false)) break; await sleep(100); }
+        await waitEdit(); await sleep(200);
+        const b2 = await js(`(() => { const E = window.alexplain.edit; return { order: E.order.join(), hidden: E.hidden.join(), rule: E.rule }; })()`);
+        const t2 = await readFile(bFile, 'utf8');
+        check('backup ?edit writable: dragged back above the rule, hidden is removed again',
+          b2.order === 'three,one,two,mid,four,spare' && b2.hidden === 'false,false,false,true,false,true' && b2.rule === 5
+          && /<slide id="three">/.test(t2), JSON.stringify(b2));
+
+        // An empty backup area: the same deck without hidden slides; a drop
+        // anywhere below the rule appends to the backup (k = n).
+        const eFile = join(tmp, 'tests', 'fixtures', 'backup', 'empty.html');
+        await writeFile(eFile, (await readFile(join(REPO, 'tests', 'fixtures', 'backup', 'index.html'), 'utf8')).replace(/ hidden>/g, '>'));
+        await openUrl(`http://127.0.0.1:${pyPort}/tests/fixtures/backup/empty.html?edit`);
+        await waitEdit(); await sleep(300);
+        const er = await js(`(() => { const r = document.querySelector('.ax-edit-rule').getBoundingClientRect();
+          return { rule: window.alexplain.edit.rule, n: window.alexplain.edit.order.length, x: r.left + 200, y: r.bottom + 60, prev: document.querySelector('.ax-edit-rule').previousElementSibling.id }; })()`);
+        await dragTo(await slideAt(1), [er.x, er.y], true);
+        const eNote = await js(`(() => ({ change: document.querySelector('.ax-edit-marker.ax-on .ax-edit-change')?.textContent,
+          ruleOn: document.querySelector('.ax-edit-rule').classList.contains('ax-on') }))()`);
+        check('backup ?edit writable: empty backup area under the rule is a drop target ("to backup", rule lit)', er.rule === 6 && er.n === 6
+          && er.prev === 'spare' && eNote.change === 'to backup' && eNote.ruleOn, JSON.stringify([er, eNote]));
+        await shot('edit-backup-empty');
+        await js('window.__axMark = 1');
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: er.x, y: er.y, button: 'left', buttons: 0, clickCount: 1 });
+        for (let i = 0; i < 100; i++) { if (await js('!window.__axMark && !!(window.alexplain && window.alexplain.edit)').catch(() => false)) break; await sleep(100); }
+        await waitEdit(); await sleep(200);
+        const b3 = await js(`(() => { const E = window.alexplain.edit; return { order: E.order.join(), hidden: E.hidden.join(), rule: E.rule }; })()`);
+        check('backup ?edit writable: the drop into the empty area appends the slide as backup',
+          b3.order === 'one,mid,three,four,spare,two' && b3.hidden === 'false,false,false,false,false,true' && b3.rule === 5
+          && /<slide id="two" hidden>/.test(await readFile(eFile, 'utf8')), JSON.stringify(b3));
+        // Above the rule never gives a backup drop, even next to the rule's left end.
+        await dragTo(await slideAt(0), [er.x, (await js(`document.querySelector('.ax-edit-rule').getBoundingClientRect().top`)) - 12], true);
+        check('backup ?edit writable: just above the rule the drop stays in the talk', await js(`(() => {
+          const m = document.querySelector('.ax-edit-marker.ax-on'); return !document.querySelector('.ax-edit-rule.ax-on')
+            && (!m || m.querySelector('.ax-edit-change').textContent === ''); })()`));
+        await key('Escape'); await sleep(100);
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: er.x, y: er.y, button: 'left', buttons: 0, clickCount: 1 });
+        await sleep(200);
       }
     } finally {
       await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: recId }).catch(() => {});

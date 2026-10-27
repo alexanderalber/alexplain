@@ -69,3 +69,54 @@ export function planMove(n, chainList, unit, k) {
   plan.breaks = [...links].sort((x, y) => x - y).map(a => ({ a, b: a + 1 }));
   return plan;
 }
+
+// --- Backup slides -----------------------------------------------------------
+// A backup slide is <slide hidden>: kept in the file, left out of the talk.
+// They live at the end of the deck; the overview draws a rule ("Backup")
+// after the last live slide. hidden[i] is true for a backup slide.
+
+// Gap index of the rule: the number of slides before it, i.e. one past the
+// last live slide (0 if every slide is hidden, n if the last slide is live).
+// Hidden slides before the last live one stay where they are, left of the rule.
+export function ruleGap(hidden) {
+  for (let i = hidden.length - 1; i >= 0; i--) if (!hidden[i]) return i + 1;
+  return 0;
+}
+
+// True if a drop at gap k lands in the backup area below the rule at gap L.
+// At k === L both sides touch the rule; belowRule (pointer below the rule's
+// middle) decides there.
+export const isBackupDrop = (k, L, belowRule) => k > L || (k === L && !!belowRule);
+
+// Where the range i..j sits after applyMove(items, i, j, k), as [i', j'].
+export function rangeAfterMove(i, j, k) {
+  if (isNoop(i, j, k)) return [i, j];
+  const s = k < i ? k : k - (j - i + 1);
+  return [s, s + j - i];
+}
+
+// planMove plus the backup state: dropping unit at gap k, into the backup
+// area if toBackup. Returns { from, to, noop, move, hide, breaks, ops }:
+//   move  true if the slides change position;
+//   hide  true / false if hidden must be set / removed on the unit (at its
+//         new position), null if the state stays;
+//   noop  nothing to do at all (no move, no state change);
+//   ops   the request for engine/deckedit.py: a move, then a set-attr that
+//         counts in the order left by the move.
+// A unit whose slides differ in state gets the target state on all of them.
+// Hiding a slide in place (the last live slide dropped just below the rule)
+// breaks the chained links on either side of it, like a move does.
+export function planDrop(n, chainList, hidden, unit, k, toBackup) {
+  const p = planMove(n, chainList, unit, k);
+  const [i, j] = p.from;
+  let change = false;
+  for (let s = i; s <= j; s++) if (!!hidden[s] !== !!toBackup) change = true;
+  const out = { ...p, move: !p.noop, hide: change ? !!toBackup : null, noop: p.noop && !change, ops: [] };
+  if (p.noop && change && toBackup) {
+    const chained = a => a >= 0 && a + 1 < n && chainList.some(c => c.from <= a && a + 1 <= c.to);
+    out.breaks = [i - 1, j].filter(chained).map(a => ({ a, b: a + 1 }));
+  }
+  if (out.move) out.ops.push({ op: 'move', from: [i, j], to: k });
+  if (change) out.ops.push({ op: 'set-attr', from: rangeAfterMove(i, j, k), name: 'hidden', value: !!toBackup });
+  return out;
+}

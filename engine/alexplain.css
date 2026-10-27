@@ -146,6 +146,10 @@
   --ax-edit-warn-bg: color-mix(in srgb, var(--ax-bg) 60%, #000000);
   --ax-edit-error: #ff6b6b;
   --ax-edit-selected: var(--ax-fg);
+  --ax-edit-rule: color-mix(in srgb, var(--ax-fg) 40%, transparent);
+  --ax-edit-rule-fg: var(--ax-muted);
+  --ax-edit-backup: var(--ax-muted);        /* the "backup" word in the badge */
+  --ax-edit-backup-opacity: 0.45;           /* backup slides are dimmed */
 }
 
 /* --- Viewport, stage, world ------------------------------------------- */
@@ -155,6 +159,10 @@ body { color: var(--ax-fg); font-family: var(--ax-font); }
 deck { display: block; position: fixed; inset: 0; overflow: hidden; background: var(--ax-bg); }
 /* Before the engine has run, show nothing rather than a pile of raw slides. */
 deck:not(.ax-ready) > :is(slide, backdrop) { display: none; }
+/* Backup slides (<slide hidden>) are not part of the talk. The engine leaves
+   them in <deck>, outside the stage; the slide rule below (display: flex)
+   would beat the UA style for [hidden], hence explicit. */
+deck > slide[hidden] { display: none; }
 
 .ax-stage {
   position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
@@ -615,8 +623,10 @@ html.ax-edit-loading, html.ax-edit-loading body, html.ax-edit-loading deck { bac
    slide view after a move. */
 html.ax-edit-loading :is(deck > *, .ax-edit-panel) { visibility: hidden; }
 html.ax-edit .ax-stage { width: auto; }
+/* The bottom padding keeps an empty area under the Backup rule (a drop target
+   even without any backup slide). */
 html.ax-edit .ax-main { display: grid; grid-template-columns: repeat(auto-fill, var(--ax-edit-cell, 320px));
-  gap: 46px 20px; padding: 46px 24px 24px; margin-right: 260px; justify-content: start; user-select: none; }
+  gap: 46px 20px; padding: 46px 24px calc(var(--ax-edit-cell, 320px) * 9 / 16 + 92px); margin-right: 260px; justify-content: start; user-select: none; }
 /* The badge sits above the slide, in the row gap. So the slide does not clip
    with overflow but with a clip path that reaches 26 px above it and 10 px to
    the sides (room for badge and frames); backdrop copies are clipped exactly. */
@@ -630,6 +640,18 @@ html.ax-edit.ax-edit-busy slide { cursor: progress; }
 /* Slide content is inert: a press is always a press on the slide. */
 html.ax-edit slide > :not(.ax-edit-handle) { pointer-events: none; }
 html.ax-edit slide.ax-edit-dragging { opacity: 0.4; }
+/* Backup slides: shown in the overview (in .ax-main they keep their normal
+   display, the author rules beat the UA [hidden] style), but dimmed. */
+html.ax-edit slide[hidden]:not(.ax-edit-dragging) { opacity: var(--ax-edit-backup-opacity); }
+.ax-edit-badge > .ax-edit-backup { color: var(--ax-edit-backup); font-style: italic; }
+/* The rule between the talk and the backup slides, one grid row of its own. */
+.ax-edit-rule { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin: -10px 0 -6px;
+  font: 13px/1.3 var(--ax-sans); color: var(--ax-edit-rule-fg); pointer-events: none; }
+.ax-edit-rule::before, .ax-edit-rule::after { content: ""; height: 0; border-top: 2px solid var(--ax-edit-rule); }
+.ax-edit-rule::before { width: 24px; }
+.ax-edit-rule::after { flex: 1; }
+.ax-edit-rule > b { color: var(--ax-edit-panel-fg); font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase; }
+.ax-edit-rule.ax-on::before, .ax-edit-rule.ax-on::after { border-top-color: var(--ax-edit-marker); }
 html.ax-edit slide.ax-edit-selected:not(.ax-edit-chained) { outline: calc(2px / var(--ax-edit-scale)) dashed var(--ax-edit-selected);
   outline-offset: calc(3px / var(--ax-edit-scale)); }
 /* Chains: a frame on every slide, drawn as an outline (not clipped by the
@@ -665,10 +687,17 @@ html.ax-edit:not(.ax-edit-writable) .ax-edit-handle { display: none; }
 .ax-edit-marker.ax-edit-breaks { background: var(--ax-edit-warn); }
 /* The marker is fixed with z-index 20, above every badge (z-index 5 inside its
    slide); the solid background keeps the warning legible over a neighbour's badge. */
-.ax-edit-warn { position: absolute; z-index: 1; bottom: 100%; left: 50%; transform: translate(-50%, -4px); white-space: pre;
-  font: 12px/1.3 var(--ax-sans); color: var(--ax-edit-warn); background: var(--ax-edit-warn-bg);
-  padding: 3px 8px; border-radius: 4px; box-shadow: 0 0 0 1px var(--ax-edit-warn); }
-.ax-edit-warn:empty { display: none; }
+/* Above the marker: the breaks warning, then, when the drop changes the
+   backup state, "to backup" / "back into the talk" in the same box style in
+   the accent colour. */
+.ax-edit-notes { position: absolute; z-index: 1; bottom: 100%; left: 50%; transform: translate(-50%, -4px);
+  display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ax-edit-warn, .ax-edit-change { white-space: pre; font: 12px/1.3 var(--ax-sans); background: var(--ax-edit-warn-bg);
+  padding: 3px 8px; border-radius: 4px; }
+.ax-edit-warn { color: var(--ax-edit-warn); box-shadow: 0 0 0 1px var(--ax-edit-warn); }
+.ax-edit-change { color: var(--ax-edit-marker); box-shadow: 0 0 0 1px var(--ax-edit-marker); }
+.ax-edit-warn:empty, .ax-edit-change:empty { display: none; }
+.ax-edit-marker.ax-edit-left .ax-edit-notes { left: 0; transform: translate(-2px, -4px); align-items: flex-start; }
 .ax-edit-ghost { position: fixed; z-index: 21; display: none; pointer-events: none; transform: translate(12px, 12px);
   font: 12px/1.3 var(--ax-sans); padding: 4px 8px; color: var(--ax-edit-panel-fg);
   background: var(--ax-edit-panel-bg); border: 1px solid var(--ax-edit-marker); }
