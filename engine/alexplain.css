@@ -753,12 +753,15 @@ details[open] > .ax-edit-sec-h { margin-bottom: 12px; }
 .ax-edit-switches { display: flex; gap: 28px; }
 .ax-edit-switches > .ax-edit-row { grid-template-columns: 92px auto 14px; }
 .ax-edit-switches > .ax-edit-row + .ax-edit-row { grid-template-columns: auto auto 14px; }
-/* Info icon with a CSS-only tooltip to its left. */
-.ax-edit-info { position: relative; display: inline-flex; width: 14px; height: 14px; color: var(--ax-muted); cursor: help; }
+/* Info icon with a CSS-only tooltip under its row. */
+.ax-edit-row, .ax-edit-sec-h { position: relative; }   /* the tooltip box is laid out against the row */
+.ax-edit-info { display: inline-flex; width: 14px; height: 14px; color: var(--ax-muted); cursor: help; }
 .ax-edit-info > svg { width: 14px; height: 14px; }
 .ax-edit-info:hover, .ax-edit-info:focus-visible { color: var(--ax-edit-panel-fg); outline: none; }
-.ax-edit-info-box { position: absolute; right: calc(100% + 6px); top: -5px; z-index: 20; width: max-content;
-  max-width: 260px; padding: 5px 8px; font: 12px/1.4 var(--ax-sans); letter-spacing: 0; text-transform: none;
+/* The box hangs below its row, right-aligned with it, never wider than the
+   row, so the panel (overflow-y: auto clips sideways too) cannot cut it off. */
+.ax-edit-info-box { position: absolute; right: 0; left: auto; top: calc(100% + 4px); z-index: 20; width: max-content;
+  max-width: 100%; box-sizing: border-box; padding: 5px 8px; font: 12px/1.4 var(--ax-sans); letter-spacing: 0; text-transform: none;
   font-weight: 400; color: var(--ax-edit-panel-fg); background: var(--ax-edit-panel-bg);
   border: 1px solid var(--ax-edit-border); border-radius: 4px; visibility: hidden; pointer-events: none; }
 .ax-edit-info:hover > .ax-edit-info-box, .ax-edit-info:focus-visible > .ax-edit-info-box { visibility: visible; }

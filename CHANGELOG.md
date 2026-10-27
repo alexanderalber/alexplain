@@ -153,3 +153,5 @@ Engine version: `engine/VERSION`.
   preview, Ctrl+S and a lint line. Range selection with Shift, Del to the backup, Shift+Del, Ctrl+D, N,
   Ctrl+C/X/V as text, undo and redo per browser tab across reloads. Protocol v2 of `deckedit.py` (rev, five
   ops, 409 when the file changed on disk); pure logic in `core/editops.js`.
+- 0.40.1 done: the info tooltips of the `?edit` panel hang below their row instead of to the left, so the
+  panel no longer cuts them off.
