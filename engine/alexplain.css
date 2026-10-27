@@ -640,6 +640,14 @@ html.ax-edit.ax-edit-busy slide { cursor: progress; }
 /* Slide content is inert: a press is always a press on the slide. */
 html.ax-edit slide > :not(.ax-edit-handle) { pointer-events: none; }
 html.ax-edit slide.ax-edit-dragging { opacity: 0.4; }
+/* After a saved drop the grid glides into its new order (FLIP in edit.js,
+   which sets the inverted transform; keep 0.3s in step with FLIP_MS). The
+   moved slides glide above the others. */
+html.ax-edit .ax-edit-flip { transition: transform 0.3s ease; }
+html.ax-edit slide.ax-edit-lifted { z-index: 2; }
+@media (prefers-reduced-motion: reduce) {
+  html.ax-edit .ax-edit-flip, :is(.ax-edit-marker, .ax-edit-ghost) { transition: none; }
+}
 /* Backup slides: shown in the overview (in .ax-main they keep their normal
    display, the author rules beat the UA [hidden] style), but dimmed. */
 html.ax-edit slide[hidden]:not(.ax-edit-dragging) { opacity: var(--ax-edit-backup-opacity); }
@@ -682,8 +690,10 @@ html.ax-edit slide.ax-edit-chain-end::after { right: 0; }
   box-shadow: 0 0 0 1px var(--ax-edit-c); }
 html.ax-edit:not(.ax-edit-writable) .ax-edit-handle { display: none; }
 .ax-edit-marker { position: fixed; z-index: 20; width: 4px; margin-left: -2px; background: var(--ax-edit-marker);
-  pointer-events: none; display: none; }
-.ax-edit-marker.ax-on { display: block; }
+  pointer-events: none; }
+/* Marker and ghost appear at once and fade out (after a drop or a cancel). */
+:is(.ax-edit-marker, .ax-edit-ghost) { visibility: hidden; opacity: 0; transition: opacity 0.2s ease, visibility 0s linear 0.2s; }
+:is(.ax-edit-marker, .ax-edit-ghost).ax-on { visibility: visible; opacity: 1; transition: none; }
 .ax-edit-marker.ax-edit-breaks { background: var(--ax-edit-warn); }
 /* The marker is fixed with z-index 20, above every badge (z-index 5 inside its
    slide); the solid background keeps the warning legible over a neighbour's badge. */
@@ -698,10 +708,9 @@ html.ax-edit:not(.ax-edit-writable) .ax-edit-handle { display: none; }
 .ax-edit-change { color: var(--ax-edit-marker); box-shadow: 0 0 0 1px var(--ax-edit-marker); }
 .ax-edit-warn:empty, .ax-edit-change:empty { display: none; }
 .ax-edit-marker.ax-edit-left .ax-edit-notes { left: 0; transform: translate(-2px, -4px); align-items: flex-start; }
-.ax-edit-ghost { position: fixed; z-index: 21; display: none; pointer-events: none; transform: translate(12px, 12px);
+.ax-edit-ghost { position: fixed; z-index: 21; pointer-events: none; transform: translate(12px, 12px);
   font: 12px/1.3 var(--ax-sans); padding: 4px 8px; color: var(--ax-edit-panel-fg);
   background: var(--ax-edit-panel-bg); border: 1px solid var(--ax-edit-marker); }
-.ax-edit-ghost.ax-on { display: block; }
 .ax-edit-panel { position: fixed; right: 0; top: 0; bottom: 0; width: 260px; box-sizing: border-box; z-index: 10;
   overflow-y: auto; padding: 16px; font: 13px/1.4 var(--ax-sans); color: var(--ax-edit-panel-fg);
   background: var(--ax-edit-panel-bg); border-left: 1px solid var(--ax-edit-border); }

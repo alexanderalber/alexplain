@@ -1306,7 +1306,8 @@ not on paper.
   moves alone; the handle 🔗 at the bottom left of the first slide of a chain moves the whole chain.
   If a move separates slides that morph into each other, the bar turns orange and says which
   morphs it breaks ("breaks morph 13 ↔ 14"); dropping is still allowed.
-- **Saving:** on drop `serve.py` rewrites `index.html` on disk and the page reloads. Slides move
+- **Saving:** on drop `serve.py` rewrites `index.html` on disk and the grid glides into the new
+  order (no reload; with "reduce motion" set in the system it jumps). Slides move
   as whole blocks, `<slide>` to `</slide>` together with the comments and blank lines directly
   above them; everything else (`<data>` between slides, indentation, line endings) stays
   untouched. The previous version is kept as `index.html.bak` (one step, overwritten by the
@@ -1329,8 +1330,8 @@ order, backup slides dimmed with the badge "backup" and never in a chain. Where 
 is decides: above the rule the drop stays in the talk, anywhere below it (also the empty area
 when there is no backup slide yet) it goes to the backup, on the rule itself the half you
 point at decides. The bar then says "to backup" or "back into the talk". A move within the
-talk or within the backup only reorders. A click on a backup slide opens the talk on the
-live slide before it. You can also write `hidden` by hand; a hidden slide in the middle of
+talk or within the backup only reorders. A double click (or Enter) on a backup slide opens
+the talk on the live slide before it. You can also write `hidden` by hand; a hidden slide in the middle of
 the deck is skipped in the same way and shown dimmed where it is, left of the rule.
 
 | Key | Effect |
@@ -1338,8 +1339,11 @@ the deck is skipped in the same way and shown dimmed where it is, left of the ru
 | + / - | larger / smaller cells (also the slider in the panel; remembered per browser) |
 | 0 | default cell size |
 | T | switch theme (as in the talk, without the sweep) |
-| Esc | cancel a drag, otherwise leave the overview |
-| click | open that slide in the normal view (a backup slide: the live slide before it) |
+| Esc | cancel a drag, otherwise leave the overview on the selected slide |
+| click | select the slide (dashed frame; the address follows, except for a backup slide) |
+| double click | open that slide in the normal view (a backup slide: the live slide before it) |
+| Enter | open the selected slide in the normal view |
+| arrows | move the selection: left / right one slide, up / down one row; Home / End first / last |
 | drag | move the slide |
 | drag the 🔗 handle | move the whole chain |
 | drop below the rule | make the slide a backup slide (above the rule: back into the talk) |
@@ -1409,6 +1413,7 @@ In the overview `alexplain.edit` exists: `.order` (slide ids in file order), `.c
 (`[{from, to}]`, 0-based, inclusive), `.writable`, `.ready` (promise, resolves to `writable`)
 and `.post(ops)` (sends `[{op: "move", from: [i, j], to: k}]` to `serve.py`), `.hidden`
 (`hidden[i]` true for a backup slide), `.rule` (gap index of the Backup rule) and
+`.selected` (index of the selected slide) and
 `.opsFor(unit, k, belowRule)` (the ops a drop of `unit = {from, to}` at gap `k` sends: a
 `move`, then `{op: "set-attr", from: [i, j], name: "hidden", value: true | false}` at the
 new position when the backup state changes; `belowRule` only matters at `k === rule`).

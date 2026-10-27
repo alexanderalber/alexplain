@@ -121,3 +121,12 @@ Engine version: `engine/VERSION`.
   (`{op: "set-attr", from: [i, j], name, value}`, counted in the order left by earlier ops), sent after the `move`.
   `alexplain.edit` gains `hidden`, `rule`, `drop`, `opsFor`. `*.bak` ignored in the repo and the template.
   Test deck `tests/fixtures/backup/`.
+- 0.39.0 done: slide overview without reload, new selection model. After a saved drop the page applies the same
+  change in place (slides reordered in `.ax-main`, `hidden` set or removed, rule moved, badges, chain frames, handles,
+  link marks and panel counts rebuilt; `slides`, `ids`, `hidden` reordered in place so `deck.js` follows) and the grid
+  glides into the new order (FLIP, 300 ms, offsets of zoomed slides divided by the zoom; none with reduced motion);
+  marker and ghost fade out. A failing local update falls back to a reload. Click selects (frame, hash; a backup
+  slide keeps the hash), double click or Enter opens the slide, arrows, Home and End move the selection.
+  `alexplain.edit.links/chains/hidden/rule` always show the current state, new `.selected`. Print textures in `?edit`
+  are matched to slides by `data-ax-index`, so they stay with their slide after a move; print footers and
+  progress bars of the cells are renumbered (`renumber` in the ctx).

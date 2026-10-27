@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.38.0';
+export const VERSION = '0.39.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -489,13 +489,26 @@ function build(deck, effects) {
   // The folds of each slide as a still picture. Again after a theme switch in
   // print mode (?edit has T): the theme picks the colour of <slide texture>.
   let printTex = [];
+  // printTex and the texture count by the index a slide had at the start
+  // (data-ax-index): ?edit reorders slides in place after a move.
   function printTextures() {
-    slides.forEach((slide, i) => {
+    slides.forEach(slide => {
+      const i = Number(slide.dataset.axIndex);
       const url = texture.printUrl(i);
       let t = printTex[i];
       if (!url) { t?.remove(); printTex[i] = null; return; }
       if (!t) { t = printTex[i] = el('div', 'ax-print-texture'); slide.append(t); printed.push(t); }
       t.style.backgroundImage = `url("${url}")`;
+    });
+  }
+  // ?edit after a move: footer and progress bar of each page for its new place.
+  function renumber() {
+    slides.forEach((slide, i) => {
+      const h = slide.querySelector(':scope > .ax-print-hud');
+      const f = h?.querySelector('.ax-footer');
+      if (f && footerTpl !== null) fillFooter(f, i);
+      const p = h?.querySelector('.ax-progress > div');
+      if (p) p.style.width = progressWidth(i);
     });
   }
   function leavePrint() {
@@ -532,7 +545,7 @@ function build(deck, effects) {
         const root = document.documentElement;
         root.classList.add('ax-edit');
         return import('./edit.js').then(({ setupEdit }) => {
-          window.alexplain.edit = setupEdit({ slides, ids, hidden, current, themes, setTheme,
+          window.alexplain.edit = setupEdit({ slides, ids, hidden, current, themes, setTheme, renumber,
             add: (i, node) => { slides[i].append(node); printed.push(node); } });
         }).finally(() => requestAnimationFrame(() => root.classList.remove('ax-edit-loading')));
       }
