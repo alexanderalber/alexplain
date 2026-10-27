@@ -156,3 +156,9 @@ Engine version: `engine/VERSION`.
 - 0.40.1 done: the info tooltips of the `?edit` panel hang below their row instead of to the left, so the
   panel no longer cuts them off.
 - 0.40.2 done: Duplicate and New after in the `?edit` panel carry a copy and a plus icon (inline SVG), like Delete.
+- 0.41.0 done: `?edit` reloads far less. Footer, progress, font, bare, delete, duplicate, new and pasted
+  slides (and their undo) apply live; speed is only written. `deck.js` builds the print scaffold of a slide
+  in `printScaffold()` from the current deck attributes and hands it to the overview. Texture (colours and
+  pictures) is live too, through `retexture()` in `texture.js`; slides with charts, demos or sound still
+  reload, now with the scroll position kept. Chains are shown as a bracket under
+  their cells (one piece per row) with the link handle on its left end, instead of coloured frames.

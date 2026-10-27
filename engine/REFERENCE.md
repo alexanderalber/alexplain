@@ -1300,12 +1300,11 @@ not on paper.
 - All slides as a grid of small cells, the order of `index.html`. Above every cell a badge:
   number, `#id`, the `transition` if set and, for slides in a chain, `chain 2/5`.
 - **Chains:** consecutive slides joined by morph pairs other than the title (see Transitions
-  and morph) get a common coloured frame, with a thick bar at the start and at the end;
-  neighbouring chains alternate between two colours. Slides joined only by a title morph
+  and morph) get a bracket underneath, a thin line with short uprights at both ends; a chain
+  that wraps to the next row gets one piece per row. Slides joined only by a title morph
   (`<h1 morph>`) form no chain and get a thin mark on the left edge instead.
 - **Reordering:** drag a slide to a gap; a bar shows where it will land. A slide of a chain
-  moves alone; the link handle at the bottom left of the first slide of a chain moves the
-  whole chain. If a move separates slides that morph into each other, the bar turns orange and
+  moves alone; the link handle at the left end of a chain's bracket moves the whole chain. If a move separates slides that morph into each other, the bar turns orange and
   says which morphs it breaks ("breaks morph 13 ↔ 14"); dropping is still allowed.
 - **Selection:** a click selects a slide (dashed frame), Shift+click or Shift+arrows extend it
   to a range of neighbouring slides. Dragging a slide of the range moves the whole range.
@@ -1314,11 +1313,13 @@ not on paper.
   blank lines directly above them; everything else (`<data>` between slides, indentation, line
   endings) stays untouched. The previous version is kept as `index.html.bak` (one step,
   overwritten by the next change).
-- **Live or reload:** moves, backup, `transition`, `layout`, `id`, the themes and source edits
-  of plain slides show at once (a move glides, with "reduce motion" set in the system it
-  jumps). Everything the engine builds on load reloads the page: the other deck attributes,
-  `bare`, `texture`, source edits of slides with charts, tables, diagrams, demos, texture or
-  sound, and every insert or delete. The hash and the selection survive the reload.
+- **Live or reload:** almost every change shows at once: moves, backup, delete, duplicate,
+  new and pasted slides, every slide property including texture (also a picture), every deck
+  setting of the panel (speed is only written, the overview has no transitions) and source
+  edits of slides without charts and the like (the grid glides; with "reduce motion" set in
+  the system it jumps). The page reloads for new or edited slides with charts, tables,
+  diagrams, demos or sound, which the engine sets up on load; the selection and the scroll
+  position survive the reload.
 - **Read-only:** served by anything but the deck's own `serve.py` (another server, `file://`),
   the overview only shows; the panel says so and every control is off. Decks created before
   the overview have an older `serve.py`, and one older than the engine makes the panel say

@@ -134,8 +134,6 @@
      and --ax-edit-scale (cell / 1920) are set by the engine. */
   --ax-edit-bg: color-mix(in srgb, var(--ax-bg) 78%, #000000);
   --ax-edit-border: color-mix(in srgb, var(--ax-fg) 22%, transparent);
-  --ax-edit-chain: var(--ax-accent);
-  --ax-edit-chain-2: var(--ax-muted);
   --ax-edit-link: color-mix(in srgb, var(--ax-fg) 45%, transparent);
   --ax-edit-badge-bg: color-mix(in srgb, var(--ax-bg) 88%, #000000);
   --ax-edit-badge-fg: var(--ax-fg);
@@ -633,7 +631,8 @@ html.ax-edit .ax-stage { width: auto; }
 /* The bottom padding keeps an empty area under the Backup rule (a drop target
    even without any backup slide). */
 html.ax-edit .ax-main { display: grid; grid-template-columns: repeat(auto-fill, var(--ax-edit-cell, 320px));
-  gap: 46px 20px; padding: 46px 24px calc(var(--ax-edit-cell, 320px) * 9 / 16 + 92px); margin-right: var(--ax-edit-panel-w); justify-content: start; user-select: none; }
+  gap: 46px 20px; padding: 46px 24px calc(var(--ax-edit-cell, 320px) * 9 / 16 + 92px); margin-right: var(--ax-edit-panel-w); justify-content: start; user-select: none;
+  position: relative; }
 /* The badge sits above the slide, in the row gap. So the slide does not clip
    with overflow but with a clip path that reaches 26 px above it and 10 px to
    the sides (room for badge and frames); backdrop copies are clipped exactly. */
@@ -645,7 +644,7 @@ html.ax-edit:not(.ax-edit-writable) slide { cursor: pointer; }
 html.ax-edit.ax-edit-moving, html.ax-edit.ax-edit-moving slide { cursor: grabbing; }
 html.ax-edit.ax-edit-busy slide { cursor: progress; }
 /* Slide content is inert: a press is always a press on the slide. */
-html.ax-edit slide > :not(.ax-edit-handle) { pointer-events: none; }
+html.ax-edit slide > * { pointer-events: none; }
 html.ax-edit slide.ax-edit-dragging { opacity: 0.4; }
 /* After a saved drop the grid glides into its new order (FLIP in edit.js,
    which sets the inverted transform; keep 0.3s in step with FLIP_MS). The
@@ -667,23 +666,21 @@ html.ax-edit slide[hidden]:not(.ax-edit-dragging) { opacity: var(--ax-edit-backu
 .ax-edit-rule::after { flex: 1; }
 .ax-edit-rule > b { color: var(--ax-edit-panel-fg); font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase; }
 .ax-edit-rule.ax-on::before, .ax-edit-rule.ax-on::after { border-top-color: var(--ax-edit-marker); }
-html.ax-edit slide.ax-edit-selected:not(.ax-edit-chained) { outline: calc(2px / var(--ax-edit-scale)) dashed var(--ax-edit-selected);
+html.ax-edit slide.ax-edit-selected { outline: calc(2px / var(--ax-edit-scale)) dashed var(--ax-edit-selected);
   outline-offset: calc(3px / var(--ax-edit-scale)); }
-/* Chains: a frame on every slide, drawn as an outline (not clipped by the
-   slide's overflow) plus a thick bar at the start and at the end, so a chain
-   that wraps to the next row still reads. Neighbouring chains alternate colours. */
-html.ax-edit slide.ax-edit-chained { --ax-edit-c: var(--ax-edit-chain);
-  outline: calc(3px / var(--ax-edit-scale)) solid var(--ax-edit-c); outline-offset: calc(3px / var(--ax-edit-scale)); }
-html.ax-edit slide.ax-edit-chain-b { --ax-edit-c: var(--ax-edit-chain-2); }
-html.ax-edit slide.ax-edit-chain-start::before, html.ax-edit slide.ax-edit-chain-end::after {
-  content: ""; position: absolute; top: 0; bottom: 0; width: calc(6px / var(--ax-edit-scale)); z-index: 5;
-  background: var(--ax-edit-c); pointer-events: none; }
-html.ax-edit slide.ax-edit-chain-start::before { left: 0; }
-html.ax-edit slide.ax-edit-chain-end::after { right: 0; }
+/* Chains: a bracket under the chained cells (a line with short uprights at
+   both ends, like a brace laid flat), one piece per row the chain runs
+   through, in the row gap between a cell and the badges of the next row.
+   edit.js places them in .ax-edit-brackets from the cell rects; while the
+   grid glides they are hidden. */
+.ax-edit-brackets { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+html.ax-edit-gliding .ax-edit-brackets { visibility: hidden; }
+.ax-edit-bracket { position: absolute; height: 8px; box-sizing: border-box;
+  border: 2px solid var(--ax-edit-rule); border-top: 0; }
 /* Title-only morph from the previous slide: a thin faint mark on the left edge. */
 .ax-edit-link { position: absolute; left: 0; top: 25%; bottom: 25%; width: calc(3px / var(--ax-edit-scale));
   background: var(--ax-edit-link); z-index: 5; }
-.ax-edit-badge, .ax-edit-handle { position: absolute; z-index: 5; zoom: calc(1 / var(--ax-edit-scale));
+.ax-edit-badge { position: absolute; z-index: 5; zoom: calc(1 / var(--ax-edit-scale));
   font: 12px/1.3 var(--ax-sans); color: var(--ax-edit-badge-fg); background: var(--ax-edit-badge-bg);
   white-space: nowrap; text-align: left; }
 .ax-edit-badge { left: -4px; bottom: calc(100% + 6px); max-width: calc(100% + 8px); box-sizing: border-box;
@@ -692,11 +689,13 @@ html.ax-edit slide.ax-edit-chain-end::after { right: 0; }
 .ax-edit-focus > .ax-edit-badge > b { color: var(--ax-edit-badge-bg); background: var(--ax-edit-selected); padding: 0 4px; }
 .ax-edit-badge > b { font-variant-numeric: tabular-nums; }
 .ax-edit-badge > .ax-edit-tr { color: var(--ax-muted); }
-.ax-edit-badge > .ax-edit-pos { color: var(--ax-edit-c, var(--ax-muted)); }
-/* The chain handle (link icon) at the bottom left, clear of the chain's start bar (6 px). */
-.ax-edit-handle { left: 12px; bottom: 6px; padding: 2px 4px; border-radius: 4px; cursor: grab;
-  box-shadow: 0 0 0 1px var(--ax-edit-c); }
-.ax-edit-handle > svg { display: block; width: 14px; height: 14px; pointer-events: none; }
+.ax-edit-badge > .ax-edit-pos { color: var(--ax-muted); }
+/* The chain handle (link icon) on the left end of the chain's first bracket
+   piece, over its upright; it takes the pointer, the brackets do not. */
+.ax-edit-handle { position: absolute; left: -9px; top: 50%; transform: translateY(-50%); padding: 1px 3px;
+  border-radius: 4px; cursor: grab; pointer-events: auto; color: var(--ax-edit-badge-fg);
+  background: var(--ax-edit-badge-bg); box-shadow: 0 0 0 1px var(--ax-edit-rule); }
+.ax-edit-handle > svg { display: block; width: 12px; height: 12px; pointer-events: none; }
 html.ax-edit:not(.ax-edit-writable) .ax-edit-handle { display: none; }
 .ax-edit-marker { position: fixed; z-index: 20; width: 4px; margin-left: -2px; background: var(--ax-edit-marker);
   pointer-events: none; }

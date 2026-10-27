@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.40.2';
+export const VERSION = '0.41.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -227,7 +227,7 @@ function build(deck, effects) {
   let poses = [];
   let bleedX = 0;
   function layoutAll(bleed) {
-    poses = layoutSlides(total, userGap + 2 * bleed);
+    poses = layoutSlides(slides.length, userGap + 2 * bleed);   // ?edit may add or remove slides
     placeSlides();
     bands.forEach(fillBand);
     texture.layout(poses, bleed);
@@ -262,8 +262,10 @@ function build(deck, effects) {
     for (const part of footerTpl.split('|')) footer.append(el('span'));
     hud.append(footer);
   }
-  const fillFooter = (node, i) => footerTpl.split('|').forEach((part, k) => {
-    node.children[k].textContent = fillTemplate(part.trim(), i + 1, total);
+  // tpl: the template to fill, by default the deck's current one (?edit
+  // rewrites <deck footer> live); {total} counts the current slides.
+  const fillFooter = (node, i, tpl = deck.getAttribute('footer') ?? '') => tpl.split('|').forEach((part, k) => {
+    if (node.children[k]) node.children[k].textContent = fillTemplate(part.trim(), i + 1, slides.length);
   });
   // ?dev: slide number and id in the bottom right corner, for development,
   // also on bare slides and without a footer. Never on paper.
@@ -285,7 +287,7 @@ function build(deck, effects) {
   }
   const progress = el('div', 'ax-progress');
   progress.append(el('div'));
-  const progressWidth = i => (total > 1 ? (i / (total - 1)) * 100 : 100) + '%';
+  const progressWidth = i => (slides.length > 1 ? (i / (slides.length - 1)) * 100 : 100) + '%';
   if (deck.hasAttribute('progress')) hud.append(progress);
   const gotoBox = el('div', 'ax-goto');
   const blank = el('div', 'ax-blank');
@@ -472,32 +474,59 @@ function build(deck, effects) {
     sounds.stop();
     printTex = [];
     printTextures();
-    slides.forEach((slide, i) => {
-      const add = node => { slide.append(node); printed.push(node); };
-      for (const [list, cls] of [[behind, 'ax-print-back'], [before, 'ax-print-front']]) {
-        if (!list.length) continue;
-        const box = el('div', cls);
-        for (const b of list) {
-          const c = b.el.cloneNode(true);
-          for (const n of [c, ...c.querySelectorAll('[id]')]) n.removeAttribute('id');
-          c.style.left = (parseFloat(b.el.style.left) - poses[i].x * b.f) + 'px';
-          box.append(c);
-        }
-        add(box);
-      }
-      if (slide.hasAttribute('bare')) return;
-      const h = el('div', 'ax-hud ax-print-hud');
-      if (footerTpl !== null) { const f = footer.cloneNode(true); fillFooter(f, i); h.append(f); }
-      if (deck.hasAttribute('progress')) {
-        const p = progress.cloneNode(true);
-        p.firstChild.style.width = progressWidth(i);
-        h.append(p);
-      }
-      add(h);
-    });
+    slides.forEach((slide, i) => printScaffold(slide, i));
     // Effect modules put still versions of their effects onto the pages.
     emit('print', { printing: true, add: (i, node) => { slides[i].append(node); printed.push(node); } });
   }
+  // The print scaffold of slide i (its place in the grid): backdrop copies at
+  // its parallax offset, footer and progress bar from the deck's CURRENT
+  // attributes (?edit changes footer, progress and bare live). An old
+  // scaffold of the slide goes first. A slide past the laid-out poses (added
+  // in ?edit) gets the pose the row layout would give it.
+  const SCAFFOLD = ['ax-print-back', 'ax-print-front', 'ax-print-hud'];
+  const poseX = i => (poses[i] ? poses[i].x : poses.length > 1 ? poses[0].x + i * (poses[1].x - poses[0].x) : 0);
+  function printScaffold(slide, i) {
+    for (const c of [...slide.children]) {
+      if (!SCAFFOLD.some(k => c.classList.contains(k))) continue;
+      c.remove();
+      const k = printed ? printed.indexOf(c) : -1;
+      if (k >= 0) printed.splice(k, 1);
+    }
+    const add = node => { slide.append(node); printed?.push(node); };
+    const behind = bands.filter(b => b.f < 1).sort((a, b) => a.f - b.f);
+    const before = bands.filter(b => b.f > 1).sort((a, b) => a.f - b.f);
+    for (const [list, cls] of [[behind, 'ax-print-back'], [before, 'ax-print-front']]) {
+      if (!list.length) continue;
+      const box = el('div', cls);
+      for (const b of list) {
+        const c = b.el.cloneNode(true);
+        for (const n of [c, ...c.querySelectorAll('[id]')]) n.removeAttribute('id');
+        c.style.left = (parseFloat(b.el.style.left) - poseX(i) * b.f) + 'px';
+        box.append(c);
+      }
+      add(box);
+    }
+    if (slide.hasAttribute('bare')) return;
+    const h = el('div', 'ax-hud ax-print-hud');
+    const tpl = deck.getAttribute('footer');
+    if (tpl !== null) {
+      const f = el('div', 'ax-footer');
+      for (const _ of tpl.split('|')) f.append(el('span'));
+      fillFooter(f, i, tpl);
+      h.append(f);
+    }
+    if (deck.hasAttribute('progress')) {
+      const p = progress.cloneNode(true);
+      p.firstChild.style.width = progressWidth(i);
+      h.append(p);
+    }
+    add(h);
+  }
+  // ?edit: a slide element made from a source gets a fresh data-ax-index
+  // past every existing one (printTextures and the texture count by it; a
+  // new slide has no texture scene, texture.printUrl gives null for it).
+  let nextIndex = slides.length;
+  const adopt = slide => { slide.dataset.axIndex = String(nextIndex++); return slide; };
   // The folds of each slide as a still picture. Again after a theme switch in
   // print mode (?edit has T): the theme picks the colour of <slide texture>.
   let printTex = [];
@@ -518,7 +547,7 @@ function build(deck, effects) {
     slides.forEach((slide, i) => {
       const h = slide.querySelector(':scope > .ax-print-hud');
       const f = h?.querySelector('.ax-footer');
-      if (f && footerTpl !== null) fillFooter(f, i);
+      if (f && deck.hasAttribute('footer')) fillFooter(f, i);
       const p = h?.querySelector('.ax-progress > div');
       if (p) p.style.width = progressWidth(i);
     });
@@ -557,7 +586,9 @@ function build(deck, effects) {
         const root = document.documentElement;
         root.classList.add('ax-edit');
         return import('./edit.js').then(({ setupEdit }) => {
-          window.alexplain.edit = setupEdit({ slides, ids, hidden, current, themes, setTheme, renumber,
+          window.alexplain.edit = setupEdit({ slides, ids, hidden, current, themes, setTheme, renumber, adopt,
+            scaffold: i => printScaffold(slides[i], i), scaffoldAll: () => slides.forEach(printScaffold), printTextures,
+            retexture: (slide, value) => texture.retexture(Number(slide.dataset.axIndex), value, slide),
             add: (i, node) => { slides[i].append(node); printed.push(node); } });
         }).finally(() => requestAnimationFrame(() => root.classList.remove('ax-edit-loading')));
       }

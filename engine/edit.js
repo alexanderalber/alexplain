@@ -7,7 +7,7 @@
 //
 // Consecutive slides joined by camera morph pairs form a chain
 // (core/outline.js). Dragging a slide moves that slide alone, the chain
-// handle (a link icon) on the first slide of a chain moves the whole chain.
+// handle (a link icon) at the left end of a chain's bracket moves the whole chain.
 //
 // Backup slides (<slide hidden>) are shown dimmed, in DOM order. A rule
 // ("Backup") sits after the last live slide, at gap L = ruleGap(hidden); it is
@@ -32,15 +32,16 @@
 // All writes go through run(ops, { apply, reload }), one after the other.
 //
 // After the server has saved a change, the same change is applied to the page
-// where that is cheap: a drop reorders the slide elements in .ax-main, sets
-// or removes hidden, moves the rule and builds every decoration (badges,
-// chain frames, handles, link marks, panel counts) again from the DOM; the
-// grid glides into its new order (FLIP, see flip()). transition, layout and
-// id are set on the element; a source edit of a plain slide (core/editops.js
-// isPlain) is rendered into its cell (renderSlide). Everything the engine
-// builds on load (deck attributes except themes, bare, texture, charts and
-// other engine tags) reloads the page instead; html.ax-edit-loading avoids a
-// flash and the selection survives the reload (sessionStorage).
+// (liveApply): moves reorder the slide elements in .ax-main, inserts and
+// deletes add or remove them (deck.js's arrays in step, print scaffold via
+// ctx.scaffold), attributes are set on the elements or the <deck>, a source
+// edit of a plain slide (core/editops.js isPlain) is rendered into its cell
+// (renderSlide); then every decoration (badges, chain brackets, handles, link
+// marks, panel counts) is built again from the DOM and the grid glides into
+// its new order (FLIP, see flip()). What the engine sets up on load (texture,
+// charts and other engine tags, sound, the rarer deck attributes) reloads the
+// page instead; html.ax-edit-loading avoids a flash, selection and scroll
+// position survive the reload (sessionStorage).
 //
 // Panel: header (counts, zoom), DECK (themes, footer, progress, speed,
 // font), SLIDE (id, transition, layout, texture, bare, backup), SOURCE (the
@@ -90,7 +91,9 @@ const SEC_KEY = 'alexplain.edit.sec.';     // + section name: '1' open, '0' clos
 const SEL_KEY = 'alexplain.edit.sel:';     // + page path: selection across a reload ({ a, f })
 const HIST_KEY = 'alexplain.edit.history:'; // + page path: undo/redo history (JSON)
 const NEW_SLIDE = '<slide>\n  <h1>Heading</h1>\n  <p>One statement.</p>\n</slide>';
-const LIVE_ATTRS = new Set(['transition', 'layout', 'id', 'hidden']);   // set-attr applied without a reload
+const LIVE_ATTRS = new Set(['transition', 'layout', 'id', 'hidden', 'bare', 'texture']);   // slide set-attr applied without a reload
+const LIVE_DECK = new Set(['themes', 'theme', 'footer', 'progress', 'speed', 'font']);   // the same for <deck>
+const SCROLL_KEY = 'alexplain.edit.scroll:';   // + page path: scroll position across a reload
 const MIN_CELL = 120, MAX_CELL = 960;
 const PAD = 24, GAP = 20, ROW_GAP = 46;    // keep in step with the CSS
 const RULE_SLACK = 6;                      // px around the rule that count as on it
@@ -98,7 +101,8 @@ const THRESHOLD = 6;                       // px before a press counts as a drag
 const FLIP_MS = 300;                       // keep in step with .ax-edit-flip in the CSS
 const PREVIEW_MS = 150;                    // debounce of the source preview
 const THEMES = ['dark', 'grey', 'light'];
-const CHAIN_CLASSES = ['ax-edit-chained', 'ax-edit-chain-a', 'ax-edit-chain-b', 'ax-edit-chain-start', 'ax-edit-chain-end'];
+const CHAIN_CLASSES = ['ax-edit-chained', 'ax-edit-chain-start', 'ax-edit-chain-end'];
+const BRACKET_GAP = 6;                     // px between a cell's bottom and its chain bracket
 
 // Icons (inline SVG, stroke in currentColor).
 const SVG = 'xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
@@ -134,8 +138,9 @@ const TIP = {
 // backup slides, hidden[i] marks them. slides, ids and hidden are the deck's
 // own arrays: a move reorders them in place, so deck.js sees the new order
 // too; renumber() then refills the print footers and progress bars.
-export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], setTheme = null, add, renumber = () => {} }) {
-  const n = slides.length;
+export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], setTheme = null, add, renumber = () => {},
+  adopt = s => s, scaffold = () => {}, scaffoldAll = () => {}, printTextures = () => {}, retexture = null }) {
+  let n = slides.length;   // changes with a live insert or delete
   const root = document.documentElement;
   const deckEl = document.querySelector('deck');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -177,7 +182,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     chains = chainsOf(links);
   }
 
-  // --- Badges, chain frames, links -----------------------------------------
+  // --- Badges, chain classes, links -----------------------------------------
   // decorate() removes what it built last time and builds it again.
   let deco = [];
   function decorate() {
@@ -195,17 +200,10 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
       const c = chains.findIndex(c => c.from <= i && i <= c.to);
       if (c >= 0) {
         const ch = chains[c];
-        slide.classList.add('ax-edit-chained', c % 2 ? 'ax-edit-chain-b' : 'ax-edit-chain-a');
+        slide.classList.add('ax-edit-chained');
         if (i === ch.from) slide.classList.add('ax-edit-chain-start');
         if (i === ch.to) slide.classList.add('ax-edit-chain-end');
         badge.append(el('span', 'ax-edit-pos', `chain ${i - ch.from + 1}/${ch.to - ch.from + 1}`));
-        if (i === ch.from) {
-          const handle = el('div', 'ax-edit-handle');
-          handle.innerHTML = ICON_LINK;
-          handle.dataset.axChain = String(c);
-          handle.title = `Drag the whole chain (slides ${ch.from + 1}-${ch.to + 1})`;
-          put(i, handle);
-        }
       } else if (i > 0 && links[i - 1].pairs > 0) {
         // Title-only morph from the previous slide: no chain, a faint mark.
         const mark = el('div', 'ax-edit-link');
@@ -216,9 +214,48 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     });
     // The rule after the last live slide.
     if (L < n) slides[L].before(rule); else slides[n - 1].after(rule);
+    rule.parentNode.append(brackets);
+    placeBrackets();
     counts.textContent = `${n - backups} ${n - backups === 1 ? 'slide' : 'slides'}, `
       + (backups ? `${backups} backup, ` : '') + `${chains.length} ${chains.length === 1 ? 'chain' : 'chains'}`;
   }
+
+  // --- Chain brackets ------------------------------------------------------
+  // Under every chain a bracket (a line with short uprights at both ends),
+  // one piece per row the chain runs through; the first piece carries the
+  // link handle at its left end, which drags the whole chain. In a box of
+  // their own at the end of .ax-main, placed from the cell rects: again
+  // after every decorate, zoom, resize and glide.
+  const brackets = el('div', 'ax-edit-brackets');
+  function placeBrackets() {
+    brackets.replaceChildren();
+    if (!brackets.isConnected) return;
+    const box = brackets.parentNode.getBoundingClientRect();
+    chains.forEach((ch, c) => {
+      const runs = [];
+      for (let i = ch.from; i <= ch.to; i++) {
+        const r = slides[i].getBoundingClientRect(), last = runs[runs.length - 1];
+        if (last && Math.abs(last.top - r.top) < 2) { last.right = r.right; last.bottom = Math.max(last.bottom, r.bottom); }
+        else runs.push({ top: r.top, left: r.left, right: r.right, bottom: r.bottom });
+      }
+      runs.forEach((run, k) => {
+        const b = el('div', 'ax-edit-bracket');
+        b.dataset.axChain = String(c);
+        Object.assign(b.style, { left: (run.left - box.left) + 'px', top: (run.bottom - box.top + BRACKET_GAP) + 'px',
+          width: (run.right - run.left) + 'px' });
+        if (k === 0) {
+          const handle = el('div', 'ax-edit-handle');
+          handle.innerHTML = ICON_LINK;
+          handle.dataset.axChain = String(c);
+          handle.title = `Drag the whole chain (slides ${ch.from + 1}-${ch.to + 1})`;
+          wireHandle(handle);
+          b.append(handle);
+        }
+        brackets.append(b);
+      });
+    });
+  }
+  window.addEventListener('resize', () => placeBrackets());
 
   // --- Backup rule ---------------------------------------------------------
   const rule = el('div', 'ax-edit-rule');
@@ -447,6 +484,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     root.style.setProperty('--ax-edit-scale', String(cell / 1920));
     slider.value = String(cell);
     if (save) localStorage.setItem(ZOOM_KEY, String(cell));
+    placeBrackets();
   }
   setCell(cell, false);
   slider.addEventListener('input', () => setCell(Number(slider.value)));
@@ -511,7 +549,14 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     return true;
   }
   mark();
-  requestAnimationFrame(() => slides[selected]?.scrollIntoView({ block: 'nearest' }));
+  // After a reload the old scroll position comes back; otherwise the
+  // selection is brought into view.
+  const keptScroll = sessionStorage.getItem(SCROLL_KEY + location.pathname);
+  sessionStorage.removeItem(SCROLL_KEY + location.pathname);
+  requestAnimationFrame(() => {
+    if (keptScroll !== null && Number.isFinite(Number(keptScroll))) window.scrollTo(0, Number(keptScroll));
+    else slides[selected]?.scrollIntoView({ block: 'nearest' });
+  });
 
   // The slide in the row above (dir -1) or below (+1) of slide i whose middle
   // is nearest in x; i itself if there is no such row. Rows come from the
@@ -679,13 +724,16 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     if (e.button !== 0 || drag) return;
     const slide = e.currentTarget;
     const i = slides.indexOf(slide);
-    const handle = e.target.closest?.('.ax-edit-handle');
     // A slide inside a selection of several drags the whole selection
-    // (chains do not count for it), the handle its chain, any other slide itself.
+    // (chains do not count for it), any other slide itself; the chain handle
+    // (on the bracket, see wireHandle) its chain.
     const [lo, hi] = range();
-    const unit = handle ? unitAt(i, chains) : hi > lo && i >= lo && i <= hi ? { from: lo, to: hi } : { from: i, to: i };
+    const unit = hi > lo && i >= lo && i <= hi ? { from: lo, to: hi } : { from: i, to: i };
+    startDrag(e, slide, unit, slide);
+  }
+  function startDrag(e, slide, unit, target) {
     drag = { unit, slide, x0: e.clientX, y0: e.clientY, id: e.pointerId, started: false, target: null, plan: null };
-    slide.setPointerCapture(e.pointerId);
+    target.setPointerCapture(e.pointerId);
     // No focus change by the press (preventDefault): a field in the panel
     // loses its focus here, so it is written before the selection moves.
     if (document.activeElement?.closest?.('.ax-edit-panel')) document.activeElement.blur();
@@ -724,13 +772,29 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     if (e.type !== 'pointerup' || !d.plan || d.plan.noop) return;
     commitDrop(d.plan);
   }
-  for (const s of slides) {
+  function wire(s) {
     s.addEventListener('pointerdown', onDown);
     s.addEventListener('pointermove', onMove);
     s.addEventListener('pointerup', onUp);
     s.addEventListener('pointercancel', onUp);
     s.addEventListener('dblclick', e => leave(slides.indexOf(e.currentTarget)));
     s.addEventListener('dragstart', e => e.preventDefault());
+  }
+  slides.forEach(wire);
+  // The chain handle: a press drags the chain (a click selects its first slide).
+  function wireHandle(h) {
+    h.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || drag) return;
+      const ch = chains[Number(h.dataset.axChain)];
+      if (!ch) return;
+      if (document.activeElement?.closest?.('.ax-edit-panel')) document.activeElement.blur();
+      startDrag(e, slides[ch.from], { from: ch.from, to: ch.to }, h);
+      e.preventDefault();
+    });
+    h.addEventListener('pointermove', onMove);
+    h.addEventListener('pointerup', onUp);
+    h.addEventListener('pointercancel', onUp);
+    h.addEventListener('dragstart', e => e.preventDefault());
   }
   window.addEventListener('scroll', () => { if (drag?.started && lastXY) { drag.target = gapAt(...lastXY); showTarget(); } });
 
@@ -764,51 +828,96 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // A drop of the selection keeps the moved range selected (keepSelection).
   const commitDrop = p => run(p.ops, { apply: () => apply(p) });
 
-  // Any ops (an undo or redo) applied to the page without a reload, if every
-  // op allows that: move, set-attr of transition, layout, id and hidden, the
-  // deck's themes and theme, replace of a plain slide by a plain one with the
-  // same bare, hidden and texture. Otherwise 'reload' (insert, delete and the
-  // rest are set up by the engine on load). old: the sources before the ops.
+  // Ops applied to the page without a reload, if every op allows that:
+  //   move, delete;
+  //   set-attr on slides of transition, layout, id, hidden and bare (bare
+  //   rebuilds the print scaffold of the slide);
+  //   set-attr on <deck> of themes, theme, footer, progress (every scaffold
+  //   rebuilt), speed (only written, nothing to show), font (CSS);
+  //   replace and insert of a plain slide (isPlain), a replace with the same
+  //   hidden and texture.
+  // Otherwise 'reload': texture, sound and the other deck attributes, and
+  // slides with charts, tables, demos and the like, are set up by the engine
+  // on load. old: the sources before the ops. After an insert the inserted
+  // slides are selected, after a delete the slide now at its first index;
+  // otherwise the selection stays on its slides. The grid glides (FLIP).
   function liveApply(ops, old) {
     let list = old.slice();
     for (const op of ops) {
       if (op.op === 'move') list = applyMove(list, op.from[0], op.from[1], op.to);
-      else if (op.op === 'set-attr' && op.target === 'deck') { if (op.name !== 'themes' && op.name !== 'theme') return 'reload'; }
-      else if (op.op === 'set-attr') { if (!LIVE_ATTRS.has(op.name)) return 'reload'; }
+      else if (op.op === 'set-attr' && op.target === 'deck') { if (!LIVE_DECK.has(op.name)) return 'reload'; }
+      else if (op.op === 'set-attr') { if (!LIVE_ATTRS.has(op.name) || (op.name === 'texture' && !retexture)) return 'reload'; }
       else if (op.op === 'replace') {
         if (!sameSetup(list[op.from[0]], op.source)) return 'reload';
         list[op.from[0]] = op.source;
-      } else return 'reload';
+      } else if (op.op === 'insert') {
+        if (!plainSlide(op.source) || splitBlocks(op.source).length !== 1) return 'reload';
+        list.splice(op.to, 0, op.source);
+      } else if (op.op === 'delete') list.splice(op.from[0], op.from[1] - op.from[0] + 1);
+      else return 'reload';
     }
     const back = keepSelection();
     const before = reduced.matches ? null : rects();
-    const moved = [];
+    const moved = [], fresh = [], tex = [];
+    let deckScaffold = false;
     for (const op of ops) {
       if (op.op === 'move') {
         moved.push(...slides.slice(op.from[0], op.from[1] + 1));
         reorder(applyMove(slides, op.from[0], op.from[1], op.to));
       } else if (op.op === 'set-attr' && op.target === 'deck') {
-        if (op.name === 'themes') {
+        if (op.name === 'themes' || op.name === 'theme') {
           themes.splice(0, themes.length, ...themeList(deckAttrs()));
           if (setTheme && !themes.includes(root.dataset.axTheme)) setTheme(themes[0]);
+        } else {
+          setAttrOn(deckEl, op.name, op.value);
+          if (op.name === 'footer' || op.name === 'progress') deckScaffold = true;
         }
       } else if (op.op === 'set-attr') {
-        for (let k = op.from[0]; k <= op.from[1]; k++) setAttrOn(slides[k], op.name, op.value);
-      } else renderSlide(op.from[0], op.source);
+        for (let k = op.from[0]; k <= op.from[1]; k++) {
+          setAttrOn(slides[k], op.name, op.value);
+          if (op.name === 'bare') fresh.push(slides[k]);
+          if (op.name === 'texture') tex.push(slides[k]);
+        }
+      } else if (op.op === 'replace') {
+        const s = slides[op.from[0]], had = s.hasAttribute('texture');
+        renderSlide(op.from[0], op.source);
+        fresh.push(s);
+        if (had || s.hasAttribute('texture')) tex.push(s);
+      } else if (op.op === 'insert') {
+        const s = makeSlide(op.source);
+        rule.remove();
+        if (op.to < slides.length) slides[op.to].before(s); else slides[slides.length - 1].after(s);
+        slides.splice(op.to, 0, s);
+        fresh.push(s);
+        if (s.hasAttribute('texture')) tex.push(s);
+      } else {
+        for (const s of slides.splice(op.from[0], op.from[1] - op.from[0] + 1)) { if (s === srcSlide) srcSlide = null; s.remove(); }
+      }
     }
+    n = slides.length;
+    // Texture: the scene learns the new value (texture.js), then the still
+    // pictures of the print pages follow.
+    for (const s of new Set(tex)) if (s.isConnected) retexture(s, s.getAttribute('texture'));
+    if (tex.length) printTextures();
+    if (deckScaffold) scaffoldAll();
+    else for (const s of fresh) { const k = slides.indexOf(s); if (k >= 0) scaffold(k); }
     renumber();
     analyse();
     decorate();
-    back();
-    if (before) flip(before, moved);
+    const after = selAfter(ops);
+    if (after) setRange(after[0], after[1]); else back();
+    if (before) flip(before, [...moved, ...fresh.filter(s => before.has(s))]);
     return null;
   }
-  // Two sources the page can swap without a reload.
+  // Two sources the page can swap without a reload (bare and texture are
+  // rebuilt live; a change of hidden moves the rule, which a reload does).
   function sameSetup(a, b) {
-    if (typeof a !== 'string' || !isPlain(a) || !isPlain(b)) return false;
-    const ta = parseTag(a)?.attrs, tb = parseTag(b)?.attrs;
-    return ['bare', 'hidden', 'texture'].every(x => ta?.get(x) === tb?.get(x));
+    if (typeof a !== 'string' || !plainSlide(a) || !plainSlide(b)) return false;
+    return parseTag(a)?.attrs.get('hidden') === parseTag(b)?.attrs.get('hidden');
   }
+  // isPlain, with <slide texture> allowed when texture.js can redo it live.
+  const TEXTURE_ATTR = /^(\s*<slide\b(?:[^>"']|"[^"]*"|'[^']*')*?)\s+texture(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>"']+))?(?=[\s/>])/i;
+  const plainSlide = src => isPlain(retexture ? src.replace(TEXTURE_ATTR, '$1') : src);
 
   // FLIP: First (rects before the change), Last (rects after it), Invert
   // (each moved element is put back with a transform, no transition), Play
@@ -818,16 +927,22 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // offsets of a slide are divided by its scale; the rule is not zoomed.
   const rects = () => new Map([...slides, rule].map(e => [e, e.getBoundingClientRect()]));
   let flipTimer = null, flipping = [];
+  // The brackets hide while the grid glides (html.ax-edit-gliding) and are
+  // placed again at the end.
   function endFlip() {
     clearTimeout(flipTimer);
     flipTimer = null;
+    const was = flipping.length > 0;
     for (const e of flipping) { e.classList.remove('ax-edit-flip', 'ax-edit-lifted'); e.style.transform = ''; e.style.transition = ''; }
     flipping = [];
+    root.classList.remove('ax-edit-gliding');
+    if (was) placeBrackets();
   }
   function flip(before, lifted = []) {
     endFlip();
     const scale = cell / 1920;
     for (const [e, a] of before) {
+      if (!e.isConnected) continue;   // deleted
       const b = e.getBoundingClientRect();
       const dx = a.left - b.left, dy = a.top - b.top;
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
@@ -837,6 +952,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
       flipping.push(e);
     }
     if (!flipping.length) return;
+    root.classList.add('ax-edit-gliding');
     void root.offsetWidth;   // the inverted positions are laid out first
     for (const e of flipping) {
       e.classList.add('ax-edit-flip');
@@ -870,13 +986,27 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     for (const c of [...s.childNodes]) if (!engine(c)) c.remove();
     const first = s.firstChild;
     for (const c of [...nu.childNodes]) s.insertBefore(document.importNode(c, true), first);
+    placeAt(s);
+    return true;
+  }
+  // at= becomes left/top/width/height, as on load.
+  function placeAt(s) {
     for (const node of s.querySelectorAll('[at]:not(diagram > *)')) {
       const at = parseAt(node.getAttribute('at'));
       if (!at) continue;
       Object.assign(node.style, { left: at.x + 'px', top: at.y + 'px' });
       if (at.w !== undefined) Object.assign(node.style, { width: at.w + 'px', height: at.h + 'px' });
     }
-    return true;
+  }
+  // A new slide element from a source (insert): parsed, at= placed, a fresh
+  // data-ax-index (adopt, deck.js), the pointer handlers. null if no <slide>.
+  function makeSlide(source) {
+    const nu = new DOMParser().parseFromString(source, 'text/html').body.querySelector('slide');
+    if (!nu) return null;
+    const s = adopt(document.importNode(nu, true));
+    placeAt(s);
+    wire(s);
+    return s;
   }
 
   // Warnings for a slide source: not exactly one <slide> block, unknown tags,
@@ -925,6 +1055,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // comes back from sessionStorage (also for a backup slide, which has no hash).
   function reload(a = anchor, f = selected) {
     sessionStorage.setItem(SEL_KEY + location.pathname, JSON.stringify({ a, f }));
+    sessionStorage.setItem(SCROLL_KEY + location.pathname, String(window.scrollY));
     saveHist();
     location.reload();
   }
@@ -1072,8 +1203,12 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
       if (setTheme && !themes.includes(root.dataset.axTheme)) setTheme(themes[0]);
     } });
   }
-  // Every other deck attribute is read on load: reload after writing.
-  const writeDeck = (name, value) => run([{ op: 'set-attr', target: 'deck', name, value }], { reload: true });
+  // Footer and progress rebuild the print scaffolds, font switches the CSS,
+  // speed is only written (liveApply).
+  const writeDeck = (name, value) => {
+    const ops = [{ op: 'set-attr', target: 'deck', name, value }];
+    return run(ops, { apply: (data, old) => liveApply(ops, old) });
+  };
   commitOn(fFooter, v => writeDeck('footer', v === '' ? false : v));
   commitOn(fSpeed, v => {
     if (v !== '' && !(Number(v) > 0)) { say('Speed: a number of ms above 0.', 'warn'); fillDeck(); return; }
@@ -1084,22 +1219,20 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
 
   // Slide attributes. An unsaved source field is saved first.
   const setAttrOn = (s, name, value) => (value === false ? s.removeAttribute(name) : s.setAttribute(name, value === true ? '' : value));
-  // One set-attr over the whole selection (id: a single slide only).
-  async function writeSlide(name, value, live) {
+  // One set-attr over the whole selection (id: a single slide only);
+  // liveApply decides between live and reload.
+  async function writeSlide(name, value) {
     if (!(await flush())) { fillSlide(); return { ok: false }; }
-    const [lo, hi] = range(), els = slides.slice(lo, hi + 1);
+    const [lo, hi] = range();
     if (name === 'id' && hi > lo) return { ok: false };
-    return run([{ op: 'set-attr', from: [lo, hi], name, value }], live === 'reload' ? { reload: true } : { apply: () => {
-      for (const s of els) setAttrOn(s, name, value);
-      if (name === 'id') { const back = keepSelection(); analyse(); decorate(); back(); }
-      else decorate();
-    } });
+    const ops = [{ op: 'set-attr', from: [lo, hi], name, value }];
+    return run(ops, { apply: (data, old) => liveApply(ops, old) });
   }
-  commitOn(fId, v => writeSlide('id', v === '' ? false : v, 'live'));
-  fTr.pick(v => writeSlide('transition', v === 'auto' ? false : v, 'live'));
-  fLayout.pick(v => writeSlide('layout', v === 'auto' ? false : v, 'live'));
-  fTex.pick(v => writeSlide('texture', v === 'none' ? false : v === 'theme' ? true : v, 'reload'));
-  fBare.addEventListener('change', () => { fBare.blur(); writeSlide('bare', fBare.checked, 'reload'); });
+  commitOn(fId, v => writeSlide('id', v === '' ? false : v));
+  fTr.pick(v => writeSlide('transition', v === 'auto' ? false : v));
+  fLayout.pick(v => writeSlide('layout', v === 'auto' ? false : v));
+  fTex.pick(v => writeSlide('texture', v === 'none' ? false : v === 'theme' ? true : v));
+  fBare.addEventListener('change', () => { fBare.blur(); writeSlide('bare', fBare.checked); });
   // Backup: the same as a drop at the rule, so the slide also moves there.
   fBackup.addEventListener('change', async () => {
     fBackup.blur();
@@ -1157,7 +1290,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     }
     src.hidden = false;
     const plain = isPlain(old) && isPlain(text);
-    srcHint.textContent = plain ? '' : 'preview after save (this slide needs a reload)';
+    srcHint.textContent = plain ? '' : plainSlide(old) && plainSlide(text) ? 'preview after save' : 'preview after save (this slide needs a reload)';
     srcHint.hidden = plain;
     const warns = lint(text);
     lintText.textContent = warns.join('\n');
@@ -1199,15 +1332,11 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     if (!dirty()) return true;
     clearTimeout(previewTimer);
     const s = srcSlide, i = srcIndex(), old = saved();
-    const data = await run([{ op: 'replace', from: [i, i], source: src.value }], { apply: () => {
-      const k = slides.indexOf(s), nu = sources[k];
-      const ta = parseTag(old)?.attrs, tb = parseTag(nu)?.attrs;
-      const same = ['bare', 'hidden', 'texture'].every(a => ta?.get(a) === tb?.get(a));
-      if (!(isPlain(old) && isPlain(nu) && same)) return 'reload';
-      renderSlide(k, nu);
+    const data = await run([{ op: 'replace', from: [i, i], source: src.value }], { apply: (d, before) => {
+      const k = slides.indexOf(s);
+      const how = liveApply([{ op: 'replace', from: [k, k], source: sources[k] }], before);
+      if (how) return how;
       previewed = false;
-      analyse();
-      decorate();
       select(slides.indexOf(s), false);
       fillSource(true);
     } });
@@ -1216,8 +1345,8 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   const flush = () => (dirty() ? save() : Promise.resolve(true));
 
   // --- Actions on the selection ------------------------------------------------
-  // Insert and delete reload the page (the print pages are built on load);
-  // the selection after the reload is passed along (sel).
+  // Insert and delete are applied live for plain slides (liveApply); the
+  // others reload, with the selection passed along (sel).
   // Del: the selection to the backup, as a drop below the rule.
   async function backupSel() {
     if (!(await flush())) return null;
@@ -1232,13 +1361,14 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     const [lo, hi] = range();
     if (hi - lo + 1 >= n) { say('Not every slide: at least one has to stay.', 'warn'); return null; }
     const at = Math.min(lo, n - (hi - lo + 1) - 1);
-    return run([{ op: 'delete', from: [lo, hi] }], { reload: true, sel: [at, at] });
+    const ops = [{ op: 'delete', from: [lo, hi] }];
+    return run(ops, { sel: [at, at], apply: (data, old) => liveApply(ops, old) });
   }
   // Inserts sources after the selection, then selects them.
   function insertAfter(list) {
     const k = range()[1] + 1;
     const ops = list.map((source, m) => ({ op: 'insert', to: k + m, source }));
-    return run(ops, { reload: true, sel: [k, k + list.length - 1] });
+    return run(ops, { sel: [k, k + list.length - 1], apply: (data, old) => liveApply(ops, old) });
   }
   // Ctrl+D: copies of the selection without their ids.
   async function duplicate() {

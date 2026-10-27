@@ -314,14 +314,18 @@ export function setupTexture(deck, slides) {
   box.className = 'ax-texture';
   deck.prepend(box);
   // Pictures: an <img> behind the slide content, edge to edge.
-  attrs.forEach((a, i) => {
-    if (a === null || a === '' || a === 'none' || COLOURS.includes(a)) return;
+  const isPicture = a => !(a === null || a === undefined || a === '' || a === 'none' || COLOURS.includes(a));
+  function picture(slide, a) {
     const img = document.createElement('img');
     img.className = 'ax-texture-picture';
     img.src = a;
     img.alt = '';
-    slides[i].prepend(img);
-  });
+    slide.prepend(img);
+  }
+  attrs.forEach((a, i) => { if (isPicture(a)) picture(slides[i], a); });
+  // attrs, kinds and poses count by the index a slide had at the start
+  // (data-ax-index); ?edit reorders slides in place and adds new ones.
+  const indexOf = (s, i) => (s.dataset.axIndex !== undefined ? Number(s.dataset.axIndex) : i);
 
   let kinds = attrs.map(() => null);   // per slide: 'red', 'black', 'picture' or null
   let ramps = null;                     // 8 colours: red ramp, black ramp
@@ -392,7 +396,7 @@ export function setupTexture(deck, slides) {
 
   function useFlat() {
     slides.forEach((s, i) => {
-      const r = COLOURS.indexOf(kinds[i]);
+      const r = COLOURS.indexOf(kinds[indexOf(s, i)]);
       s.style.background = r < 0 || !ramps ? '' : `rgb(${ramps[r * 4 + 1].join(' ')})`;
     });
   }
@@ -403,7 +407,7 @@ export function setupTexture(deck, slides) {
     const def = cs.getPropertyValue('--ax-texture').trim();
     kinds = attrs.map(a => (a === null || a === 'none' ? null : a === '' ? (COLOURS.includes(def) ? def : 'red')
       : COLOURS.includes(a) ? a : 'picture'));
-    slides.forEach((s, i) => { if (kinds[i]) s.dataset.axTexture = kinds[i]; else delete s.dataset.axTexture; });
+    slides.forEach((s, i) => { const k = kinds[indexOf(s, i)]; if (k) s.dataset.axTexture = k; else delete s.dataset.axTexture; });
     const red = readRamp('--ax-texture-red'), black = readRamp('--ax-texture-black');
     ramps = red && black ? [...red, ...black] : null;
     const any = ramps && kinds.some(k => COLOURS.includes(k));
@@ -431,15 +435,27 @@ export function setupTexture(deck, slides) {
     // a stay transition, where the slides cut and the relief glides.
     setPose(pose) { par = pose; request(); },
     // For print: slide i as a picture URL, null for slides without folds.
+    // A slide without a pose (added in ?edit) gets a window of its own.
     printUrl(i) {
       if (!gl || !COLOURS.includes(kinds[i])) return null;
       const [w, h] = [canvas.width, canvas.height];
       canvas.width = 1920; canvas.height = 1080;
-      const x = poses[i].x;
-      gl.draw({ unit: 1, origin: [x, 0], shift: x * PARAMS.parallax - x, spans: allSpans.filter(sp => sp[0] <= x && sp[1] >= x + 1920), bulge: 0, ramps });
+      const x = poses[i] ? poses[i].x : 0;
+      const spans = poses[i] ? allSpans.filter(sp => sp[0] <= x && sp[1] >= x + 1920) : [[x - bleed, x + 1920 + bleed, COLOURS.indexOf(kinds[i])]];
+      gl.draw({ unit: 1, origin: [x, 0], shift: x * PARAMS.parallax - x, spans, bulge: 0, ramps });
       const url = canvas.toDataURL('image/png');
       canvas.width = w; canvas.height = h;
       return url;
+    },
+    // ?edit: <slide texture> of slide (its data-ax-index i) changed to value
+    // (null absent, '' bare, a colour or a picture path): the picture is
+    // swapped, kinds and the screen windows are derived anew. Print pages
+    // follow with printTextures() in deck.js.
+    retexture(i, value, slide) {
+      attrs[i] = value === undefined ? null : value;
+      slide.querySelector(':scope > img.ax-texture-picture')?.remove();
+      if (isPicture(attrs[i])) picture(slide, attrs[i]);
+      update();
     },
     pause() { paused = true; },
     resume() { paused = false; request(); },
