@@ -1893,6 +1893,47 @@ section('edit', async () => {
   await js('window.scrollTo(0, 0)'); await sleep(100);
   await shot('edit-overview');
 
+  // The inspector panel, read-only: four sections, every control off, the
+  // deck's values shown, a tooltip on hover, KEYS closed and remembered.
+  const ro = await js(`(() => { const p = document.querySelector('.ax-edit-panel');
+    const ctl = [...p.querySelectorAll('input:not([type=range]), button')];
+    const src = p.querySelector('textarea.ax-edit-src');
+    return { secs: [...p.querySelectorAll(':scope > details.ax-edit-sec')].map(d => d.dataset.axSec + (d.open ? '+' : '-')).join(),
+      n: ctl.length, off: ctl.every(c => c.disabled), src: !!src && src.readOnly,
+      state: p.querySelector('.ax-edit-state')?.textContent, kind: p.querySelector('.ax-edit-state')?.dataset.kind,
+      width: Math.round(p.getBoundingClientRect().width),
+      themes: ['dark', 'grey', 'light'].filter(t => p.querySelector('input[data-ax-theme="' + t + '"]').checked).join(' '),
+      start: p.querySelector('.ax-edit-start')?.parentNode.querySelector('input').dataset.axTheme,
+      footer: p.querySelector('#ax-edit-f-footer').value, progress: p.querySelector('#ax-edit-f-progress').checked,
+      slide: p.querySelector('details[data-ax-sec="slide"] > summary').textContent,
+      handle: document.querySelectorAll('.ax-edit-handle').length }; })()`);
+  check('?edit panel: deck, slide, source open, keys closed; 400 px wide', ro.secs === 'deck+,slide+,source+,keys-' && ro.width === 400, JSON.stringify(ro));
+  check('?edit panel: read-only, every control disabled, the source read-only, the warn line', ro.n > 15 && ro.off && ro.src
+    && ro.state === 'Read-only: editing needs serve.py' && ro.kind === 'warn', JSON.stringify(ro));
+  check('?edit panel: deck values from the page (themes, start, footer, progress), slide header', ro.themes === 'dark grey light' && ro.start === 'dark'
+    && ro.footer === 'alexplain · Tour | {n} / {total}' && ro.progress && ro.slide.startsWith('Slide ') && ro.slide.includes('#chapter'), JSON.stringify(ro));
+  const tipOf = `document.querySelector('details[data-ax-sec="deck"] .ax-edit-info')`;
+  const tip0 = await js(`getComputedStyle(${tipOf}.querySelector('.ax-edit-info-box')).visibility`);
+  const ib = await js(`(() => { const r = ${tipOf}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: ib[0], y: ib[1] });
+  await sleep(100);
+  const tip1 = await js(`(() => { const b = ${tipOf}.querySelector('.ax-edit-info-box'), r = b.getBoundingClientRect();
+    return { vis: getComputedStyle(b).visibility, left: r.left, text: b.textContent }; })()`);
+  await shot('edit-panel-tooltip');
+  check('?edit panel: an info icon shows its tooltip on hover, inside the panel', tip0 === 'hidden' && tip1.vis === 'visible'
+    && tip1.left >= 1920 - 400 && tip1.text.includes('T key'), JSON.stringify([tip0, tip1]));
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 900, y: 500 });
+  const ks = await js(`(() => { const r = document.querySelector('details[data-ax-sec="keys"] > summary').getBoundingClientRect(); return [r.left + 30, r.top + r.height / 2]; })()`);
+  await click(ks[0], ks[1]); await sleep(100);
+  const k1 = await js(`({ open: document.querySelector('details[data-ax-sec="keys"]').open, stored: localStorage.getItem('alexplain.edit.sec.keys'),
+    focus: document.activeElement === document.body })`);
+  await cdp('Page.navigate', { url: tourUrl + '?edit#chapter' });
+  await waitEdit(); await sleep(200);
+  const k2 = await js(`document.querySelector('details[data-ax-sec="keys"]').open`);
+  check('?edit panel: a click opens KEYS (no focus taken), the state survives a reload', k1.open && k1.stored === '1' && k1.focus && k2 === true, JSON.stringify([k1, k2]));
+  await js(`window.alexplain.edit.section('keys', false)`);
+  await js('window.scrollTo(0, 0)'); await sleep(100);
+
   await js('window.__axMark = 1');
   await dragTo(await slideAt(1), await slideAt(4, 0.9));
   await sleep(500);
@@ -1980,7 +2021,7 @@ section('edit', async () => {
     && await js(`document.querySelectorAll('slide#chapter .ax-print-texture').length`) === 1,
     JSON.stringify([tex0.length, tex1.length, tex0.slice(-40), tex1.slice(-40), await js(`document.querySelector('slide#chapter').dataset.axTexture`)]));
   for (let i = 0; i < 3 && (await js('document.documentElement.dataset.axTheme')) !== 'grey'; i++) { await key('t'); await sleep(200); }
-  check('?edit: T without console errors', errors.slice(themeErrFrom).filter(e => !/_alexplain\/edit$/.test(e)).length === 0, errors.slice(themeErrFrom).join(' / '));
+  check('?edit: T without console errors', errors.slice(themeErrFrom).filter(e => !/_alexplain\/edit(\?\S*)?$/.test(e)).length === 0, errors.slice(themeErrFrom).join(' / '));
   await key('Escape');
   for (let i = 0; i < 50; i++) { if (await js(`!location.search.includes('edit') && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
   await js('window.alexplain.ready');
@@ -2069,8 +2110,8 @@ section('edit', async () => {
       await js('location.href'));
   }
 
-  // The GET of the endpoint 404s on the static server: wanted.
-  for (let i = errors.length - 1; i >= editErrFrom; i--) if (/^Failed to load resource: .*404.* \S+\/_alexplain\/edit$/.test(errors[i])) errors.splice(i, 1);
+  // The GET of the endpoint (with ?file=) 404s on the static server: wanted.
+  for (let i = errors.length - 1; i >= editErrFrom; i--) if (/^Failed to load resource: .*404.* \S+\/_alexplain\/edit(\?\S*)?$/.test(errors[i])) errors.splice(i, 1);
   await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: recId }).catch(() => {});
 });
 
@@ -2086,8 +2127,9 @@ section('edit-writable', async () => {
   await sleep(300);
   const handle = await js(`(() => { const h = document.querySelectorAll('slide')[12].querySelector('.ax-edit-handle');
     if (!h) return null; const r = h.getBoundingClientRect(), s = h.parentNode.getBoundingClientRect();
-    return { text: h.textContent, title: h.title, dl: r.left - s.left, db: s.bottom - r.bottom, w: r.width }; })()`);
-  check('?edit writable: chain handle is the link emoji at the bottom left of the chain start', handle && handle.text === '\u{1F517}'
+    return { svg: h.children.length === 1 && h.firstElementChild.localName === 'svg', text: h.textContent, title: h.title,
+      dl: r.left - s.left, db: s.bottom - r.bottom, w: r.width }; })()`);
+  check('?edit writable: chain handle is the link icon (svg) at the bottom left of the chain start', handle && handle.svg && handle.text === ''
     && handle.dl >= 8 && handle.dl <= 20 && handle.db >= 0 && handle.db <= 16 && handle.title.includes('slides 13-15'), JSON.stringify(handle));
   // Drag morph-b toward the shapes chain and hold: the warning, then Escape cancels.
   await js(`document.querySelectorAll('slide')[13].scrollIntoView({ block: 'center' })`); await sleep(150);
@@ -2172,6 +2214,166 @@ section('edit-writable', async () => {
     && ch.classes && ch.handles === JSON.parse(ch.chains).length && ch.handleOn.startsWith('0,') && ch.pos === 'chain 2/3'
     && ch.counts === counts0 && (await domIds()) === fileIds(text2), JSON.stringify(ch));
   await shot('edit-after-chain-move');
+
+  // The inspector panel, writable: deck themes, slide attributes, source.
+  {
+    const E = 'window.alexplain.edit';
+    const file = () => readFile(join(deckDir, 'index.html'), 'utf8');
+    const deckOf = t => t.match(/<deck\b[^>]*>/)[0];
+    const tagOf = (t, id) => (t.match(new RegExp(`<slide id="${id}"[^>]*>`)) || [''])[0];
+    const idle = () => js(`${E}.idle.then(() => true)`);
+    const ps = () => js(`(() => { const p = document.querySelector('.ax-edit-panel'), m = p.querySelector('.ax-edit-msg');
+      return { themes: ['dark', 'grey', 'light'].filter(t => p.querySelector('input[data-ax-theme="' + t + '"]').checked).join(' '),
+        start: p.querySelector('.ax-edit-start')?.parentNode.querySelector('input').dataset.axTheme, theme: document.documentElement.dataset.axTheme,
+        msg: m.textContent, kind: m.dataset.kind, mark: window.__axMark, off: [...p.querySelectorAll('input:not([type=range])')].some(c => c.disabled),
+        state: p.querySelector('.ax-edit-state').hidden }; })()`);
+    const p0 = await ps();
+    check('panel writable: controls on, no read-only line; Themes reflect themes="grey light dark" in the fixed order, dark marked start', !p0.off && p0.state
+      && p0.themes === 'dark grey light' && p0.start === 'dark', JSON.stringify(p0));
+    const theme = sel => js(`document.querySelector('input[data-ax-theme="${sel}"]').click()`).then(idle);
+    await theme('grey');
+    const d1 = deckOf(await file()), p1 = await ps();
+    check('panel writable: unchecking grey writes themes="dark light" (fixed order), dark stays start, the theme follows live',
+      /themes="dark light"/.test(d1) && p1.themes === 'dark light' && p1.start === 'dark' && p1.theme === 'dark' && p1.mark === 1
+      && (await js(`${E}.deck`)) === d1, JSON.stringify([d1, p1]));
+    await theme('light'); await theme('dark');
+    const d2 = deckOf(await file()), p2 = await ps();
+    check('panel writable: unchecking the last theme is refused', /themes="dark"/.test(d2) && p2.themes === 'dark' && p2.kind === 'warn'
+      && p2.msg.includes('At least one theme'), JSON.stringify([d2, p2]));
+    await theme('grey'); await theme('light');
+    check('panel writable: checking themes again writes the fixed order', /themes="dark grey light"/.test(deckOf(await file())), deckOf(await file()));
+
+    // Transition on #list: stay is written and shown in the badge, auto removes it.
+    const li = await idx('list');
+    await js(`${E}.select(${li})`);
+    const rev0 = await js(`${E}.rev`);
+    const segBtn = (name, v) => js(`document.querySelector('.ax-edit-seg[data-ax-name="${name}"] > button[data-ax-value="${v}"]').click()`).then(idle);
+    await segBtn('transition', 'stay');
+    const tr1 = { tag: tagOf(await file(), 'list'), badge: await js(`document.querySelector('slide#list > .ax-edit-badge').textContent`),
+      pressed: await js(`document.querySelector('.ax-edit-seg[data-ax-name="transition"] > [aria-pressed="true"]').dataset.axValue`), rev: await js(`${E}.rev`) };
+    check('panel writable: transition stay on the selected slide is written, the badge shows it, rev changes', tr1.tag === '<slide id="list" transition="stay">'
+      && tr1.badge.includes('stay') && tr1.pressed === 'stay' && tr1.rev !== rev0 && (await js('window.__axMark')) === 1, JSON.stringify(tr1));
+    await segBtn('transition', 'auto');
+    const tr2 = { tag: tagOf(await file(), 'list'), badge: await js(`document.querySelector('slide#list > .ax-edit-badge').textContent`) };
+    check('panel writable: transition auto removes the attribute', tr2.tag === '<slide id="list">' && !tr2.badge.includes('stay'), JSON.stringify(tr2));
+
+    // Id: rename (file, hash, badge), a duplicate is refused and the field restored.
+    const setId = v => js(`(() => { const f = document.querySelector('#ax-edit-f-id'); f.focus(); f.value = ${JSON.stringify(v)}; f.blur(); })()`).then(idle);
+    await setId('list-renamed');
+    const id1 = { tag: tagOf(await file(), 'list-renamed'), hash: await js('location.hash'),
+      badge: await js(`document.querySelectorAll('.ax-main > slide')[${li}].querySelector('.ax-edit-badge').textContent`),
+      head: await js(`document.querySelector('details[data-ax-sec="slide"] > summary').textContent`), order: await js(`${E}.order[${li}]`) };
+    check('panel writable: the Id field renames the slide (file, hash, badge, panel)', id1.tag === '<slide id="list-renamed">' && id1.hash === '#list-renamed'
+      && id1.badge.includes('#list-renamed') && id1.head.includes('#list-renamed') && id1.order === 'list-renamed', JSON.stringify(id1));
+    const before3 = await file();
+    await setId('title');
+    const id2 = { field: await js(`document.querySelector('#ax-edit-f-id').value`), ...(await ps()) };
+    check('panel writable: a duplicate id is refused with the server message, the field shows the old id', id2.field === 'list-renamed'
+      && id2.kind === 'error' && id2.msg.includes("already has the id 'title'") && (await file()) === before3, JSON.stringify(id2));
+    // The refused POST is logged by the browser as a failed resource: wanted.
+    for (let i = errors.length - 1; i >= 0; i--) if (/^Failed to load resource: .*400.* \S+\/_alexplain\/edit$/.test(errors[i])) errors.splice(i, 1);
+
+    // Source: live preview of a plain slide, then Ctrl+S without a reload.
+    const hi = await idx('heading');
+    const srcH = await js(`${E}.source(${hi})`);
+    const cellText = i => js(`document.querySelectorAll('.ax-main > slide')[${i}].querySelector('p')?.textContent`);
+    await js(`${E}.setSource(${hi}, ${JSON.stringify(srcH.replace('Everything in one typeface and one size.', 'Edited in the panel.'))})`);
+    const pv = { cell: await cellText(hi), unsaved: await js(`!document.querySelector('.ax-edit-unsaved').hidden`), sel: await js(`${E}.selected`) };
+    check('panel writable: a source edit of a plain slide previews in its cell, the file is unchanged', pv.cell === 'Edited in the panel.'
+      && pv.unsaved && pv.sel === hi && !(await file()).includes('Edited in the panel.'), JSON.stringify(pv));
+    const rev1 = await js(`${E}.rev`);
+    const ok = await js(`${E}.save()`);
+    const sv = { ok, cell: await cellText(hi), unsaved: await js(`!document.querySelector('.ax-edit-unsaved').hidden`), mark: await js('window.__axMark'),
+      rev: await js(`${E}.rev`), src: await js(`${E}.source(${hi})`), badges: await js(`document.querySelectorAll('.ax-edit-badge').length`) };
+    check('panel writable: save() writes the source, no reload, rev changes, the cell keeps the text', sv.ok && sv.mark === 1 && sv.rev !== rev1
+      && sv.cell === 'Edited in the panel.' && !sv.unsaved && sv.src.includes('Edited in the panel.') && sv.badges === TOUR
+      && (await file()).includes('<p>Edited in the panel.</p>'), JSON.stringify(sv));
+
+    // A misspelt attribute: lint line; Ctrl+Z in the field reverts text and cell.
+    const srcH2 = await js(`${E}.source(${hi})`);
+    await js(`${E}.setSource(${hi}, ${JSON.stringify(srcH2.replace('<slide id="heading">', '<slide id="heading" layuot="split">').replace('Edited in the panel.', 'Typo test.'))})`);
+    const ln = await js(`(() => { const l = document.querySelector('.ax-edit-lint'); return { shown: !l.hidden && getComputedStyle(l).display !== 'none', text: l.textContent }; })()`);
+    check('panel writable: a misspelt attribute in the source shows a lint warning', ln.shown && ln.text.includes('unknown attribute layuot') && ln.text.includes('layout'), JSON.stringify(ln));
+    await js('window.scrollTo(0, 0)');
+    await themeTo('grey');
+    await js(`document.querySelectorAll('.ax-main > slide')[${hi}].scrollIntoView({ block: 'center' })`); await sleep(150);
+    await shot('edit-panel-source');
+    await js(`document.querySelector('textarea.ax-edit-src').focus()`);
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 });
+    const rv = { field: await js(`document.querySelector('textarea.ax-edit-src').value === ${E}.source(${hi})`), cell: await cellText(hi),
+      lint: await js(`document.querySelector('.ax-edit-lint').hidden`), attr: await js(`document.querySelectorAll('.ax-main > slide')[${hi}].hasAttribute('layuot')`) };
+    check('panel writable: Ctrl+Z in the dirty field reverts the text and the cell', rv.field && rv.cell === 'Edited in the panel.' && rv.lint && !rv.attr, JSON.stringify(rv));
+    // Esc in the field leaves the field, not the overview.
+    await key('Escape'); await sleep(100);
+    check('panel writable: Esc in the source field blurs it, the overview stays', await js(`document.activeElement !== document.querySelector('textarea.ax-edit-src')
+      && location.search.includes('edit') && window.__axMark === 1`));
+
+    // Dirty field, then another slide is selected: saved first.
+    await js(`${E}.setSource(${hi}, ${JSON.stringify(srcH2.replace('Edited in the panel.', 'Saved by switching.'))})`);
+    const switched = await js(`${E}.select(${hi + 1})`);
+    check('panel writable: selecting another slide with unsaved source saves it first', switched === true && (await js(`${E}.selected`)) === hi + 1
+      && (await file()).includes('<p>Saved by switching.</p>') && (await js('window.__axMark')) === 1, String(switched));
+
+    // Screenshots of the panel in grey and light.
+    await js(`${E}.select(${li})`);
+    await js('window.scrollTo(0, 0)'); await sleep(150);
+    await shot('edit-panel');
+    await themeTo('light'); await sleep(150);
+    await shot('edit-panel-light');
+    await themeTo('dark'); await sleep(150);
+    await shot('edit-panel-dark');
+    await themeTo('grey');
+
+    // Attributes the engine reads on load: written, then the page reloads with the selection kept.
+    const reloaded = async () => {
+      for (let i = 0; i < 100; i++) { if (await js(`!window.__axMark && !!(window.alexplain && window.alexplain.edit)`).catch(() => false)) break; await sleep(100); }
+      await waitEdit(); await sleep(200);
+      const r = { mark: await js('window.__axMark'), sel: await js(`${E}.selected`) };
+      await js('window.__axMark = 1');
+      return r;
+    };
+    await js(`(() => { const f = document.querySelector('#ax-edit-f-footer'); f.focus(); f.value = 'Tour | {n}'; f.blur(); })()`);
+    const fr = await reloaded();
+    const ft = { ...fr, deck: deckOf(await file()), field: await js(`document.querySelector('#ax-edit-f-footer').value`),
+      print: await js(`document.querySelectorAll('.ax-main > slide')[${li}].querySelector('.ax-print-hud .ax-footer')?.textContent`) };
+    check('panel writable: the footer is written, the page reloads with it, the selection stays', ft.mark === undefined && ft.sel === li
+      && ft.deck.includes('footer="Tour | {n}"') && ft.field === 'Tour | {n}' && ft.print === `Tour${li + 1}`, JSON.stringify(ft));
+    await segBtn('texture', 'red');
+    const tx = { ...(await reloaded()), tag: tagOf(await file(), 'list-renamed'),
+      pressed: await js(`document.querySelector('.ax-edit-seg[data-ax-name="texture"] > [aria-pressed="true"]')?.dataset.axValue`),
+      copy: await js(`document.querySelectorAll('.ax-main > slide')[${li}].querySelectorAll('.ax-print-texture').length`) };
+    check('panel writable: texture red is written, the reloaded page shows the texture', tx.mark === undefined && tx.sel === li
+      && tx.tag === '<slide id="list-renamed" texture="red">' && tx.pressed === 'red' && tx.copy === 1, JSON.stringify(tx));
+
+    // A chart slide: no preview, the save reloads the page, the selection survives.
+    const ci = await idx('colormap');
+    const srcC = await js(`${E}.source(${ci})`);
+    await js(`${E}.setSource(${ci}, ${JSON.stringify(srcC.replace('Colormap from the theme', 'Colormap, edited'))})`);
+    const cv = { h1: await js(`document.querySelectorAll('.ax-main > slide')[${ci}].querySelector('h1').textContent`),
+      hint: await js(`document.querySelector('.ax-edit-src-none').textContent`) };
+    check('panel writable: a chart slide has no live preview, the hint says so', cv.h1 === 'Colormap from the theme' && cv.hint.includes('needs a reload'), JSON.stringify(cv));
+    await js(`(${E}.save(), true)`);
+    for (let i = 0; i < 100; i++) { if (await js(`!window.__axMark && !!(window.alexplain && window.alexplain.edit)`).catch(() => false)) break; await sleep(100); }
+    await waitEdit(); await sleep(200);
+    const rl = { mark: await js('window.__axMark'), sel: await js(`${E}.selected`), h1: await js(`document.querySelectorAll('.ax-main > slide')[${ci}].querySelector('h1').textContent`),
+      field: await js(`document.querySelector('textarea.ax-edit-src').value.includes('Colormap, edited')`) };
+    check('panel writable: saving a chart slide reloads the page, the file and the cell have the text, the selection stays', rl.mark === undefined
+      && rl.sel === ci && rl.h1 === 'Colormap, edited' && rl.field && (await file()).includes('<h1>Colormap, edited</h1>'), JSON.stringify(rl));
+    await js('window.__axMark = 1');
+
+    // The file changes on disk behind the page's back: 409, the panel needs a reload.
+    await writeFile(join(deckDir, 'index.html'), (await file()) + '\n<!-- edited elsewhere -->\n');
+    const changed = await file();
+    await segBtn('transition', 'cut');
+    const st = await js(`(() => { const p = document.querySelector('.ax-edit-panel'), m = p.querySelector('.ax-edit-msg');
+      return { kind: m.dataset.kind, msg: m.textContent, stale: document.documentElement.classList.contains('ax-edit-stale'),
+        off: [...p.querySelectorAll('input:not([type=range]), .ax-edit-seg > button')].every(c => c.disabled),
+        ro: p.querySelector('textarea.ax-edit-src').readOnly }; })()`);
+    check('panel writable: a file changed on disk answers 409, the panel says reload and turns everything off', st.kind === 'error'
+      && /reload/i.test(st.msg) && st.stale && st.off && st.ro && (await file()) === changed, JSON.stringify(st));
+    for (let i = errors.length - 1; i >= 0; i--) if (/^Failed to load resource: .*409.* \S+\/_alexplain\/edit$/.test(errors[i])) errors.splice(i, 1);
+  }
 
   // Backup slides, writable: three below the rule and back.
   const bFile = join(tmp, 'tests', 'fixtures', 'backup', 'index.html');

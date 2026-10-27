@@ -1,11 +1,13 @@
 // ?edit: the slide overview. All slides as a grid (print mode with
-// html.ax-edit, CSS in alexplain.css), reorder by drag and drop. The new
-// order is saved by the server in template/serve.py (engine/deckedit.py,
-// endpoint /_alexplain/edit); without it the overview is read-only.
+// html.ax-edit, CSS in alexplain.css), reorder by drag and drop, an inspector
+// panel on the right for the deck, the selected slide and its source. Every
+// change is written by the server in template/serve.py (engine/deckedit.py,
+// endpoint /_alexplain/edit, protocol version 2); without it the overview is
+// read-only.
 //
 // Consecutive slides joined by camera morph pairs form a chain
 // (core/outline.js). Dragging a slide moves that slide alone, the chain
-// handle (a link emoji) on the first slide of a chain moves the whole chain.
+// handle (a link icon) on the first slide of a chain moves the whole chain.
 //
 // Backup slides (<slide hidden>) are shown dimmed, in DOM order. A rule
 // ("Backup") sits after the last live slide, at gap L = ruleGap(hidden); it is
@@ -22,11 +24,29 @@
 // opens it in the talk (a backup slide: the nearest live slide before it, the
 // first if there is none), the arrow keys, Home and End move the selection.
 //
-// After the server has saved a drop, the same change is applied to the page
-// (no reload): the slide elements are reordered in .ax-main, hidden is set or
-// removed, the rule moves and every decoration (badges, chain frames,
-// handles, link marks, panel counts) is built again from the DOM. The grid
-// glides into its new order (FLIP, see flip()).
+// Server state: on start the page asks for its file (GET ?file=) and keeps
+// rev (revision of the file), deck (the <deck ...> tag text) and sources (the
+// source text of every slide, in DOM order). Every POST carries rev; the
+// answer brings the new state. A 409 (the file changed on disk) puts the
+// panel into "reload needed": everything disabled until the page is reloaded.
+// All writes go through run(ops, { apply, reload }), one after the other.
+//
+// After the server has saved a change, the same change is applied to the page
+// where that is cheap: a drop reorders the slide elements in .ax-main, sets
+// or removes hidden, moves the rule and builds every decoration (badges,
+// chain frames, handles, link marks, panel counts) again from the DOM; the
+// grid glides into its new order (FLIP, see flip()). transition, layout and
+// id are set on the element; a source edit of a plain slide (core/editops.js
+// isPlain) is rendered into its cell (renderSlide). Everything the engine
+// builds on load (deck attributes except themes, bare, texture, charts and
+// other engine tags) reloads the page instead; html.ax-edit-loading avoids a
+// flash and the selection survives the reload (sessionStorage).
+//
+// Panel: header (counts, zoom), DECK (themes, footer, progress, speed,
+// font), SLIDE (id, transition, layout, texture, bare, backup), SOURCE (the
+// slide's HTML: live preview while typing for plain slides, Ctrl+S saves,
+// Ctrl+Z reverts, lint line from core/check.js), KEYS, and the message line.
+// The open state of each section is kept in localStorage.
 //
 // window.alexplain.edit, for tests and later editor work (always the current
 // state, also after a move):
@@ -37,43 +57,92 @@
 //   chains     [{ from, to }], inclusive 0-based indices
 //   selected   index of the selected slide
 //   writable   true once the server has said it can write the file
-//   ready      promise, resolves when the server has answered
-//   select(i)  mark slide i (0-based) as current, scroll it into view
+//   rev, deck  revision of the file and its <deck ...> tag text (null without server)
+//   sources    copy of the slide sources from the server ([] without server)
+//   ready      promise, resolves (to writable) when the server has answered
+//   idle       promise, resolves when every queued write has finished
+//   select(i)  mark slide i (0-based) as current, scroll it into view (an
+//              unsaved source is saved first); returns a promise of success
 //   plan(unit, k)  planMove for unit = { from, to } and gap k (0..n)
 //   drop(unit, k, belowRule)    planDrop for that drop (isBackupDrop decides
 //                  the side; belowRule only matters at k === rule)
 //   opsFor(unit, k, belowRule)  the ops such a drop sends
-//   post(ops)  POST the ops to the server, returns the fetch promise
+//   post(ops)  POST the ops to the server, returns the fetch promise (state not taken)
+//   run(ops)   POST, take the new state, reload; promise of the answer
+//   source(i)  source text of slide i from the server
+//   setSource(i, text)  select slide i and fill the source field as if typed
+//              (the preview runs at once); promise
+//   save()     Ctrl+S: write the source field; promise of success
+//   section(name, open)  open or close a panel section (deck, slide, source, keys)
 
 import { findPairs } from './morph.js';
 import { cameraPairs } from './core/morph.js';
 import { chains as chainsOf, unitAt, planMove, planDrop, ruleGap, isBackupDrop, applyMove } from './core/outline.js';
-import { formatHash } from './core/nav.js';
+import { formatHash, parseAt } from './core/nav.js';
+import { parseTag, isPlain, splitBlocks } from './core/editops.js';
+import { TAGS, checkAttrs, closest } from './core/check.js';
 
 const ENDPOINT = '/_alexplain/edit';
+const PROTOCOL = 2;                        // deckedit.py VERSION this engine needs
 const ZOOM_KEY = 'alexplain.edit.zoom';
+const SEC_KEY = 'alexplain.edit.sec.';     // + section name: '1' open, '0' closed
+const SEL_KEY = 'alexplain.edit.sel:';     // + page path: selection across a reload
 const MIN_CELL = 120, MAX_CELL = 960;
-const PANEL_W = 260, PAD = 24, GAP = 20, ROW_GAP = 46;   // keep in step with the CSS
+const PAD = 24, GAP = 20, ROW_GAP = 46;    // keep in step with the CSS
 const RULE_SLACK = 6;                      // px around the rule that count as on it
 const THRESHOLD = 6;                       // px before a press counts as a drag
 const FLIP_MS = 300;                       // keep in step with .ax-edit-flip in the CSS
-const LINK = '\u{1F517}';                  // the chain handle, a link emoji
+const PREVIEW_MS = 150;                    // debounce of the source preview
+const THEMES = ['dark', 'grey', 'light'];
 const CHAIN_CLASSES = ['ax-edit-chained', 'ax-edit-chain-a', 'ax-edit-chain-b', 'ax-edit-chain-start', 'ax-edit-chain-end'];
+
+// Icons (inline SVG, stroke in currentColor).
+const SVG = 'xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const ICON_LINK = `<svg ${SVG} viewBox="0 0 16 16" width="14" height="14" stroke-width="1.6"><path d="M6.6 9.4l2.8-2.8"/>`
+  + '<path d="M7.3 4.6l1.1-1.1a2.7 2.7 0 0 1 3.8 3.8l-1.1 1.1"/><path d="M8.7 11.4l-1.1 1.1a2.7 2.7 0 0 1-3.8-3.8l1.1-1.1"/></svg>';
+const ICON_CHEV = `<svg ${SVG} class="ax-edit-chev" viewBox="0 0 10 10" stroke-width="1.4"><path d="M3.5 2l3 3-3 3"/></svg>`;
+const ICON_INFO = `<svg ${SVG} viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" stroke-width="1.1"/><path d="M7 6.2v4M7 4v.1" stroke-width="1.3"/></svg>`;
+const ICON_WARN = `<svg ${SVG} viewBox="0 0 14 14" stroke-width="1.3"><path d="M7 1.5L13 12.5H1z"/><path d="M7 5.5v3.2M7 10.6v.1"/></svg>`;
+const ICON_X = `<svg ${SVG} viewBox="0 0 14 14" stroke-width="1.5"><path d="M3 3l8 8M11 3l-8 8"/></svg>`;
+
+// Tooltip texts (engine/REFERENCE.md semantics). HTML, code in <code>.
+const TIP = {
+  themes: 'Which themes the talk has, in the order the T key cycles through them. The first one (tagged "start") is the theme the talk opens in. Written as <code>&lt;deck themes&gt;</code>; takes effect at once.',
+  footer: 'Footer on every slide except <code>bare</code> ones, written as <code>&lt;deck footer&gt;</code>. <code>|</code> separates the left and right end; <code>{n}</code> is the slide number, <code>{total}</code> the count without backup slides. Empty = no footer. Applied after a reload.',
+  progress: 'Thin progress bar along the bottom edge, written as <code>&lt;deck progress&gt;</code>. Applied after a reload.',
+  speed: 'Duration of a slide change in ms (travel and crossfade), written as <code>&lt;deck speed&gt;</code>; empty = 1200. Some morphs (join steps, matrix to Sankey, Venn to UpSet) take three times as long. Applied after a reload.',
+  font: 'Whole talk in Inter or in Computer Modern, written as <code>&lt;deck font="serif"&gt;</code>. Applied after a reload.',
+  id: 'Name of the slide, written as <code>&lt;slide id&gt;</code>. Appears in the address (<code>#name</code>) and is more stable than a number. Letters, digits, <code>-</code> and <code>_</code>, starting with a letter; unique in the deck.',
+  transition: 'Transition from the previous slide to this one (both directions): travel sideways, stay and crossfade, or cut. Auto = travel, or stay when the two slides have morph pairs. Written as <code>&lt;slide transition&gt;</code>.',
+  layout: 'Full: the first <code>&lt;img&gt;</code> or <code>&lt;video&gt;</code> fills the whole slide, an <code>&lt;h1&gt;</code> sits on top. Split: two columns, one child element each, an <code>&lt;h1&gt;</code> above. Written as <code>&lt;slide layout&gt;</code>.',
+  texture: 'Textured background, for section slides only. Theme: the theme\'s colour (light and grey red, dark black); red and black stay the same in every theme. Written as <code>&lt;slide texture&gt;</code>; an image path is possible in the source. Applied after a reload.',
+  bare: 'Hides footer and progress bar on this slide, for title and closing slides. Written as <code>&lt;slide bare&gt;</code>. Applied after a reload.',
+  backup: 'Keeps the slide in the file but out of the talk, print and export, written as <code>&lt;slide hidden&gt;</code>. Same as dropping it below the Backup rule: the slide moves there.',
+  source: 'The slide\'s HTML as it stands in the file. Plain slides preview while you type; slides with charts, tables, demos, texture or sound show the change after saving (reload). Ctrl+S writes it back, Ctrl+Z reverts to the saved text; unknown tags and attributes are listed below the field.',
+};
 
 // ctx: { slides, ids, hidden, current, themes, setTheme, add(i, node), renumber() }. add
 // appends a node to slide i the way print mode does, so it goes away with the
-// print nodes. themes and setTheme are the deck's T cycle. slides and ids
-// include the backup slides, hidden[i] marks them. slides, ids and hidden are
-// the deck's own arrays: a move reorders them in place, so deck.js sees the
-// new order too; renumber() then refills the print footers and progress bars.
+// print nodes. themes and setTheme are the deck's T cycle (themes is changed
+// in place when the Themes checkboxes are written). slides and ids include the
+// backup slides, hidden[i] marks them. slides, ids and hidden are the deck's
+// own arrays: a move reorders them in place, so deck.js sees the new order
+// too; renumber() then refills the print footers and progress bars.
 export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], setTheme = null, add, renumber = () => {} }) {
   const n = slides.length;
   const root = document.documentElement;
+  const deckEl = document.querySelector('deck');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let links = [], chains = [], L = 0, backups = 0, talkIds = [];
   let writable = false;
+  let stale = false;     // 409: the file changed on disk, nothing more until a reload
+  let rev = null, deckTag = null, sources = [];
   let busy = false;      // a request or an animation is running: no new drags
-  let selected = Math.max(0, Math.min(n - 1, current));
+  let queue = Promise.resolve();   // writes run one after the other
+  let answered = false;  // the server has answered the first GET
+  const keptRaw = sessionStorage.getItem(SEL_KEY + location.pathname), kept = Number(keptRaw);
+  sessionStorage.removeItem(SEL_KEY + location.pathname);
+  let selected = Math.max(0, Math.min(n - 1, keptRaw !== null && Number.isInteger(kept) ? kept : current));
 
   // Everything derived from the DOM: hidden, ids, links, chains, the rule.
   // Again after every move.
@@ -115,7 +184,8 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
         if (i === ch.to) slide.classList.add('ax-edit-chain-end');
         badge.append(el('span', 'ax-edit-pos', `chain ${i - ch.from + 1}/${ch.to - ch.from + 1}`));
         if (i === ch.from) {
-          const handle = el('div', 'ax-edit-handle', LINK);
+          const handle = el('div', 'ax-edit-handle');
+          handle.innerHTML = ICON_LINK;
           handle.dataset.axChain = String(c);
           handle.title = `Drag the whole chain (slides ${ch.from + 1}-${ch.to + 1})`;
           put(i, handle);
@@ -138,7 +208,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   const rule = el('div', 'ax-edit-rule');
   rule.append(el('b', '', 'Backup'), el('span', '', 'drop slides here to keep them out of the talk'));
 
-  // --- Side panel --------------------------------------------------------
+  // --- Side panel: header --------------------------------------------------
   const panel = el('aside', 'ax-edit-panel');
   const counts = el('p', 'ax-edit-counts');
   const state = el('p', 'ax-edit-state', 'Asking the server ...');
@@ -147,14 +217,180 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   Object.assign(slider, { type: 'range', min: MIN_CELL, max: MAX_CELL, step: 10 });
   zoomBox.append(slider);
   const msg = el('div', 'ax-edit-msg');
+  panel.append(el('h2', 'ax-edit-title', 'Slide overview'), counts, state, zoomBox);
+
+  // Panel building blocks. Every control row is label | control | info icon.
+  const controls = [];   // inputs and buttons that need a writable server
+  const ctl = node => { controls.push(node); return node; };
+  function info(html) {
+    const s = el('span', 'ax-edit-info');
+    s.tabIndex = 0;
+    s.innerHTML = ICON_INFO;
+    const box = el('span', 'ax-edit-info-box');
+    box.setAttribute('role', 'tooltip');
+    box.innerHTML = html;
+    s.append(box);
+    s.addEventListener('click', e => e.preventDefault());   // in a <summary>: no toggle
+    s.addEventListener('mousedown', e => e.preventDefault());   // no focus: the grid keys keep working
+    return s;
+  }
+  function row(label, control, tip, forId) {
+    const r = el('div', 'ax-edit-row');
+    const l = el(forId ? 'label' : 'span', 'ax-edit-label', label);
+    if (forId) l.htmlFor = forId;
+    r.append(l, control, info(tip));
+    return r;
+  }
+  function field(id, type = 'text') {
+    const f = ctl(document.createElement('input'));
+    Object.assign(f, { type, id, className: 'ax-edit-field', spellcheck: false, autocomplete: 'off' });
+    return f;
+  }
+  // Segmented control: buttons for values (labels), one pressed. set(v)
+  // presses the button of v (none for an unknown value), pick(fn) gets the
+  // clicked value.
+  function seg(name, values) {
+    const box = el('div', 'ax-edit-seg');
+    box.dataset.axName = name;
+    const buttons = values.map(v => {
+      const b = ctl(el('button', '', v));
+      b.type = 'button';
+      b.dataset.axValue = v;
+      b.setAttribute('aria-pressed', 'false');
+      box.append(b);
+      return b;
+    });
+    let onPick = () => {};
+    box.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.disabled) return;
+      b.blur();   // the grid keys keep working
+      if (b.getAttribute('aria-pressed') !== 'true') onPick(b.dataset.axValue);
+    });
+    return {
+      node: box,
+      set(v) { for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.axValue === v)); },
+      pick(fn) { onPick = fn; },
+    };
+  }
+  function toggle(id) {
+    const t = ctl(document.createElement('input'));
+    Object.assign(t, { type: 'checkbox', id, className: 'ax-edit-switch' });
+    return t;
+  }
+  // A text field written on Enter or blur when its value changed; Esc puts
+  // the last value back. commit(value) returns a promise.
+  function commitOn(f, commit) {
+    f.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); f.blur(); }
+      else if (e.key === 'Escape') { f.value = f.dataset.axValue ?? ''; }
+    });
+    f.addEventListener('blur', () => { if (f.value !== (f.dataset.axValue ?? '')) commit(f.value.trim()); });
+  }
+  const setField = (f, v) => { f.value = v; f.dataset.axValue = v; };
+  const sections = {};
+  function section(name, title, open) {
+    const d = el('details', 'ax-edit-sec');
+    d.dataset.axSec = name;
+    const stored = localStorage.getItem(SEC_KEY + name);
+    d.open = stored === null ? open : stored === '1';
+    const s = el('summary', 'ax-edit-sec-h');
+    s.addEventListener('mousedown', e => e.preventDefault());   // no focus: the grid keys keep working
+    s.innerHTML = ICON_CHEV;
+    const t = el('span', 'ax-edit-sec-t', title);
+    s.append(t);
+    d.append(s);
+    d.addEventListener('toggle', () => localStorage.setItem(SEC_KEY + name, d.open ? '1' : '0'));
+    panel.append(d);
+    sections[name] = d;
+    return { d, s, t };
+  }
+
+  // --- DECK ------------------------------------------------------------------
+  const deckSec = section('deck', 'Deck', true);
+  const themeBox = el('div', 'ax-edit-inline');
+  const themeChecks = {};
+  for (const t of THEMES) {
+    const l = el('label', 'ax-edit-check');
+    const c = ctl(document.createElement('input'));
+    c.type = 'checkbox';
+    c.dataset.axTheme = t;
+    l.append(c, document.createTextNode(' ' + t));
+    themeBox.append(l);
+    themeChecks[t] = c;
+  }
+  themeBox.addEventListener('change', e => { e.target.blur(); writeThemes(e.target.dataset.axTheme); });
+  const fFooter = field('ax-edit-f-footer');
+  const fProgress = toggle('ax-edit-f-progress');
+  const fSpeed = field('ax-edit-f-speed', 'number');
+  Object.assign(fSpeed, { min: 1, step: 100 });
+  fSpeed.classList.add('ax-edit-num');
+  const speedBox = el('span', 'ax-edit-inline ax-edit-tight');
+  speedBox.append(fSpeed, document.createTextNode(' ms'));
+  const progressBox = el('div');
+  progressBox.append(fProgress);
+  const fFont = seg('font', ['Inter', 'serif']);
+  deckSec.d.append(row('Themes', themeBox, TIP.themes), row('Footer', fFooter, TIP.footer, fFooter.id),
+    row('Progress', progressBox, TIP.progress, fProgress.id), row('Speed', speedBox, TIP.speed, fSpeed.id),
+    row('Font', fFont.node, TIP.font));
+
+  // --- SLIDE -----------------------------------------------------------------
+  const slideSec = section('slide', 'Slide', true);
+  const fId = field('ax-edit-f-id');
+  const fTr = seg('transition', ['auto', 'travel', 'stay', 'cut']);
+  const fLayout = seg('layout', ['auto', 'full', 'split']);
+  const fTex = seg('texture', ['none', 'theme', 'red', 'black']);
+  const texNote = el('span', 'ax-edit-note');
+  const texBox = el('div', 'ax-edit-inline ax-edit-tight');
+  texBox.append(fTex.node, texNote);
+  const fBare = toggle('ax-edit-f-bare');
+  const fBackup = toggle('ax-edit-f-backup');
+  const switches = el('div', 'ax-edit-switches');
+  switches.append(row('Bare', fBare, TIP.bare, fBare.id), row('Backup', fBackup, TIP.backup, fBackup.id));
+  const btns = el('div', 'ax-edit-btns');
+  for (const [label, cls] of [['Duplicate', ''], ['New after', ''], ['Delete', 'ax-edit-btn-danger']]) {
+    const b = el('button', 'ax-edit-btn' + (cls ? ' ' + cls : ''));
+    b.type = 'button';
+    if (cls) b.innerHTML = ICON_X;
+    b.append(label);
+    b.disabled = true;
+    b.title = 'coming in the next step';
+    btns.append(b);
+  }
+  slideSec.d.append(row('Id', fId, TIP.id, fId.id), row('Transition', fTr.node, TIP.transition),
+    row('Layout', fLayout.node, TIP.layout), row('Texture', texBox, TIP.texture), switches, btns);
+
+  // --- SOURCE ----------------------------------------------------------------
+  const srcSec = section('source', 'Source', true);
+  const srcNote = el('small', 'ax-edit-src-note');
+  const unsaved = el('span', 'ax-edit-unsaved', 'unsaved');
+  srcNote.append(unsaved, el('span', 'ax-edit-src-sep', ' · '), 'Ctrl+S saves, Ctrl+Z reverts');
+  srcSec.s.append(srcNote, info(TIP.source));
+  const src = ctl(el('textarea', 'ax-edit-src'));
+  Object.assign(src, { spellcheck: false, rows: 14 });
+  src.setAttribute('wrap', 'off');
+  const srcHint = el('p', 'ax-edit-src-none');
+  const lintLine = el('p', 'ax-edit-lint');
+  const lintText = el('span');
+  lintLine.innerHTML = ICON_WARN;
+  lintLine.append(lintText);
+  srcSec.d.append(src, srcHint, lintLine);
+
+  // --- KEYS ------------------------------------------------------------------
+  const keysSec = section('keys', 'Keys', false);
   const keys = el('dl', 'ax-edit-keys');
-  for (const [k, v] of [['+ / -', 'zoom in / out'], ['0', 'default zoom'], ['T', 'switch theme'], ['Esc', 'leave the overview'],
+  for (const [k, v] of [['+ / -', 'zoom in / out'], ['0', 'default zoom'], ['T', 'switch theme'],
+    ['Esc', 'leave a field / leave the overview'],
     ['click', 'select the slide'], ['double-click', 'open that slide'], ['Enter', 'open the selected slide'],
-    ['arrows', 'move the selection'], ['drag', 'move the slide'], [LINK + ' handle', 'move the whole chain'],
-    ['rule', 'drop below = backup']]) {
+    ['arrows', 'move the selection'], ['Home / End', 'first / last slide'], ['drag', 'move the slide'],
+    ['chain handle', 'move the whole chain'], ['rule', 'drop below = backup']]) {
     keys.append(el('dt', '', k), el('dd', '', v));
   }
-  panel.append(el('h2', 'ax-edit-title', 'Slide overview'), counts, state, zoomBox, keys, msg);
+  keysSec.d.append(keys);
+  const msgBox = el('div', 'ax-edit-sec ax-edit-msgbox');
+  msgBox.append(msg);
+  panel.append(msgBox);
+
   const marker = el('div', 'ax-edit-marker');
   const notes = el('div', 'ax-edit-notes');
   const warnText = el('div', 'ax-edit-warn');
@@ -175,8 +411,9 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // --- Zoom ----------------------------------------------------------------
   // The cell width in screen px; --ax-edit-scale = cell / 1920 is the CSS zoom
   // of a slide (CSS cannot divide a length by a length).
+  const panelW = () => parseFloat(getComputedStyle(root).getPropertyValue('--ax-edit-panel-w')) || 400;
   const defaultCell = () => {
-    const avail = window.innerWidth - PANEL_W - 2 * PAD;
+    const avail = window.innerWidth - panelW() - 2 * PAD;
     return clampCell(Math.floor((avail - 4 * GAP) / 5));
   };
   const clampCell = w => Math.max(MIN_CELL, Math.min(MAX_CELL, Math.round(w)));
@@ -204,9 +441,11 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     const q = location.search.replace(/^\?/, '').split('&').filter(p => p && p.split('=')[0] !== 'edit').join('&');
     location.href = location.pathname + (q ? '?' + q : '') + formatHash(t, talkIds);
   }
-  const leave = i => leaveTalk(toTalk(i));
+  // Leaving with an unsaved source field saves it first (and stays if that fails).
+  const leave = async i => { if (await flush()) leaveTalk(toTalk(i)); };
   // Frame on slide i, the hash follows (not for a backup slide: it has no
-  // place in the talk, the hash stays). scroll: bring it into view.
+  // place in the talk, the hash stays). scroll: bring it into view. The
+  // panel shows the slide.
   function select(i, scroll = true) {
     if (!(i >= 0 && i < n)) return;
     for (const s of slides) s.classList.remove('ax-edit-selected');
@@ -214,6 +453,16 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     slides[i].classList.add('ax-edit-selected');
     if (!hidden[i]) history.replaceState(null, '', location.pathname + location.search + formatHash(toTalk(i), talkIds));
     if (scroll) slides[i].scrollIntoView({ block: 'nearest' });
+    fillSlide();
+    fillSource();
+  }
+  // select() for the user: an unsaved source field is saved first; if that
+  // fails the selection stays. Promise of success.
+  async function choose(i, scroll = true) {
+    if (!(i >= 0 && i < n)) return false;
+    if (i !== selected && !(await flush())) return false;
+    select(i, scroll);
+    return true;
   }
   slides[selected]?.classList.add('ax-edit-selected');
   requestAnimationFrame(() => slides[selected]?.scrollIntoView({ block: 'nearest' }));
@@ -241,17 +490,23 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   }
 
   window.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.altKey || e.metaKey) return;
-    if (e.target instanceof HTMLInputElement && e.key !== 'Escape') return;
     const k = e.key;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === 's' || k === 'S')) { e.preventDefault(); save(); return; }
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    // A control in the panel has the focus: its keys are its own, Esc leaves it.
+    const t = e.target;
+    if (t instanceof Element && t !== document.body && t.closest('.ax-edit-panel')) {
+      if (k === 'Escape') { e.preventDefault(); t.blur?.(); }
+      return;
+    }
     if (k === 'Escape') { if (drag) cancelDrag(); else leave(selected); }
     else if (drag) return;
     else if (k === 'Enter') leave(selected);
-    else if (k === 'ArrowLeft') select(Math.max(0, selected - 1));
-    else if (k === 'ArrowRight') select(Math.min(n - 1, selected + 1));
-    else if (k === 'ArrowUp' || k === 'ArrowDown') select(rowNeighbour(selected, k === 'ArrowDown' ? 1 : -1));
-    else if (k === 'Home') select(0);
-    else if (k === 'End') select(n - 1);
+    else if (k === 'ArrowLeft') choose(Math.max(0, selected - 1));
+    else if (k === 'ArrowRight') choose(Math.min(n - 1, selected + 1));
+    else if (k === 'ArrowUp' || k === 'ArrowDown') choose(rowNeighbour(selected, k === 'ArrowDown' ? 1 : -1));
+    else if (k === 'Home') choose(0);
+    else if (k === 'End') choose(n - 1);
     else if (k === '+' || k === '=') setCell(cell * 1.2);
     else if (k === '-') setCell(cell / 1.2);
     else if (k === '0') { localStorage.removeItem(ZOOM_KEY); setCell(defaultCell(), false); }
@@ -367,14 +622,17 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     const unit = handle ? unitAt(i, chains) : { from: i, to: i };
     drag = { unit, slide, x0: e.clientX, y0: e.clientY, id: e.pointerId, started: false, target: null, plan: null };
     slide.setPointerCapture(e.pointerId);
+    // No focus change by the press (preventDefault): a field in the panel
+    // loses its focus here, so it is written before the selection moves.
+    if (document.activeElement?.closest?.('.ax-edit-panel')) document.activeElement.blur();
     e.preventDefault();
   }
   function onMove(e) {
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.started) {
       if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < THRESHOLD) return;
-      if (!writable || busy) {
-        say(busy ? 'Saving, wait a moment.' : 'Read-only: reordering needs serve.py.', 'warn');
+      if (!writable || stale || busy) {
+        say(busy ? 'Saving, wait a moment.' : stale ? 'Reload the page first.' : 'Read-only: reordering needs serve.py.', 'warn');
         drag.blocked = true;
         return;
       }
@@ -396,11 +654,11 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     const d = drag;
     cancelDrag();
     if (!d.started) {
-      if (!d.blocked && e.type === 'pointerup') select(slides.indexOf(d.slide), false);
+      if (!d.blocked && e.type === 'pointerup') choose(slides.indexOf(d.slide), false);
       return;
     }
     if (e.type !== 'pointerup' || !d.plan || d.plan.noop) return;
-    save(d.plan);
+    commitDrop(d.plan);
   }
   for (const s of slides) {
     s.addEventListener('pointerdown', onDown);
@@ -437,6 +695,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     select(slides.indexOf(sel), false);
     if (before) flip(before, unit);
   }
+  const commitDrop = p => run(p.ops, { apply: () => apply(p) });
 
   // FLIP: First (rects before the change), Last (rects after it), Invert
   // (each moved element is put back with a transform, no transition), Play
@@ -475,43 +734,378 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     flipTimer = setTimeout(endFlip, FLIP_MS + 80);
   }
 
+  // --- Rendering a slide source into its cell --------------------------------
+  // The <slide> of source replaces slide i's attributes and content: engine
+  // attributes (data-ax-*), engine classes (ax-*) and engine children (class
+  // ax-print-* or ax-edit-*) stay, as do the engine's left/top. preview: id and
+  // hidden stay as they are (the server still knows the old ones, and the
+  // rule does not move while typing). at= becomes left/top/width/height as
+  // on load. The caller runs analyse() and decorate().
+  function renderSlide(i, source, preview = false) {
+    const nu = new DOMParser().parseFromString(source, 'text/html').body.querySelector('slide');
+    if (!nu) return false;
+    const s = slides[i];
+    const keep = preview ? { id: s.getAttribute('id'), hidden: s.getAttribute('hidden') } : {};
+    const { left, top } = s.style;
+    const own = [...s.classList].filter(c => c.startsWith('ax-'));
+    for (const a of [...s.attributes]) if (!a.name.startsWith('data-ax-')) s.removeAttribute(a.name);
+    for (const a of nu.attributes) if (a.name !== 'class' && !a.name.startsWith('data-ax-')) s.setAttribute(a.name, a.value);
+    if (preview) for (const [k, v] of Object.entries(keep)) { if (v === null) s.removeAttribute(k); else s.setAttribute(k, v); }
+    s.className = [...nu.classList, ...own].join(' ');
+    Object.assign(s.style, { left, top });
+    const engine = c => c.nodeType === 1 && [...c.classList].some(k => k.startsWith('ax-print-') || k.startsWith('ax-edit-'));
+    for (const c of [...s.childNodes]) if (!engine(c)) c.remove();
+    const first = s.firstChild;
+    for (const c of [...nu.childNodes]) s.insertBefore(document.importNode(c, true), first);
+    for (const node of s.querySelectorAll('[at]:not(diagram > *)')) {
+      const at = parseAt(node.getAttribute('at'));
+      if (!at) continue;
+      Object.assign(node.style, { left: at.x + 'px', top: at.y + 'px' });
+      if (at.w !== undefined) Object.assign(node.style, { width: at.w + 'px', height: at.h + 'px' });
+    }
+    return true;
+  }
+
+  // Warnings for a slide source: not exactly one <slide> block, unknown tags,
+  // unknown or misspelt attributes of alexplain's tags (as checkDeck in warn.js).
+  function lint(text) {
+    if (splitBlocks(text).length !== 1) return ['the field must hold exactly one <slide>...</slide>'];
+    const s = new DOMParser().parseFromString(text, 'text/html').body.querySelector('slide');
+    if (!s) return ['no <slide> found'];
+    const names = Object.keys(TAGS), out = [];
+    for (const node of [s, ...s.querySelectorAll('*')]) {
+      const tag = node.localName;
+      if (node instanceof HTMLUnknownElement && !names.includes(tag)) {
+        const near = closest(tag, names);
+        out.push(`unknown tag <${tag}>` + (near ? ` (did you mean <${near}>?)` : ''));
+        continue;
+      }
+      out.push(...checkAttrs(tag, [...node.attributes].map(a => [a.name, a.value])));
+    }
+    return [...new Set(out)];
+  }
+
   // --- Server ----------------------------------------------------------------
   // ids are read from the DOM again, so a test can check what was sent.
   const order = () => slides.map(s => s.id || '');
   function post(ops) {
     return fetch(ENDPOINT, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ file: location.pathname, slides: order(), ops }),
+      body: JSON.stringify({ file: location.pathname, ...(rev ? { rev } : {}), slides: order(), ops }),
     });
   }
-  async function save(p) {
-    busy = true;
-    root.classList.add('ax-edit-busy');
-    say('Saving ...');
-    let wait = 0;
-    try {
-      const res = await post(p.ops);
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.ok) {
-        say(data.message || 'Saved.', 'ok');
-        try { apply(p); } catch (e) { console.error(e); location.reload(); return; }
-        wait = flipping.length ? FLIP_MS + 80 : 0;   // no new drag while the grid is still moving
-      } else say(data.message || `Server error ${res.status}.`, 'error');
-    } catch (e) {
-      say(`Could not reach the server: ${e.message}`, 'error');
-    }
-    setTimeout(() => { busy = false; root.classList.remove('ax-edit-busy'); }, wait);
+  function take(data) {
+    if (typeof data?.rev !== 'string') return;
+    rev = data.rev;
+    deckTag = typeof data.deck === 'string' ? data.deck : null;
+    sources = Array.isArray(data.slides) ? data.slides.map(s => String(s.source)) : [];
+    if (sources.length !== n) console.error(`alexplain ?edit: the server knows ${sources.length} slides, the page ${n}`);
+  }
+  const canWrite = () => writable && !stale && rev !== null;
+  function setStale(text) {
+    stale = true;
+    say(text || 'The file changed on disk: reload the page.', 'error');
+    root.classList.add('ax-edit-stale');
+    enable();
+  }
+  // The reload after a change the page cannot show live. The selection
+  // comes back from sessionStorage (also for a backup slide, which has no hash).
+  function reload() {
+    sessionStorage.setItem(SEL_KEY + location.pathname, String(selected));
+    location.reload();
+  }
+  // Posts ops, takes the new state, then apply(data) (may return 'reload')
+  // or, with reload: true, reloads the page. One write at a time (queue).
+  // Promise of the answer ({ ok: false, message } on failure). The panel is
+  // refilled afterwards, so a refused change shows the old value again.
+  function run(ops, { apply: then = null, reload: again = false } = {}) {
+    const job = queue.then(async () => {
+      if (!canWrite()) {
+        const text = stale ? 'Reload the page first.' : 'Read-only: editing needs serve.py.';
+        say(text, stale ? 'error' : 'warn');
+        fillDeck();
+        fillSlide();
+        return { ok: false, message: text };
+      }
+      busy = true;
+      root.classList.add('ax-edit-busy');
+      say('Saving ...');
+      let wait = 0, data = {};
+      try {
+        const res = await post(ops);
+        data = await res.json().catch(() => ({}));
+        if (res.status === 409) { setStale(data.message); data.ok = false; }
+        else if (res.ok && data.ok) {
+          take(data);
+          say(data.message || 'Saved.', 'ok');
+          let how = again ? 'reload' : null;
+          try { if (!how && then) how = then(data); } catch (e) { console.error(e); how = 'reload'; }
+          if (how === 'reload') { reload(); return data; }
+          wait = flipping.length ? FLIP_MS + 80 : 0;   // no new drag while the grid is still moving
+        } else {
+          data.ok = false;
+          say(data.message || `Server error ${res.status}.`, 'error');
+        }
+      } catch (e) {
+        data = { ok: false, message: `Could not reach the server: ${e.message}` };
+        say(data.message, 'error');
+      }
+      fillDeck();
+      fillSlide();
+      fillSource();
+      await new Promise(r => setTimeout(r, wait));
+      busy = false;
+      root.classList.remove('ax-edit-busy');
+      return data;
+    });
+    queue = job.catch(() => {});
+    return job;
   }
 
-  const ready = fetch(ENDPOINT, { headers: { Accept: 'application/json' } })
+  // --- Panel: values and writes ----------------------------------------------
+  // Attributes of the <deck> tag (true for a bare one), from the server's tag
+  // text or, without a server, from the page.
+  function deckAttrs() {
+    if (deckTag) return parseTag(deckTag)?.attrs || new Map();
+    return new Map([...(deckEl?.attributes || [])].map(a => [a.name, a.value === '' ? true : a.value]));
+  }
+  // Attributes of slide i's tag, from its source (from the page without a server).
+  function slideAttrs(i) {
+    if (sources[i] !== undefined) return parseTag(sources[i])?.attrs || new Map();
+    return new Map([...slides[i].attributes].filter(a => !a.name.startsWith('data-ax-') && a.name !== 'class')
+      .map(a => [a.name, a.value === '' ? true : a.value]));
+  }
+  const str = v => (typeof v === 'string' ? v : '');
+  // The T cycle as deck.js reads it: themes (default "grey light"), the
+  // start theme (theme) first.
+  function themeList(attrs) {
+    const list = (typeof attrs.get('themes') === 'string' ? attrs.get('themes') : 'grey light').split(/\s+/).filter(Boolean);
+    const start = str(attrs.get('theme'));
+    return start ? [start, ...list.filter(t => t !== start)] : list;
+  }
+
+  function fillDeck() {
+    const a = deckAttrs();
+    const list = themeList(a);
+    for (const t of THEMES) {
+      const c = themeChecks[t];
+      c.checked = list.includes(t);
+      c.parentNode.querySelector('.ax-edit-start')?.remove();
+      if (t === THEMES.find(x => list.includes(x))) c.parentNode.append(el('span', 'ax-edit-start', 'start'));
+    }
+    setField(fFooter, str(a.get('footer')));
+    fProgress.checked = a.has('progress');
+    setField(fSpeed, str(a.get('speed')));
+    fFont.set(a.get('font') === 'serif' ? 'serif' : 'Inter');
+  }
+  function fillSlide() {
+    const i = selected, a = slideAttrs(i);
+    slideSec.t.textContent = `Slide ${i + 1}` + (ids[i] ? ` · #${ids[i]}` : '') + (hidden[i] ? ' · backup' : '');
+    setField(fId, ids[i] || '');
+    fTr.set(str(a.get('transition')) || 'auto');
+    fLayout.set(str(a.get('layout')) || 'auto');
+    const tex = a.get('texture');
+    const custom = typeof tex === 'string' && tex !== '' && !['red', 'black'].includes(tex);
+    fTex.set(tex === undefined ? 'none' : tex === true || tex === '' ? 'theme' : tex);
+    texNote.textContent = custom ? 'custom: ' + tex : '';
+    fBare.checked = a.has('bare');
+    fBackup.checked = !!hidden[i];
+  }
+
+  // Themes: always written in the fixed order dark, grey, light (the first
+  // checked one is the start theme, so a first write normalises the file);
+  // the last one cannot go. theme= is dropped.
+  function writeThemes(changed) {
+    const a = deckAttrs();
+    const next = THEMES.filter(t => themeChecks[t].checked);
+    if (!next.length) {
+      themeChecks[changed].checked = true;
+      say('At least one theme.', 'warn');
+      return Promise.resolve({ ok: false, message: 'At least one theme.' });
+    }
+    const ops = [{ op: 'set-attr', target: 'deck', name: 'themes', value: next.join(' ') }];
+    if (a.has('theme')) ops.push({ op: 'set-attr', target: 'deck', name: 'theme', value: false });
+    return run(ops, { apply: () => {
+      themes.splice(0, themes.length, ...next);
+      if (setTheme && !themes.includes(root.dataset.axTheme)) setTheme(themes[0]);
+    } });
+  }
+  // Every other deck attribute is read on load: reload after writing.
+  const writeDeck = (name, value) => run([{ op: 'set-attr', target: 'deck', name, value }], { reload: true });
+  commitOn(fFooter, v => writeDeck('footer', v === '' ? false : v));
+  commitOn(fSpeed, v => {
+    if (v !== '' && !(Number(v) > 0)) { say('Speed: a number of ms above 0.', 'warn'); fillDeck(); return; }
+    writeDeck('speed', v === '' ? false : String(Number(v)));
+  });
+  fProgress.addEventListener('change', () => { fProgress.blur(); writeDeck('progress', fProgress.checked); });
+  fFont.pick(v => writeDeck('font', v === 'serif' ? 'serif' : false));
+
+  // Slide attributes. An unsaved source field is saved first.
+  const setAttrOn = (s, name, value) => (value === false ? s.removeAttribute(name) : s.setAttribute(name, value === true ? '' : value));
+  async function writeSlide(name, value, live) {
+    if (!(await flush())) { fillSlide(); return { ok: false }; }
+    const i = selected, s = slides[i];
+    return run([{ op: 'set-attr', from: [i, i], name, value }], live === 'reload' ? { reload: true } : { apply: () => {
+      setAttrOn(s, name, value);
+      if (name === 'id') { analyse(); decorate(); select(slides.indexOf(s), false); }
+      else decorate();
+    } });
+  }
+  commitOn(fId, v => writeSlide('id', v === '' ? false : v, 'live'));
+  fTr.pick(v => writeSlide('transition', v === 'auto' ? false : v, 'live'));
+  fLayout.pick(v => writeSlide('layout', v === 'auto' ? false : v, 'live'));
+  fTex.pick(v => writeSlide('texture', v === 'none' ? false : v === 'theme' ? true : v, 'reload'));
+  fBare.addEventListener('change', () => { fBare.blur(); writeSlide('bare', fBare.checked, 'reload'); });
+  // Backup: the same as a drop at the rule, so the slide also moves there.
+  fBackup.addEventListener('change', async () => {
+    fBackup.blur();
+    if (!(await flush())) { fillSlide(); return; }
+    const p = drop({ from: selected, to: selected }, L, fBackup.checked);
+    if (p.noop) { fillSlide(); return; }
+    commitDrop(p);
+  });
+
+  // --- Source field ------------------------------------------------------------
+  // srcSlide: the slide element the field belongs to (its index changes with a
+  // move). base: the saved text the field was filled with (undefined without
+  // a server); the field is dirty when its text differs from it. A change by
+  // the server (set-attr) refills a field that is not dirty. previewed: the
+  // cell shows the unsaved text.
+  let srcSlide = null, base = undefined, previewed = false, previewTimer = null;
+  const srcIndex = () => slides.indexOf(srcSlide);
+  const saved = () => base;
+  const dirty = () => srcSlide !== null && base !== undefined && src.value !== base;
+  function fillSource(force = false) {
+    const s = slides[selected];
+    if (!force && s === srcSlide && dirty()) return;
+    if (previewed && srcSlide && srcSlide !== s) restorePreview();
+    srcSlide = s;
+    base = sources[selected];
+    src.value = base ?? '';
+    previewed = false;
+    srcState();
+  }
+  // Note, hint and lint for the field's current text.
+  function srcState() {
+    const d = dirty();
+    unsaved.hidden = !d;
+    srcNote.querySelector('.ax-edit-src-sep').hidden = !d;
+    srcNote.hidden = !canWrite();
+    const text = src.value, old = saved();
+    if (old === undefined) {
+      srcHint.textContent = answered && !writable ? 'The source needs serve.py.' : '';
+      srcHint.hidden = !srcHint.textContent;
+      src.hidden = !writable;
+      lintLine.hidden = true;
+      return;
+    }
+    src.hidden = false;
+    const plain = isPlain(old) && isPlain(text);
+    srcHint.textContent = plain ? '' : 'preview after save (this slide needs a reload)';
+    srcHint.hidden = plain;
+    const warns = lint(text);
+    lintText.textContent = warns.join('\n');
+    lintLine.hidden = !warns.length;
+  }
+  // The saved text back into the cell after a preview.
+  function restorePreview() {
+    const i = srcIndex();
+    previewed = false;
+    if (i < 0 || sources[i] === undefined || !isPlain(sources[i])) return;
+    renderSlide(i, sources[i], true);
+    analyse();
+    decorate();
+  }
+  function preview() {
+    clearTimeout(previewTimer);
+    previewTimer = null;
+    const i = srcIndex(), old = saved(), text = src.value;
+    srcState();
+    if (i < 0 || old === undefined) return;
+    if (text === old) { if (previewed) restorePreview(); return; }
+    if (!isPlain(old) || !isPlain(text)) { if (previewed) restorePreview(); return; }
+    if (splitBlocks(text).length !== 1) return;   // half typed: the last preview stays
+    if (renderSlide(i, text, true)) { previewed = true; analyse(); decorate(); }
+  }
+  // Ctrl+Z with unsaved text: back to the saved text, the cell too.
+  function revert() {
+    clearTimeout(previewTimer);
+    const old = saved();
+    if (old === undefined) return;
+    src.value = old;
+    if (previewed) restorePreview();
+    srcState();
+  }
+  // Ctrl+S: writes the field. A plain slide is rendered live, anything else
+  // (or a change of bare, hidden or texture, which the engine sets up on
+  // load) reloads. Promise of success; true when there is nothing to save.
+  async function save() {
+    if (!dirty()) return true;
+    clearTimeout(previewTimer);
+    const s = srcSlide, i = srcIndex(), old = saved();
+    const data = await run([{ op: 'replace', from: [i, i], source: src.value }], { apply: () => {
+      const k = slides.indexOf(s), nu = sources[k];
+      const ta = parseTag(old)?.attrs, tb = parseTag(nu)?.attrs;
+      const same = ['bare', 'hidden', 'texture'].every(a => ta?.get(a) === tb?.get(a));
+      if (!(isPlain(old) && isPlain(nu) && same)) return 'reload';
+      renderSlide(k, nu);
+      previewed = false;
+      analyse();
+      decorate();
+      select(slides.indexOf(s), false);
+      fillSource(true);
+    } });
+    return !!data?.ok;
+  }
+  const flush = () => (dirty() ? save() : Promise.resolve(true));
+  src.addEventListener('input', () => {
+    srcState();
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(preview, PREVIEW_MS);
+  });
+  src.addEventListener('keydown', e => {
+    if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !src.readOnly) {
+      e.preventDefault();
+      src.setRangeText('  ', src.selectionStart, src.selectionEnd, 'end');
+      src.dispatchEvent(new Event('input'));
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z') && dirty()) {
+      e.preventDefault();
+      revert();
+    }
+  });
+
+  // Controls on only with a writable server and no 409.
+  function enable() {
+    const on = canWrite();
+    for (const c of controls) { if (c === src) c.readOnly = !on; else c.disabled = !on; }
+    srcState();
+  }
+
+  fillDeck();
+  fillSlide();
+  enable();
+
+  const ready = fetch(ENDPOINT + '?file=' + encodeURIComponent(location.pathname), { headers: { Accept: 'application/json' } })
     .then(r => (r.ok ? r.json() : { writable: false }))
     .catch(() => ({ writable: false }))
     .then(data => {
+      answered = true;
       writable = data?.writable === true;
-      state.textContent = writable ? 'Drag to reorder' : 'Read-only: reordering needs serve.py';
-      state.dataset.kind = writable ? 'ok' : 'warn';
+      let note = data?.message || '';
+      if (writable && !(Number(data.version) >= PROTOCOL && typeof data.rev === 'string')) {
+        writable = false;
+        note = 'serve.py is older than the engine: update it.';
+      }
+      if (writable) take(data);
+      state.textContent = writable ? '' : 'Read-only: editing needs serve.py';
+      state.hidden = writable;
+      state.dataset.kind = writable ? '' : 'warn';
       root.classList.toggle('ax-edit-writable', writable);
-      if (data?.message) say(data.message, writable ? '' : 'warn');
+      if (note) say(note, writable ? '' : 'warn');
+      fillDeck();
+      fillSlide();
+      fillSource(true);
+      enable();
       return writable;
     });
 
@@ -523,8 +1117,35 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     get chains() { return chains; },
     get selected() { return selected; },
     get writable() { return writable; },
+    get rev() { return rev; },
+    get deck() { return deckTag; },
+    get sources() { return sources.slice(); },
+    // Waits until no write is queued any more, also for writes that a
+    // finished one starts (a set-attr after saving the source field first).
+    get idle() {
+      return (async () => {
+        let q;
+        do { q = queue; await q; await new Promise(r => setTimeout(r, 0)); } while (q !== queue);
+      })();
+    },
     ready,
-    select, plan, drop, opsFor, post,
+    select: i => choose(i),
+    plan, drop, opsFor, post, run,
+    source: i => sources[i] ?? null,
+    async setSource(i, text) {
+      if (!(await choose(i))) return false;
+      src.value = text;
+      preview();
+      return true;
+    },
+    save,
+    section(name, open) {
+      const d = sections[name];
+      if (!d) return false;
+      d.open = !!open;
+      localStorage.setItem(SEC_KEY + name, d.open ? '1' : '0');
+      return true;
+    },
   };
 }
 

@@ -145,11 +145,18 @@
   --ax-edit-warn: #ffb020;
   --ax-edit-warn-bg: color-mix(in srgb, var(--ax-bg) 60%, #000000);
   --ax-edit-error: #ff6b6b;
+  --ax-edit-ok: color-mix(in srgb, #5fcf8a 65%, var(--ax-fg));   /* success messages in the panel: lighter on dark, darker on light */
   --ax-edit-selected: var(--ax-fg);
   --ax-edit-rule: color-mix(in srgb, var(--ax-fg) 40%, transparent);
   --ax-edit-rule-fg: var(--ax-muted);
   --ax-edit-backup: var(--ax-muted);        /* the "backup" word in the badge */
   --ax-edit-backup-opacity: 0.45;           /* backup slides are dimmed */
+  --ax-edit-panel-w: 400px;                 /* the inspector panel; edit.js reads it */
+  /* Fields sit a little below the panel: near white in light, a shade darker
+     than the slide background in grey and dark. */
+  --ax-edit-field-bg: color-mix(in srgb, var(--ax-bg) 85%, var(--ax-edit-bg));
+  --ax-edit-active-bg: color-mix(in srgb, var(--ax-edit-marker) 14%, transparent);
+  --ax-edit-mono: ui-monospace, Consolas, 'Cascadia Mono', monospace;
 }
 
 /* --- Viewport, stage, world ------------------------------------------- */
@@ -626,7 +633,7 @@ html.ax-edit .ax-stage { width: auto; }
 /* The bottom padding keeps an empty area under the Backup rule (a drop target
    even without any backup slide). */
 html.ax-edit .ax-main { display: grid; grid-template-columns: repeat(auto-fill, var(--ax-edit-cell, 320px));
-  gap: 46px 20px; padding: 46px 24px calc(var(--ax-edit-cell, 320px) * 9 / 16 + 92px); margin-right: 260px; justify-content: start; user-select: none; }
+  gap: 46px 20px; padding: 46px 24px calc(var(--ax-edit-cell, 320px) * 9 / 16 + 92px); margin-right: var(--ax-edit-panel-w); justify-content: start; user-select: none; }
 /* The badge sits above the slide, in the row gap. So the slide does not clip
    with overflow but with a clip path that reaches 26 px above it and 10 px to
    the sides (room for badge and frames); backdrop copies are clipped exactly. */
@@ -685,9 +692,10 @@ html.ax-edit slide.ax-edit-chain-end::after { right: 0; }
 .ax-edit-badge > b { font-variant-numeric: tabular-nums; }
 .ax-edit-badge > .ax-edit-tr { color: var(--ax-muted); }
 .ax-edit-badge > .ax-edit-pos { color: var(--ax-edit-c, var(--ax-muted)); }
-/* The chain handle (link emoji) at the bottom left, clear of the chain's start bar (6 px). */
-.ax-edit-handle { left: 12px; bottom: 6px; padding: 1px 5px; font-size: 14px; border-radius: 4px; cursor: grab;
+/* The chain handle (link icon) at the bottom left, clear of the chain's start bar (6 px). */
+.ax-edit-handle { left: 12px; bottom: 6px; padding: 2px 4px; border-radius: 4px; cursor: grab;
   box-shadow: 0 0 0 1px var(--ax-edit-c); }
+.ax-edit-handle > svg { display: block; width: 14px; height: 14px; pointer-events: none; }
 html.ax-edit:not(.ax-edit-writable) .ax-edit-handle { display: none; }
 .ax-edit-marker { position: fixed; z-index: 20; width: 4px; margin-left: -2px; background: var(--ax-edit-marker);
   pointer-events: none; }
@@ -711,20 +719,104 @@ html.ax-edit:not(.ax-edit-writable) .ax-edit-handle { display: none; }
 .ax-edit-ghost { position: fixed; z-index: 21; pointer-events: none; transform: translate(12px, 12px);
   font: 12px/1.3 var(--ax-sans); padding: 4px 8px; color: var(--ax-edit-panel-fg);
   background: var(--ax-edit-panel-bg); border: 1px solid var(--ax-edit-marker); }
-.ax-edit-panel { position: fixed; right: 0; top: 0; bottom: 0; width: 260px; box-sizing: border-box; z-index: 10;
+/* The inspector panel on the right: header, then sections (<details>, a
+   hairline above each), each control row label | control | info icon. */
+.ax-edit-panel { position: fixed; right: 0; top: 0; bottom: 0; width: var(--ax-edit-panel-w); box-sizing: border-box; z-index: 10;
   overflow-y: auto; padding: 16px; font: 13px/1.4 var(--ax-sans); color: var(--ax-edit-panel-fg);
   background: var(--ax-edit-panel-bg); border-left: 1px solid var(--ax-edit-border); }
 .ax-edit-panel h2 { font-size: 16px; margin: 0 0 8px; }
 .ax-edit-panel p { margin: 0 0 8px; }
-.ax-edit-panel [data-kind="ok"] { color: var(--ax-edit-chain); }
+.ax-edit-panel [hidden] { display: none !important; }
+.ax-edit-panel [data-kind="ok"] { color: var(--ax-edit-ok); }
 .ax-edit-panel [data-kind="warn"] { color: var(--ax-edit-warn); }
 .ax-edit-panel [data-kind="error"] { color: var(--ax-edit-error); }
-.ax-edit-zoom { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.ax-edit-zoom { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; }
 .ax-edit-zoom input { flex: 1; min-width: 0; accent-color: var(--ax-edit-marker); }
-.ax-edit-keys { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0 0 12px; }
+.ax-edit-sec { border-top: 1px solid var(--ax-edit-border); margin-top: 14px; padding-top: 14px; }
+.ax-edit-sec-h { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 11px; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ax-muted); }
+summary.ax-edit-sec-h { list-style: none; cursor: pointer; user-select: none; }
+summary.ax-edit-sec-h::-webkit-details-marker { display: none; }
+.ax-edit-sec-h > .ax-edit-chev { width: 10px; height: 10px; flex: none; transition: transform 0.15s ease; }
+details[open] > .ax-edit-sec-h > .ax-edit-chev { transform: rotate(90deg); }
+details[open] > .ax-edit-sec-h { margin-bottom: 12px; }
+.ax-edit-sec-h > .ax-edit-info { margin-left: auto; }
+.ax-edit-sec-h > small { margin-left: auto; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.ax-edit-sec-h > small:not([hidden]) + .ax-edit-info { margin-left: 2px; }
+@media (prefers-reduced-motion: reduce) { .ax-edit-sec-h > .ax-edit-chev { transition: none; } }
+.ax-edit-row { display: grid; grid-template-columns: 92px 1fr 14px; align-items: center; gap: 8px; margin: 0 0 8px; }
+.ax-edit-label { color: var(--ax-muted); }
+.ax-edit-inline { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ax-edit-inline.ax-edit-tight { gap: 6px; }
+.ax-edit-note { color: var(--ax-muted); font-size: 12px; overflow-wrap: anywhere; }
+.ax-edit-switches { display: flex; gap: 28px; }
+.ax-edit-switches > .ax-edit-row { grid-template-columns: 92px auto 14px; }
+.ax-edit-switches > .ax-edit-row + .ax-edit-row { grid-template-columns: auto auto 14px; }
+/* Info icon with a CSS-only tooltip to its left. */
+.ax-edit-info { position: relative; display: inline-flex; width: 14px; height: 14px; color: var(--ax-muted); cursor: help; }
+.ax-edit-info > svg { width: 14px; height: 14px; }
+.ax-edit-info:hover, .ax-edit-info:focus-visible { color: var(--ax-edit-panel-fg); outline: none; }
+.ax-edit-info-box { position: absolute; right: calc(100% + 6px); top: -5px; z-index: 20; width: max-content;
+  max-width: 260px; padding: 5px 8px; font: 12px/1.4 var(--ax-sans); letter-spacing: 0; text-transform: none;
+  font-weight: 400; color: var(--ax-edit-panel-fg); background: var(--ax-edit-panel-bg);
+  border: 1px solid var(--ax-edit-border); border-radius: 4px; visibility: hidden; pointer-events: none; }
+.ax-edit-info:hover > .ax-edit-info-box, .ax-edit-info:focus-visible > .ax-edit-info-box { visibility: visible; }
+.ax-edit-info-box code { font: 11px/1.4 var(--ax-edit-mono); }
+/* Fields, checkboxes, the start tag of the Themes row. */
+.ax-edit-field { box-sizing: border-box; width: 100%; min-width: 0; padding: 4px 6px; font: 12px/1.3 var(--ax-sans);
+  color: var(--ax-edit-panel-fg); background: var(--ax-edit-field-bg); border: 1px solid var(--ax-edit-border);
+  border-radius: 4px; }
+.ax-edit-field:focus { outline: 1px solid var(--ax-edit-marker); outline-offset: -1px; }
+.ax-edit-field.ax-edit-num { width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
+.ax-edit-check { display: inline-flex; align-items: center; gap: 4px; accent-color: var(--ax-edit-marker); }
+.ax-edit-check > input { margin: 0; }
+.ax-edit-start { margin-left: 2px; padding: 0 4px; font-size: 10px; line-height: 14px; color: var(--ax-edit-marker);
+  border: 1px solid var(--ax-edit-marker); border-radius: 3px; }
+/* Segmented control: joined buttons, accent outline on the pressed one. */
+.ax-edit-seg { display: flex; }
+.ax-edit-seg > button { position: relative; margin: 0 0 0 -1px; padding: 3px 10px; font: 12px/1.3 var(--ax-sans);
+  color: var(--ax-edit-panel-fg); background: none; border: 1px solid var(--ax-edit-border); border-radius: 0;
+  cursor: pointer; }
+.ax-edit-seg > button:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
+.ax-edit-seg > button:last-child { border-radius: 0 4px 4px 0; }
+.ax-edit-seg > button[aria-pressed="true"] { z-index: 1; color: var(--ax-edit-marker); border-color: var(--ax-edit-marker);
+  background: var(--ax-edit-active-bg); }
+/* Switch: a pill of 28 x 16 with a dot, on = accent. */
+.ax-edit-switch { appearance: none; position: relative; width: 28px; height: 16px; margin: 0; flex: none;
+  border: 1px solid var(--ax-edit-border); border-radius: 8px; background: var(--ax-edit-field-bg); cursor: pointer; }
+.ax-edit-switch::before { content: ""; position: absolute; left: 2px; top: 2px; width: 10px; height: 10px;
+  border-radius: 50%; background: var(--ax-muted); }
+.ax-edit-switch:checked { border-color: var(--ax-edit-marker); background: var(--ax-edit-active-bg); }
+.ax-edit-switch:checked::before { left: 14px; background: var(--ax-edit-marker); }
+/* Buttons: outline only; danger in the error colour, pushed to the right. */
+.ax-edit-btns { display: flex; gap: 6px; margin-top: 12px; }
+.ax-edit-btns > .ax-edit-btn-danger { margin-left: auto; }
+.ax-edit-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; font: 12px/1.3 var(--ax-sans);
+  color: var(--ax-edit-panel-fg); background: none; border: 1px solid var(--ax-edit-border); border-radius: 4px;
+  cursor: pointer; }
+.ax-edit-btn:hover:not(:disabled) { border-color: var(--ax-edit-marker); }
+.ax-edit-btn-danger { color: var(--ax-edit-error); }
+.ax-edit-btn-danger:hover:not(:disabled) { border-color: var(--ax-edit-error); }
+.ax-edit-btn svg { width: 14px; height: 14px; }
+/* Source: monospace, no wrapping, hint and lint line below. */
+.ax-edit-src { display: block; box-sizing: border-box; width: 100%; resize: vertical; padding: 6px 8px;
+  font: 12px/1.45 var(--ax-edit-mono); white-space: pre; overflow-x: auto; overflow-wrap: normal; tab-size: 2;
+  color: var(--ax-edit-panel-fg); background: var(--ax-edit-field-bg); border: 1px solid var(--ax-edit-border);
+  border-radius: 4px; }
+.ax-edit-src:focus { outline: 1px solid var(--ax-edit-marker); outline-offset: -1px; }
+.ax-edit-unsaved { color: var(--ax-edit-warn); }
+.ax-edit-panel .ax-edit-lint { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; font-size: 12px;
+  color: var(--ax-edit-warn); white-space: pre-line; overflow-wrap: anywhere; }
+.ax-edit-lint svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.ax-edit-panel .ax-edit-src-none { color: var(--ax-muted); margin: 6px 0 0; font-size: 12px; }
+.ax-edit-keys { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
 .ax-edit-keys dt { color: var(--ax-muted); white-space: nowrap; }
 .ax-edit-keys dd { margin: 0; }
-.ax-edit-msg { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ax-edit-msg { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.4em; }
+/* Read-only, or reload needed: controls dimmed. */
+.ax-edit-panel :is(input, button, textarea):disabled, .ax-edit-panel .ax-edit-src[readonly] { opacity: 0.5; cursor: default; }
+.ax-edit-check:has(input:disabled) { opacity: 0.5; }
+.ax-edit-check > input:disabled { opacity: 1; }
 
 /* --- HUD: footer, progress, overlays --------------------------------- */
 .ax-hud { position: absolute; inset: 0; pointer-events: none; }
