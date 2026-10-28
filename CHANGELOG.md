@@ -169,3 +169,5 @@ Engine version: `engine/VERSION`.
 - 0.41.3 done: `?edit` column zoom measures the width without the scrollbar, so the row really fills it.
 - 0.41.4 done: the `?edit` source field wraps long lines softly and shows the block without the file's common
   indent (put back on save, the file keeps its layout).
+- 0.41.5 done: the `?edit` source field no longer counts as unsaved in a CRLF file (the textarea drops the
+  `\r`): before, every click on another slide saved the slide unchanged, and one that needs a reload reloaded the page.

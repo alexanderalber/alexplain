@@ -1255,13 +1255,17 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // a server); the field is dirty when its text differs from it. A change by
   // the server (set-attr) refills a field that is not dirty. previewed: the
   // cell shows the unsaved text.
-  let srcSlide = null, base = undefined, previewed = false, previewTimer = null, srcIndent = '';
+  let srcSlide = null, base = undefined, previewed = false, previewTimer = null, srcIndent = '', srcEol = '\n', shown = '';
   const srcIndex = () => slides.indexOf(srcSlide);
   const saved = () => base;
   // The file indents every line of a block but the first (which starts at
   // <slide); the field shows the block without that common indent and puts
   // it back on the way out, so the file keeps its layout. Lines are soft
-  // wrapped in the field (CSS), nothing is inserted into the text.
+  // wrapped in the field (CSS), nothing is inserted into the text. A CRLF
+  // file keeps its CRLF: the textarea turns every line break into \n, the
+  // way out puts the file's line break back. shown is the field's text right
+  // after filling (as the textarea gives it back); while the field still
+  // holds it, it stands for base unchanged (also a line of only spaces).
   const indentOf = s => {
     const lines = s.split('\n').slice(1).filter(l => l.trim());
     if (!lines.length) return '';
@@ -1269,9 +1273,9 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     for (const l of lines) while (ind && !l.startsWith(ind)) ind = ind.slice(0, -1);
     return ind;
   };
-  const fromFile = (s, ind) => s.split('\n').map((l, i) => (i && l.startsWith(ind) ? l.slice(ind.length) : l)).join('\n');
-  const toFile = (s, ind) => s.split('\n').map((l, i) => (i && l.trim() ? ind + l : l)).join('\n');
-  const fieldText = () => toFile(src.value, srcIndent);
+  const fromFile = (s, ind) => s.split(/\r?\n/).map((l, i) => (i && l.startsWith(ind) ? l.slice(ind.length) : l)).join('\n');
+  const toFile = (s, ind, eol) => s.split('\n').map((l, i) => (i && l.trim() ? ind + l : l)).join(eol);
+  const fieldText = () => (base !== undefined && src.value === shown ? base : toFile(src.value, srcIndent, srcEol));
   const dirty = () => srcSlide !== null && base !== undefined && fieldText() !== base;
   // With several slides selected the field is gone (srcSlide null).
   function fillSource(force = false) {
@@ -1282,7 +1286,9 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     srcSlide = s;
     base = s ? sources[selected] : undefined;
     srcIndent = base === undefined ? '' : indentOf(base);
+    srcEol = base?.includes('\r\n') ? '\r\n' : '\n';
     src.value = base === undefined ? '' : fromFile(base, srcIndent);
+    shown = src.value;
     previewed = false;
     srcState();
   }
@@ -1343,6 +1349,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     const old = saved();
     if (old === undefined) return;
     src.value = fromFile(old, srcIndent);
+    shown = src.value;
     if (previewed) restorePreview();
     srcState();
   }

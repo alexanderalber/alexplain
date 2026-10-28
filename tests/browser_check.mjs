@@ -2158,6 +2158,13 @@ section('edit-writable', async () => {
   check('?edit writable: serve.py answers, the overview is writable', (await waitEdit()) === true
     && await js(`document.documentElement.classList.contains('ax-edit-writable')`));
   await sleep(300);
+  // The tour is CRLF in a Windows checkout: a textarea drops the \r, the field
+  // must still count as clean (else every click saves and may reload).
+  await js('window.alexplain.edit.select(1)');
+  const fresh = await js(`(() => { const s = window.alexplain.edit.source(1);
+    return { crlf: s.includes('\\r\\n'), unsaved: !document.querySelector('.ax-edit-unsaved').hidden }; })()`);
+  check('?edit writable: a freshly selected slide is not unsaved (also with CRLF)', !fresh.unsaved, JSON.stringify(fresh));
+  await js('window.alexplain.edit.select(0)');
   const handle = await js(`(() => { const E = window.alexplain.edit, c = E.chains.findIndex(c => c.from === 12);
     const h = document.querySelector('.ax-edit-handle[data-ax-chain="' + c + '"]');
     if (!h) return null; const r = h.getBoundingClientRect(), b = h.parentNode.getBoundingClientRect(),
@@ -2319,7 +2326,7 @@ section('edit-writable', async () => {
     // The field shows the block without the file's common indent, soft wrapped.
     const shown = await js(`(() => { const f = document.querySelector('.ax-edit-src'); return { v: f.value, wrap: f.getAttribute('wrap') }; })()`);
     check('panel writable: the source field drops the common indent and wraps softly',
-      shown.v === srcH.replace('Everything in one typeface and one size.', 'Edited in the panel.').replace(/\n  /g, '\n') && shown.wrap === 'soft', JSON.stringify(shown.v.slice(0, 80)));
+      shown.v === srcH.replace('Everything in one typeface and one size.', 'Edited in the panel.').replace(/\r\n/g, '\n').replace(/\n  /g, '\n') && shown.wrap === 'soft', JSON.stringify(shown.v.slice(0, 80)));
     const pv = { cell: await cellText(hi), unsaved: await js(`!document.querySelector('.ax-edit-unsaved').hidden`), sel: await js(`${E}.selected`) };
     check('panel writable: a source edit of a plain slide previews in its cell, the file is unchanged', pv.cell === 'Edited in the panel.'
       && pv.unsaved && pv.sel === hi && !(await file()).includes('Edited in the panel.'), JSON.stringify(pv));
@@ -2343,7 +2350,7 @@ section('edit-writable', async () => {
     await js(`document.querySelector('textarea.ax-edit-src').focus()`);
     await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 });
     await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 });
-    const rv = { field: await js(`document.querySelector('textarea.ax-edit-src').value === ${E}.source(${hi}).replace(/\\n  /g, '\\n')`), cell: await cellText(hi),
+    const rv = { field: await js(`document.querySelector('textarea.ax-edit-src').value === ${E}.source(${hi}).replace(/\\r\\n/g, '\\n').replace(/\\n  /g, '\\n')`), cell: await cellText(hi),
       lint: await js(`document.querySelector('.ax-edit-lint').hidden`), attr: await js(`document.querySelectorAll('.ax-main > slide')[${hi}].hasAttribute('layuot')`) };
     check('panel writable: Ctrl+Z in the dirty field reverts the text and the cell', rv.field && rv.cell === 'Edited in the panel.' && rv.lint && !rv.attr, JSON.stringify(rv));
     // Esc in the field leaves the field, not the overview.
