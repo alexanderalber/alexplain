@@ -21,8 +21,8 @@
 // itself; a backup slide has no hash of its own.
 //
 // Selection: a click selects a slide (frame, hash), a double click or Enter
-// opens it in the talk (a backup slide: the nearest live slide before it, the
-// first if there is none), the arrow keys, Home and End move the selection.
+// opens it in the talk (a backup slide as a guest, ?backup=), the arrow keys,
+// Home and End move the selection.
 //
 // Server state: on start the page asks for its file (GET ?file=) and keeps
 // rev (revision of the file), deck (the <deck ...> tag text) and sources (the
@@ -504,12 +504,15 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     return hidden[i] ? Math.max(0, c - 1) : c;
   }
   // t is a talk index. The other parameters stay as written (?dev, not ?dev=).
-  function leaveTalk(t) {
-    const q = location.search.replace(/^\?/, '').split('&').filter(p => p && p.split('=')[0] !== 'edit').join('&');
-    location.href = location.pathname + (q ? '?' + q : '') + formatHash(t, talkIds);
+  // guest: ?backup=<id or file position> opens the talk on that backup slide.
+  function leaveTalk(t, guest = null) {
+    const q = location.search.replace(/^\?/, '').split('&').filter(p => p && !['edit', 'backup'].includes(p.split('=')[0]))
+      .concat(guest === null ? [] : ['backup=' + encodeURIComponent(guest)]).join('&');
+    location.href = location.pathname + (q ? '?' + q : '') + (guest === null ? formatHash(t, talkIds) : '');
   }
-  // Leaving with an unsaved source field saves it first (and stays if that fails).
-  const leave = async i => { if (await flush()) leaveTalk(toTalk(i)); };
+  // Leaving with an unsaved source field saves it first (and stays if that
+  // fails). A backup slide opens as a guest in the talk.
+  const leave = async i => { if (await flush()) leaveTalk(toTalk(i), hidden[i] ? (/^\d*$/.test(ids[i]) ? String(i + 1) : ids[i]) : null); };
   // Frame on slide i, the hash follows (not for a backup slide: it has no
   // place in the talk, the hash stays). scroll: bring it into view. The
   // panel shows the slide.

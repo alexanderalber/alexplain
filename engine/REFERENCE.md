@@ -1375,7 +1375,7 @@ is decides: above the rule the drop stays in the talk, anywhere below it (also t
 when there is no backup slide yet) it goes to the backup, on the rule itself the half you
 point at decides. The bar then says "to backup" or "back into the talk". A move within the
 talk or within the backup only reorders. A double click (or Enter) on a backup slide opens
-the talk on the live slide before it. You can also write `hidden` by hand; a hidden slide in the middle of
+the talk on that slide as a guest (`?backup=<id>`, see below). You can also write `hidden` by hand; a hidden slide in the middle of
 the deck is skipped in the same way and shown dimmed where it is, left of the rule.
 
 | Key | Effect |
@@ -1386,7 +1386,7 @@ the deck is skipped in the same way and shown dimmed where it is, left of the ru
 | Esc | leave a field of the panel; cancel a drag; otherwise leave the overview on the selected slide |
 | click | select the slide (dashed frame; the address follows, except for a backup slide) |
 | Shift+click, Shift+arrows | extend the selection to a range |
-| double click | open that slide in the normal view (a backup slide: the live slide before it) |
+| double click | open that slide in the normal view (a backup slide as a guest, `?backup=`) |
 | Enter | open the selected slide in the normal view |
 | arrows | move the selection: left / right one slide, up / down one row; Home / End first / last |
 | drag | move the slide, or the whole selected range |
@@ -1451,7 +1451,8 @@ the canvas.
 `alexplain.index`, `.total`, `.theme`, `.go(i)`, `.next()`, `.prev()`, `.setTheme(name)`,
 `.sounds` (list `{src, slide, paused, volume, muted}` of all sounds and players).
 `.total` and `.index` count the live slides only: backup slides (`<slide hidden>`) are not
-part of the talk (in `?edit` both count every slide in file order).
+part of the talk (in `?edit` both count every slide in file order; with `?backup=` they count
+the guest too, at its place).
 On every slide change `document` fires the event `alexplain:slide` with
 `detail = {index, slide}`. `alexplain.ready` is a promise that resolves when fonts, data and
 images are loaded.
@@ -1461,7 +1462,12 @@ one below the other, as in the export), `?print=5` only slide 5. `?dev` shows th
 and id small in the bottom right corner (`12 / 40  #intro`), also on `bare` slides and without
 a `footer`; never in print. `?edit` opens the slide overview (see
 [Slide overview and reordering](#slide-overview-and-reordering-edit)). `?speed=100` plays every transition in
-100 ms, for checking a deck quickly; `?print` ignores it. Parameters combine: `?dev&theme=light`.
+100 ms, for checking a deck quickly; `?print` ignores it. `?backup=spare` (an id) or `?backup=6`
+(position in the file, 1-based, backup slides counted) adds that backup slide to the talk for
+this page load, as a guest at its place in the file, and starts on it; the arrows go on to the
+live slides around it. Footer, progress bar, `?dev`, slide numbers and the address still count
+the talk (the guest gets the number of the live slide before it), print leaves it out, and E
+drops the parameter again. A position or id that is not a backup slide only warns. Parameters combine: `?dev&theme=light`.
 
 In the overview `alexplain.edit` exists. State: `.order` (slide ids in file order), `.hidden`
 (`hidden[i]` true for a backup slide), `.rule` (gap index of the Backup rule), `.chains`

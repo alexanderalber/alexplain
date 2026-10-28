@@ -171,3 +171,6 @@ Engine version: `engine/VERSION`.
   indent (put back on save, the file keeps its layout).
 - 0.41.5 done: the `?edit` source field no longer counts as unsaved in a CRLF file (the textarea drops the
   `\r`): before, every click on another slide saved the slide unchanged, and one that needs a reload reloaded the page.
+- 0.42.0 done: backup slides can be shown in the talk: `?backup=<id or file position>` adds one as a guest at
+  its place in the file and starts on it (numbers, footer, progress and address still count the talk, print leaves
+  it out). A double click or Enter on a backup slide in `?edit` opens it that way (before: the live slide before it).

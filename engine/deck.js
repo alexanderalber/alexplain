@@ -19,7 +19,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.41.5';
+export const VERSION = '0.42.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -86,8 +86,17 @@ function build(deck, effects) {
   // are found between neighbours in slides, so a backup slide between two
   // live ones does not come between them. Only ?edit shows every slide, in
   // DOM order; there slides and ids count backups too (hidden[i] marks them).
+  // ?backup=6 or ?backup=spare (position in the file, 1-based, or id): that
+  // backup slide joins the talk for this page load as a guest, at its place in
+  // the file, and the talk starts on it (a double click in ?edit opens a backup
+  // slide so). Footer, progress, hash and slide numbers still count the talk;
+  // the guest counts as the live slide before it and is not printed.
   const all = [...deck.querySelectorAll(':scope > slide')];
-  const slides = editParam ? all : all.filter(s => !s.hasAttribute('hidden'));
+  const guestParam = printParam === null && !editParam ? params.get('backup') : null;
+  const guestSlide = guestParam === null ? null : /^\d+$/.test(guestParam) ? all[Number(guestParam) - 1] : all.find(s => s.id === guestParam);
+  const guest = guestSlide?.hasAttribute('hidden') ? guestSlide : null;
+  if (guestParam !== null && !guest) warn(`?backup=${guestParam}: there is no backup slide with that position or id`);
+  const slides = editParam ? all : all.filter(s => !s.hasAttribute('hidden') || s === guest);
   const backdrops = [...deck.querySelectorAll(':scope > backdrop')];
   if (!slides.length) return showError(all.length ? 'alexplain: every <slide> in <deck> is hidden (backup).' : 'alexplain: <deck> contains no <slide>.');
   const ids = slides.map(s => s.id || '');
@@ -95,6 +104,22 @@ function build(deck, effects) {
   // The talk's ids (live slides only): the hash always counts in the talk.
   const talkIds = ids.filter((_, i) => !hidden[i]);
   const total = slides.length;
+  // With a guest the talk's numbers skip it: live[t] is the index of talk
+  // slide t, talkNo(i) the 1-based talk number of slide i (the guest: that of
+  // the live slide before it, 1 if there is none), talkTotal the talk's length.
+  const live = slides.map((_, i) => i).filter(i => !hidden[i]);
+  const talkTotal = guest ? live.length : total;
+  const talkNo = i => (guest ? Math.max(1, live.filter(k => k <= i).length) : i + 1);
+  // The hash of slide i: in the talk's numbering; the guest's id, or none.
+  const hashOf = i => (!guest ? formatHash(i, ids) : !hidden[i] ? formatHash(talkNo(i) - 1, talkIds)
+    : ids[i] ? '#' + encodeURIComponent(ids[i]) : '');
+  // A hash to a slide index (null if it names none).
+  const fromHash = h => {
+    if (!guest) return parseHash(h, ids);
+    if (guest.id && decodeURIComponent(String(h).replace(/^#/, '')) === guest.id) return slides.indexOf(guest);
+    const t = parseHash(h, talkIds);
+    return t === null || !live.length ? null : live[t];
+  };
   const duration = Number(deck.getAttribute('speed') || 1200);
   // Until the overview is built nothing of the deck is painted (CSS), so a
   // reload after a move does not flash the single slide view first.
@@ -263,19 +288,20 @@ function build(deck, effects) {
     hud.append(footer);
   }
   // tpl: the template to fill, by default the deck's current one (?edit
-  // rewrites <deck footer> live); {total} counts the current slides.
+  // rewrites <deck footer> live); {total} counts the current slides (with a
+  // guest: the talk, see talkNo).
   const fillFooter = (node, i, tpl = deck.getAttribute('footer') ?? '') => tpl.split('|').forEach((part, k) => {
-    if (node.children[k]) node.children[k].textContent = fillTemplate(part.trim(), i + 1, slides.length);
+    if (node.children[k]) node.children[k].textContent = fillTemplate(part.trim(), talkNo(i), guest ? talkTotal : slides.length);
   });
   // ?dev: slide number and id in the bottom right corner, for development,
   // also on bare slides and without a footer. Never on paper.
   const dev = params.has('dev') ? el('div', 'ax-dev') : null;
   if (dev) hud.append(dev);
   // E or a click in the top left corner opens the slide overview (?edit) on
-  // this slide; the other parameters (?dev, ?theme) stay.
+  // this slide; the other parameters (?dev, ?theme) stay, ?backup goes.
   function openEdit() {
-    const q = location.search.replace(/^\?/, '');
-    location.href = location.pathname + '?' + (q ? q + '&' : '') + 'edit' + formatHash(current, ids);
+    const q = location.search.replace(/^\?/, '').split('&').filter(p => p && p.split('=')[0] !== 'backup').join('&');
+    location.href = location.pathname + '?' + (q ? q + '&' : '') + 'edit' + hashOf(current);
   }
   if (printParam === null && !editParam) {
     const corner = el('div', 'ax-edit-corner');
@@ -287,7 +313,10 @@ function build(deck, effects) {
   }
   const progress = el('div', 'ax-progress');
   progress.append(el('div'));
-  const progressWidth = i => (slides.length > 1 ? (i / (slides.length - 1)) * 100 : 100) + '%';
+  const progressWidth = i => {
+    const n = guest ? talkTotal : slides.length, k = talkNo(i) - 1;
+    return (n > 1 ? (k / (n - 1)) * 100 : 100) + '%';
+  };
   if (deck.hasAttribute('progress')) hud.append(progress);
   const gotoBox = el('div', 'ax-goto');
   const blank = el('div', 'ax-blank');
@@ -437,10 +466,10 @@ function build(deck, effects) {
   // from: the slide before (null at the start); jump: not a single step.
   function update(from = null, jump = true) {
     if (footerTpl !== null) fillFooter(footer, current);
-    if (dev) dev.textContent = `${current + 1} / ${total}` + (ids[current] ? `  #${ids[current]}` : '');
+    if (dev) dev.textContent = `${talkNo(current)} / ${talkTotal}` + (ids[current] ? `  #${ids[current]}` : '') + (guest === slides[current] ? '  backup' : '');
     progress.firstChild.style.width = progressWidth(current);
     hud.classList.toggle('ax-bare', slides[current].hasAttribute('bare'));
-    history.replaceState(null, '', formatHash(current, ids));
+    history.replaceState(null, '', hashOf(current) || location.pathname + location.search);
     if (!editParam) demos.prepare(current);
     sounds.prepare(current);
     if (!printed) { sounds.show(current); sounds.arrive(current, jump ? null : from); }
@@ -475,6 +504,7 @@ function build(deck, effects) {
     printTex = [];
     printTextures();
     slides.forEach((slide, i) => printScaffold(slide, i));
+    guest?.classList.add('ax-print-hidden');   // a backup slide stays off paper
     // Effect modules put still versions of their effects onto the pages.
     emit('print', { printing: true, add: (i, node) => { slides[i].append(node); printed.push(node); } });
   }
@@ -556,6 +586,7 @@ function build(deck, effects) {
     if (!printed || printParam !== null || editParam) return;
     for (const n of printed) n.remove();
     printed = null;
+    guest?.classList.remove('ax-print-hidden');
     document.documentElement.classList.remove('ax-print');
     emit('print', { printing: false });
     scatters.setVector(false);
@@ -636,7 +667,7 @@ function build(deck, effects) {
     }
 
     if (/^[0-9]$/.test(k)) { setDigits(digits + k); e.preventDefault(); return; }
-    if (digits && k === 'Enter') { go(Number(digits) - 1); setDigits(''); e.preventDefault(); return; }
+    if (digits && k === 'Enter') { go(guest ? live[clamp(Number(digits) - 1, talkTotal)] : Number(digits) - 1); setDigits(''); e.preventDefault(); return; }
     if (digits && (k === 'Escape' || k === 'Backspace')) { setDigits(k === 'Backspace' ? digits.slice(0, -1) : ''); e.preventDefault(); return; }
 
     let handled = true;
@@ -647,8 +678,8 @@ function build(deck, effects) {
         go(current + (e.shiftKey ? -1 : 1)); break;
       case 'ArrowLeft': case 'ArrowUp': case 'PageUp':
         go(current - 1); break;
-      case 'Home': go(0); break;
-      case 'End': go(total - 1); break;
+      case 'Home': go(guest ? live[0] ?? 0 : 0); break;
+      case 'End': go(guest ? live.at(-1) ?? 0 : total - 1); break;
       case 't': case 'T':
         setTheme(themes[(themes.indexOf(theme) + 1) % themes.length], { sweep: true }); break;
       case 'e': case 'E': if (!printed) openEdit(); break;
@@ -682,7 +713,7 @@ function build(deck, effects) {
   }, true);
 
   window.addEventListener('hashchange', () => {
-    const i = parseHash(location.hash, ids);
+    const i = fromHash(location.hash);
     if (i !== null && i !== current) go(i, { instant: true });
   });
 
@@ -692,7 +723,9 @@ function build(deck, effects) {
   new ResizeObserver(fit).observe(deck);
   // In ?edit the hash still counts in the talk (live slides): map it to the
   // grid index; an id of a backup slide is found among all ids.
-  let start = parseHash(location.hash, editParam ? talkIds : ids);
+  // With a guest the talk starts on it, unless the hash names a live slide.
+  let start = editParam ? parseHash(location.hash, talkIds) : fromHash(location.hash);
+  if (guest && (start === null || !location.hash.replace(/^#/, ''))) start = slides.indexOf(guest);
   if (editParam) {
     const grid = slides.map((_, i) => i).filter(i => !hidden[i]);
     start = start !== null && grid.length ? grid[start] : parseHash(location.hash, ids);

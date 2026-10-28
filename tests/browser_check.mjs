@@ -2121,8 +2121,30 @@ section('edit', async () => {
     await dblclick(mx, my);
     for (let i = 0; i < 50; i++) { if (await js(`!window.__axMark && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
     await js('window.alexplain.ready');
-    check('backup ?edit: a double click on a backup slide opens the talk on the live slide before it', await js(`!location.search.includes('edit') && location.hash === '#two'`),
-      await js('location.href'));
+    await settle();
+    const foot = `document.querySelector('.ax-stage > .ax-hud .ax-footer').textContent`;
+    const g = await js(`(() => ({ search: location.search, hash: location.hash, total: window.alexplain.total,
+      main: [...document.querySelectorAll('.ax-main > slide')].map(s => s.id).join(), at: document.querySelectorAll('.ax-main > slide')[window.alexplain.index].id,
+      shown: getComputedStyle(document.querySelector('slide#mid')).display, foot: ${foot} }))()`);
+    check('backup ?edit: a double click on a backup slide opens the talk on it as a guest (?backup=mid)', g.search === '?backup=mid' && g.hash === '#mid'
+      && g.main === 'one,two,mid,three,four' && g.at === 'mid' && g.shown !== 'none' && g.foot.includes('2 / 4'), JSON.stringify(g));
+    await js('window.alexplain.next()'); await settle();
+    const g2 = await js(`location.hash + ' ' + ${foot}`);
+    check('backup guest: next goes on to three, hash and footer count the talk', g2.startsWith('#three ') && g2.includes('3 / 4'), g2);
+    await openUrl(bUrl + '?backup=6');
+    const g3 = await js(`(() => ({ hash: location.hash, at: document.querySelectorAll('.ax-main > slide')[window.alexplain.index].id, foot: ${foot},
+      main: [...document.querySelectorAll('.ax-main > slide')].map(s => s.id).join() }))()`);
+    check('backup guest: ?backup=6 (file position) opens spare after four', g3.at === 'spare' && g3.hash === '#spare' && g3.main === 'one,two,three,four,spare'
+      && g3.foot.includes('4 / 4'), JSON.stringify(g3));
+    await key('Home'); await settle(); await key('End'); await settle();
+    check('backup guest: End goes to the last live slide', await js(`document.querySelectorAll('.ax-main > slide')[window.alexplain.index].id === 'four'`));
+    await key('e');
+    for (let i = 0; i < 50; i++) { if (await js(`location.search.includes('edit') && !!window.alexplain?.edit`).catch(() => false)) break; await sleep(100); }
+    check('backup guest: E opens the overview without ?backup', await js(`location.search === '?edit' && location.hash === '#four'`), await js('location.href'));
+    await openUrl(bUrl + '?backup=three');
+    check('backup guest: ?backup naming a live slide warns and opens the plain talk', await js(`window.alexplain.total === 4`)
+      && warnings.some(w => w.includes('?backup=three')), JSON.stringify(warnings));
+    for (let i = warnings.length - 1; i >= 0; i--) if (warnings[i].includes('?backup=three')) warnings.splice(i, 1);
     // A double click on a live slide opens it; Enter opens the selected slide.
     await cdp('Page.navigate', { url: bUrl + '?edit#one' });
     await waitEdit(); await sleep(200);
