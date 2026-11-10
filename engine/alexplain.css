@@ -177,6 +177,7 @@
   --ax-edit-field-bg: color-mix(in srgb, var(--ax-bg) 85%, var(--ax-edit-bg));
   --ax-edit-active-bg: color-mix(in srgb, var(--ax-edit-marker) 14%, transparent);
   --ax-edit-mono: ui-monospace, Consolas, 'Cascadia Mono', monospace;
+  --ax-edit-shadow: rgb(0 0 0 / .45);       /* under the template chooser */
 }
 
 /* --- Viewport, stage, world ------------------------------------------- */
@@ -834,6 +835,41 @@ details[open] > .ax-edit-sec-h { margin-bottom: 12px; }
 .ax-edit-btn-danger { color: var(--ax-edit-error); }
 .ax-edit-btn-danger:hover:not(:disabled) { border-color: var(--ax-edit-error); }
 .ax-edit-btn svg { width: 14px; height: 14px; }
+/* New after and its chevron (the template chooser) as one split button. */
+.ax-edit-split { display: inline-flex; }
+.ax-edit-split > .ax-edit-btn:first-child { border-radius: 4px 0 0 4px; }
+.ax-edit-split > .ax-edit-btn-more { margin-left: -1px; padding: 4px 5px; border-radius: 0 4px 4px 0; }
+.ax-edit-split > .ax-edit-btn:hover:not(:disabled) { position: relative; z-index: 1; }
+.ax-edit-btn-more.ax-on { color: var(--ax-edit-marker); border-color: var(--ax-edit-marker); background: var(--ax-edit-active-bg);
+  position: relative; z-index: 1; }
+/* The template chooser: a popover under the split button, over the panel,
+   one tile per template (a real miniature of the slide, CSS zoom as in the
+   cells; --ax-edit-tpl-w is the tile width, --ax-edit-tpl-scale the zoom of
+   its miniature, (tile width - 10px) / 1920, kept in step by hand because
+   CSS cannot divide a length by a length). Placed by edit.js. */
+.ax-edit-tpls { --ax-edit-tpl-w: 169px; --ax-edit-tpl-scale: 0.0828125; position: fixed; z-index: 30; box-sizing: border-box; overflow-y: auto;
+  width: calc(2 * var(--ax-edit-tpl-w) + 3 * 10px); padding: 10px; font: 13px/1.4 var(--ax-sans);
+  color: var(--ax-edit-panel-fg); background: var(--ax-edit-panel-bg); border: 1px solid var(--ax-edit-border);
+  border-radius: 6px; box-shadow: 0 10px 30px -8px var(--ax-edit-shadow); }
+.ax-edit-tpls[hidden] { display: none; }
+.ax-edit-tpls-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+.ax-edit-tpls-h > b { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.ax-edit-tpls-h > small { font-size: 11px; color: var(--ax-muted); }
+.ax-edit-tpls-list { display: grid; grid-template-columns: repeat(2, var(--ax-edit-tpl-w)); gap: 10px; }
+.ax-edit-tpl { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 4px; text-align: left; cursor: pointer;
+  font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 5px; }
+.ax-edit-tpl.ax-edit-tpl-active { border-color: var(--ax-edit-marker); background: var(--ax-edit-active-bg); }
+.ax-edit-tpl-view { position: relative; width: calc(var(--ax-edit-tpl-w) - 10px); aspect-ratio: 16 / 9; overflow: hidden;
+  background: var(--ax-bg); outline: 1px solid var(--ax-edit-border); font-family: var(--ax-font); font-size: var(--ax-fs);
+  line-height: 1.25; color: var(--ax-fg); text-align: center; --ax-bleed-x: 0px; --ax-bleed-y: 0px; }
+html.ax-edit .ax-edit-tpl-view > slide { position: absolute; left: 0 !important; top: 0 !important;
+  zoom: var(--ax-edit-tpl-scale); clip-path: none; outline: none; cursor: inherit; pointer-events: none; }
+/* Demos are not loaded in the overview: the miniature shows where the page goes. */
+.ax-edit-tpl-view demo { outline: 24px dashed var(--ax-muted); outline-offset: -24px; }
+.ax-edit-tpl-cap { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.ax-edit-tpl-cap > kbd { min-width: 14px; padding: 0 3px; text-align: center; font: 10px/14px var(--ax-sans); color: var(--ax-muted);
+  border: 1px solid var(--ax-edit-border); border-radius: 3px; }
+.ax-edit-tpl-active .ax-edit-tpl-cap > kbd { color: var(--ax-edit-marker); border-color: var(--ax-edit-marker); }
 /* Source: monospace, no wrapping, hint and lint line below. */
 .ax-edit-src { display: block; box-sizing: border-box; width: 100%; resize: vertical; padding: 6px 8px;
   font: 12px/1.45 var(--ax-edit-mono); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;

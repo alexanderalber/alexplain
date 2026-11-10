@@ -340,16 +340,24 @@ async function buildWritable() {
   const tmp = join(tmpdir(), 'alexplain-edit-' + process.pid);
   const deckDir = join(tmp, 'examples', 'tour');
   writable = { tmp, deckDir, port: null, py: null };
-  await mkdir(deckDir, { recursive: true });
-  for (const name of ['index.html', 'assets', 'demos']) await cp(join(REPO, 'examples', 'tour', name), join(deckDir, name), { recursive: true });
-  await cp(join(REPO, 'engine'), join(tmp, 'engine'), { recursive: true, filter: s => !s.includes('__pycache__') });
+  await copyTour(tmp);
   await cp(join(REPO, 'tests', 'fixtures', 'backup'), join(tmp, 'tests', 'fixtures', 'backup'), { recursive: true });
   Object.assign(writable, await serveCopy(tmp));
   return writable;
 }
+// The tour plus engine in the folder tmp (examples/tour, engine), as the repo
+// has them; removed at the end of the run (extraDirs).
+const extraDirs = [];
+async function copyTour(tmp) {
+  const deckDir = join(tmp, 'examples', 'tour');
+  extraDirs.push(tmp);
+  await mkdir(deckDir, { recursive: true });
+  for (const name of ['index.html', 'assets', 'demos']) await cp(join(REPO, 'examples', 'tour', name), join(deckDir, name), { recursive: true });
+  await cp(join(REPO, 'engine'), join(tmp, 'engine'), { recursive: true, filter: s => !s.includes('__pycache__') });
+}
 // template/serve.py's Handler on the folder tmp, in a python process of its
 // own: { py, port }, port null if python is missing or the server did not
-// start. A section that only reads (ambient) gets a second one, so it does not
+// start. A section that only reads (ambient) gets a second one on a copy of its own, so it does not
 // crowd edit-writable's server (with both on one, connections were refused).
 const extraServers = [];
 async function serveCopy(tmp) {
@@ -816,7 +824,11 @@ section('ambient', async () => {
   for (let i = warnings.length - 1; i >= 0; i--) if (/ambient/.test(warnings[i])) warnings.splice(i, 1);
 
   // ?edit: glows in the cells; a source preview gets its glow, also for a new picture.
-  const own = await serveCopy((await writableServer()).tmp);
+  // A copy of its own: edit-writable, running beside it, changes its copy of the
+  // tour (moves, template slides with placeholders that would warn here).
+  const ownDir = join(tmpdir(), 'alexplain-ambient-' + process.pid);
+  await copyTour(ownDir);
+  const own = await serveCopy(ownDir);
   if (own.py) extraServers.push(own.py);
   const pyPort = own.port;
   if (!pyPort) { console.log('skip ambient in ?edit writable: python not found or the serve.py server did not start'); return; }
@@ -2139,6 +2151,25 @@ section('edit', async () => {
   await js(`window.alexplain.edit.section('keys', false)`);
   await js('window.scrollTo(0, 0)'); await sleep(100);
 
+  // The template chooser, read-only: its chevron sits on New after and is off
+  // like every control; Shift+N and the API do not open it, the panel says why.
+  {
+    const tro = await js(`(() => { const b = document.querySelector('.ax-edit-btn-more'), n = document.querySelector('[data-ax-action="new"]');
+      return { b: !!b, off: b?.disabled, pair: b?.parentNode === n?.parentNode && b?.previousElementSibling === n,
+        svg: b?.children.length === 1 && b.firstElementChild.localName === 'svg', title: b?.title,
+        keys: document.querySelector('.ax-edit-keys').textContent.includes('new slide from a template'),
+        api: window.alexplain.edit.templates.map(t => t.id).join() }; })()`);
+    check('chooser read-only: the chevron (svg) next to New after, disabled; Shift+N in the key list; .templates lists ten',
+      tro.b && tro.off && tro.pair && tro.svg && tro.title.includes('Shift+N') && tro.keys
+      && tro.api === 'text,list,statement,split,picture,glass,notes,section,columns,demo', JSON.stringify(tro));
+    for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: 'N', code: 'KeyN', windowsVirtualKeyCode: 78, modifiers: 8, text: type === 'keyDown' ? 'N' : undefined });
+    await sleep(150);
+    const tro2 = await js(`({ open: !document.querySelector('.ax-edit-tpls').hidden, tiles: document.querySelectorAll('.ax-edit-tpl').length,
+      msg: document.querySelector('.ax-edit-msg').textContent, api: window.alexplain.edit.chooser(true), n: document.querySelectorAll('slide').length })`);
+    check('chooser read-only: Shift+N and chooser(true) do not open it, the panel says read-only', !tro2.open && tro2.tiles === 0 && tro2.api === false
+      && tro2.msg.includes('Read-only') && tro2.n === TOUR, JSON.stringify(tro2));
+  }
+
   await js('window.__axMark = 1');
   await dragTo(await slideAt(1), await slideAt(4, 0.9));
   await sleep(500);
@@ -2802,6 +2833,145 @@ section('edit-writable', async () => {
       && count(pt) === count(beforePaste) + 2 && (await js(`${E}.selection.join()`)) === `${hd2 + 2},${hd2 + 3}`
       && (await js(`${E}.order[${hd2 + 3}]`)) === 'pasted-new', JSON.stringify([r5, await js(`${E}.selection`)]));
 
+    // --- Templates: the chooser (Shift+N, the chevron), inserting from it ------
+    {
+      const SHIFT_N = () => press('N', 'KeyN', 78, SHIFT);
+      const tp = () => js(`(() => { const c = document.querySelector('.ax-edit-tpls'), tiles = [...c.querySelectorAll('.ax-edit-tpl')];
+        const r = c.getBoundingClientRect(), b = document.querySelector('.ax-edit-btn-more').getBoundingClientRect();
+        return { open: !c.hidden, n: tiles.length, ids: tiles.map(t => t.dataset.axTemplate).join(),
+          labels: tiles.map(t => t.querySelector('.ax-edit-tpl-cap > span:last-child').textContent).join('|'),
+          keys: tiles.map(t => t.querySelector('kbd').textContent).join(''),
+          active: tiles.findIndex(t => t.classList.contains('ax-edit-tpl-active')),
+          minis: tiles.filter(t => t.querySelector('.ax-edit-tpl-view > slide')).length,
+          placed: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight
+            && (r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom),
+          expanded: document.querySelector('.ax-edit-btn-more').getAttribute('aria-expanded'),
+          slides: document.querySelectorAll('slide').length - tiles.length, cells: document.querySelectorAll('.ax-main > slide').length }; })()`);
+      const nSlides = () => js(`document.querySelectorAll('.ax-main > slide').length`);
+      const ti = await idx('heading');
+      await js(`${E}.select(${ti})`);
+      await js(`document.querySelectorAll('.ax-main > slide')[${ti}].scrollIntoView({ block: 'center' })`); await sleep(100);
+      const n0 = await nSlides(), labels = (await js(`${E}.templates`)).map(t => t.label).join('|');
+      await SHIFT_N(); await sleep(150);
+      const c1 = await tp();
+      check('chooser: Shift+N opens it next to the panel button (in the window, not over the button): ten tiles with a miniature, number and label each, the first active',
+        c1.open && c1.n === 10 && c1.ids === 'text,list,statement,split,picture,glass,notes,section,columns,demo' && c1.labels === labels
+        && c1.keys === '1234567890' && c1.active === 0 && c1.minis === 10 && c1.placed && c1.expanded === 'true' && c1.cells === n0, JSON.stringify(c1));
+      await sleep(250);   // the ambient glow of the picture miniature
+      check('chooser: the picture miniature glows (ambient), the section miniature has its texture',
+        await js(`(() => { const t = s => document.querySelector('.ax-edit-tpl[data-ax-template="' + s + '"] slide');
+          return !!t('picture').querySelector(':scope > canvas.ax-ambient') && !!t('section').querySelector(':scope > .ax-print-texture')
+            && t('section').dataset.axTexture === 'red'; })()`));
+      await shot('edit-chooser-grey');
+      await press('ArrowRight', 'ArrowRight', 39); await press('ArrowDown', 'ArrowDown', 40);
+      const c2 = await tp();
+      await key('Escape'); await sleep(100);
+      const c3 = { ...(await tp()), edit: await js(`location.search.includes('edit') && window.__axMark === 1`), sel: await js(`${E}.selected`) };
+      check('chooser: arrows move the active tile (right one, down a row), Esc closes it and stays in the overview',
+        c2.active === 3 && !c3.open && c3.n === 0 && c3.expanded === 'false' && c3.edit && c3.sel === ti && (await nSlides()) === n0, JSON.stringify([c2.active, c3]));
+      for (const th of ['light', 'dark']) {
+        await themeTo(th);
+        await SHIFT_N(); await sleep(400);
+        await shot('edit-chooser-' + th);
+        await key('Escape'); await sleep(100);
+      }
+      await themeTo('grey');
+      // The chevron toggles it; a press outside or a new selection closes it.
+      const more = await js(`(() => { const r = document.querySelector('.ax-edit-btn-more').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+      await click(...more); await sleep(150);
+      const o1 = (await tp()).open;
+      await click(...more); await sleep(150);
+      const o2 = (await tp()).open;
+      await click(...more); await sleep(150);
+      await click(12, 12); await sleep(150);
+      const o3 = (await tp()).open;
+      await js(`${E}.chooser(true)`);
+      await js(`${E}.select(${ti + 1})`);
+      const o4 = (await tp()).open;
+      await js(`${E}.select(${ti})`);
+      check('chooser: the chevron opens and closes it, a press outside closes it, so does a new selection', o1 && !o2 && !o3 && !o4, JSON.stringify([o1, o2, o3, o4]));
+
+      // Inserting: 4 (Text and picture) by key, live, after the selection, selected.
+      const ins = async () => ({ ...(await lived()), ok: await consistent(), n: await nSlides() });
+      const cellOf = i => `document.querySelectorAll('.ax-main > slide')[${i}]`;
+      await SHIFT_N(); await sleep(100);
+      await press('4', 'Digit4', 52);
+      const a1 = { ...(await ins()), layout: await js(`${cellOf(ti + 1)}.getAttribute('layout')`),
+        img: await js(`${cellOf(ti + 1)}.querySelector('img')?.getAttribute('src')`),
+        drawn: await js(`(() => { const i = ${cellOf(ti + 1)}.querySelector('img'); return i.complete && i.naturalWidth > 0; })()`),
+        src: await js(`${E}.source(${ti + 1})`), lint: await js(`(() => { const l = document.querySelector('.ax-edit-lint'); return l.hidden ? '' : l.textContent; })()`),
+        open: (await tp()).open };
+      check('chooser: 4 inserts "Text and picture" after the selection, live, selected; DOM, file, badges and indices agree',
+        a1.mark === 1 && a1.ok && a1.n === n0 + 1 && a1.sel === ti + 1 && a1.layout === 'split' && !a1.open, JSON.stringify(a1));
+      check('chooser: the placeholder resolves from the deck (../../engine/), the source is indented like the file, the lint line names the placeholder',
+        a1.img === '../../engine/placeholder.svg' && a1.drawn && /^<slide layout="split">\r?\n    <h1>Heading<\/h1>\r?\n    <img src="\.\.\/\.\.\/engine\/placeholder\.svg" alt="">/.test(a1.src)
+        && /\r?\n  <\/slide>$/.test(a1.src) && a1.lint.includes('placeholder picture'), JSON.stringify(a1));
+      // A click on a tile: Picture with glass.
+      await click(...more); await sleep(150);
+      await js(`document.querySelector('.ax-edit-tpl[data-ax-template="glass"]').scrollIntoView({ block: 'nearest' })`);
+      const gl = await js(`(() => { const r = document.querySelector('.ax-edit-tpl[data-ax-template="glass"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+      await click(...gl);
+      const a2 = { ...(await ins()), layout: await js(`${cellOf(ti + 2)}.getAttribute('layout')`),
+        glass: await js(`(() => { const g = ${cellOf(ti + 2)}.querySelector('.glass'); return g ? g.style.left + ' ' + g.style.width : ''; })()`),
+        hud: await js(`!!${cellOf(ti + 2)}.querySelector(':scope > .ax-print-hud')`) };
+      check('chooser: a click on a tile inserts "Picture with glass" live (full bleed, glass placed by at, bare)', a2.mark === 1 && a2.ok && a2.n === n0 + 2
+        && a2.sel === ti + 2 && a2.layout === 'full' && a2.glass === '160px ', JSON.stringify(a2));
+      // The API: Picture, whose glow appears in the cell right away.
+      await js(`${E}.newFrom('picture')`);
+      const a3 = { ...(await ins()) };
+      await sleep(300);
+      const glow = () => js(`(() => { const g = ${cellOf(ti + 3)}.querySelector(':scope > canvas.ax-ambient'); return g ? g.width * g.height : 0; })()`);
+      a3.glow = await glow();
+      check('newFrom("picture"): inserted live after the selection, its picture glows in the cell (ambient)', a3.mark === 1 && a3.ok && a3.n === n0 + 3
+        && a3.sel === ti + 3 && a3.glow > 0 && (await js(`${cellOf(ti + 3)}.querySelector('img').hasAttribute('ambient')`)), JSON.stringify(a3));
+      await js(`${cellOf(ti + 1)}.scrollIntoView({ block: 'center' })`); await sleep(150);
+      await shot('edit-template-inserted');
+      await themeTo('light'); await sleep(300);
+      await shot('edit-template-inserted-light');
+      await themeTo('dark'); await sleep(300);
+      await shot('edit-template-inserted-dark');
+      await themeTo('grey'); await sleep(150);
+      // Undo and redo of an insert, live; the glow comes back with the slide.
+      const withPic = await file();
+      await ctrlKey('z');
+      const u1 = { ...(await ins()), gone: !(await js(`${cellOf(ti + 3)}?.querySelector('img[ambient]') ? true : false`)) };
+      const afterUndo = await file();
+      await ctrlKey('y');
+      const u2 = { ...(await ins()) };
+      await sleep(300);
+      u2.glow = await glow();
+      check('chooser: Ctrl+Z takes the inserted slide out again and Ctrl+Y puts it back, both live; the glow comes back',
+        u1.mark === 1 && u1.ok && u1.n === n0 + 2 && u1.gone && count(afterUndo) === count(withPic) - 1 && u2.mark === 1 && u2.ok
+        && u2.n === n0 + 3 && u2.sel === ti + 3 && u2.glow > 0 && (await file()) === withPic, JSON.stringify([u1, u2]));
+      // N still inserts the default (Text); a range gets the template after its end.
+      await press('n', 'KeyN', 78);
+      const a4 = { ...(await ins()), h1: await js(`${cellOf(ti + 4)}.querySelector('h1')?.textContent`), p: await js(`${cellOf(ti + 4)}.querySelector('p')?.textContent`) };
+      check('N after the chooser: still the Text template, live', a4.mark === 1 && a4.ok && a4.sel === ti + 4 && a4.h1 === 'Heading' && a4.p === 'One statement.', JSON.stringify(a4));
+      await js(`${E}.select(${ti + 1})`); await js(`${E}.extend(${ti + 2})`);
+      await SHIFT_N(); await sleep(100);
+      await press('8', 'Digit8', 56);
+      const a5 = { ...(await ins()), tex: await js(`${cellOf(ti + 3)}.dataset.axTexture || ''`), h2: await js(`${cellOf(ti + 3)}.querySelector('h2')?.textContent`),
+        copy: await js(`${cellOf(ti + 3)}.querySelectorAll(':scope > .ax-print-texture').length`), selection: await js(`${E}.selection.join()`) };
+      check('chooser on a range: 8 inserts "Section" after the end of the range, live, with its texture', a5.mark === 1 && a5.ok
+        && a5.selection === `${ti + 3},${ti + 3}` && a5.h2 === 'Chapter' && a5.tex !== '' && a5.copy === 1, JSON.stringify(a5));
+      // The demo template sets up a <demo>: the page reloads, the selection survives,
+      // the placeholders left in the deck are reported (wanted here).
+      const warnFrom = warnings.length;
+      await js(`(${E}.newFrom('demo'), true)`);
+      const r6 = await reloaded();
+      const a6 = { ...r6, ok: await consistent(), src: await js(`${cellOf(ti + 4)}.querySelector('demo')?.getAttribute('src')`), n: await nSlides() };
+      const ph = warnings.slice(warnFrom).filter(w => w.includes('placeholder'));
+      check('newFrom("demo"): reloads, the demo points at the engine placeholder, the new slide is selected', a6.mark === undefined && a6.ok
+        && a6.sel === ti + 4 && a6.src === '../../engine/placeholder-demo.html' && a6.n === n0 + 6, JSON.stringify(a6));
+      check('after the reload the deck warns about every placeholder left (pictures and the demo)', ph.length === 4
+        && ph.filter(w => w.includes('placeholder picture')).length === 3 && ph.some(w => w.includes('placeholder demo')) && ph.every(w => /Slide \d+: /.test(w)),
+        ph.join('\n  '));
+      for (let i = warnings.length - 1; i >= warnFrom; i--) if (warnings[i].includes('placeholder')) warnings.splice(i, 1);
+      // The demo placeholder itself, opened in the talk: there, themed, no 404.
+      const demoUrl = `http://127.0.0.1:${pyPort}/engine/placeholder-demo.html`;
+      check('the demo placeholder is served from the engine', (await fetch(demoUrl).then(r => r.status).catch(() => 0)) === 200);
+    }
+
     // The file changes on disk behind the page's back: 409, the panel needs a reload.
     await writeFile(join(deckDir, 'index.html'), (await file()) + '\n<!-- edited elsewhere -->\n');
     const changed = await file();
@@ -2892,7 +3062,7 @@ const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print'
 const SERIAL = new Set([]);
 // Rough seconds per section (one job): the queue starts with the long ones,
 // so no long section is left over for the end.
-const COST = { 'edit-writable': 49, walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, ambient: 26, lines: 25, scatter: 20, edit: 21, print: 21, shapes: 18, 'demo-import': 10 };
+const COST = { 'edit-writable': 78, walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, ambient: 26, lines: 25, scatter: 20, edit: 30, print: 21, shapes: 18, 'demo-import': 10 };
 
 if (LIST) {
   console.log(SECTIONS.map(s => s.name + (QUICK.has(s.name) ? '   (quick)' : '')).join('\n'));
@@ -2965,7 +3135,7 @@ try {
   for (const py of extraServers) py.kill();
   await sleep(300);
   if (profile) await rm(profile, { recursive: true, force: true }).catch(() => {});
-  if (writable) await rm(writable.tmp, { recursive: true, force: true }).catch(() => {});
+  for (const dir of extraDirs) await rm(dir, { recursive: true, force: true }).catch(() => {});
 }
 
 const took = `${((Date.now() - runStart) / 1000).toFixed(1)} s`;

@@ -1481,7 +1481,8 @@ info icon at the end of a row explains it.
   at the rule). With a range selected, a row shows the common value (mixed: nothing marked)
   and a change applies to every slide of the range; Id is then off. Duplicate copies the
   selection after itself without the ids, New after adds a slide with a heading and a
-  sentence, Delete removes the selection from the file.
+  sentence (the Text template), the arrow next to it opens the template chooser (see Slide
+  templates below), Delete removes the selection from the file.
 - **Source:** the slide's block as it stands in the file, shown without the common indent of its
   lines (put back on save) and with long lines wrapped softly. While you type, plain slides
   show the change in their cell; the others after saving. Ctrl+S saves, Ctrl+Z reverts to the
@@ -1489,6 +1490,37 @@ info icon at the end of a row explains it.
   console does on load). Selecting another slide or leaving the overview saves first. With a
   range selected the field is hidden.
 - **Keys:** the table below.
+
+**Slide templates.** The arrow next to New after (or Shift+N) opens a chooser with one tile
+per template: a miniature of the slide in the current theme, its number and its name. A
+click, Enter on the highlighted tile or its number (1 to 9, 0 for the tenth) inserts the
+template after the selection (after its last slide for a range) and selects the new slide;
+the arrows move the highlight, Esc, a click outside or another selection close it. Off in
+read-only mode, like every control. Undo, redo and live or reload behave as for New after:
+every template shows at once except Demo, which reloads the page.
+
+| # | Template | What it is for |
+|---|---|---|
+| 1 | Text | heading and one sentence; what New after and N insert |
+| 2 | List | heading and three short points |
+| 3 | Statement | one centred sentence (`<h2>`), no title |
+| 4 | Text and picture | `layout="split"`: picture left, a sentence right |
+| 5 | Picture | heading and one picture with `ambient` |
+| 6 | Picture with glass | `layout="full" bare`, one sentence on a `glass` panel placed with `at` |
+| 7 | Picture with notes | `layout="full" bare`, three short `milk` and `smoke` notes placed with `at` |
+| 8 | Section | `<slide texture bare>` with an `<h2>` chapter title |
+| 9 | Two columns | `layout="split"` with a short text on each side, for a comparison |
+| 10 | Demo | heading and a `<demo>` |
+
+The sources follow the style rules above (no ids, colours only through variables); their
+text is meant to be replaced. They live in `engine/core/templates.js`, as data, also for
+scripts. Pictures in templates point at `engine/placeholder.svg`, a neutral landscape with a
+dashed frame and a picture sign, and the demo at `engine/placeholder-demo.html`, a page that
+says where your demo goes and follows the theme. Both ship with the engine, so a new slide
+never shows a missing file; the path follows the engine folder the page links (`engine/` in
+a talk). A placeholder left in the deck is reported, with its slide number, in the browser
+console and by `export.py` ("placeholder picture from a template: replace src=..."), and in
+the lint line under the source field. Replace the `src` with your own file.
 
 **Clipboard.** Ctrl+C copies the selected slides as text (their source blocks), Ctrl+V pastes
 `<slide>` blocks after the selection, also from another deck in another tab or from a text
@@ -1531,7 +1563,8 @@ the deck is skipped in the same way and shown dimmed where it is, left of the ru
 | Del | move the selection to the backup |
 | Shift+Del | delete the selection from the file (Ctrl+Z undoes) |
 | Ctrl+D | duplicate the selection (without ids) |
-| N | new slide after the selection |
+| N | new slide after the selection (the Text template) |
+| Shift+N | template chooser; in it: arrows move, Enter or 1 to 9 and 0 insert, Esc closes |
 | Ctrl+C / Ctrl+X / Ctrl+V | copy / cut / paste slides as text |
 | Ctrl+Z / Ctrl+Y | undo / redo (Ctrl+Shift+Z also redoes); in the source field Ctrl+Z reverts unsaved text |
 | Ctrl+S | save the source field |
@@ -1623,7 +1656,11 @@ Further: `.select(i)`, `.extend(i)` (Shift+click), `.source(i)`, `.setSource(i, 
 if typed), `.save()`, `.undo()`, `.redo()`, `.copyText()` (what Ctrl+C copies),
 `.pasteText(text)` (a paste of that text), `.duplicate()`, `.newAfter()`, `.backup()`,
 `.remove()` and `.section(name, open)` (open or close a fold of the panel: `deck`, `slide`,
-`source`, `keys`).
+`source`, `keys`). Templates: `.templates` (`[{id, label}]` in chooser order: `text`, `list`,
+`statement`, `split`, `picture`, `glass`, `notes`, `section`, `columns`, `demo`),
+`.newFrom(id)` (inserts that template after the selection, as a click in the chooser;
+promise of the answer) and `.chooser(open)` (opens or closes the chooser, returns whether it
+is open).
 
 ## Effects modules: `<deck fx>`
 

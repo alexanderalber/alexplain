@@ -49,6 +49,18 @@
 // Ctrl+Z reverts, lint line from core/check.js), KEYS, and the message line.
 // The open state of each section is kept in localStorage.
 //
+// Templates: New after (N) inserts the first template of core/templates.js;
+// the chevron next to it (Shift+N) opens the template chooser, a popover
+// by the button (under it, above it or left of the panel, never over it)
+// with one tile per template, each a real miniature of the
+// template (a <slide> in the current theme, laid out by the same CSS as the
+// cells, with ambient glows and the texture of a cell). Arrows move, Enter or
+// a click inserts, digits pick directly (1 to 9, 0 the tenth), Esc, a click
+// outside, any selection change and any other key close it. The tiles are
+// built on opening and removed on closing, so they never count as slides.
+// A template's src="engine/..." is pointed at the page's engine folder (the
+// href of its alexplain.css link) and its lines are indented as the file's.
+//
 // window.alexplain.edit, for tests and later editor work (always the current
 // state, also after a move):
 //   order      ids of the slides in DOM order ("" for slides without id)
@@ -75,6 +87,9 @@
 //              (the preview runs at once); promise
 //   save()     Ctrl+S: write the source field; promise of success
 //   section(name, open)  open or close a panel section (deck, slide, source, keys)
+//   templates  [{ id, label }] of the slide templates, in chooser order
+//   newFrom(id)  insert template id after the selection (as a click in the chooser)
+//   chooser(open)  open (true) or close (false) the template chooser; true if it is open
 
 import { findPairs } from './morph.js';
 import { cameraPairs } from './core/morph.js';
@@ -82,7 +97,9 @@ import { chains as chainsOf, unitAt, planMove, planDrop, ruleGap, isBackupDrop, 
 import { formatHash, parseAt } from './core/nav.js';
 import { parseTag, isPlain, splitBlocks, stripId, selectionRange, extendSelection, inverse,
          pushEntry, undoEntry, redoEntry, pruneHistory } from './core/editops.js';
-import { TAGS, checkAttrs, closest } from './core/check.js';
+import { TAGS, checkAttrs, closest, placeholderKind, placeholderWarning } from './core/check.js';
+import { TEMPLATES, templateById, withEngine, indentSource, slideIndent } from './core/templates.js';
+import { setupAmbient } from './ambient.js';
 
 const ENDPOINT = '/_alexplain/edit';
 const PROTOCOL = 2;                        // deckedit.py VERSION this engine needs
@@ -90,7 +107,7 @@ const ZOOM_KEY = 'alexplain.edit.cols';     // columns of the grid (the zoom)
 const SEC_KEY = 'alexplain.edit.sec.';     // + section name: '1' open, '0' closed
 const SEL_KEY = 'alexplain.edit.sel:';     // + page path: selection across a reload ({ a, f })
 const HIST_KEY = 'alexplain.edit.history:'; // + page path: undo/redo history (JSON)
-const NEW_SLIDE = '<slide>\n  <h1>Heading</h1>\n  <p>One statement.</p>\n</slide>';
+const TPL_COLS = 2;                        // tiles per row in the template chooser
 const LIVE_ATTRS = new Set(['transition', 'layout', 'id', 'hidden', 'bare', 'texture']);   // slide set-attr applied without a reload
 const LIVE_DECK = new Set(['themes', 'theme', 'footer', 'progress', 'speed', 'font']);   // the same for <deck>
 const SCROLL_KEY = 'alexplain.edit.scroll:';   // + page path: scroll position across a reload
@@ -114,6 +131,15 @@ const ICON_WARN = `<svg ${SVG} viewBox="0 0 14 14" stroke-width="1.3"><path d="M
 const ICON_COPY = `<svg ${SVG} viewBox="0 0 14 14" stroke-width="1.4"><rect x="5" y="5" width="7.5" height="7.5" rx="1.2"/><path d="M9 5V2.7A1.2 1.2 0 0 0 7.8 1.5H2.7A1.2 1.2 0 0 0 1.5 2.7v5.1A1.2 1.2 0 0 0 2.7 9H5"/></svg>`;
 const ICON_PLUS = `<svg ${SVG} viewBox="0 0 14 14" stroke-width="1.5"><path d="M7 2.5v9M2.5 7h9"/></svg>`;
 const ICON_X = `<svg ${SVG} viewBox="0 0 14 14" stroke-width="1.5"><path d="M3 3l8 8M11 3l-8 8"/></svg>`;
+const ICON_DOWN = `<svg ${SVG} viewBox="0 0 14 14" stroke-width="1.5"><path d="M3.5 5.5L7 9l3.5-3.5"/></svg>`;
+
+// The folder of the engine as the page links it (engine/ in a talk,
+// ../../engine/ in the framework's examples), for the templates' placeholders.
+function engineDir() {
+  const link = [...document.querySelectorAll('link[rel~="stylesheet"][href]')].find(l => /(^|\/)alexplain\.css([?#].*)?$/.test(l.getAttribute('href')));
+  const href = link?.getAttribute('href').replace(/[?#].*$/, '');
+  return href ? href.slice(0, href.length - 'alexplain.css'.length) : 'engine/';
+}
 
 // Tooltip texts (engine/REFERENCE.md semantics). HTML, code in <code>.
 const TIP = {
@@ -405,6 +431,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   const switches = el('div', 'ax-edit-switches');
   switches.append(row('Bare', fBare, TIP.bare, fBare.id), row('Backup', fBackup, TIP.backup, fBackup.id));
   const btns = el('div', 'ax-edit-btns');
+  let tplButton = null;   // the chevron that opens the template chooser
   for (const [label, cls, act, title, icon] of [['Duplicate', '', 'duplicate', 'Copies after the selection, without ids (Ctrl+D)', ICON_COPY],
     ['New after', '', 'new', 'A new slide after the selection (N)', ICON_PLUS],
     ['Delete', 'ax-edit-btn-danger', 'delete', 'Delete the selection from the file (Shift+Del; Ctrl+Z undoes)', ICON_X]]) {
@@ -415,7 +442,20 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     b.innerHTML = icon;
     b.append(label);
     b.addEventListener('click', () => { b.blur(); ({ duplicate, new: newAfter, delete: removeSel })[act](); });
-    btns.append(b);
+    if (act !== 'new') { btns.append(b); continue; }
+    // New after and the chevron that opens the template chooser, as one split button.
+    const more = tplButton = ctl(el('button', 'ax-edit-btn ax-edit-btn-more'));
+    more.type = 'button';
+    more.dataset.axAction = 'templates';
+    more.title = 'New slide from a template (Shift+N)';
+    more.setAttribute('aria-haspopup', 'listbox');
+    more.setAttribute('aria-expanded', 'false');
+    more.innerHTML = ICON_DOWN;
+    more.addEventListener('mousedown', e => e.preventDefault());   // no focus: the grid keys keep working
+    more.addEventListener('click', () => { more.blur(); if (tplOpen()) closeChooser(); else openChooser(); });
+    const pair = el('span', 'ax-edit-split');
+    pair.append(b, more);
+    btns.append(pair);
   }
   slideSec.d.append(row('Id', fId, TIP.id, fId.id), row('Transition', fTr.node, TIP.transition),
     row('Layout', fLayout.node, TIP.layout), row('Texture', texBox, TIP.texture), switches, btns);
@@ -446,7 +486,8 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     ['Home / End', 'first / last slide'], ['drag', 'move the slide (or the selection)'],
     ['chain handle', 'move the whole chain'], ['rule', 'drop below = backup'],
     ['Del', 'move the selection to the backup'], ['Shift+Del', 'delete the selection (Ctrl+Z undoes)'],
-    ['Ctrl+D', 'duplicate'], ['N', 'new slide after the selection'], ['Ctrl+C / X / V', 'copy / cut / paste slides as text'],
+    ['Ctrl+D', 'duplicate'], ['N', 'new slide after the selection'], ['Shift+N', 'new slide from a template'],
+    ['Ctrl+C / X / V', 'copy / cut / paste slides as text'],
     ['Ctrl+Z / Ctrl+Y', 'undo / redo'], ['Ctrl+S', 'save the source field']]) {
     keys.append(el('dt', '', k), el('dd', '', v));
   }
@@ -463,6 +504,147 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   marker.append(notes);
   const ghost = el('div', 'ax-edit-ghost');
   document.body.append(panel, marker, ghost);
+
+  // --- Template chooser --------------------------------------------------------
+  // A popover by the chevron of New after (placeChooser): a header and one tile per
+  // template (real miniature plus number and label). The tiles are built on
+  // opening (current theme, font, texture) and dropped on closing. tplActive:
+  // the tile the arrows move, -1 while closed.
+  const ENGINE_DIR = engineDir();
+  const chooser = el('div', 'ax-edit-tpls');
+  chooser.hidden = true;
+  chooser.setAttribute('role', 'listbox');
+  chooser.setAttribute('aria-label', 'Slide templates');
+  const tplHead = el('div', 'ax-edit-tpls-h');
+  tplHead.append(el('b', '', 'New slide after the selection'), el('small', '', '1-9, arrows, Enter, Esc'));
+  const tplList = el('div', 'ax-edit-tpls-list');
+  chooser.append(tplHead, tplList);
+  chooser.addEventListener('mousedown', e => e.preventDefault());   // no focus: the keys stay with the grid
+  document.body.append(chooser);
+  let tplActive = -1;
+  const tplOpen = () => !chooser.hidden;
+  // A template's source as it goes into this file: placeholders in this
+  // page's engine folder, lines indented like the file's slides.
+  const templateSource = t => indentSource(withEngine(t.source, ENGINE_DIR), slideIndent(sources) ?? '  ');
+  // The miniature of template t: its <slide>, laid out by the slide CSS and
+  // shrunk to the tile (CSS zoom, as the cells). A texture slide gets the
+  // print picture of a cell with the theme's texture, else its colour ramp.
+  function miniature(t) {
+    const view = el('div', 'ax-edit-tpl-view');
+    const nu = new DOMParser().parseFromString(withEngine(t.source, ENGINE_DIR), 'text/html').body.querySelector('slide');
+    if (!nu) return view;
+    const s = document.importNode(nu, true);
+    placeAt(s);
+    if (s.hasAttribute('texture')) {
+      const v = s.getAttribute('texture');
+      const kind = v === 'red' || v === 'black' ? v : getComputedStyle(root).getPropertyValue('--ax-texture').trim() === 'black' ? 'black' : 'red';
+      s.dataset.axTexture = kind;
+      const pic = slides.map(c => c.dataset.axTexture === kind && c.querySelector(':scope > .ax-print-texture')?.style.backgroundImage).find(Boolean);
+      const tex = el('div', 'ax-print-texture');
+      tex.style.backgroundImage = pic || `linear-gradient(150deg, var(--ax-texture-${kind}))`;
+      s.append(tex);
+    }
+    view.append(s);
+    return view;
+  }
+  function openChooser() {
+    if (tplOpen()) return true;
+    if (!canWrite()) { run([]); return false; }   // run says why (read-only, reload needed)
+    tplList.replaceChildren();
+    const deckFont = deckEl ? getComputedStyle(deckEl).getPropertyValue('--ax-font') : '';
+    if (deckFont) chooser.style.setProperty('--ax-font', deckFont);
+    TEMPLATES.forEach((t, k) => {
+      const b = el('button', 'ax-edit-tpl');
+      b.type = 'button';
+      b.dataset.axTemplate = t.id;
+      b.setAttribute('role', 'option');
+      b.title = `${t.label}: ${t.hint}`;
+      const cap = el('span', 'ax-edit-tpl-cap');
+      cap.append(el('kbd', '', k < 9 ? String(k + 1) : k === 9 ? '0' : ''), el('span', '', t.label));
+      b.append(miniature(t), cap);
+      b.addEventListener('mouseenter', () => activate(k));
+      b.addEventListener('click', () => pickTemplate(k));
+      tplList.append(b);
+    });
+    chooser.hidden = false;
+    tplButton?.setAttribute('aria-expanded', 'true');
+    tplButton?.classList.add('ax-on');
+    placeChooser();
+    activate(0);
+    // Glows of <img ambient> in the miniatures: each view is a deck of its own.
+    for (const v of tplList.querySelectorAll('.ax-edit-tpl-view')) {
+      if (v.querySelector('img[ambient]')) setupAmbient(v).apply().catch(() => {});
+    }
+    return true;
+  }
+  function closeChooser() {
+    if (!tplOpen()) return;
+    chooser.hidden = true;
+    tplList.replaceChildren();
+    tplActive = -1;
+    tplButton?.setAttribute('aria-expanded', 'false');
+    tplButton?.classList.remove('ax-on');
+  }
+  // Under the button, right edge on the panel's content edge; above it if
+  // there is no room below. With room on neither side it flies out to the
+  // left of the panel, level with the button, so it never covers the button
+  // (a second click on it closes); it scrolls inside if the window is too low.
+  function placeChooser() {
+    const b = (tplButton || panel).getBoundingClientRect(), p = panel.getBoundingClientRect();
+    const pad = parseFloat(getComputedStyle(panel).paddingRight) || 16;
+    chooser.style.maxHeight = (innerHeight - 16) + 'px';
+    chooser.style.right = Math.max(8, innerWidth - p.right + pad) + 'px';
+    chooser.classList.remove('ax-edit-tpls-side');
+    const h = chooser.offsetHeight, gap = 6;
+    if (b.bottom + gap + h <= innerHeight - 8) chooser.style.top = (b.bottom + gap) + 'px';
+    else if (b.top - gap - h >= 8) chooser.style.top = (b.top - gap - h) + 'px';
+    else {
+      chooser.classList.add('ax-edit-tpls-side');
+      chooser.style.right = Math.max(8, innerWidth - p.left + gap) + 'px';
+      chooser.style.top = Math.max(8, Math.min(b.top - 40, innerHeight - 8 - h)) + 'px';
+    }
+  }
+  function activate(k) {
+    const tiles = [...tplList.children];
+    if (!tiles.length) return;
+    tplActive = Math.max(0, Math.min(tiles.length - 1, k));
+    tiles.forEach((t, i) => { t.classList.toggle('ax-edit-tpl-active', i === tplActive); t.setAttribute('aria-selected', String(i === tplActive)); });
+    tiles[tplActive].scrollIntoView({ block: 'nearest' });
+  }
+  function pickTemplate(k) {
+    const t = TEMPLATES[k];
+    closeChooser();
+    return t ? newFrom(t.id) : null;
+  }
+  // Keys while the chooser is open, before the grid's own handler (capture).
+  // Any key it does not use closes it and goes on to the grid.
+  window.addEventListener('keydown', e => {
+    if (!tplOpen()) return;
+    const k = e.key, mod = e.ctrlKey || e.metaKey || e.altKey;
+    const take = () => { e.preventDefault(); e.stopPropagation(); };
+    if (!mod && k === 'Escape') { take(); closeChooser(); }
+    else if (!mod && (k === 'ArrowLeft' || k === 'ArrowRight')) { take(); activate(tplActive + (k === 'ArrowRight' ? 1 : -1)); }
+    else if (!mod && (k === 'ArrowUp' || k === 'ArrowDown')) {
+      take();
+      const next = tplActive + (k === 'ArrowDown' ? TPL_COLS : -TPL_COLS);
+      if (next >= 0 && next < TEMPLATES.length) activate(next);
+    }
+    else if (!mod && k === 'Home') { take(); activate(0); }
+    else if (!mod && k === 'End') { take(); activate(TEMPLATES.length - 1); }
+    else if (!mod && k === 'Enter') { take(); pickTemplate(tplActive); }
+    else if (!mod && /^[0-9]$/.test(k)) {
+      take();
+      const i = k === '0' ? 9 : Number(k) - 1;
+      if (i < TEMPLATES.length) pickTemplate(i);
+    }
+    else if (!mod && (k === 'n' || k === 'N') && e.shiftKey) { take(); closeChooser(); }
+    else if (k !== 'Shift' && k !== 'Control' && k !== 'Alt' && k !== 'Meta') closeChooser();
+  }, true);
+  // A press anywhere outside the chooser (and its button) closes it.
+  document.addEventListener('pointerdown', e => {
+    if (tplOpen() && !chooser.contains(e.target) && !tplButton?.contains(e.target)) closeChooser();
+  }, true);
+  window.addEventListener('resize', () => { if (tplOpen()) placeChooser(); });
 
   analyse();
   decorate();
@@ -521,6 +703,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // shift: only the focus moves, the anchor stays (a range).
   function select(i, scroll = true, { shift = false } = {}) {
     if (!(i >= 0 && i < n)) return;
+    closeChooser();
     selected = i;
     if (!shift) anchor = i;
     mark();
@@ -624,6 +807,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     else if (k === 'End') step(n - 1, shift);
     else if (k === 'Delete') { if (shift) removeSel(); else backupSel(); }
     else if (low === 'n' && !shift) newAfter();
+    else if (low === 'n') openChooser();
     else if (k === '+' || k === '=') setCols(cols - 1);
     else if (k === '-') setCols(cols + 1);
     else if (k === '0') { localStorage.removeItem(ZOOM_KEY); setCols(DEFAULT_COLS, false); }
@@ -1036,6 +1220,8 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
         continue;
       }
       out.push(...checkAttrs(tag, [...node.attributes].map(a => [a.name, a.value])));
+      const kind = (tag === 'img' || tag === 'demo') && placeholderKind(node.getAttribute('src'));
+      if (kind) out.push(placeholderWarning(kind, node.getAttribute('src')));
     }
     return [...new Set(out)];
   }
@@ -1412,10 +1598,14 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     if (!sources.length) return run([]);   // says why it cannot
     return insertAfter(sources.slice(lo, hi + 1).map(stripId));
   }
-  // N: a new slide after the selection.
-  async function newAfter() {
+  // N: a new slide after the selection, from the first template (Text).
+  const newAfter = () => newFrom(TEMPLATES[0].id);
+  // A new slide from template id after the selection (the chooser).
+  async function newFrom(id) {
+    const t = templateById(id);
+    if (!t) { say(`No template "${id}".`, 'warn'); return { ok: false, message: `No template "${id}".` }; }
     if (!(await flush())) return null;
-    return insertAfter([NEW_SLIDE]);
+    return insertAfter([templateSource(t)]);
   }
   // The text Ctrl+C copies: the sources of the selection, a blank line between.
   const copyText = () => { const [lo, hi] = range(); return sources.slice(lo, hi + 1).join('\n\n'); };
@@ -1580,7 +1770,9 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     ready,
     select: (i, scroll = true, opts = {}) => choose(i, scroll, opts),
     extend: i => choose(i, true, { shift: true }),
-    undo, redo, duplicate, newAfter, copyText, pasteText,
+    undo, redo, duplicate, newAfter, newFrom, copyText, pasteText,
+    templates: TEMPLATES.map(({ id, label }) => ({ id, label })),
+    chooser(open) { if (open) openChooser(); else closeChooser(); return tplOpen(); },
     backup: backupSel, remove: removeSel,
     plan, drop, opsFor, post, run,
     source: i => sources[i] ?? null,

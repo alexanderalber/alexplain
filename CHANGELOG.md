@@ -188,3 +188,12 @@ Engine version: `engine/VERSION`.
   profile from `engine/demo_profiles.json` (built in: the tools of alber.me; a generic one for other pages). The theme
   message to demos now also carries the resolved colours, the font and its faces, and same-origin demos can read it
   synchronously as `frameElement.alexplainTheme`. Tour slide `#demo-import` (153 slides now).
+- 0.45.0 done: slide templates in `?edit`. The arrow next to New after (or Shift+N) opens a chooser with ten
+  templates (Text, List, Statement, Text and picture, Picture with `ambient`, Picture with glass, Picture with notes,
+  Section, Two columns, Demo), each tile a real miniature of the slide in the current theme; click, Enter or the
+  digit inserts after the selection, live (Demo reloads), with undo and redo. Templates are data in
+  `engine/core/templates.js` (house style, no ids, checked by the selftest). Pictures point at the new
+  `engine/placeholder.svg`, the demo at `engine/placeholder-demo.html` (follows the theme); the path follows the
+  engine folder the page links. A placeholder left in the deck is reported with its slide number (console,
+  `export.py`, the lint line of the source field). New slides are now indented like the file's slides. API:
+  `alexplain.edit.templates`, `.newFrom(id)`, `.chooser(open)`.

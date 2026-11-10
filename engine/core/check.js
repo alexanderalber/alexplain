@@ -156,6 +156,19 @@ function editDistance(a, b) {
   return prev[b.length];
 }
 
+// The placeholders the slide templates of ?edit point at (core/templates.js):
+// 'picture' for engine/placeholder.svg, 'demo' for engine/placeholder-demo.html,
+// whatever folder the engine sits in (../../engine/ in the framework's
+// examples); null for any other src.
+const PLACEHOLDERS = { 'placeholder.svg': 'picture', 'placeholder-demo.html': 'demo' };
+export function placeholderKind(src) {
+  const m = /(?:^|\/)engine\/([\w.-]+?)(?:[?#].*)?$/.exec(String(src ?? '').trim());
+  return (m && PLACEHOLDERS[m[1]]) || null;
+}
+
+// The warning for a placeholder left on a slide (deck load, ?edit source field).
+export const placeholderWarning = (kind, src) => `placeholder ${kind} from a template: replace src="${src}" with your own`;
+
 // Ids that repeat across slides with different elements. items: [{ id, html,
 // slide }] in document order (html: the element's outerHTML). An <svg> copied
 // onto two slides for a morph repeats its <defs> ids identically, which is

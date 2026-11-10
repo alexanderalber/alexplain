@@ -52,6 +52,9 @@ every build step is its own slide, there is no Markdown and no fragment syntax.
 - **Live demos** (`<demo>`): any HTML page inside a slide. Clear rules decide when keystrokes
   go to the demo and when to the talk. `demo_import.py` copies a page from a website into the
   talk (offline, with everything it loads) and makes it follow the talk's theme.
+- **Slide overview** (`?edit`, E in the talk): all slides as a grid, reorder by drag and
+  drop, backup slides, slide and deck settings, the slide source, undo; new slides from ten
+  templates (text, list, picture, picture with glass or notes, section, demo, ...).
 - **Extras**: per-slide sound and a `<player>` with play/pause and volume, effect modules
   (`<deck fx="...">`), PDF and PPTX export, import of existing PowerPoint files.
 

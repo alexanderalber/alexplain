@@ -16,7 +16,9 @@ import { parseGrid, parseCells, parseEnd, parseVia, extent, layoutDiagram, route
 import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
 import { DEFAULT_LOCALE, pickLocale } from '../engine/core/locale.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
-import { checkAttrs, closest, extendTags, TAGS, duplicateIds } from '../engine/core/check.js';
+import { checkAttrs, closest, extendTags, TAGS, duplicateIds, placeholderKind } from '../engine/core/check.js';
+import { TEMPLATES, templateById, withEngine, indentSource, slideIndent } from '../engine/core/templates.js';
+import { existsSync } from 'node:fs';
 import { parseAmbient, pictureRect, blurPlanes, ambientField } from '../engine/core/ambient.js';
 import { parseFontSources } from '../engine/core/font.js';
 import { parseSceneParams } from '../engine/core/scene.js';
@@ -2982,6 +2984,91 @@ test('editops history: push, undo, redo, prune, cap', () => {
   assert.equal(big.undo.length, 100);
   assert.equal(big.undo[0].beforeRev, 'r5', 'the oldest go');
   assert.deepEqual(JSON.parse(JSON.stringify(big)), big, 'plain JSON');
+});
+
+// --- Slide templates of ?edit (core/templates.js) ----------------------------------
+
+// Warnings for a template source as the deck would give them: every opening tag
+// through checkAttrs (attributes from parseTag at the tag), unknown tags.
+const TPL_HTML = new Set(['slide', 'h1', 'h2', 'h3', 'p', 'ul', 'ol', 'li', 'img', 'div', 'span', 'b', 'i', 'small', 'br']);
+function lintTemplate(source) {
+  const out = [];
+  for (const m of source.matchAll(/<([a-zA-Z][\w-]*)/g)) {
+    const tag = m[1].toLowerCase();
+    if (!TPL_HTML.has(tag) && !TAGS[tag]) { out.push(`unknown tag <${tag}>`); continue; }
+    const attrs = [...parseTag(source.slice(m.index)).attrs].map(([k, v]) => [k, v === true ? '' : v]);
+    out.push(...checkAttrs(tag, attrs));
+  }
+  return out;
+}
+
+test('templates: ten different ones, each one <slide> block, no id, no linter warning, no hex colour', () => {
+  assert.equal(TEMPLATES.length, 10);
+  assert.equal(TEMPLATES[0].id, 'text', 'the first is what New after (N) inserts');
+  assert.equal(new Set(TEMPLATES.map(t => t.id)).size, TEMPLATES.length, 'ids unique');
+  assert.equal(new Set(TEMPLATES.map(t => t.source)).size, TEMPLATES.length, 'sources differ');
+  for (const t of TEMPLATES) {
+    assert.ok(/^[a-z]+$/.test(t.id) && t.label && t.hint, t.id);
+    assert.deepEqual(splitBlocks(t.source), [t.source], `${t.id}: exactly one slide block`);
+    assert.equal(parseTag(t.source).name, 'slide', t.id);
+    assert.ok(!/\sid=/.test(t.source), `${t.id}: no id`);
+    assert.deepEqual(lintTemplate(t.source), [], t.id);
+    assert.ok(!/#[0-9a-f]{3,6}\b|rgb\(/i.test(t.source), `${t.id}: colours only through variables`);
+    assert.equal(templateById(t.id), t);
+  }
+  assert.equal(templateById('nope'), undefined);
+  // The default is what N inserted before the chooser existed.
+  assert.equal(TEMPLATES[0].source, '<slide>\n  <h1>Heading</h1>\n  <p>One statement.</p>\n</slide>');
+});
+
+test('templates: live insert or reload (isPlain, texture allowed as in edit.js)', () => {
+  const live = { text: true, list: true, statement: true, split: true, picture: true, glass: true, notes: true,
+    section: false, columns: true, demo: false };
+  for (const t of TEMPLATES) assert.equal(isPlain(t.source), live[t.id], t.id);
+  // The section is plain apart from its texture, which ?edit redoes live.
+  assert.ok(isPlain(templateById('section').source.replace(' texture', '')));
+});
+
+test('templates: placeholders point into the engine, withEngine follows the deck', () => {
+  const pics = TEMPLATES.filter(t => t.source.includes('placeholder.svg')).map(t => t.id);
+  assert.deepEqual(pics, ['split', 'picture', 'glass', 'notes']);
+  assert.ok(templateById('picture').source.includes(' ambient'), 'the picture template glows');
+  for (const t of TEMPLATES) {
+    for (const m of t.source.matchAll(/\bsrc="([^"]*)"/g)) assert.ok(placeholderKind(m[1]), `${t.id}: ${m[1]} is a placeholder`);
+  }
+  const g = templateById('glass').source;
+  assert.equal(withEngine(g), g);
+  assert.equal(withEngine(g, 'engine/'), g);
+  assert.ok(withEngine(g, '../../engine/').includes('src="../../engine/placeholder.svg"'));
+  assert.ok(withEngine(g, '../../engine').includes('src="../../engine/placeholder.svg"'), 'a missing slash is added');
+  assert.ok(withEngine('<slide><img src="assets/engine/x.png"></slide>', 'e/').includes('assets/engine/x.png'), 'only paths that start with engine/');
+  assert.ok(withEngine(templateById('demo').source, '/x/').includes('src="/x/placeholder-demo.html"'));
+});
+
+test('templates: placeholderKind, the files exist', () => {
+  assert.equal(placeholderKind('engine/placeholder.svg'), 'picture');
+  assert.equal(placeholderKind('../../engine/placeholder.svg'), 'picture');
+  assert.equal(placeholderKind('engine/placeholder.svg?v=2'), 'picture');
+  assert.equal(placeholderKind('engine/placeholder-demo.html'), 'demo');
+  assert.equal(placeholderKind('assets/placeholder.svg'), null);
+  assert.equal(placeholderKind('myengine/placeholder.svg'), null);
+  assert.equal(placeholderKind('engine/placeholder.png'), null);
+  assert.equal(placeholderKind(null), null);
+  assert.ok(existsSync(new URL('../engine/placeholder.svg', import.meta.url)));
+  assert.ok(existsSync(new URL('../engine/placeholder-demo.html', import.meta.url)));
+});
+
+test('templates: indentSource and slideIndent', () => {
+  const src = TEMPLATES[1].source;
+  assert.equal(indentSource(src, ''), src);
+  const ind = indentSource(src, '  ');
+  assert.ok(ind.startsWith('<slide>\n    <h1>Heading</h1>\n    <ul>\n      <li>'));
+  assert.ok(ind.endsWith('\n  </slide>'));
+  assert.equal(indentSource('<slide>\n\n  <p>x</p>\n</slide>', '\t'), '<slide>\n\n\t  <p>x</p>\n\t</slide>', 'blank lines stay empty');
+  assert.equal(slideIndent(['<slide><h1>x</h1></slide>', '<slide>\r\n    <p>y</p>\r\n  </slide>']), '  ');
+  assert.equal(slideIndent(['<slide>\n<p>y</p>\n</slide>']), '');
+  assert.equal(slideIndent(['<slide><h1>x</h1></slide>']), null);
+  assert.equal(slideIndent([]), null);
 });
 
 // --- <img ambient> -------------------------------------------------------------

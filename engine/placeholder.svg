@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+  <!-- Placeholder picture of the ?edit slide templates: replace it with your own.
+       A quiet landscape (so glass panels and ambient have colours to work with)
+       inside a dashed frame with a picture sign in the middle. -->
+  <defs>
+    <linearGradient id="ax-ph-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5b7f9a"/>
+      <stop offset="0.6" stop-color="#a9b9be"/>
+      <stop offset="1" stop-color="#d9c3a0"/>
+    </linearGradient>
+    <linearGradient id="ax-ph-near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4f7a68"/>
+      <stop offset="1" stop-color="#2f4d45"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#ax-ph-sky)"/>
+  <circle cx="1440" cy="330" r="120" fill="#f1dcae"/>
+  <path d="M0 640 L260 470 L470 590 L760 380 L1060 600 L1300 500 L1600 640 L1920 520 V1080 H0Z" fill="#8a97ad"/>
+  <path d="M0 760 C 320 640 620 720 960 760 S 1560 650 1920 730 V1080 H0Z" fill="#6f8f7c"/>
+  <path d="M0 880 C 420 800 880 920 1300 860 S 1760 830 1920 870 V1080 H0Z" fill="url(#ax-ph-near)"/>
+  <rect x="48" y="48" width="1824" height="984" rx="28" fill="none" stroke="#ffffff" stroke-opacity="0.55"
+        stroke-width="6" stroke-dasharray="28 20"/>
+  <g transform="translate(960 540)" fill="none" stroke="#ffffff" stroke-opacity="0.8" stroke-width="10"
+     stroke-linecap="round" stroke-linejoin="round">
+    <rect x="-130" y="-95" width="260" height="190" rx="22"/>
+    <circle cx="48" cy="-38" r="22"/>
+    <path d="M-130 70 L-50 -10 L20 60 L60 25 L130 90"/>
+  </g>
+</svg>
