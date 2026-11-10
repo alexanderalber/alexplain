@@ -9,6 +9,9 @@ attribute, the style and the rules. It matches exactly the engine version in `en
 
 Start: `python serve.py` (standard library only), opens the browser and runs until stopped.
 
+A web page as a live demo (say a tool from a website): `python demo_import.py <address or file>`
+copies it to `demos/` and prints the slide; see `engine/REFERENCE.md`, "Importing a web page as a demo".
+
 Check without a browser: `python export.py --pptx` reports errors and warnings with slide numbers
 and writes every slide as an image to `export/png/`. Look at the changed slides there.
 

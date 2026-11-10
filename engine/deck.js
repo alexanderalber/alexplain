@@ -5,7 +5,7 @@ import { SLIDE_W, SLIDE_H, clamp, parseHash, formatHash, fillTemplate, parseAt,
          layoutSlides, widenRange, parseParallax, parseLayer, tileSpan } from './core/nav.js';
 import { Camera, lerpPose } from './core/tween.js';
 import { transitionKind, cameraPairs } from './core/morph.js';
-import { setupDemos, releaseFocus } from './demo.js';
+import { setupDemos, releaseFocus, themeMessage, deckFonts } from './demo.js';
 import { findPairs, startTransition, registerMorph } from './morph.js';
 import { loadTables } from './data.js';
 import { setupScatters, scatterPlot } from './scatter.js';
@@ -20,7 +20,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.43.0';
+export const VERSION = '0.44.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -384,7 +384,7 @@ function build(deck, effects) {
     sessionStorage.setItem(themeKey, t);
     const apply = () => {
       document.documentElement.dataset.axTheme = t;
-      demos?.broadcast({ type: 'theme', theme: t });
+      demos?.broadcast(themeMessage(t));
       texture.update();
       markTexture();
       scatters.retheme();
@@ -782,8 +782,10 @@ function setupSans(deck) {
   if (!families.length) return Promise.resolve();
   document.documentElement.style.setProperty('--ax-sans', `${families.join(', ')}, 'Inter', system-ui, sans-serif`);
   return Promise.all(faces.map(({ src, weight, style }) => {
-    const face = new FontFace('AX Deck Sans', `url("${new URL(src, document.baseURI)}")`, { weight, style, display: 'block' });
+    const url = `url("${new URL(src, document.baseURI)}")`;
+    const face = new FontFace('AX Deck Sans', url, { weight, style, display: 'block' });
     document.fonts.add(face);
+    deckFonts.push({ family: 'AX Deck Sans', src: url, weight: weight || '', style: style || '', unicodeRange: '' });
     return face.load().catch(() => {
       document.fonts.delete(face);
       warn(`sans-src: font file ${src} cannot be loaded (check path or format: woff2, woff, ttf, otf)`);

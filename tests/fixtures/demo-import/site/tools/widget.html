@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-section="tools">
+<head>
+  <meta charset="utf-8">
+  <!-- Fake site page for tests/demo_import_selftest.py and the demo-import section of
+       tests/browser_check.mjs. Same structure as the tools the alber.me profile is made
+       for (skin one-liner, /assets/css/custom.css, header and footer), own content. -->
+  <script>(function(){var P={light:'light',dark:'dark',grey:'dark'},e=document.documentElement,t=new URLSearchParams(location.search).get('theme');if(!P[t]){try{t=localStorage.getItem('widget-theme')}catch(x){}}if(!P[t])t='dark';e.dataset.skin=t;e.dataset.theme=P[t];e.style.colorScheme=P[t];})();</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Widget</title>
+  <link rel="canonical" href="https://example.org/tools/widget.html">
+  <meta property="og:title" content="Widget">
+  <meta property="og:url" content="https://example.org/tools/widget.html">
+  <link rel="icon" href="/assets/img/dot.svg" type="image/svg+xml">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preconnect" href="https://fonts.example.com">
+  <link rel="stylesheet" href="/assets/css/custom.css">
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-TEST"></script>
+  <script>window.dataLayer = window.dataLayer || []; function gtag(){ dataLayer.push(arguments); } gtag('js', new Date());</script>
+  <script type="importmap">
+  { "imports": { "widget-mod": "/assets/js/mod.js" } }
+  </script>
+  <script src="/assets/js/lib.js"></script>
+  <script type="application/ld+json">
+  { "@context": "https://schema.org", "@type": "WebApplication", "name": "Widget" }
+  </script>
+  <style>
+    .logo { width: 24px; height: 24px; background: url(/assets/img/dot.svg) center / contain no-repeat; display: inline-block; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="logo"></span>
+    <a href="/">Example</a> / <a href="/tools/">Tools</a>
+  </header>
+  <main>
+    <h1>Widget</h1>
+    <p class="note">A fake tool. Each line below turns to "ok" once its part has loaded.</p>
+    <canvas id="swatch" width="240" height="120"></canvas>
+    <img src="../assets/img/dot.svg" alt="" width="24" height="24">
+    <ul id="status"></ul>
+  </main>
+  <footer>
+    <a href="/privacy.html">Privacy</a>
+  </footer>
+
+  <script type="module">
+    import { moduleValue, shapeUrl } from 'widget-mod';
+    report('module', moduleValue === 3);
+    fetch(shapeUrl).then(r => r.json()).then(j => report('module asset', j.shape === 'square'));
+  </script>
+  <script>
+    function report(name, ok) {
+      const li = document.createElement('li');
+      li.dataset.part = name;
+      li.textContent = name + ': ' + (ok ? 'ok' : 'FAILED');
+      document.getElementById('status').append(li);
+    }
+    report('lib', window.WidgetLib && WidgetLib.ready);
+    WidgetLib.loadData().then(d => report('data', d.value === 42));
+    const YEAR = 2025;
+    fetch(`/assets/files/series-${YEAR}.json`).then(r => r.json()).then(d => report('series', d.year === 2025));
+    fetch('local.json').then(r => r.json()).then(d => report('relative', d.local === true));
+    const worker = new Worker('/assets/js/worker.js');
+    worker.onmessage = e => report('worker', e.data === 'pong 7');
+    worker.postMessage(7);
+    // Built at runtime from parts: the importer can only report this one.
+    const missing = '/assets/files/missing.json';
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+    // Canvas colours baked into JS, re-read on themechange (the readPalette pattern).
+    let palette;
+    function readPalette() {
+      const cs = getComputedStyle(document.documentElement);
+      palette = { bg: cs.getPropertyValue('--tool-surface').trim(), accent: cs.getPropertyValue('--pico-primary').trim() };
+    }
+    function draw() {
+      const c = document.getElementById('swatch'), g = c.getContext('2d');
+      g.fillStyle = palette.bg; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = palette.accent; g.fillRect(20, 20, 80, 80);
+    }
+    readPalette(); draw();
+    window.themeChanges = 0;   // read by the browser check: the first palette needs no event
+    window.addEventListener('themechange', () => { window.themeChanges++; readPalette(); draw(); });
+  </script>
+</body>
+</html>

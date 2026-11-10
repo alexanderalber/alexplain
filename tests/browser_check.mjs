@@ -5,7 +5,7 @@
 // Run: node tests/browser_check.mjs                  the quick set (about a minute):
 //                                                    nav, walk, theme, morph, bands,
 //                                                    hash, print, the fixture sections,
-//                                                    edit, edit-writable
+//                                                    demo-import, edit, edit-writable
 //      node tests/browser_check.mjs --full           every section (before a release or a
 //                                                    commit of engine changes)
 //      node tests/browser_check.mjs --list           names of the sections, (quick) marked
@@ -314,7 +314,7 @@ async function mockPlay() {
 }
 
 // ?edit helpers.
-const TOUR = 152;   // slides of examples/tour
+const TOUR = 153;   // slides of examples/tour
 const waitEdit = async () => {
   for (let i = 0; i < 100; i++) { if (await js('!!(window.alexplain && window.alexplain.edit)').catch(() => false)) break; await sleep(100); }
   return js('window.alexplain.edit.ready');
@@ -469,6 +469,57 @@ section('demos', async () => {
   await toggleTheme(); await sleep(200);
   check('demo receives the theme via postMessage', (await js(`document.querySelector('slide#demo iframe').contentDocument.documentElement.dataset.theme`)) === 'light');
   await themeTo('grey');
+});
+
+section('demo-import', async () => {
+  // A page imported with engine/demo_import.py (examples/tour/demos/widget/, from
+  // tests/fixtures/demo-import/site/): everything it loads comes from the copy,
+  // and the theme bridge makes it follow the deck in every theme, from the
+  // first paint on, with the site's header and footer hidden.
+  const W = `document.querySelector('slide#demo-import iframe')`;
+  const state = () => js(`(() => { const f = ${W}, d = f.contentDocument, w = f.contentWindow, r = d.documentElement;
+    const deck = getComputedStyle(document.documentElement);
+    const hex = c => '#' + c.match(/\\d+/g).slice(0, 3).map(v => Number(v).toString(16).padStart(2, '0')).join('');
+    const px = d.getElementById('swatch').getContext('2d').getImageData(50, 50, 1, 1).data;
+    return { skin: r.dataset.skin, polarity: r.dataset.theme, marked: r.hasAttribute('data-alexplain-demo'),
+      bg: hex(getComputedStyle(d.body).backgroundColor), deckBg: deck.getPropertyValue('--ax-bg').trim(),
+      swatch: '#' + [...px].slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join(''), accent: deck.getPropertyValue('--ax-accent').trim(),
+      chrome: [...d.querySelectorAll('body > header, body > footer')].map(e => getComputedStyle(e).display).join(' '),
+      font: getComputedStyle(d.body).fontFamily, changes: w.themeChanges,
+      parts: [...d.querySelectorAll('#status li')].map(l => l.textContent).sort().join(', ') }; })()`);
+  const ALL = 'data: ok, lib: ok, module asset: ok, module: ok, relative: ok, series: ok, worker: ok';
+  const waitParts = async () => { for (let i = 0; i < 50 && (await state().catch(() => ({ parts: '' }))).parts.split(', ').length < 7; i++) await sleep(100); };
+
+  // Started in light: the bridge reads the deck's theme while the page's <head>
+  // runs, so the canvas has the deck's accent without any themechange event.
+  await openUrl(`${base}/examples/tour/index.html?theme=light`);
+  await goId('demo-import'); await settle();
+  await js(`new Promise(r => { const f = ${W}; if (f.contentDocument?.readyState === 'complete' && f.contentWindow.themeChanges !== undefined) r(); else f.addEventListener('load', () => r(), { once: true }); })`);
+  await waitParts();
+  let s = await state();
+  check('demo-import: every part of the copy loads (lib, data, series, relative, worker, module, module asset)', s.parts === ALL, s.parts);
+  check('demo-import: first paint already in the deck theme (no themechange needed)', s.skin === 'light' && s.swatch === s.accent && s.changes === 0, JSON.stringify(s));
+  // T cycles grey light dark: from light that is dark, grey, light.
+  for (let k = 1; k <= 3; k++) {
+    await toggleTheme(); await sleep(300);
+    const theme = await js('window.alexplain.theme');
+    s = await state();
+    check(`demo-import ${theme}: one themechange per switch`, s.changes === k, s.changes);
+    check(`demo-import ${theme}: skin and polarity, page background = deck background, canvas re-read its palette`,
+      s.skin === theme && s.polarity === (theme === 'light' ? 'light' : 'dark') && s.bg === s.deckBg && s.swatch === s.accent && s.marked, JSON.stringify(s));
+    check(`demo-import ${theme}: header and footer hidden, deck font`, s.chrome === 'none none' && /Inter/.test(s.font), JSON.stringify([s.chrome, s.font]));
+    await shot(`demo-import-${theme}`);
+  }
+
+  // Opened on its own the copy keeps its own look and works the same.
+  await cdp('Page.navigate', { url: `${base}/examples/tour/demos/widget/index.html` });
+  for (let i = 0; i < 50 && (await js(`document.querySelectorAll('#status li').length`).catch(() => 0)) < 7; i++) await sleep(100);
+  const own = await js(`(() => { const r = document.documentElement; return { skin: r.dataset.skin, marked: r.hasAttribute('data-alexplain-demo'),
+    bg: getComputedStyle(document.body).backgroundColor, header: getComputedStyle(document.querySelector('body > header')).display,
+    style: r.getAttribute('style') || '', parts: [...document.querySelectorAll('#status li')].map(l => l.textContent).sort().join(', ') }; })()`);
+  check('demo-import standalone: own look (own skin, header shown, nothing set by the bridge), every part loads',
+    own.skin === 'dark' && !own.marked && own.bg === 'rgb(16, 32, 48)' && own.header !== 'none' && !own.style.includes('--') && own.parts === ALL, JSON.stringify(own));
+  await shot('demo-import-standalone');
 });
 
 section('ultrawide', async () => {
@@ -2007,7 +2058,7 @@ section('edit', async () => {
   check('?edit: static server is read-only, panel says so', writable === false && await js('window.alexplain.edit.writable') === false
     && (await js(`document.querySelector('.ax-edit-panel').textContent`)).includes('Read-only'));
   const chains = await js('JSON.stringify(window.alexplain.edit.chains)');
-  check('?edit: chains morph-a..morph-travel and triangle..line', chains.includes('{"from":12,"to":14}') && chains.includes('{"from":16,"to":22}'), chains);
+  check('?edit: chains morph-a..morph-travel and triangle..line', chains.includes('{"from":13,"to":15}') && chains.includes('{"from":17,"to":23}'), chains);
   // Chains as brackets: one piece per row a chain runs through, under its
   // cells (between a cell and the badges of the next row), no coloured frame.
   const bracketCheck = `(() => { const E = window.alexplain.edit, cells = [...document.querySelectorAll('.ax-main > slide')];
@@ -2041,8 +2092,8 @@ section('edit', async () => {
   if (titleLink < 0) console.log('skip ?edit: title-only link mark (the tour has no title-only morph onto a slide outside a chain)');
   else check('?edit: title-only link gets the thin mark, no chain', await js(`(() => { const s = document.querySelectorAll('slide')[${titleLink + 1}];
     return !!s.querySelector('.ax-edit-link') && !s.classList.contains('ax-edit-chained'); })()`), `link ${titleLink}`);
-  check('?edit: badge of slide 15 shows the transition', (await js(`document.querySelectorAll('slide')[14].querySelector('.ax-edit-badge').textContent`)).includes('travel'));
-  const breaks = await js('window.alexplain.edit.plan({ from: 13, to: 13 }, 10).breaks.length');
+  check('?edit: badge of slide 16 shows the transition', (await js(`document.querySelectorAll('slide')[15].querySelector('.ax-edit-badge').textContent`)).includes('travel'));
+  const breaks = await js('window.alexplain.edit.plan({ from: 14, to: 14 }, 10).breaks.length');
   check('?edit: moving morph-b alone breaks 2 morphs', breaks === 2, `breaks=${breaks}`);
   await js('window.scrollTo(0, 0)'); await sleep(100);
   await shot('edit-overview');
@@ -2315,24 +2366,24 @@ section('edit-writable', async () => {
     return { crlf: s.includes('\\r\\n'), unsaved: !document.querySelector('.ax-edit-unsaved').hidden }; })()`);
   check('?edit writable: a freshly selected slide is not unsaved (also with CRLF)', !fresh.unsaved, JSON.stringify(fresh));
   await js('window.alexplain.edit.select(0)');
-  const handle = await js(`(() => { const E = window.alexplain.edit, c = E.chains.findIndex(c => c.from === 12);
+  const handle = await js(`(() => { const E = window.alexplain.edit, c = E.chains.findIndex(c => c.from === 13);
     const h = document.querySelector('.ax-edit-handle[data-ax-chain="' + c + '"]');
     if (!h) return null; const r = h.getBoundingClientRect(), b = h.parentNode.getBoundingClientRect(),
-      s = document.querySelectorAll('slide')[12].getBoundingClientRect();
+      s = document.querySelectorAll('slide')[13].getBoundingClientRect();
     return { svg: h.children.length === 1 && h.firstElementChild.localName === 'svg', text: h.textContent, title: h.title,
       onBracket: h.parentNode.classList.contains('ax-edit-bracket'), first: h.parentNode === document.querySelector('.ax-edit-bracket[data-ax-chain="' + c + '"]'),
       cx: (r.left + r.right) / 2 - b.left, cy: (r.top + r.bottom) / 2 - (b.top + b.bottom) / 2, below: b.top - s.bottom }; })()`);
   check('?edit writable: the chain handle is the link icon (svg) on the left end of the chain\'s first bracket', handle && handle.svg && handle.text === ''
     && handle.onBracket && handle.first && Math.abs(handle.cx) <= 3 && Math.abs(handle.cy) <= 2 && handle.below > 0 && handle.below < 12
-    && handle.title.includes('slides 13-15'), JSON.stringify(handle));
+    && handle.title.includes('slides 14-16'), JSON.stringify(handle));
   // Drag morph-b toward the shapes chain and hold: the warning, then Escape cancels.
-  await js(`document.querySelectorAll('slide')[13].scrollIntoView({ block: 'center' })`); await sleep(150);
-  await dragTo(await slideAt(13), await slideAt(16), true);
+  await js(`document.querySelectorAll('slide')[14].scrollIntoView({ block: 'center' })`); await sleep(150);
+  await dragTo(await slideAt(14), await slideAt(17), true);
   const warn = await js(`document.querySelector('.ax-edit-marker.ax-on .ax-edit-warn')?.textContent || ''`);
-  check('?edit writable: dragging morph-b out warns about the morphs it breaks', warn.includes('breaks morph 13') && warn.includes('14 ↔ 15'), JSON.stringify(warn));
+  check('?edit writable: dragging morph-b out warns about the morphs it breaks', warn.includes('breaks morph 14') && warn.includes('15 ↔ 16'), JSON.stringify(warn));
   await shot('edit-warning');
   await key('Escape'); await sleep(100);
-  const [ex, ey] = await slideAt(16);
+  const [ex, ey] = await slideAt(17);
   await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: ex, y: ey, button: 'left', buttons: 0, clickCount: 1 });
   await sleep(300);
   check('?edit writable: Escape during a drag cancels it, nothing saved', await js(`!document.querySelector('.ax-edit-marker.ax-on') && location.search.includes('edit')`)
@@ -2386,7 +2437,7 @@ section('edit-writable', async () => {
   await shot('edit-after-move');
 
   // Moving a whole chain by its handle: chains, classes, handles and counts rebuilt.
-  const hd = await js(`(() => { const c = window.alexplain.edit.chains.findIndex(c => c.from === 12);
+  const hd = await js(`(() => { const c = window.alexplain.edit.chains.findIndex(c => c.from === 13);
     const r = document.querySelector('.ax-edit-handle[data-ax-chain="' + c + '"]').getBoundingClientRect();
     return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   const counts0 = await js(`document.querySelector('.ax-edit-counts').textContent`);
@@ -2405,7 +2456,7 @@ section('edit-writable', async () => {
       pos: cells[1].querySelector('.ax-edit-pos')?.textContent, counts: document.querySelector('.ax-edit-counts').textContent }; })()`);
   const text2 = await readFile(join(deckDir, 'index.html'), 'utf8');
   check('?edit writable: dragging the chain handle moves the chain live, decorations rebuilt', chainMoved && ch.mark === 1
-    && ch.first === 'morph-a,morph-b,morph-travel' && ch.chains.includes('{"from":0,"to":2}') && ch.chains.includes('{"from":16,"to":22}')
+    && ch.first === 'morph-a,morph-b,morph-travel' && ch.chains.includes('{"from":0,"to":2}') && ch.chains.includes('{"from":17,"to":23}')
     && ch.classes && ch.handles === JSON.parse(ch.chains).length && ch.handleOn.startsWith('0,') && ch.pos === 'chain 2/3'
     && ch.counts === counts0 && (await domIds()) === fileIds(text2), JSON.stringify(ch));
   await shot('edit-after-chain-move');
@@ -2836,12 +2887,12 @@ section('edit-writable', async () => {
 // --- run ---------------------------------------------------------------------
 // The quick set (the default): navigation, the walk with ?speed, theme, morph,
 // bands, hash, print, every fixture section and the overview. --full runs all.
-const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'edit', 'edit-writable']);
+const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'demo-import', 'edit', 'edit-writable']);
 // Sections run alone at the end, after the parallel ones (none so far).
 const SERIAL = new Set([]);
 // Rough seconds per section (one job): the queue starts with the long ones,
 // so no long section is left over for the end.
-const COST = { 'edit-writable': 49, walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, ambient: 26, lines: 25, scatter: 20, edit: 21, print: 21, shapes: 18 };
+const COST = { 'edit-writable': 49, walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, ambient: 26, lines: 25, scatter: 20, edit: 21, print: 21, shapes: 18, 'demo-import': 10 };
 
 if (LIST) {
   console.log(SECTIONS.map(s => s.name + (QUICK.has(s.name) ? '   (quick)' : '')).join('\n'));

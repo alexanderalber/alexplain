@@ -1,0 +1,31 @@
+/* Fake site stylesheet for the demo-import fixture. Same variable names as the
+   site the alber.me profile is made for, own (made-up) values. */
+@import "/assets/css/extra.css";
+
+html[data-theme="dark"] {
+  --pico-background-color: #102030;
+  --pico-color: #d0e0f0;
+  --pico-primary: #ffaa00;
+  --pico-font-family: Georgia, serif;
+  --tool-surface: #203040;
+  --tool-border: #405060;
+}
+html[data-theme="light"] {
+  --pico-background-color: #fff8e0;
+  --pico-color: #302010;
+  --pico-primary: #0066cc;
+  --pico-font-family: Georgia, serif;
+  --tool-surface: #f0e8d0;
+  --tool-border: #a09080;
+}
+html[data-skin="grey"][data-skin="grey"] {
+  --pico-background-color: #606060;
+  --pico-color: #ffffff;
+  --pico-primary: #00ff00;
+  --tool-surface: #707070;
+}
+body { margin: 0; padding: 24px; background: var(--pico-background-color); color: var(--pico-color);
+  font-family: var(--pico-font-family); font-size: 24px; }
+a { color: var(--pico-primary); }
+header, footer { padding: 12px; border: 2px solid var(--tool-border); background: url(../img/dot.svg) right center / 24px no-repeat; }
+canvas { border: 2px solid var(--tool-border); display: block; margin: 16px 0; }

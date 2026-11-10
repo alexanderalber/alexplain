@@ -16,6 +16,9 @@ description: Build talks and slides with alexplain (HTML presentation framework,
 3. Edit only `index.html`, `assets/` and `demos/`. **Never change `engine/`**: if the engine
    lacks something, tell the user (it belongs in the alexplain repo) instead of rebuilding it
    inside the deck.
+   To put a web page (for example a tool from a website) on a slide, import it with
+   `python demo_import.py <address or file>` in the deck folder; details in REFERENCE.md,
+   "Importing a web page as a demo".
 4. **Check:** `python export.py --pptx` in the deck folder. It reports errors and warnings
    (typos in tags and attributes, arrows pointing nowhere) with slide numbers and writes every
    slide as an image to `export/png/`. Look at these images before reporting slides as done.

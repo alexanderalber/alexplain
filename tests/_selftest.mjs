@@ -3062,5 +3062,100 @@ test('ambient: lint of <img ambient> and <video ambient>', () => {
   assert.deepEqual(checkAttrs('video', [['ambient', ''], ['muted', ''], ['autoplay', '']]), ['<video>: ambient has no effect here, only on <img>']);
 });
 
+// --- Theme bridge of imported demos (core/demotheme.js, a classic script) ------
+await import('../engine/core/demotheme.js');
+const DT = globalThis.alexplainDemoTheme;
+const { readFileSync } = await import('node:fs');
+
+test('demo theme: colours parse, format and mix', () => {
+  assert.deepEqual(DT.parseColor('#abc'), [170, 187, 204, 1]);
+  assert.deepEqual(DT.parseColor('#11223380'), [17, 34, 51, 0.502]);
+  assert.deepEqual(DT.parseColor('rgb(1, 2, 3)'), [1, 2, 3, 1]);
+  assert.deepEqual(DT.parseColor('rgba(1 2 3 / 50%)'), [1, 2, 3, 0.5]);
+  assert.deepEqual(DT.parseColor('transparent'), [0, 0, 0, 0]);
+  assert.equal(DT.parseColor('red'), null);
+  assert.equal(DT.parseColor('#12'), null);
+  assert.equal(DT.formatColor([255, 0, 15.4, 1]), '#ff000f');
+  assert.equal(DT.formatColor([1, 2, 3, 0.25]), 'rgba(1, 2, 3, 0.25)');
+  assert.equal(DT.formatColor(DT.mix([255, 255, 255, 1], [0, 0, 0, 1], 0.5)), '#808080');
+  assert.equal(DT.formatColor(DT.mix([250, 0, 15, 1], [0, 0, 0, 0], 0.5)), 'rgba(250, 0, 15, 0.5)', 'mix with transparent keeps the colour');
+  assert.equal(DT.polarity('#55595f'), 'dark');
+  assert.equal(DT.polarity('#ffffff'), 'light');
+  assert.equal(DT.polarity('#0c0c0c'), 'dark');
+});
+
+test('demo theme: palettes match alexplain.css', () => {
+  const css = readFileSync(new URL('../engine/alexplain.css', import.meta.url), 'utf8');
+  for (const [theme, sel] of [['grey', ':root, :root[data-ax-theme="grey"]'], ['dark', ':root[data-ax-theme="dark"]'], ['light', ':root[data-ax-theme="light"]']]) {
+    const block = css.slice(css.indexOf(sel + ' {'));
+    const body = block.slice(0, block.indexOf('}'));
+    for (const [k, v] of [['bg', 'bg'], ['fg', 'fg'], ['muted', 'muted'], ['line', 'line'], ['faint', 'faint'], ['accent', 'accent'], ['accent2', 'accent-2']]) {
+      const m = new RegExp(`--ax-${v}:\\s*([^;]+);`).exec(body);
+      assert.ok(m, `${theme} --ax-${v}`);
+      assert.equal(DT.PALETTES[theme][k], m[1].trim().toLowerCase(), `${theme} ${k}`);
+    }
+  }
+});
+
+test('demo theme: colour expressions', () => {
+  const c = DT.themeColors({ theme: 'grey' });
+  assert.equal(DT.evalColor('bg', c), '#55595f');
+  assert.equal(DT.evalColor('accent2', c), '#b4f2e9');
+  assert.equal(DT.evalColor('#123456', c), '#123456');
+  assert.equal(DT.evalColor('fg 50% black', c), '#808080');
+  assert.equal(DT.evalColor('accent 50% transparent', c), 'rgba(111, 227, 210, 0.5)');
+  assert.equal(DT.evalColor('on accent', c), '#55595f', 'grey text on the teal accent');
+  assert.equal(DT.evalColor('on accent', DT.themeColors({ theme: 'dark' })), '#0c0c0c', 'near black reads better on the red (WCAG)');
+  assert.equal(DT.evalColor('on bg', DT.themeColors({ theme: 'light' })), '#0c0c0c');
+  assert.equal(DT.evalColor('fg 120% bg', c), null);
+  assert.equal(DT.evalColor('purple', c), null);
+  assert.equal(DT.evalColor('var(--x)', c), null);
+  // Colours of the message win over the palette of its theme name, invalid ones fall back.
+  const own = DT.themeColors({ theme: 'light', colors: { bg: '#fffbe0', accent: 'nonsense' } });
+  assert.equal(DT.formatColor(own.bg), '#fffbe0');
+  assert.equal(DT.formatColor(own.accent), '#fa000f');
+});
+
+test('demo theme: configuration and resolve', () => {
+  const { config, problems } = DT.parseConfig(JSON.stringify({
+    attrs: { 'data-skin': 'theme', 'data-theme': 'polarity', 'data-x': { grey: 'g', light: 'l' } },
+    scheme: true,
+    vars: { '--page': 'bg', '--panel': 'fg 10% bg', '--shadow': { css: 'none' }, '--bad': 'purple' },
+    themes: { light: { vars: { '--panel': 'bg' } }, grey: { vars: { '--gone': null } } },
+    font: ['--font'], hide: ['header'], event: 'themechange', _note: 'ignored', zoom: 1.5, typo: 1,
+  }));
+  assert.deepEqual(problems, ['unknown key typo']);
+  const grey = DT.resolve(config, { theme: 'grey', font: "'Inter', sans-serif" });
+  assert.deepEqual(grey.attrs, { 'data-skin': 'grey', 'data-theme': 'dark', 'data-x': 'g' });
+  assert.equal(grey.scheme, 'dark');
+  assert.deepEqual(grey.vars, { '--page': '#55595f', '--panel': '#666a6f', '--shadow': 'none', '--gone': null, '--font': "'Inter', sans-serif" });
+  assert.deepEqual(grey.problems, ['--bad: colour expression not understood: "purple"']);
+  const light = DT.resolve(config, { theme: 'light', colors: { bg: '#ffffff', fg: '#000000' } });
+  assert.deepEqual(light.attrs, { 'data-skin': 'light', 'data-theme': 'light', 'data-x': 'l' });
+  assert.equal(light.vars['--panel'], '#ffffff', 'polarity override');
+  assert.ok(!('--font' in light.vars), 'no font in the message, no font variable');
+  const dark = DT.resolve(config, { theme: 'dark' });
+  assert.ok(!('data-x' in dark.attrs), 'no mapping for dark: attribute left alone');
+  // only: a dark-only page keeps the dark polarity in a light deck.
+  const only = DT.resolve({ ...config, only: 'dark' }, { theme: 'light' });
+  assert.equal(only.theme, 'dark');
+  assert.equal(only.vars['--page'], '#0c0c0c');
+  assert.equal(DT.resolve({ ...config, only: 'dark' }, { theme: 'grey' }).vars['--page'], '#55595f', 'grey is dark already');
+  assert.deepEqual(DT.parseConfig('{nope').problems.length, 1);
+  assert.equal(DT.parseConfig('[]').config, null);
+  assert.deepEqual(DT.parseConfig({ hide: 'header', zoom: 9, only: 'grey' }).problems,
+    ['hide must be a list of strings', 'zoom must be a number from 0 to 4', 'only must be "dark" or "light"']);
+  assert.deepEqual(DT.fontFamilies("'AX Deck Sans', \"Inter\", system-ui"), ['AX Deck Sans', 'Inter', 'system-ui']);
+});
+
+test('demo theme: the alber.me profile resolves without problems in every theme', () => {
+  const profiles = JSON.parse(readFileSync(new URL('../engine/demo_profiles.json', import.meta.url), 'utf8')).profiles;
+  for (const p of profiles) {
+    const { config, problems } = DT.parseConfig(p.config);
+    assert.deepEqual(problems, [], p.name);
+    for (const theme of ['grey', 'light', 'dark']) assert.deepEqual(DT.resolve(config, { theme }).problems, [], `${p.name} ${theme}`);
+  }
+});
+
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }
 console.log('\nall tests ok');

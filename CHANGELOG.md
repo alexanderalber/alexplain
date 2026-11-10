@@ -180,3 +180,11 @@ Engine version: `engine/VERSION`.
   along in a morph, printed and exported as on screen. Theme variables `--ax-ambient`, `-spread`, `-blur`, `-saturate`,
   `-lift` (light lifts the glow to pastel). The linter checks `ambient` on `<img>` and `<video>` and catches misspelt
   `grade`/`ambient`. In `?edit`, previews of source edits now also grade `<img grade>` (before: only after a reload).
+- 0.44.0 done: a web page as a demo: `python demo_import.py <address or file>` (`engine/demo_import.py`, wrapper in
+  every deck) copies the page and everything it loads from its own site into `demos/NAME/`, rewrites references so the
+  copy runs offline from any server path (exact for HTML, CSS, import maps and module specifiers, heuristic and listed
+  for strings in scripts), reports what it could not resolve, and prints the slide (`--insert` puts it into `index.html`
+  through the `?edit` block logic). Inside a deck the copy follows the theme through `engine/demo-theme.js` and a
+  profile from `engine/demo_profiles.json` (built in: the tools of alber.me; a generic one for other pages). The theme
+  message to demos now also carries the resolved colours, the font and its faces, and same-origin demos can read it
+  synchronously as `frameElement.alexplainTheme`. Tour slide `#demo-import` (153 slides now).

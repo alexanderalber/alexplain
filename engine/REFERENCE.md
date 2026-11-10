@@ -21,7 +21,7 @@ python serve.py                      in the talk folder: starts the server and o
 
 - **Start:** [What alexplain does not do](#what-alexplain-does-not-do) · [Not yet available (do not use)](#not-yet-available-do-not-use)
 - **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Free placement: `at`](#free-placement-at) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
-- **Live demos:** [Live demos: `<demo>`](#live-demos-demo)
+- **Live demos:** [Live demos: `<demo>`](#live-demos-demo) · [Importing a web page as a demo](#importing-a-web-page-as-a-demo)
 - **Charts:** [Scatter plots: `<data>` and `<scatter>`](#scatter-plots-data-and-scatter) · [Bars and pies: `<bars>` and `<pie>`](#bars-and-pies-bars-and-pie) · [Curves: `<lines>`](#curves-lines) · [Diagrams: `<diagram>`, `<box>`, `<arrow>`](#diagrams-diagram-box-arrow) · [Tables: `<table>` and `<datatable>`](#tables-table-and-datatable) · [Joining tables: `<join>`](#joining-tables-join) · [Confusion matrix and Sankey: `<matrix>` and `<sankey>`](#confusion-matrix-and-sankey-matrix-and-sankey) · [Sets: `<venn>` and `<upset>`](#sets-venn-and-upset) · [Radar and histogram: `<radar>` and `<histogram>`](#radar-and-histogram-radar-and-histogram) · [Dendrogram: `<dendrogram>`](#dendrogram-dendrogram)
 - **Look:** [Colours and themes](#colours-and-themes) · [Glass: text over photos](#glass-text-over-photos) · [Parallax: `<backdrop>`](#parallax-backdrop)
 - **Sound:** [Sound: `<slide sound>` and `<player>`](#sound-slide-sound-and-player)
@@ -68,10 +68,12 @@ An editable PPTX export is not planned; the export writes images (see Export).
 ```
 index.html     the slides (the only thing you normally edit)
 assets/        images, data (CSV/JSON), SVG graphics
-demos/         live demos as separate HTML pages
+demos/         live demos as separate HTML pages; imported web pages in demos/NAME/
 engine/        copy of the engine, do not edit
 serve.py       start the server: python serve.py (opens the browser)
 export.py      PDF and PPTX into export/ (see Export)
+pptx_import.py PowerPoint slides as a rough draft (see Importing PowerPoint)
+demo_import.py a web page as a live demo (see Importing a web page as a demo)
 ```
 
 The talk needs a local server (ES modules, demos). Double-clicking `index.html` is not
@@ -327,8 +329,111 @@ a triangle becomes a circle, a star becomes a ring. Shapes are `<path>`, `<circl
 - `still="assets/simulation.png"`: still image for print and export; it replaces the demo
   there. Without `still` the export shows the demo as it looks right after loading.
 - **Theme to demos:** the engine sends every demo
-  `{alexplain: true, type: 'theme', theme: 'grey'|'dark'|'light'}` via `postMessage`, on load
-  and on every change. A demo may listen to it, but need not.
+  `{alexplain: true, type: 'theme', theme, colors, font, fonts}` via `postMessage`, on load
+  and on every change. A demo may listen to it, but need not. `theme` is `'grey'`, `'dark'` or
+  `'light'`; `colors` holds the resolved theme colours `{bg, fg, muted, line, faint, accent,
+  accent2}` (`--ax-bg` and friends, as the theme writes them, e.g. `#55595f`); `font` is the
+  deck's font-family list and `fonts` the font faces of the families named in it (`{family,
+  src, weight, style, unicodeRange}`, `src` with absolute URLs, ready for
+  `new FontFace(family, src, ...)`). Same-origin demos can also read the last message
+  synchronously as `frameElement.alexplainTheme`, already while their `<head>` runs, so the
+  first paint can be in the deck's colours.
+
+## Importing a web page as a demo
+
+To put a page from a website on a slide (say `https://example.org/tools/widget.html`), run in
+the talk folder:
+
+```
+python demo_import.py https://example.org/tools/widget.html            then add the slide below
+python demo_import.py https://example.org/tools/widget.html --insert   also puts the slide into index.html
+```
+
+```html
+<slide id="demo-widget">
+  <demo src="demos/widget/index.html"></demo>
+</slide>
+```
+
+- Standard library only. Without arguments (Run button) a dialog asks for the address or a
+  local file. The source may be a local file too: `python demo_import.py C:\site\tools\widget.html`;
+  its site root (for addresses starting with `/`) is found by trying the page's folder and its
+  parents, or set with `--root C:\site`.
+- **Result:** `demos/NAME/index.html` (NAME from the file name, or `--name`) plus everything the
+  page loads from its own site, below it at the site's paths (`/assets/js/x.js` becomes
+  `demos/NAME/assets/js/x.js`). The copy runs offline and from any server path. Other sites
+  (fonts, CDNs) are not copied: the copy still loads them from the internet, and the output lists
+  them. Canonical/og meta, favicons, `ld+json` and analytics are removed, a service worker
+  registration is switched off. Links to other pages of the site become absolute addresses.
+- **Read the output** (also kept in `demos/NAME/IMPORT.txt`): every copied file, every rewritten
+  string in a script (a heuristic: a string starting with `/` is rewritten when that file exists
+  on the site), links made absolute, and under **Unresolved** what looked like a reference but
+  could not be followed, for example addresses put together at runtime. Fix those by hand in the
+  copy if the page needs them (copy the files in, adjust the string). For a local source,
+  addresses built from a fixed start and a variable (`` `/data/year-${y}.json` ``) take every
+  matching file along; from the web they are only listed.
+- `--insert` puts the slide after the last live slide, `--insert ID` or `--insert 5` after that
+  slide. A slide that already shows the demo is not added twice. The previous file stays in
+  `index.html.bak`.
+- **Again with the same name** replaces `demos/NAME/` completely (changes made there are lost);
+  the slide stays. A `demos/NAME/` that was not made by the import is left alone unless `--force`.
+- If the page steers itself with the arrow keys, the output says so and the snippet gets
+  `keys="demo"`. WebGL pages may need `still=` for the export.
+- **Theming:** inside the deck the copy follows the deck's theme, T included, from the first
+  paint on: the import adds `engine/demo-theme.js` and a configuration from a **profile** that
+  knows how the site does its colours. Opened on its own (`demos/NAME/index.html`) the copy keeps
+  its own look.
+  - Profiles live in `engine/demo_profiles.json`. One is built in: `alber.me` (the tools of
+    `https://alber.me/miscellaneous/`, matched by host or by their markup): the site's three
+    skins get the deck's theme name, its Pico and `--tool-*` colours the deck colours, the deck
+    font; header, footer and back pills are hidden; canvas tools redraw on the site's
+    `themechange` event. A page of that site without its own theme switch (the dark-only
+    fullscreen tools) stays dark: in the light theme it takes the deck's dark colours.
+  - Every other page gets the **generic** profile: `color-scheme` (light/dark) for form
+    controls and scrollbars, `data-theme="light|dark"` if the page has that attribute, and
+    colour variables on `:root`, `html` or `body` with obvious names (`--bg`, `--text-color`,
+    `--accent`, `--border`, ...). The output says what was mapped.
+  - **Limits:** colours written into the page's CSS or scripts as fixed values (`#0b1017`,
+    canvas and WebGL palettes, colormaps) stay as they are. How far a page follows depends on how
+    much of its look runs through variables.
+  - `--profile generic` or `--profile none` (no bridge) overrides the choice; `--zoom 1.5`
+    enlarges the page inside the deck (CSS zoom, for pages made for small screens).
+- **Writing a profile** for a site you import from often: add an entry to `profiles` in
+  `engine/demo_profiles.json` (in the framework repo, so it travels with the engine):
+
+  ```json
+  {
+    "name": "example.org",
+    "hosts": ["example.org"],
+    "markers": ["<html[^>]*\\sdata-site=", "/css/site\\.css"],
+    "switchable": "localStorage\\.theme",
+    "config": {
+      "attrs": { "data-theme": "polarity", "data-skin": "theme" },
+      "scheme": true,
+      "vars": { "--page-bg": "bg", "--text": "fg", "--link": "accent", "--card": "fg 6% bg",
+                "--on-link": "on accent", "--shadow": { "css": "none" } },
+      "themes": { "light": { "vars": { "--card": "bg" } } },
+      "font": ["--font-sans"],
+      "hide": ["body > header", ".cookie-banner"],
+      "event": "themechange"
+    }
+  }
+  ```
+
+  A profile matches by `hosts` (of the source address or the page's canonical link) or when all
+  `markers` (regular expressions over the page's HTML) match; the first match wins. A page that
+  does not match `switchable` has one look only and keeps its polarity (`"only": "dark"`). In
+  `config`: `attrs` sets attributes on `<html>` (`"theme"`: grey/dark/light, `"polarity"`:
+  light/dark, or an object from theme name or polarity to a value); `scheme` sets
+  `color-scheme`; `vars` sets CSS variables inline on `<html>` (so they win over the page's own
+  rules); `themes` overrides `vars` per polarity, then per theme name (`null` unsets); `font`
+  lists variables that get the deck's font (its font files are loaded into the page); `hide`
+  lists selectors hidden in the deck; `event` is fired on `window` after every theme change;
+  `only` and `zoom` as above. Colour expressions: `bg`, `fg`, `muted`, `line`, `faint`,
+  `accent`, `accent2` (the deck's colours), `#hex`, `transparent`, `black`, `white`, `on X`
+  (`bg` or `fg`, whichever contrasts more with X) and `A N% B` (N percent of A, the rest B, e.g.
+  `fg 8% bg`). Results are written as `#rrggbb` (with transparency as `rgba()`), so pages that
+  parse their palette as hex keep working. After changing a profile, import the page again.
 
 ## Scatter plots: `<data>` and `<scatter>`
 

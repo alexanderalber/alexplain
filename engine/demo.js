@@ -89,9 +89,47 @@ export function setupDemos(slides, { onNav, onKey = () => false }) {
     },
     broadcast(message) {
       sticky.set(message.type, message);
-      for (const demos of perSlide) for (const demo of demos) post(demo.querySelector('iframe'), message);
+      for (const demos of perSlide) for (const demo of demos) {
+        const iframe = demo.querySelector('iframe');
+        // Same-origin demos can read the last theme synchronously while their
+        // <head> runs (engine/demo-theme.js does), before the message arrives.
+        if (message.type === 'theme') iframe.alexplainTheme = { alexplain: true, ...message };
+        post(iframe, message);
+      }
     },
   };
+}
+
+// Font faces the deck adds by script (<deck sans-src>), for themeMessage.
+export const deckFonts = [];
+
+// The theme message for demos: theme name, the resolved deck colours, the
+// deck's font-family and the font faces of the families named in it (so a
+// demo can load the same font).
+export function themeMessage(theme) {
+  const css = getComputedStyle(document.documentElement);
+  const v = name => css.getPropertyValue(name).trim();
+  const colors = { bg: v('--ax-bg'), fg: v('--ax-fg'), muted: v('--ax-muted'), line: v('--ax-line'),
+    faint: v('--ax-faint'), accent: v('--ax-accent'), accent2: v('--ax-accent-2') };
+  const deck = document.querySelector('deck');
+  const font = (deck ? getComputedStyle(deck) : css).getPropertyValue('--ax-font').trim();
+  const families = font.split(',').map(f => f.trim().replace(/^(['"])(.*)\1$/, '$2'));
+  const fonts = [];
+  for (const sheet of document.styleSheets) {
+    let rules;
+    try { rules = sheet.cssRules; } catch { continue; }   // a foreign stylesheet
+    for (const r of rules) {
+      if (!(r instanceof CSSFontFaceRule)) continue;
+      const family = r.style.getPropertyValue('font-family').trim().replace(/^(['"])(.*)\1$/, '$2');
+      if (!families.includes(family)) continue;
+      const base = sheet.href || document.baseURI;
+      const src = r.style.getPropertyValue('src').replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (_, q, u) => `url("${new URL(u, base).href}")`);
+      fonts.push({ family, src, weight: r.style.getPropertyValue('font-weight').trim(),
+        style: r.style.getPropertyValue('font-style').trim(), unicodeRange: r.style.getPropertyValue('unicode-range').trim() });
+    }
+  }
+  for (const f of deckFonts) if (families.includes(f.family)) fonts.push({ ...f });
+  return { type: 'theme', theme, colors, font, fonts };
 }
 
 export function releaseFocus() {

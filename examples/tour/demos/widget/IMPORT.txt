@@ -1,0 +1,58 @@
+alexplain demo_import, 2026-11-11 17:58
+Source: tests/fixtures/demo-import/site/tools/widget.html  (site root tests/fixtures/demo-import/site)
+Site root: tests/fixtures/demo-import/site (found by trying the page's folder and its parents: 3 of 6 root-absolute references exist there; --root DIR to set it)
+Public site (for links to other pages): https://example.org, from the page's canonical link
+Copy: demos/widget/index.html plus 14 file(s), 9 kB; replaced the previous import (16 files)
+Re-import with the same --name replaces demos/widget/ completely; the slide in index.html stays.
+
+Mirrored from the source site (14):
+  /assets/css/custom.css   (css, from index.html:17)
+  /assets/js/mod.js   (module, from index.html:20)
+  /assets/js/lib.js   (classic, from index.html:23)
+  /assets/img/dot.svg   (other, from index.html:28)
+  /assets/js/worker.js   (worker, from index.html:64)
+  /assets/files/series-2024.json   (other, from index.html:62)
+  /assets/files/series-2025.json   (other, from index.html:62)
+  /tools/local.json   (other, from index.html:63)
+  /assets/css/extra.css   (css, from /assets/css/custom.css:3)
+  /assets/js/helper.js   (module, from /assets/js/mod.js:3)
+  /assets/js/two.js   (module, from /assets/js/mod.js:4)
+  /assets/files/shape.json   (other, from /assets/js/mod.js:6)
+  /assets/files/data.json   (other, from /assets/js/lib.js:6)
+  /assets/js/wlib.js   (worker, from /assets/js/worker.js:2)
+
+Removed (9):
+  index.html:11: <link rel="canonical">
+  index.html:12: <meta og:title>
+  index.html:13: <meta og:url>
+  index.html:14: <link rel="icon">
+  index.html:15: <link rel="manifest">
+  index.html:18: analytics script https://www.googletagmanager.com/gtag/js?id=G-TEST
+  index.html:19: inline analytics script
+  index.html:24: <script type="application/ld+json">
+  index.html:69: navigator.serviceWorker.register(...) neutralised
+
+JavaScript strings rewritten (heuristic, check these) (4):
+  index.html:64: '/assets/js/worker.js' -> 'assets/js/worker.js'  [Worker]
+  index.html:62: '/assets/files/series-' -> 'assets/files/series-'  [built at runtime (/assets/files/series-*.json): 2 matching file(s) mirrored]
+  index.html:63: 'local.json' -> 'tools/local.json'  [relative file name]
+  /assets/js/lib.js:6: '/assets/files/data.json' -> 'assets/files/data.json'
+
+Links to other pages, now absolute (3):
+  index.html:34: / -> https://example.org/
+  index.html:34: /tools/ -> https://example.org/tools/
+  index.html:44: /privacy.html -> https://example.org/privacy.html
+
+Third-party hosts, not fetched (the copy loads them from the internet) (1):
+  fonts.example.com: index.html:16
+
+Unresolved, fix by hand if it matters (2):
+  index.html:68: '/assets/files/missing.json': string looks like a file of the site, not found (no such file)
+  index.html:69: '/sw.js': string looks like a file of the site, not found (no such file)
+
+Theme: profile alber.me (page markers).
+
+Slide:
+<slide id="demo-widget">
+  <demo src="demos/widget/index.html"></demo>
+</slide>

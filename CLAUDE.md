@@ -41,6 +41,8 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
 - `python tests/pptx_selftest.py`: PowerPoint import (`engine/pptx_import.py`). Builds
   `tests/fixtures/pptx/source.pptx` by hand and imports it to `tests/fixtures/pptx/pptx-source.html`;
   commit both afterwards. Images to look at: `python engine/export.py tests/fixtures/pptx --pptx --page pptx-source.html`.
+- `python tests/demo_import_selftest.py`: web page import (`engine/demo_import.py`) on the fake site in
+  `tests/fixtures/demo-import/site/`, local and over http; also checks that `examples/tour/demos/widget/` is current.
 - `python tests/deckedit_selftest.py`: slide reordering (`engine/deckedit.py`) and the `/_alexplain/edit`
   endpoint of `template/serve.py`, on temporary copies of the tour.
 - `node tests/browser_check.mjs`: starts its own static server and headless Chrome/Edge via the

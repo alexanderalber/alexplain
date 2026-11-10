@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-section="tools">
+<head>
+  <meta charset="utf-8">
+  <!-- Fake site page for tests/demo_import_selftest.py and the demo-import section of
+       tests/browser_check.mjs. Same structure as the tools the alber.me profile is made
+       for (skin one-liner, /assets/css/custom.css, header and footer), own content. -->
+  <script>(function(){var P={light:'light',dark:'dark',grey:'dark'},e=document.documentElement,t=new URLSearchParams(location.search).get('theme');if(!P[t]){try{t=localStorage.getItem('widget-theme')}catch(x){}}if(!P[t])t='dark';e.dataset.skin=t;e.dataset.theme=P[t];e.style.colorScheme=P[t];})();</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Widget</title>
+  
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.example.com">
+  <link rel="stylesheet" href="assets/css/custom.css">
+  
+  <script type="importmap">
+  {
+    "imports": {
+      "widget-mod": "./assets/js/mod.js"
+    }
+  }
+  </script>
+  <script src="assets/js/lib.js"></script>
+  <style>
+    .logo { width: 24px; height: 24px; background: url(assets/img/dot.svg) center / contain no-repeat; display: inline-block; }
+  </style>
+<!-- alexplain demo_import: theme bridge, only active inside a deck (engine/demo-theme.js) -->
+<script type="application/json" id="alexplain-demo-theme">{
+ "attrs": {
+  "data-skin": "theme",
+  "data-theme": "polarity"
+ },
+ "scheme": true,
+ "vars": {
+  "--pico-background-color": "bg",
+  "--pico-color": "fg",
+  "--pico-h1-color": "fg",
+  "--pico-h2-color": "fg",
+  "--pico-h3-color": "fg",
+  "--pico-h4-color": "fg",
+  "--pico-h5-color": "fg 85% bg",
+  "--pico-h6-color": "fg 85% bg",
+  "--pico-muted-color": "muted",
+  "--pico-muted-border-color": "fg 30% bg",
+  "--pico-primary": "accent",
+  "--pico-primary-background": "accent",
+  "--pico-primary-border": "accent",
+  "--pico-primary-hover": "accent 75% fg",
+  "--pico-primary-hover-background": "accent 75% fg",
+  "--pico-primary-hover-border": "accent 75% fg",
+  "--pico-primary-underline": "accent 50% transparent",
+  "--pico-primary-focus": "accent 37% transparent",
+  "--pico-primary-inverse": "on accent",
+  "--pico-card-background-color": "bg",
+  "--pico-card-sectioning-background-color": "bg",
+  "--pico-dropdown-background-color": "bg",
+  "--pico-dropdown-color": "fg",
+  "--pico-form-element-background-color": "bg",
+  "--pico-form-element-selected-background-color": "fg 10% bg",
+  "--pico-form-element-active-background-color": "bg",
+  "--pico-form-element-color": "fg",
+  "--pico-form-element-placeholder-color": "muted",
+  "--pico-form-element-border-color": "line 60% bg",
+  "--pico-form-element-active-border-color": "accent",
+  "--pico-form-element-focus-color": "accent",
+  "--pico-switch-checked-background-color": "accent",
+  "--pico-range-thumb-active-color": "accent",
+  "--pico-range-thumb-color": "fg 85% bg",
+  "--pico-range-thumb-border-color": "bg",
+  "--pico-range-border-color": "fg 25% bg",
+  "--pico-range-active-border-color": "fg 35% bg",
+  "--pico-switch-background-color": "fg 30% bg",
+  "--pico-code-background-color": "fg 8% bg",
+  "--pico-code-color": "fg",
+  "--tool-emph": "fg",
+  "--tool-text": "fg 90% bg",
+  "--tool-label": "fg 78% bg",
+  "--tool-note": "muted",
+  "--tool-faint": "muted 75% bg",
+  "--tool-border": "line 60% bg",
+  "--tool-hairline": "fg 22% bg",
+  "--tool-grid": "fg 30% bg",
+  "--tool-ink": "on fg",
+  "--tool-panel": "fg 4% bg",
+  "--tool-surface": "bg",
+  "--tool-subtle": "fg 6% bg",
+  "--tool-shield": "accent",
+  "--tool-info-border": "accent",
+  "--tool-sig-info": "accent",
+  "--tool-shadow": "transparent",
+  "--tool-panel-shadow": {
+   "css": "none"
+  },
+  "--pico-box-shadow": {
+   "css": "none"
+  },
+  "--pico-card-box-shadow": {
+   "css": "none"
+  }
+ },
+ "font": [
+  "--pico-font-family",
+  "--pico-font-family-sans-serif"
+ ],
+ "hide": [
+  "body > header",
+  "body > footer",
+  ".rd-back",
+  ".rt-back"
+ ],
+ "event": "themechange"
+}</script>
+<script src="../../../../engine/core/demotheme.js"></script>
+<script src="../../../../engine/demo-theme.js"></script>
+</head>
+<body>
+  <header>
+    <span class="logo"></span>
+    <a href="https://example.org/">Example</a> / <a href="https://example.org/tools/">Tools</a>
+  </header>
+  <main>
+    <h1>Widget</h1>
+    <p class="note">A fake tool. Each line below turns to "ok" once its part has loaded.</p>
+    <canvas id="swatch" width="240" height="120"></canvas>
+    <img src="assets/img/dot.svg" alt="" width="24" height="24">
+    <ul id="status"></ul>
+  </main>
+  <footer>
+    <a href="https://example.org/privacy.html">Privacy</a>
+  </footer>
+
+  <script type="module">
+    import { moduleValue, shapeUrl } from 'widget-mod';
+    report('module', moduleValue === 3);
+    fetch(shapeUrl).then(r => r.json()).then(j => report('module asset', j.shape === 'square'));
+  </script>
+  <script>
+    function report(name, ok) {
+      const li = document.createElement('li');
+      li.dataset.part = name;
+      li.textContent = name + ': ' + (ok ? 'ok' : 'FAILED');
+      document.getElementById('status').append(li);
+    }
+    report('lib', window.WidgetLib && WidgetLib.ready);
+    WidgetLib.loadData().then(d => report('data', d.value === 42));
+    const YEAR = 2025;
+    fetch(`assets/files/series-${YEAR}.json`).then(r => r.json()).then(d => report('series', d.year === 2025));
+    fetch('tools/local.json').then(r => r.json()).then(d => report('relative', d.local === true));
+    const worker = new Worker('assets/js/worker.js');
+    worker.onmessage = e => report('worker', e.data === 'pong 7');
+    worker.postMessage(7);
+    // Built at runtime from parts: the importer can only report this one.
+    const missing = '/assets/files/missing.json';
+    if ('serviceWorker' in navigator) (function () { return Promise.reject(new Error('service worker disabled in this demo copy')); })('/sw.js').catch(() => {});
+
+    // Canvas colours baked into JS, re-read on themechange (the readPalette pattern).
+    let palette;
+    function readPalette() {
+      const cs = getComputedStyle(document.documentElement);
+      palette = { bg: cs.getPropertyValue('--tool-surface').trim(), accent: cs.getPropertyValue('--pico-primary').trim() };
+    }
+    function draw() {
+      const c = document.getElementById('swatch'), g = c.getContext('2d');
+      g.fillStyle = palette.bg; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = palette.accent; g.fillRect(20, 20, 80, 80);
+    }
+    readPalette(); draw();
+    window.themeChanges = 0;   // read by the browser check: the first palette needs no event
+    window.addEventListener('themechange', () => { window.themeChanges++; readPalette(); draw(); });
+  </script>
+</body>
+</html>
