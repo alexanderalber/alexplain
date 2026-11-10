@@ -4,7 +4,8 @@ Presentation framework in the browser. This repo is the **framework**; talks liv
 and get a copy of `engine/` via `new_deck.py`. Whoever is working on a talk is in the wrong
 repo and should read `engine/REFERENCE.md` in the talk folder.
 
-Public repo (github.com/alexanderalber/alexplain). No talk content, no private data, no
+Private repo for now (github.com/alexanderalber/alexplain); publication is planned and postponed,
+and more than tidying is needed before it. Work as if it were public already: no talk content, no private data, no
 photos of third parties checked in here.
 
 ## Status
