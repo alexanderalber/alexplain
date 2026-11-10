@@ -138,8 +138,10 @@ const TIP = {
 // backup slides, hidden[i] marks them. slides, ids and hidden are the deck's
 // own arrays: a move reorders them in place, so deck.js sees the new order
 // too; renumber() then refills the print footers and progress bars.
+// restyle() grades new <img grade> and paints the <img ambient> glows again
+// after slide content changed live.
 export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], setTheme = null, add, renumber = () => {},
-  adopt = s => s, scaffold = () => {}, scaffoldAll = () => {}, printTextures = () => {}, retexture = null }) {
+  adopt = s => s, scaffold = () => {}, scaffoldAll = () => {}, printTextures = () => {}, retexture = null, restyle = () => {} }) {
   let n = slides.length;   // changes with a live insert or delete
   const root = document.documentElement;
   const deckEl = document.querySelector('deck');
@@ -913,6 +915,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     renumber();
     analyse();
     decorate();
+    restyle();
     const after = selAfter(ops);
     if (after) setRange(after[0], after[1]); else back();
     if (before) flip(before, [...moved, ...fresh.filter(s => before.has(s))]);
@@ -1334,6 +1337,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     renderSlide(i, sources[i], true);
     analyse();
     decorate();
+    restyle();
   }
   function preview() {
     clearTimeout(previewTimer);
@@ -1344,7 +1348,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     if (text === old) { if (previewed) restorePreview(); return; }
     if (!isPlain(old) || !isPlain(text)) { if (previewed) restorePreview(); return; }
     if (splitBlocks(text).length !== 1) return;   // half typed: the last preview stays
-    if (renderSlide(i, text, true)) { previewed = true; analyse(); decorate(); }
+    if (renderSlide(i, text, true)) { previewed = true; analyse(); decorate(); restyle(); }
   }
   // Ctrl+Z with unsaved text: back to the saved text, the cell too.
   function revert() {

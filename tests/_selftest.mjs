@@ -17,6 +17,7 @@ import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, bu
 import { DEFAULT_LOCALE, pickLocale } from '../engine/core/locale.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
 import { checkAttrs, closest, extendTags, TAGS, duplicateIds } from '../engine/core/check.js';
+import { parseAmbient, pictureRect, blurPlanes, ambientField } from '../engine/core/ambient.js';
 import { parseFontSources } from '../engine/core/font.js';
 import { parseSceneParams } from '../engine/core/scene.js';
 import { LEAVE, DUCK, leaveGain, parseVolume, formatTime } from '../engine/core/sound.js';
@@ -2981,6 +2982,84 @@ test('editops history: push, undo, redo, prune, cap', () => {
   assert.equal(big.undo.length, 100);
   assert.equal(big.undo[0].beforeRev, 'r5', 'the oldest go');
   assert.deepEqual(JSON.parse(JSON.stringify(big)), big, 'plain JSON');
+});
+
+// --- <img ambient> -------------------------------------------------------------
+
+test('ambient: attribute value, picture rectangle under object-fit', () => {
+  assert.equal(parseAmbient(''), 1);
+  assert.equal(parseAmbient(' 0.4 '), 0.4);
+  assert.equal(parseAmbient('.5'), 0.5);
+  assert.equal(parseAmbient('0'), 0);
+  for (const bad of ['1.5', '2', '-0.1', 'strong', '50%', null]) assert.equal(parseAmbient(bad), null, String(bad));
+  const box = { x: 100, y: 100, w: 800, h: 400 };
+  assert.deepEqual(pictureRect(box, 400, 400, 'contain'), { x: 300, y: 100, w: 400, h: 400 });
+  assert.deepEqual(pictureRect(box, 400, 400, 'fill'), box);
+  assert.deepEqual(pictureRect(box, 400, 400, 'cover'), box);
+  assert.deepEqual(pictureRect(box, 100, 100, 'scale-down'), { x: 450, y: 250, w: 100, h: 100 });
+  assert.deepEqual(pictureRect(box, 0, 0, 'contain'), box);
+});
+
+test('ambient: blur keeps the mean and smooths', () => {
+  const w = 20, h = 20, p = new Float32Array(w * h);
+  p[10 * w + 10] = 100;
+  blurPlanes([p], w, h, 2);
+  const sum = p.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(sum - 100) < 1e-3, String(sum));
+  assert.ok(p[10 * w + 10] < 20 && p[10 * w + 10] > p[10 * w + 13] && p[10 * w + 13] > 0);
+});
+
+// A picture with a red left half and a blue right half, opaque.
+function halves(pw = 16, ph = 8) {
+  const px = new Uint8ClampedArray(pw * ph * 4);
+  for (let i = 0; i < pw * ph; i++) px.set((i % pw) < pw / 2 ? [220, 20, 20, 255] : [20, 20, 220, 255], 4 * i);
+  return { pixels: px, pw, ph };
+}
+
+test('ambient: each side takes the colour of its nearest edge, falls off, stops before the slide edge', () => {
+  const rect = { x: 560, y: 340, w: 800, h: 400 };
+  const f = ambientField({ ...halves(), rect, spread: 300, blur: 60, cell: 10, strength: 0.6, bg: [85, 89, 95] });
+  assert.deepEqual(f.box, { x: 260, y: 40, w: 1400, h: 1000 });
+  assert.equal(f.width, 140); assert.equal(f.height, 100);
+  const at = (x, y) => { const i = Math.floor((y - f.box.y) / 10) * f.width + Math.floor((x - f.box.x) / 10); return [...f.data.slice(4 * i, 4 * i + 4)]; };
+  const left = at(540, 540), right = at(1380, 540);
+  assert.ok(left[0] > 150 && left[2] < 80, `left side red: ${left}`);
+  assert.ok(right[2] > 150 && right[0] < 80, `right side blue: ${right}`);
+  assert.ok(left[3] > 0.45 * 255 && left[3] <= 0.6 * 255 + 1, `strong at the edge: ${left[3]}`);
+  const mid = at(410, 540), far = at(265, 540);
+  assert.ok(mid[3] < left[3] && mid[3] > 0, `falls off: ${mid[3]}`);
+  assert.equal(far[3], 0, 'gone after spread');
+  // Close to the slide edge the glow fades to nothing, whatever the spread.
+  const g = ambientField({ ...halves(), rect: { x: 40, y: 340, w: 800, h: 400 }, spread: 300, blur: 60, cell: 4, strength: 1 });
+  const edge = (x, y) => { const i = Math.floor((y - g.box.y) / 4) * g.width + Math.floor((x - g.box.x) / 4); return g.data[4 * i + 3]; };
+  assert.ok(edge(1, 540) <= 1, `at the slide edge: ${edge(1, 540)}`);
+  assert.ok(edge(-100, 540) === 0, 'beyond the slide edge');
+  assert.ok(edge(38, 540) > edge(10, 540), 'grows away from the slide edge');
+});
+
+test('ambient: lift moves colours toward the background lightness, saturate spreads them', () => {
+  const rect = { x: 560, y: 340, w: 800, h: 400 };
+  const px = new Uint8ClampedArray(16 * 8 * 4);
+  for (let i = 0; i < 128; i++) px.set([30, 90, 30, 255], 4 * i);
+  const base = { pixels: px, pw: 16, ph: 8, rect, spread: 300, blur: 60, cell: 10, strength: 0.5 };
+  const pick = f => { const i = 50 * f.width + 25; return [...f.data.slice(4 * i, 4 * i + 3)]; };
+  const plain = pick(ambientField({ ...base, bg: [255, 255, 255] }));
+  const lifted = pick(ambientField({ ...base, bg: [255, 255, 255], lift: 0.8 }));
+  assert.ok(lifted.every((v, k) => v > plain[k] + 60), `${plain} -> ${lifted}`);
+  assert.ok(lifted[1] - lifted[0] >= plain[1] - plain[0] - 3, 'hue kept');
+  const sat = pick(ambientField({ ...base, saturate: 1.5 }));
+  assert.ok(sat[1] - sat[0] > plain[1] - plain[0], `${plain} -> ${sat}`);
+});
+
+test('ambient: lint of <img ambient> and <video ambient>', () => {
+  assert.deepEqual(checkAttrs('img', [['src', 'a.jpg'], ['ambient', ''], ['grade', ''], ['at', '1 2 3 4'], ['alt', '']]), []);
+  assert.deepEqual(checkAttrs('img', [['ambient', '0.5']]), []);
+  assert.deepEqual(checkAttrs('img', [['ambient', '2']]), ['<img ambient="2">: a number from 0 to 1, or no value']);
+  assert.deepEqual(checkAttrs('img', [['ambient', 'soft']]), ['<img ambient="soft">: a number from 0 to 1, or no value']);
+  assert.deepEqual(checkAttrs('img', [['ambiant', '']]), ['<img>: unknown attribute ambiant (did you mean ambient?)']);
+  assert.deepEqual(checkAttrs('img', [['grde', '']]), ['<img>: unknown attribute grde (did you mean grade?)']);
+  assert.deepEqual(checkAttrs('img', [['loading', 'lazy'], ['foo', '1']]), []);
+  assert.deepEqual(checkAttrs('video', [['ambient', ''], ['muted', ''], ['autoplay', '']]), ['<video>: ambient has no effect here, only on <img>']);
 });
 
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }

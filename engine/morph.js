@@ -13,6 +13,7 @@ import { prepareDiagramMorph } from './diagram.js';
 import { prepareChartMorph, prepareDotsMorph, prepareFallMorph, CHART_TAGS } from './chart.js';
 import { isShape, inSvg, prepareShapeMorph } from './shape.js';
 import { MIX, snapshot, makeClone } from './ghost.js';
+import { prepareAmbientMorph } from './ambient.js';
 
 const LAYERED = ['backdropFilter', 'boxShadow', 'backgroundImage', 'borderRadius'];
 
@@ -158,6 +159,8 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
     return [el, prop, el.style[prop]];
   });
   for (const [el, prop] of hidden) el.style[prop] = prop === 'opacity' ? '0' : 'hidden';
+  // Glows of <img ambient> ride along, behind the slides (ambient.js).
+  const glow = prepareAmbientMorph(a, b, A, B, overlay.parentNode);
 
   return {
     render(e) {
@@ -171,8 +174,10 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
         Object.assign(c.style, style);
         c.style.opacity = String(same ? op : op * (k === 0 ? e : 1 - e));
       });
+      glow?.render(e);
     },
     restore() {
+      glow?.restore();
       for (const c of clones) c.remove();
       for (const [el, prop, v] of hidden) el.style[prop] = v;
     },

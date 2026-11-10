@@ -46,7 +46,8 @@ every build step is its own slide, there is no Markdown and no fragment syntax.
   `<histogram>`), dendrograms from Newick text (`<dendrogram>`), curves with bands and
   densities (`<lines>`).
 - **Look**: themes grey, light and dark. Every colour is a CSS variable. `<img grade>`
-  matches photos to the theme palette. Glass panels put text over photos. Texture backgrounds
+  matches photos to the theme palette, `<img ambient>` lets the background around a photo take
+  up its colours. Glass panels put text over photos. Texture backgrounds
   for section slides. Two bundled typefaces: Inter, plus Computer Modern for formulas.
 - **Live demos** (`<demo>`): any HTML page inside a slide. Clear rules decide when keystrokes
   go to the demo and when to the talk.

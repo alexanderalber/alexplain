@@ -14,12 +14,13 @@ import { setupCharts, chartLayout, theme as themeColors, markup } from './chart.
 import { setupTables } from './table.js';
 import { setupTexture } from './texture.js';
 import { setupGrading } from './grade.js';
+import { setupAmbient } from './ambient.js';
 import { setupSounds } from './sound.js';
 import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.42.0';
+export const VERSION = '0.43.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -196,6 +197,7 @@ function build(deck, effects) {
   layer.append(overlay);
   const texture = setupTexture(deck, slides);
   const grading = setupGrading(deck);
+  const ambient = setupAmbient(deck);
   const sansLoaded = setupSans(deck);
   const tables = loadTables(deck);
   const scatters = setupScatters(deck, tables);
@@ -367,6 +369,11 @@ function build(deck, effects) {
   let theme = urlTheme && /^(grey|dark|light)$/.test(urlTheme) ? urlTheme
     : themes.includes(savedTheme) ? savedTheme : (startTheme || themes[0]);
   let graded = null;      // grading for the current theme, see grade.js
+  // <img ambient> glows (ambient.js) follow the graded pixels, so they are
+  // painted after grading; the first time once everything is loaded and laid
+  // out (ready below), from then on with every theme switch and ?edit change.
+  let glowing = false;
+  const restyle = () => (graded = glowing ? grading.apply().then(() => ambient.apply()) : grading.apply());
   let themeMove = null;   // the running theme sweep
   // With T the new theme sweeps in from the top right, as on alber.me: the
   // browser snapshots the old look, the new one is revealed under a soft
@@ -383,7 +390,7 @@ function build(deck, effects) {
       scatters.retheme();
       scatters.refresh(slides[current], 0);
       charts.refresh();
-      graded = grading.apply();
+      restyle();
       if (printed) printTextures();
       emit('theme', t);
       return graded;
@@ -606,6 +613,7 @@ function build(deck, effects) {
   const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const images = [...deck.querySelectorAll('img')].map(img => img.decode().catch(() => {}));
   const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, charts.ready, ...images, graded, texture.ready(), ...fxWaits])
+    .then(() => { glowing = true; return ambient.apply(); })
     .then(() => (printParam !== null ? demos.loadAll() : null))
     .then(() => {
       if (printParam === null && !editParam) return;
@@ -620,6 +628,7 @@ function build(deck, effects) {
           window.alexplain.edit = setupEdit({ slides, ids, hidden, current, themes, setTheme, renumber, adopt,
             scaffold: i => printScaffold(slides[i], i), scaffoldAll: () => slides.forEach(printScaffold), printTextures,
             retexture: (slide, value) => texture.retexture(Number(slide.dataset.axIndex), value, slide),
+            restyle,
             add: (i, node) => { slides[i].append(node); printed.push(node); } });
         }).finally(() => requestAnimationFrame(() => root.classList.remove('ax-edit-loading')));
       }

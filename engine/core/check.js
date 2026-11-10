@@ -80,6 +80,33 @@ export function extendTags(tag, attrs = [], values = {}) {
   }
 }
 
+// Plain HTML tags the engine reads attributes of. Only these attributes are
+// checked there (values, a misspelling close to them); everything else is HTML.
+const MEDIA = { img: ['grade', 'ambient'], video: [] };
+const HTML_MEDIA = new Set(['src', 'alt', 'srcset', 'sizes', 'width', 'height', 'loading', 'decoding', 'crossorigin',
+  'usemap', 'ismap', 'referrerpolicy', 'fetchpriority', 'name', 'align', 'border', 'draggable', 'tabindex',
+  'poster', 'preload', 'autoplay', 'loop', 'muted', 'controls', 'playsinline', 'role']);
+
+// <img ambient="0.5">: a number from 0 to 1, or no value. Same rule as
+// parseAmbient in core/ambient.js.
+const AMBIENT = /^\s*((0|1)(\.\d*)?|\.\d+)?\s*$/;
+
+function checkMedia(tag, attrs) {
+  const out = [];
+  for (const [name, value] of attrs) {
+    if (GLOBAL.has(name) || HTML_MEDIA.has(name) || /^(data-|aria-|on)/.test(name)) continue;
+    if (name === 'ambient') {
+      if (tag !== 'img') out.push(`<${tag}>: ambient has no effect here, only on <img>`);
+      else if (!AMBIENT.test(value) || Number(value) > 1) out.push(`<img ambient="${value}">: a number from 0 to 1, or no value`);
+      continue;
+    }
+    if (MEDIA[tag].includes(name)) continue;
+    const near = closest(name, MEDIA.img);
+    if (near) out.push(`<${tag}>: unknown attribute ${name} (did you mean ${near}?)`);
+  }
+  return out;
+}
+
 // Attributes that moved elsewhere: "tag attr" -> hint.
 const MOVED = {
   'deck texture': 'no longer exists, the texture is now set per slide: <slide texture>',
@@ -88,6 +115,7 @@ const MOVED = {
 // Warnings for one element: attrs is a list of [name, value]. Returns strings.
 export function checkAttrs(tag, attrs) {
   const known = TAGS[tag];
+  if (MEDIA[tag] && !known) return checkMedia(tag, attrs);
   if (!known) return [];
   const out = [];
   for (const [name, value] of attrs) {

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ambient</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for <img ambient>, driven by tests/browser_check.mjs: placement
+     with at close to the slide edge (with grade), split, a morph pair (stay,
+     then travel), and the places where ambient has no effect (warnings). -->
+<deck themes="grey light dark" footer="ambient | {n} / {total}" progress>
+  <slide id="edge">
+    <h1>Close to the edge, graded</h1>
+    <img src="../../../examples/tour/assets/crate.webp" ambient grade alt="" at="40 300 720 540">
+    <p at="900 420 900 200">The glow fades out before the slide edge</p>
+  </slide>
+  <slide id="split" layout="split">
+    <h1>Two pictures</h1>
+    <img src="../../../examples/tour/assets/tree.webp" ambient alt="">
+    <img src="../../../examples/tour/assets/feather.webp" ambient="0.5" alt="">
+  </slide>
+  <slide id="move-a">
+    <img src="../../../examples/tour/assets/berries.webp" ambient morph="pic" alt="" at="200 260 640 480">
+  </slide>
+  <slide id="move-b">
+    <img src="../../../examples/tour/assets/berries.webp" ambient morph="pic" alt="" at="1000 200 800 600">
+  </slide>
+  <slide id="move-c" transition="travel">
+    <img src="../../../examples/tour/assets/berries.webp" ambient morph="pic" alt="" at="560 300 800 600">
+    <p at="560 120 800 100">Travel</p>
+  </slide>
+  <slide id="full" layout="full" bare>
+    <img src="../../../examples/tour/assets/crate.webp" ambient alt="">
+  </slide>
+  <slide id="nothing">
+    <video ambient></video>
+    <img src="../../../examples/tour/assets/tree.webp" ambient="2" alt="">
+  </slide>
+</deck>
+</body>
+</html>

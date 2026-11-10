@@ -314,7 +314,7 @@ async function mockPlay() {
 }
 
 // ?edit helpers.
-const TOUR = 151;   // slides of examples/tour
+const TOUR = 152;   // slides of examples/tour
 const waitEdit = async () => {
   for (let i = 0; i < 100; i++) { if (await js('!!(window.alexplain && window.alexplain.edit)').catch(() => false)) break; await sleep(100); }
   return js('window.alexplain.edit.ready');
@@ -344,6 +344,15 @@ async function buildWritable() {
   for (const name of ['index.html', 'assets', 'demos']) await cp(join(REPO, 'examples', 'tour', name), join(deckDir, name), { recursive: true });
   await cp(join(REPO, 'engine'), join(tmp, 'engine'), { recursive: true, filter: s => !s.includes('__pycache__') });
   await cp(join(REPO, 'tests', 'fixtures', 'backup'), join(tmp, 'tests', 'fixtures', 'backup'), { recursive: true });
+  Object.assign(writable, await serveCopy(tmp));
+  return writable;
+}
+// template/serve.py's Handler on the folder tmp, in a python process of its
+// own: { py, port }, port null if python is missing or the server did not
+// start. A section that only reads (ambient) gets a second one, so it does not
+// crowd edit-writable's server (with both on one, connections were refused).
+const extraServers = [];
+async function serveCopy(tmp) {
   const serverPy = [
     'import functools, http.server, importlib.util, pathlib, sys',
     'spec = importlib.util.spec_from_file_location("serve", sys.argv[1])',
@@ -353,16 +362,16 @@ async function buildWritable() {
     'print(srv.server_address[1], flush=True)',
     'srv.serve_forever()',
   ].join('\n');
-  writable.port = await new Promise(res => {
-    let py;
-    try { py = writable.py = spawn('python', ['-c', serverPy, join(REPO, 'template', 'serve.py'), tmp], { stdio: ['ignore', 'pipe', 'pipe'] }); }
+  let py = null;
+  const port = await new Promise(res => {
+    try { py = spawn('python', ['-c', serverPy, join(REPO, 'template', 'serve.py'), tmp], { stdio: ['ignore', 'pipe', 'pipe'] }); }
     catch { res(null); return; }
     const t = setTimeout(() => res(null), 10000);
     py.on('error', () => { clearTimeout(t); res(null); });
     py.on('exit', () => { clearTimeout(t); res(null); });
     py.stdout.once('data', d => { clearTimeout(t); res(Number(String(d).trim()) || null); });
   });
-  return writable;
+  return { py, port };
 }
 
 // --- sections ------------------------------------------------------------------
@@ -670,6 +679,125 @@ section('colors', async () => {
   }
   await toggleTheme(); await sleep(300);
   check('T back to grey: grading from the cache', (await gradedSrcs()) === grey);
+});
+
+section('ambient', async () => {
+  // <img ambient>: a glow canvas behind the picture in its colours, fading to
+  // the plain background before the slide edge; follows grade and T, rides
+  // along in a morph, is printed, and comes back after a ?edit preview.
+  const glowInfo = sel => js(`(() => { const s = document.querySelector('${sel}'), g = [...s.querySelectorAll(':scope > canvas.ax-ambient')];
+    return g.map(c => { const cs = getComputedStyle(c); return { w: c.width, h: c.height, z: cs.zIndex, pos: cs.position, vis: cs.visibility,
+      key: c.dataset.axKey, left: parseFloat(c.style.left), top: parseFloat(c.style.top), cw: parseFloat(c.style.width), ch: parseFloat(c.style.height) }; }); })()`);
+  // The screen pixel at slide point (x, y) of the current slide.
+  const at = async (sel, x, y) => {
+    const p = await js(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(), k = r.width / 1920; return [Math.round(r.left + ${x} * k), Math.round(r.top + ${y} * k)]; })()`);
+    return pixelAt(p[0], p[1]);
+  };
+  const bgRgb = () => js(`getComputedStyle(document.querySelector('deck')).backgroundColor.match(/[\\d.]+/g).slice(0, 3).map(Number)`);
+  const diff = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+
+  // The tour slide in all three themes.
+  await ensureTour();
+  await js('window.alexplain.ready');
+  await js(`window.alexplain.go(${await idx('ambient')})`); await settle(); await sleep(200);
+  const keys = [];
+  for (const theme of ['grey', 'light', 'dark']) {
+    await themeTo(theme); await sleep(300);
+    const g = await glowInfo('slide#ambient');
+    const img = await js(`(() => { const s = document.querySelector('slide#ambient'), r = document.querySelector('slide#ambient img').getBoundingClientRect(), q = s.getBoundingClientRect();
+      return { x: r.left - q.left, y: r.top - q.top, w: r.width, h: r.height }; })()`);
+    const bg = await bgRgb();
+    const near = await at('slide#ambient', img.x - 30, img.y + img.h / 2);
+    const corner = await at('slide#ambient', 6, 540);
+    check(`ambient (${theme}): one glow canvas behind the picture, picture plus spread on every side`, g.length === 1 && g[0].z === '-1' && g[0].pos === 'absolute'
+      && Math.abs(g[0].left - (img.x - 320)) < 1 && Math.abs(g[0].cw - (img.w + 640)) < 1, JSON.stringify({ g, img }));
+    check(`ambient (${theme}): next to the picture the background is tinted, at the slide edge it is plain`, diff(near, bg) >= 6 && diff(corner, bg) <= 2,
+      JSON.stringify({ near, corner, bg }));
+    keys.push(g[0]?.key);
+    await shot('ambient-' + theme);
+  }
+  check('ambient: repainted for every theme', new Set(keys).size === 3, JSON.stringify(keys));
+  await themeTo('grey');
+
+  // Fixture: at near the edge with grade, split, morph, warnings.
+  const fx = `${base}/tests/fixtures/ambient/index.html`;
+  await openUrl(fx + '#edge'); await settle(); await sleep(200);
+  const edge = await glowInfo('slide#edge');
+  const edgePx = await at('slide#edge', 2, 570), edgeBg = await bgRgb(), nearPx = await at('slide#edge', 400, 270);
+  check('ambient at=: glow of the graded picture, faded to nothing at the slide edge', edge.length === 1 && /^blob:/.test(edge[0].key)
+    && diff(edgePx, edgeBg) <= 2 && diff(nearPx, edgeBg) >= 3, JSON.stringify({ edge, edgePx, nearPx, edgeBg }));
+  await shot('ambient-edge');
+  await js(`window.alexplain.go(${await idx('split')})`); await settle(); await sleep(200);
+  const split = await glowInfo('slide#split');
+  check('ambient split: one glow per picture', split.length === 2, JSON.stringify(split));
+  for (const theme of ['grey', 'light', 'dark']) { await themeTo(theme); await sleep(300); await shot('ambient-split-' + theme); }
+  await themeTo('grey');
+  check('ambient: warnings for <video>, layout="full" and a value out of range', ['<video>', 'layout="full"', 'ambient="2"'].every(w => warnings.some(m => m.includes('ambient') && m.includes(w))),
+    JSON.stringify(warnings.filter(w => w.includes('ambient'))));
+  for (let i = warnings.length - 1; i >= 0; i--) if (/ambient/.test(warnings[i])) warnings.splice(i, 1);
+
+  // Morph: the glows ride along behind the slides and are cleaned up.
+  const ghosts = `document.querySelectorAll('.ax-layer > canvas.ax-ambient-ghost').length`;
+  const glowClean = `[document.querySelectorAll('.ax-ambient-ghost').length, [...document.querySelectorAll('slide > canvas.ax-ambient')].filter(c => c.style.visibility !== '').length].join(' ')`;
+  await js(`window.alexplain.go(${await idx('move-a')})`); await settle(); await sleep(200);
+  const speed = await deckSpeed();
+  await js('window.alexplain.next()'); await sleep(speed / 2);
+  const stayMid = { ghosts: await js(ghosts), hidden: await js(`[...document.querySelectorAll('slide > canvas.ax-ambient')].filter(c => c.style.visibility === 'hidden').length`), moving: await js('window.alexplain.moving') };
+  check('ambient morph (stay): two glow copies ride along, the originals hidden', stayMid.moving && stayMid.ghosts === 2 && stayMid.hidden === 2, JSON.stringify(stayMid));
+  await shot('ambient-morph-stay-mid');
+  await settle(); await sleep(100);
+  check('ambient morph (stay): cleaned up afterwards', (await js(glowClean)) === '0 0' && (await js(clean)) === '0 0 0', await js(glowClean));
+  await js('window.alexplain.next()'); await sleep(speed / 2);
+  check('ambient morph (travel): glow copies ride along', (await js(ghosts)) === 2 && await js('window.alexplain.moving'));
+  await shot('ambient-morph-travel-mid');
+  await settle(); await sleep(100);
+  check('ambient morph (travel): cleaned up afterwards', (await js(glowClean)) === '0 0' && (await js(clean)) === '0 0 0', await js(glowClean));
+  await shot('ambient-move-c');
+
+  // Print: every glow is on its page.
+  await openUrl(fx + '?print');
+  const printed = await js(`[...document.querySelectorAll('slide')].map(s => s.querySelectorAll(':scope > canvas.ax-ambient').length).join(' ')`);
+  check('ambient ?print: glows on their pages (none on full and the warning slide)', printed === '1 2 1 1 1 0 0', printed);
+  await js(`window.alexplain.printOnly(${await idx('edge')})`); await sleep(150);
+  const pEdge = await at('slide#edge', 400, 270), pBg = await bgRgb();
+  check('ambient ?print: tinted next to the picture', diff(pEdge, pBg) >= 3, JSON.stringify({ pEdge, pBg }));
+  await shot('ambient-print-edge');
+  for (let i = warnings.length - 1; i >= 0; i--) if (/ambient/.test(warnings[i])) warnings.splice(i, 1);
+
+  // ?edit: glows in the cells; a source preview gets its glow, also for a new picture.
+  const own = await serveCopy((await writableServer()).tmp);
+  if (own.py) extraServers.push(own.py);
+  const pyPort = own.port;
+  if (!pyPort) { console.log('skip ambient in ?edit writable: python not found or the serve.py server did not start'); return; }
+  await openUrl(`http://127.0.0.1:${pyPort}/examples/tour/index.html?edit`);
+  await waitEdit(); await sleep(300);
+  const E = 'window.alexplain.edit';
+  const ai = await idx('ambient'), hi = await idx('heading');
+  const cell = i => js(`(() => { const s = document.querySelectorAll('.ax-main > slide')[${i}], img = s.querySelector('img[ambient]'), g = s.querySelector(':scope > canvas.ax-ambient');
+    return { glow: !!g, n: s.querySelectorAll(':scope > canvas.ax-ambient').length, key: g?.dataset.axKey || '', img: !!img, graded: !!img?.hasAttribute('data-ax-graded') }; })()`);
+  const c0 = await cell(ai);
+  check('ambient ?edit: the cell shows the glow', c0.glow && c0.n === 1, JSON.stringify(c0));
+  await js(`document.querySelectorAll('.ax-main > slide')[${ai}].scrollIntoView({ block: 'center' })`); await sleep(150);
+  await shot('ambient-edit-cell');
+  const srcA = await js(`${E}.source(${ai})`);
+  await js(`${E}.select(${ai})`);
+  await js(`${E}.setSource(${ai}, ${JSON.stringify(srcA.replace("picture's colours", 'picture&rsquo;s colours, previewed'))})`);
+  let c1;
+  for (let i = 0; i < 40; i++) { c1 = await cell(ai); if (c1.glow && c1.n === 1) break; await sleep(50); }
+  const h1 = await js(`document.querySelectorAll('.ax-main > slide')[${ai}].querySelector('h1').textContent`);
+  check('ambient ?edit: a source preview keeps the glow (painted anew for the new picture element)', h1.includes('previewed') && c1.glow && c1.n === 1, JSON.stringify({ h1, c1 }));
+  await js(`${E}.setSource(${ai}, ${JSON.stringify(srcA)})`); await sleep(300);
+  const srcH = await js(`${E}.source(${hi})`);
+  await js(`${E}.select(${hi})`);
+  await js(`${E}.setSource(${hi}, ${JSON.stringify(srcH.replace(/<p>[^<]*<\/p>/, '<img src="assets/crate.webp" ambient grade alt="">'))})`);
+  let c2;
+  for (let i = 0; i < 40; i++) { c2 = await cell(hi); if (c2.glow) break; await sleep(50); }
+  check('ambient ?edit: a picture with ambient and grade typed into the source is graded and glows in the preview', c2.img && c2.glow && c2.graded && /^blob:/.test(c2.key), JSON.stringify(c2));
+  await js(`document.querySelectorAll('.ax-main > slide')[${hi}].scrollIntoView({ block: 'center' })`); await sleep(150);
+  await shot('ambient-edit-preview');
+  await js(`${E}.setSource(${hi}, ${JSON.stringify(srcH)})`); await sleep(300);
+  const c3 = await cell(hi);
+  check('ambient ?edit: back to the saved source, the glow is gone', !c3.img && !c3.glow, JSON.stringify(c3));
 });
 
 section('texture', async () => {
@@ -2713,7 +2841,7 @@ const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print'
 const SERIAL = new Set([]);
 // Rough seconds per section (one job): the queue starts with the long ones,
 // so no long section is left over for the end.
-const COST = { 'edit-writable': 49, walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, lines: 25, scatter: 20, edit: 21, print: 21, shapes: 18 };
+const COST = { 'edit-writable': 49, walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, ambient: 26, lines: 25, scatter: 20, edit: 21, print: 21, shapes: 18 };
 
 if (LIST) {
   console.log(SECTIONS.map(s => s.name + (QUICK.has(s.name) ? '   (quick)' : '')).join('\n'));
@@ -2783,6 +2911,7 @@ try {
   browser?.kill();
   server?.close();
   writable?.py?.kill();
+  for (const py of extraServers) py.kill();
   await sleep(300);
   if (profile) await rm(profile, { recursive: true, force: true }).catch(() => {});
   if (writable) await rm(writable.tmp, { recursive: true, force: true }).catch(() => {});

@@ -174,3 +174,9 @@ Engine version: `engine/VERSION`.
 - 0.42.0 done: backup slides can be shown in the talk: `?backup=<id or file position>` adds one as a guest at
   its place in the file and starts on it (numbers, footer, progress and address still count the talk, print leaves
   it out). A double click or Enter on a backup slide in `?edit` opens it that way (before: the live slide before it).
+- 0.43.0 done: `<img ambient>`: the slide background around a picture takes up its colours, softly (each side in the
+  colours of the nearest picture edge, gone after about 300 px, faded out before the slide edge). A small canvas behind
+  the slide content, painted from a thumbnail of the shown (graded) picture in `core/ambient.js`, redone on T; rides
+  along in a morph, printed and exported as on screen. Theme variables `--ax-ambient`, `-spread`, `-blur`, `-saturate`,
+  `-lift` (light lifts the glow to pastel). The linter checks `ambient` on `<img>` and `<video>` and catches misspelt
+  `grade`/`ambient`. In `?edit`, previews of source edits now also grade `<img grade>` (before: only after a reload).

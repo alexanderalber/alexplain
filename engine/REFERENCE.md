@@ -159,8 +159,9 @@ top left, on every slide and in every layout. The remaining content is centred i
 below. For a centred title slide use `<h2>`, not `<h1>`.
 
 **Images** (`<img>`, `<video>`, `<canvas>`, inline `<svg>`) shrink automatically until they
-fit, keeping their aspect ratio. To match a photo to the theme's colours: `<img grade>`, see
-Colours and themes.
+fit, keeping their aspect ratio. To match a photo to the theme's colours: `<img grade>`; to let
+the background around a picture take up its colours: `<img ambient>`; both under Colours and
+themes.
 
 ## Text
 
@@ -1040,6 +1041,7 @@ Use only these variables:
 | `--ax-glass-tint`, `--ax-glass-fg`, `--ax-glass-muted`, `--ax-glass-sheen`, `--ax-glass-edge`, `--ax-glass-hi`, `--ax-glass-lo`, `--ax-glass-shadow` | remaining look of the glass panels (tint colour, text and muted text on glass, gradient at the top left, border, light edge top and bottom, drop shadow), set by the theme |
 | `--ax-smoke…`, `--ax-milk…` (`--ax-smoke`, `-tint`, `-blur`, `-fg`, `-muted`, `-sheen`, `-edge`, `-shadow`, `-accent`, likewise for `milk`) | look of `.smoke` and `.milk`, the same in all themes. Slides may use `var(--ax-milk-accent)` and `var(--ax-milk-tint)` on a `milk` panel (label), otherwise use the classes |
 | `--ax-series` | colours of the series in `<bars>`, the segments in `<pie>` and the classes in `<sankey>`, set by the theme (accent, darker accent, then greys). Read by the engine; do not use in slides yourself |
+| `--ax-ambient`, `--ax-ambient-spread`, `--ax-ambient-blur`, `--ax-ambient-saturate`, `--ax-ambient-lift` | glow of `<img ambient>`: opacity right at the picture (grey 0.55, dark 0.45, light 0.5), reach into the background (320px), smoothing of its colours along the edge (120px), colour boost (grey 1.2, dark 1.3, light 1.4), share by which its colours move toward the lightness of the background (grey 0.2, dark 0, light 0.7: pastel on white). Set by the theme; a talk may override them, see below |
 
 Themes: T switches during the talk; the order is set by `<deck themes="…">`. The new theme
 wipes in softly from the top right; graded images are already finished by then.
@@ -1105,6 +1107,32 @@ browser.
 - Large photos cost a moment on load and on theme change (images over 3840 px are downscaled
   for that).
 - Example: `examples/tour/` in the framework repo, sections "Colours and themes" and "Texture".
+
+**Background around a picture: `<img ambient>`.** The slide background takes up the
+picture's colours around it, softly, like a television that lights the wall behind it: each
+side in the colours of the nearest edge of the picture, strongest right at it, gone after
+about 300 slide pixels.
+
+```html
+<img src="assets/photo.jpg" ambient>              default strength of the theme
+<img src="assets/photo.jpg" ambient="0.5">        half as strong
+<img src="assets/photo.jpg" ambient grade>        glow from the graded picture
+```
+
+- Strength as a number from 0 to 1, a share of the theme's strength (`--ax-ambient`). For
+  stronger or wider glows in a whole talk, in a `<style>` after `alexplain.css`:
+  `:root[data-ax-theme="dark"] { --ax-ambient: 0.7; --ax-ambient-spread: 400px; }` (set the
+  values per theme, the themes set their own). For one picture:
+  `<img ambient style="--ax-ambient-spread: 200px">`.
+- Works with automatic fit, `at`, `layout="split"`, a title, `grade` (the glow comes from the
+  graded picture) and T (redone for the new theme). On light it is lifted to pastel, on dark
+  and grey it stays close to the picture's colours.
+- The glow fades out before the slide edge, so a picture close to the edge glows less on that
+  side, and nothing of it reaches the neighbouring slide or the strips beside a non-16:9 slide.
+- With `morph` on the picture (or on an element around it) the glow rides along with it.
+- Meant for photos and other opaque pictures: a transparent PNG glows like its rectangle.
+- No effect on `<video>`, on pictures in a `<backdrop>` or on a `layout="full"` slide (no
+  background is left there); the engine warns. Example: `examples/tour/`, slide `#ambient`.
 
 ## Glass: text over photos
 
@@ -1263,6 +1291,7 @@ python export.py --log --json    messages additionally to export/<talk>.log and 
 - Every slide becomes one page, as it looks when you stand on it: with parallax bands in
   their place, footer and progress bar. Transitions and morph do not exist on paper.
 - **PDF:** text, SVG, diagrams and scatter plots stay vectors (sharp, text searchable).
+- The glow of `<img ambient>` is a small picture of its own and is exported as on screen.
 - **PPTX:** every slide one image, not editable. Meant for other people's machines on which
   only PowerPoint runs. The images are additionally available as PNG in `export/png/`.
 - Demos: set `still` if the state right after loading shows nothing.
@@ -1330,6 +1359,8 @@ not on paper.
   editor, another tab), nothing is written; the panel says "reload the page" and turns every
   control off until you do.
 - Demos are not loaded in the overview, their cells stay empty. `?print` wins over `?edit`.
+- `<img grade>` and `<img ambient>` are graded and get their glow in the cells too, also in
+  the preview of a source edit and on new slides.
 - Needs CSS `zoom`: Chrome and Edge are fine, Firefox from version 126.
 
 **The panel** on the right has four folds (open or closed is remembered per browser); the
