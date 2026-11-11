@@ -314,7 +314,7 @@ async function mockPlay() {
 }
 
 // ?edit helpers.
-const TOUR = 153;   // slides of examples/tour
+const TOUR = 156;   // slides of examples/tour
 const waitEdit = async () => {
   for (let i = 0; i < 100; i++) { if (await js('!!(window.alexplain && window.alexplain.edit)').catch(() => false)) break; await sleep(100); }
   return js('window.alexplain.edit.ready');
@@ -1074,6 +1074,63 @@ section('diagrams', async () => {
   await key('ArrowLeft'); await sleep(80); await key('ArrowLeft'); await sleep(80); await key('ArrowRight');
   await settle(); await sleep(100);
   check('diagram morph: rapid paging leaves nothing behind', (await js(diaClean)) === '0 0' && (await js(clean)) === '0 0 0', (await js(diaClean)) + ' / ' + (await js(clean)));
+
+  // Curved arrows: bends, loops and the double outline (slides turnstile-1/2 and curved).
+  await js(`window.alexplain.go(${await diaIdx('turnstile-2')})`); await settle(); await sleep(150);
+  const rectOf = `e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2 }; }`;
+  const turn = await js(`(() => { const d = document.querySelector('slide#turnstile-2 diagram'), R = ${rectOf};
+    const box = n => R(d.querySelector('[name=' + n + ']')), lines = [...d.querySelectorAll('.ax-arrow-line')], labels = [...d.querySelectorAll(':scope > arrow')];
+    const pts = l => l.getAttribute('d').split('L').length;
+    return { locked: box('locked'), unlocked: box('unlocked'), lines: lines.map(R), labels: labels.map(R), n: lines.map(pts),
+      heads: [...d.querySelectorAll('.ax-arrow-head')].map(R).map(h => Math.round(Math.hypot(h.r - h.l, h.b - h.t))),
+      ring: getComputedStyle(d.querySelector('[name=locked]'), '::after').borderTopWidth + ' ' + getComputedStyle(d.querySelector('[name=locked]'), '::after').borderTopStyle,
+      noRing: getComputedStyle(d.querySelector('[name=unlocked]'), '::after').content }; })()`);
+  // Arrows in source order: start, coin (bent up), push (bent down), loop on locked, loop on unlocked.
+  const [, coin, push, loopL, loopU] = turn.lines, [, coinT, pushT, loopLT] = turn.labels;
+  check('diagram bend: a pair of opposite arrows forms a lens between the states', turn.n[1] > 20 && turn.n[2] > 20
+    && coin.b < turn.locked.cy && push.t > turn.locked.cy && coin.l > turn.locked.cx && coin.r < turn.unlocked.cx
+    && Math.abs((coin.t + push.b) / 2 - turn.locked.cy) < 4, JSON.stringify([turn.n, coin, push]));
+  check('diagram bend: labels beyond the apex, on the outer side', coinT.b <= coin.t + 2 && pushT.t >= push.b - 2
+    && Math.abs(coinT.cx - (turn.locked.cx + turn.unlocked.cx) / 2) < 3, JSON.stringify([coinT, pushT]));
+  check('diagram loop: above its state, label beyond it', loopL.b <= turn.locked.t + 30 && loopL.t < turn.locked.t - 60 && Math.abs(loopL.cx - turn.locked.cx) < 12
+    && Math.abs(loopU.cx - turn.unlocked.cx) < 12 && loopLT.b <= loopL.t + 2 && Math.abs(loopLT.cx - turn.locked.cx) < 3, JSON.stringify([loopL, loopU, loopLT, turn.locked]));
+  check('diagram curves: heads as large as on straight arrows', turn.heads.length === 5 && Math.max(...turn.heads) - Math.min(...turn.heads) <= 8 && Math.min(...turn.heads) >= 24, String(turn.heads));
+  check('diagram double: second outline inside the first, only with the attribute', turn.ring === '4px solid' && turn.noRing === 'none', JSON.stringify([turn.ring, turn.noRing]));
+  await shot('diagram-turnstile');
+  // Morph: the straight arrow bends, the loops are routed afresh and fade in.
+  await key('ArrowLeft'); await settle(); await sleep(100);
+  await key('ArrowRight'); await sleep(Math.round((await deckSpeed()) * 0.45));
+  const bendMid = await js(`(() => { const m = document.querySelector('.ax-diagram-morph'); if (!m) return null;
+    const g = [...m.querySelectorAll('.ax-arrow')], R = ${rectOf};
+    return { n: g.length, pts: g.map(x => x.querySelector('.ax-arrow-line').getAttribute('d').split('L').length), op: g.map(x => Number(x.getAttribute('opacity'))),
+      h: g.map(x => { const r = R(x.querySelector('.ax-arrow-line')); return Math.round(r.b - r.t); }), boxes: m.querySelectorAll('box').length,
+      ring: Number(getComputedStyle(m.querySelector('box[double]'), '::after').opacity) }; })()`);
+  check('diagram bend morph: straight line half bent, new curves and the double outline fading in', bendMid && bendMid.n === 5 && bendMid.pts[1] > 20 && bendMid.h[1] > 8 && bendMid.h[1] < coin.b - coin.t - 4
+    && bendMid.op[1] === 1 && bendMid.op[2] > 0 && bendMid.op[2] < 1 && bendMid.op[3] > 0 && bendMid.op[3] < 1 && bendMid.boxes === 2 && bendMid.ring > 0 && bendMid.ring < 1, JSON.stringify([bendMid, coin.b - coin.t]));
+  await shot('diagram-bend-morph-mid');
+  await settle();
+  check('diagram bend morph: cleaned up afterwards', (await js(diaClean)) === '0 0', await js(diaClean));
+  await js(`window.alexplain.go(${await diaIdx('curved')})`); await settle(); await sleep(150);
+  const curved = await js(`(() => { const d = document.querySelector('slide#curved diagram'), R = ${rectOf};
+    const lines = [...d.querySelectorAll('.ax-arrow-line')].map(R), box = n => R(d.querySelector('[name=' + n + ']'));
+    const ring = n => getComputedStyle(d.querySelector('[name=' + n + ']'), '::after'), edge = n => getComputedStyle(d.querySelector('[name=' + n + ']'));
+    return { lines, a: box('a'), c: box('c'), heads: d.querySelectorAll('.ax-arrow-head').length,
+      rings: ['a', 'b', 'c'].map(n => ring(n).borderTopColor === (n === 'c' ? edge(n).color : edge(n).borderTopColor)),
+      differ: ring('c').borderTopColor !== edge('c').borderTopColor, radius: ring('b').borderTopLeftRadius }; })()`);
+  // Source order: a>b up, a>b down, b<>c, loop left of a, loop above c, loop right of c, loop below c.
+  check('diagram loops on every side of a box', curved.lines[3].r <= curved.a.l + 2 && curved.lines[4].b <= curved.c.t + 2 && curved.lines[5].l >= curved.c.r - 2 && curved.lines[6].t >= curved.c.b - 2
+    && curved.heads === 8, JSON.stringify(curved));
+  check('diagram double: ring in the border colour, the background colour on a filled box', curved.rings.every(Boolean) && curved.differ && parseFloat(curved.radius) > 0, JSON.stringify(curved));
+  await shot('diagram-curved-grey');
+  await toggleTheme(); await sleep(200);
+  await shot('diagram-curved-light');
+  const ringLight = await js(`(() => { const d = document.querySelector('slide#curved diagram'), c = n => getComputedStyle(d.querySelector('[name=' + n + ']'), '::after').borderTopColor;
+    return [c('a') === getComputedStyle(d.querySelector('[name=a]')).borderTopColor, c('c') === getComputedStyle(d.querySelector('[name=c]')).color].join(); })()`);
+  check('diagram double: follows the theme', ringLight === 'true,true', ringLight);
+  await themeTo('dark'); await sleep(200);
+  await shot('diagram-curved-dark');
+  await themeTo('grey'); await sleep(100);
+
   await toggleTheme(); await sleep(200);
   await js(`window.alexplain.go(${await diaIdx('lines')})`); await settle(); await sleep(100);
   await shot('diagram-light');

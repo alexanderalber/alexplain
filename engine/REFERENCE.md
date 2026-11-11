@@ -44,8 +44,8 @@ python serve.py                      in the talk folder: starts the server and o
 
 ## Not yet available (do not use)
 
-Curved arrows. They will come in a later engine version and will then be described here.
-An editable PPTX export is not planned; the export writes images (see Export).
+Nothing at the moment. An editable PPTX export is not planned; the export writes images (see
+Export).
 
 ## Style: this is intentional, not negotiable
 
@@ -758,36 +758,71 @@ The text is slightly smaller than the slide text and wraps inside the box.
 | `name="dough"` | name that arrows refer to and by which the box is recognised on the neighbouring slide. Do not use `id`. |
 | `shape="round"` | shape: `rect` (default), `round` (rounded), `circle` (ellipse inside the box), `none` (text only) |
 | `fill` | filled instead of outlined |
+| `double` | double outline: a second line just inside the first, in the same colour (say for the accepting state of a state machine). Works with `rect`, `round` and `circle`, also together with `fill`; no effect with `shape="none"`. |
 | `class="accent"` / `class="muted"` | accent colour / toned down (paler border and text); `accent-2` for the second accent colour |
 
 Boxes keep a small distance from the grid lines, so two boxes in neighbouring cells do not
 touch. For an arrow with a label between them, leave a free cell.
 
 **`<arrow>`**: an arrow, direct child of `<diagram>`. The content is the label (leave empty
-for none). It sits above horizontal and to the right of vertical arrows.
+for none). It sits above horizontal and to the right of vertical arrows, beyond the apex of
+a bent arrow and beyond a loop.
 
 | Attribute | Effect |
 |---|---|
-| `from="flour" to="dough"` | start and end: `name` of a box or a grid point `"x y"` (say `from="0 2.5"` for an arrow coming in from the left). Required. |
+| `from="flour" to="dough"` | start and end: `name` of a box or a grid point `"x y"` (say `from="0 2.5"` for an arrow coming in from the left). Required. The same box in both: a loop (see `loop`). |
 | `route="hv"` | routing: `straight` (default), `hv` (first horizontal, then vertical, one bend), `vh` (first vertical, then horizontal) |
-| `via="3.5 4.5; 3.5 0.5"` | waypoints (grid points, separated by `;`), say for a return arrow around other boxes. Takes precedence over `route`. |
+| `via="3.5 4.5; 3.5 0.5"` | waypoints (grid points, separated by `;`), say for a return arrow around other boxes. Takes precedence over `route` and `bend`. |
+| `bend="0.25"` | curved arrow: a circular arc instead of the straight line. The number is how far the middle of the arc stands off the straight line, as a fraction of the distance between the two ends: `0.15` is a shallow bow, `0.25` a clear one, `0.5` a half circle; values beyond `1` or `-1` count as `1` or `-1`. Positive bends to the **left of the direction of the arrow** (upwards for an arrow running to the right), negative to the right. Takes precedence over `route`. |
+| `loop="above"` | only with the same box in `from` and `to`: on which side of the box the loop sits: `above` (default, also without the attribute), `below`, `left`, `right`. |
 | `head="both"` | heads: `end` (default), `both`, `none` (plain line) |
 | `dashed` | dashed |
-| `flip` | label on the other side (below or to the left of the arrow) |
+| `flip` | label on the other side: below or to the left of a straight arrow, on the inner side of a bent arrow, in the middle of a loop (there only a symbol fits) |
 | `class="accent"` / `class="muted"` | accent colour / toned down; `accent-2` for the second accent colour |
 
 - `straight` is straight: if two boxes sit side by side (their rows overlap), the arrow runs
   horizontally, one above the other vertically, otherwise diagonally from centre to centre.
   For clean right angles put boxes on the same row or column, or use `hv`/`vh`.
-- Lines run straight through; they do not avoid other boxes. Where that is needed, use `via`.
+- Lines run straight through; they do not avoid other boxes. Where that is needed, use `via`
+  or `bend`.
+- **Curved arrows, loops, double outline**, say for a state machine:
+
+  ```html
+  <diagram grid="10 5">
+    <box name="locked" at="2 1.75 2 2" shape="circle" double>Locked</box>
+    <box name="unlocked" at="6 1.75 2 2" shape="circle">Unlocked</box>
+    <arrow from="0.5 2.75" to="locked"></arrow>
+    <arrow from="locked" to="unlocked" bend="0.25">coin</arrow>
+    <arrow from="unlocked" to="locked" bend="0.25">push</arrow>
+    <arrow from="locked" to="locked" loop="above">push</arrow>
+    <arrow from="unlocked" to="unlocked" loop="above">coin</arrow>
+  </diagram>
+  ```
+
+  - A pair of opposite arrows (`a` to `b` and `b` to `a`) gets the **same** `bend` on both:
+    since the side counts from each arrow's own direction, the two bow apart into a lens and
+    do not overlap. Two arrows in the same direction take opposite signs (`0.3` and `-0.3`).
+  - A bent arrow runs between the same two points as the straight one would and leaves each
+    box where the arc crosses its outline, with the usual small gap. The arc does not avoid
+    other boxes.
+  - A loop is a circle outside the box that dips into its outline, drawn clockwise (above:
+    out on the left, back in on the right). Its size follows the box (radius 0.3 of the
+    shorter side, at least 0.36 grid cells), so it needs about one free cell on that side,
+    plus room for the label. `bend`, `via` and `route` have no effect on a loop.
+  - The start arrow of a state machine is an arrow from a grid point (`from="0.5 2.75"`).
+  - `export.py` and the browser console warn about a `bend` that is not a number, an unknown
+    `loop` side, `loop` on an arrow between two different boxes, and `bend` next to `via`.
 - **Morph:** two diagrams with the same `morph` on consecutive slides morph box by box. Boxes
   with the same `name` (without `name`: with the same text) glide to their new place and
   change colour and size; new boxes fade in, disappearing ones out. Arrows count as the same
   arrow if `from` and `to` are the same, and stay attached to their boxes on the way. This is
   how you build up a diagram over several slides: each slide repeats the whole diagram and
-  adds or highlights something.
+  adds or highlights something. A straight arrow that gets a `bend` on the next slide bends
+  smoothly into the arc (and back); loops move with their box; a `double` outline that is new
+  fades in.
 - For formulas in boxes the same applies as in text (`<i>x</i>²`, `.serif`).
-- Example: `examples/tour/` in the framework repo, section "Boxes and arrows".
+- Example: `examples/tour/` in the framework repo, section "Boxes and arrows" (the turnstile
+  for bends, loops and the double outline).
 
 ## Tables: `<table>` and `<datatable>`
 

@@ -518,6 +518,14 @@ diagram > box[fill].accent { background: var(--ax-accent); border-color: var(--a
 diagram > box[fill].accent-2 { background: var(--ax-accent-2); border-color: var(--ax-accent-2); color: var(--ax-bg); }
 /* After the colour classes and at least as specific, so shape="none" stays frameless with .muted, .accent or fill. */
 diagram > box[shape="none"]:is([shape], .accent, .accent-2, .muted, [fill]) { border-color: transparent; }
+/* <box double>: a second outline just inside the first, in the colour of the
+   border (the background colour on a filled box). Also on the stand-ins of
+   the diagram morph, which carry the attributes but not the pseudo-element's
+   computed style; there --ax-ring fades a ring that only one side has. */
+:is(diagram, .ax-diagram-morph) > box[double]::after { content: ""; position: absolute; inset: calc(1.5 * var(--ax-stroke));
+  box-sizing: border-box; border: var(--ax-stroke) solid; border-color: inherit; border-radius: inherit; pointer-events: none; opacity: var(--ax-ring, 1); }
+:is(diagram, .ax-diagram-morph) > box[double][shape="round"]::after { border-radius: max(0px, 0.6em - 2.5 * var(--ax-stroke)); }
+:is(diagram, .ax-diagram-morph) > box[double][fill]::after { border-color: var(--ax-bg); }
 diagram > arrow { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: 0.8em; color: var(--ax-fg); }
 diagram > arrow.ax-empty { display: none; }
 .ax-diagram-lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }

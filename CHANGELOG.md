@@ -197,3 +197,15 @@ Engine version: `engine/VERSION`.
   engine folder the page links. A placeholder left in the deck is reported with its slide number (console,
   `export.py`, the lint line of the source field). New slides are now indented like the file's slides. API:
   `alexplain.edit.templates`, `.newFrom(id)`, `.chooser(open)`.
+- 0.46.0 done: curved arrows, loops and a double outline in `<diagram>`, enough for a small state machine.
+  `<arrow bend="0.25">` draws a circular arc (the number is the height of the arc over the straight line as a fraction
+  of its length; positive bends to the left of the arrow's direction, so a pair of opposite arrows with the same
+  `bend` forms a lens), `<arrow from="q" to="q">` a loop (`loop="above|below|left|right"`), `<box double>` a second
+  outline inside the first. In `engine/core/diagram.js` a curve is a polyline of 33 points on the arc (`bendRoute`,
+  `loopRoute`), cut where it crosses the outlines, so heads, export and morph work as on any route; `arrowPaths` sizes
+  a head by the run it sits on and aims it along the chord over its own length (no kink, no tiny head on a short last
+  step); labels sit beyond the apex (`flip`: inner side, middle of a loop). Morph: a straight arrow next to a curve gets
+  its points spread evenly (`spreadPoints`) and bends smoothly into the arc; loops move with their box; a new double
+  outline fades in. Lint (`core/check.js`): `bend` not a number, unknown `loop` side, `loop` between two different
+  boxes, `bend` next to `via`, `bend`/`via`/`route` on a loop. Tour slides `#turnstile-1`, `#turnstile-2`, `#curved`
+  (156 slides now). "Not yet available" in the reference is empty again.

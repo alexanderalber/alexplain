@@ -11,8 +11,8 @@ import { parseCmap, accentStops, cmapStops } from '../engine/core/colormaps.js';
 import { parseCSV, readNumber, tableFromCSV, tableFromJSON } from '../engine/core/data.js';
 import { parseAxis, parseRange, parseList, parseWhere, matchWhere, linearTicks, logTicks, scaleValue,
          formatNumber, beeswarm, layoutScatter, resolveFills, blendScatter, axisMode } from '../engine/core/scatter.js';
-import { parseGrid, parseCells, parseEnd, parseVia, extent, layoutDiagram, route, exitDistance, arrowPaths, labelAt,
-         makeDiagramBlend, boxKeys } from '../engine/core/diagram.js';
+import { parseGrid, parseCells, parseEnd, parseVia, parseBend, extent, layoutDiagram, route, bendRoute, loopRoute, exitDistance,
+         arrowPaths, labelAt, makeDiagramBlend, boxKeys, padPoints, spreadPoints, CURVE_POINTS } from '../engine/core/diagram.js';
 import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
 import { DEFAULT_LOCALE, pickLocale } from '../engine/core/locale.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
@@ -639,6 +639,192 @@ test('makeDiagramBlend: glide, fade, interpolated points', () => {
   const ab0 = f0.arrows.find(x => x.key === 'a>b'), ab1 = f1.arrows.find(x => x.key === 'a>b');
   assert.deepEqual(ab0.points, A.arrows[0].points);
   assert.deepEqual(ab1.points, B.arrows[0].points);
+});
+
+// Curved arrows: bends and loops are polylines of CURVE_POINTS points on a circular arc.
+const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+const near1 = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol;
+
+test('parseBend: a number, clamped; 0 without a value, null for anything else', () => {
+  assert.equal(parseBend('0.25'), 0.25);
+  assert.equal(parseBend(' -0.4 '), -0.4);
+  assert.equal(parseBend(null), 0);
+  assert.equal(parseBend(''), 0);
+  assert.equal(parseBend('3'), 1);
+  assert.equal(parseBend('-7'), -1);
+  assert.equal(parseBend('left'), null);
+  assert.equal(parseBend('0,3'), null);
+});
+
+test('bendRoute: arc over the chord, apex on the left of the direction, ends clear of the outlines', () => {
+  const a = { x: 0, y: 100, w: 200, h: 200, shape: 'circle' }, b = { x: 600, y: 100, w: 200, h: 200, shape: 'circle' };
+  const up = bendRoute(a, b, 0.25, 10), down = bendRoute(b, a, 0.25, 10), neg = bendRoute(a, b, -0.25, 10);
+  assert.equal(up.points.length, CURVE_POINTS);
+  // Chord from centre to centre: 600 long, level at y = 200. Apex 0.25 * 600 above it.
+  assert.ok(near1(up.apex.x, 400) && near1(up.apex.y, 200 - 150), JSON.stringify(up.apex));
+  assert.ok(near1(up.out.x, 0) && near1(up.out.y, -1), 'outer side is above');
+  assert.ok(near1(down.apex.y, 200 + 150) && near1(down.out.y, 1), 'the opposite arrow with the same bend bulges below: a lens');
+  assert.ok(near1(neg.apex.y, 200 + 150), 'a negative bend goes to the other side');
+  // Symmetric, and every point on one circle (radius from chord 600 and height 150: 375).
+  const R = (600 * 600 / 4 + 150 * 150) / 300, O = { x: 400, y: 50 + R };
+  for (const p of up.points) assert.ok(near1(dist(p, O), R, 1e-6));
+  assert.ok(near1(up.points[0].x + up.points.at(-1).x, 800) && near1(up.points[0].y, up.points.at(-1).y));
+  // The ends stand off the circles by the gap (measured along the arc, so a little less straight out).
+  const off = dist(up.points[0], { x: 100, y: 200 }) - 100;
+  assert.ok(off > 8 && off <= 10.01, String(off));
+  assert.ok(near1(dist(up.points.at(-1), { x: 700, y: 200 }) - 100, off, 1e-6));
+  // The arc leaves along its own tangent, not towards the other centre: the first point is above the chord.
+  assert.ok(up.points[0].y < 200 - 40, String(up.points[0].y));
+  // Even steps along the arc.
+  const steps = up.points.slice(1).map((p, i) => dist(p, up.points[i]));
+  assert.ok(Math.max(...steps) - Math.min(...steps) < 1e-6);
+  assert.equal(bendRoute(a, b, 0, 10), null);
+  assert.equal(bendRoute(a, a, 0.3, 10), null, 'the ends coincide');
+});
+
+test('bendRoute: rectangles and points', () => {
+  const a = { x: 0, y: 0, w: 200, h: 100 }, b = { x: 500, y: 0, w: 200, h: 100 };
+  const c = bendRoute(a, b, 0.3, 10);
+  const first = c.points[0], last = c.points.at(-1);
+  // Leaves through the top edge of a (the arc rises steeply), a gap above it.
+  assert.ok(first.y < 0 && first.y > -10.01 && first.x > 100 && first.x < 200, JSON.stringify(first));
+  assert.ok(last.y < 0 && last.y > -10.01 && last.x > 500 && last.x < 600, JSON.stringify(last));
+  // An end at a grid point: no gap, the arc starts on the point itself.
+  const p = bendRoute({ x: 50, y: 300, w: 0, h: 0, shape: 'none' }, b, -0.2, 10);
+  assert.ok(near1(p.points[0].x, 50) && near1(p.points[0].y, 300), JSON.stringify(p.points[0]));
+});
+
+test('loopRoute: a circle outside the box, clockwise, label side and minimum size', () => {
+  const r = { x: 100, y: 200, w: 200, h: 200, shape: 'circle' };
+  const L = loopRoute(r, 'above', 10);
+  assert.equal(L.points.length, CURVE_POINTS);
+  // Radius 0.3 of the shorter side, centre 0.55 radii above the top of the box.
+  assert.ok(near1(L.center.x, 200) && near1(L.center.y, 200 - 0.55 * 60), JSON.stringify(L.center));
+  assert.ok(near1(L.apex.x, 200) && near1(L.apex.y, 200 - 1.55 * 60) && near1(L.out.y, -1), JSON.stringify(L.apex));
+  for (const p of L.points) assert.ok(dist(p, { x: 200, y: 300 }) > 100 + 5, 'outside the state, clear of the outline');
+  assert.ok(L.points[0].x < 200 && L.points.at(-1).x > 200, 'out on the left, back in on the right');
+  assert.ok(near1(L.points[0].x + L.points.at(-1).x, 400) && near1(L.points[0].y, L.points.at(-1).y), 'symmetric');
+  assert.ok(L.points[8].y < L.points[0].y, 'rises first');
+  const sides = { below: [200, 400 + 93], left: [100 - 93, 300], right: [300 + 93, 300] };
+  for (const [side, [x, y]] of Object.entries(sides)) {
+    const s = loopRoute(r, side, 10);
+    assert.ok(near1(s.apex.x, x) && near1(s.apex.y, y), side + ' ' + JSON.stringify(s.apex));
+  }
+  // A flat rectangle: the loop keeps the minimum radius and still starts and ends outside.
+  const flat = { x: 0, y: 0, w: 300, h: 60 };
+  const F = loopRoute(flat, 'above', 10, 50);
+  assert.ok(near1(F.apex.y, -1.55 * 50));
+  for (const p of F.points) assert.ok(p.y < 0);
+  assert.ok(near1(loopRoute(flat, 'above', 10).apex.y, -1.55 * 18), 'without a minimum the radius follows the box');
+});
+
+test('layoutDiagram: bend, loop, what wins, label places', () => {
+  const boxes = [{ name: 'a', cells: { x: 0, y: 1, w: 2, h: 2 }, shape: 'circle' }, { name: 'b', cells: { x: 4, y: 1, w: 2, h: 2 }, shape: 'circle' }];
+  const label = { w: 80, h: 30 }, ab = { from: { name: 'a' }, to: { name: 'b' } }, aa = { from: { name: 'a' }, to: { name: 'a' } };
+  const L = layoutDiagram({ grid: { cols: 6, rows: 4 }, boxes, arrows: [
+    { ...ab, bend: 0.25, label }, { ...ab, bend: 0.25, label, flip: true }, { ...ab, bend: 0.25, via: [{ x: 3, y: 0 }] }, { ...ab },
+    { ...aa, label }, { ...aa, loop: 'below', label, flip: true }, { ...aa, loop: 'sideways', bend: 0.4, route: 'hv' },
+    { from: { name: 'a' }, to: { name: 'b' }, loop: 'above' },
+  ] }, { w: 1200, h: 800 });
+  const [bent, flipped, via, straight, loop, below, odd, notSelf] = L.arrows;
+  assert.deepEqual([bent, flipped, via, straight, loop, below, odd, notSelf].map(x => x.curved), [true, true, false, false, true, true, true, false]);
+  assert.deepEqual([bent, via, straight, loop].map(x => x.points.length), [CURVE_POINTS, 3, 2, CURVE_POINTS]);
+  // The chord is 800 long at y = 400; apex 200 above. The label sits beyond it, flip on the inner side.
+  assert.ok(near1(bent.at.x, 600) && near1(bent.at.y, 200 - 12 - 15), JSON.stringify(bent.at));
+  assert.ok(near1(flipped.at.x, 600) && near1(flipped.at.y, 200 + 12 + 15), JSON.stringify(flipped.at));
+  // from = to: a loop above by default; an unknown side counts as above too; bend and route do not matter.
+  assert.deepEqual([loop.loop, below.loop, odd.loop, notSelf.loop], ['above', 'below', 'above', null]);
+  const a = L.boxes.get('n:a'), R = Math.max(0.3 * a.w, 0.36 * L.unit), top = a.y - 1.55 * R;
+  assert.ok(near1(loop.at.x, a.x + a.w / 2) && near1(loop.at.y, top - 12 - 15), JSON.stringify(loop.at));
+  assert.ok(near1(below.at.x, a.x + a.w / 2) && near1(below.at.y, a.y + a.h + 0.55 * R), 'flip: in the middle of the loop');
+  assert.deepEqual(odd.points, layoutDiagram({ grid: { cols: 6, rows: 4 }, boxes, arrows: [aa] }, { w: 1200, h: 800 }).arrows[0].points);
+});
+
+test('arrowPaths on a curve: a full head along the chord, the line stops inside it', () => {
+  const a = { x: 0, y: 100, w: 200, h: 200, shape: 'circle' }, b = { x: 600, y: 100, w: 200, h: 200, shape: 'circle' };
+  const pts = bendRoute(a, b, 0.25, 10).points;
+  const nums = d => d.match(/-?[\d.]+/g).map(Number);
+  const { line, heads } = arrowPaths(pts, 'both', 24);
+  assert.equal(heads.length, 2);
+  const [tx, ty, x1, y1, x2, y2] = nums(heads[0]);
+  const tip = pts.at(-1), base = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+  assert.ok(near1(tx, tip.x, 0.06) && near1(ty, tip.y, 0.06), 'tip at the end of the arc');
+  assert.ok(near1(dist(base, tip), 24, 0.1), 'as long as on a straight arrow, although the last step of the polyline is short: ' + dist(base, tip));
+  // The middle of the base lies on the arc (within a fraction of the stroke), so the head does not look kinked.
+  const R = 375, O = { x: 400, y: 425 };
+  assert.ok(Math.abs(dist(base, O) - R) < 0.5, String(dist(base, O) - R));
+  const l = nums(line), end = { x: l.at(-2), y: l.at(-1) }, start = { x: l[0], y: l[1] };
+  assert.ok(near1(dist(end, tip), 24 * 0.7, 0.2) && near1(dist(start, pts[0]), 24 * 0.7, 0.2), 'the line ends inside both heads');
+  assert.ok(l.length / 2 < CURVE_POINTS, 'points under the heads are dropped');
+  // Polylines keep their rule: the head follows the last segment and shrinks with it.
+  const elbow = arrowPaths([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 20 }], 'end', 24);
+  assert.equal(elbow.line, 'M0 0L100 0L100 11.6');
+  assert.ok(elbow.heads[0].startsWith('M100 20L') && elbow.heads[0].includes(' 8L'), elbow.heads[0]);
+  // A loop: the head sits at the end, on the right for a loop above.
+  const loop = loopRoute({ x: 100, y: 200, w: 200, h: 200, shape: 'circle' }, 'above', 10);
+  const lh = arrowPaths(loop.points, 'end', 24);
+  assert.equal(lh.heads.length, 1);
+  assert.ok(nums(lh.heads[0])[0] > 200);
+});
+
+test('spreadPoints: corners stay, extra points at even steps by length', () => {
+  const s = spreadPoints([{ x: 0, y: 0 }, { x: 320, y: 0 }], 33);
+  assert.equal(s.length, 33);
+  assert.deepEqual(s.map(p => p.x), Array.from({ length: 33 }, (_, i) => i * 10));
+  const e = spreadPoints([{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 100 }], 33);
+  assert.equal(e.length, 33);
+  assert.deepEqual([e[0], e.at(-1)], [{ x: 0, y: 0 }, { x: 300, y: 100 }]);
+  assert.ok(e.some(p => p.x === 300 && p.y === 0), 'the corner is still a point');
+  assert.equal(e.filter(p => p.y === 0).length, 25, 'three quarters of the length, three quarters of the points');
+  assert.deepEqual(spreadPoints([{ x: 1, y: 2 }], 5), [{ x: 1, y: 2 }]);
+  assert.equal(padPoints([{ x: 0, y: 0 }, { x: 8, y: 0 }], 4).length, 4, 'padPoints still serves polylines');
+});
+
+test('makeDiagramBlend: a straight arrow bends into an arc, loops stay attached', () => {
+  const grid = { cols: 8, rows: 4 }, size = { w: 1600, h: 800 }, o = { x: 0, y: 0 };
+  const boxes = y => [{ name: 'a', cells: { x: 0, y, w: 2, h: 2 }, shape: 'circle' }, { name: 'b', cells: { x: 6, y: 1, w: 2, h: 2 }, shape: 'circle' }];
+  const ab = { from: { name: 'a' }, to: { name: 'b' } }, aa = { from: { name: 'a' }, to: { name: 'a' } }, bb = { from: { name: 'b' }, to: { name: 'b' } };
+  const A = layoutDiagram({ grid, boxes: boxes(1), arrows: [ab, aa] }, size);
+  const B = layoutDiagram({ grid, boxes: boxes(1), arrows: [{ ...ab, bend: 0.25 }, aa, bb] }, size);
+  const blend = makeDiagramBlend(A, B, o, o), arrow = (f, k) => f.arrows.find(x => x.key === k);
+  const p0 = arrow(blend(0), 'a>b').points, p1 = arrow(blend(1), 'a>b').points, pm = arrow(blend(0.5), 'a>b').points;
+  assert.equal(p0.length, CURVE_POINTS);
+  assert.ok(p0.every(p => p.y === 400), 'starts as the straight line');
+  const step = p0.slice(1).map((p, i) => p.x - p0[i].x);
+  assert.ok(Math.max(...step) - Math.min(...step) < 1e-9, 'with evenly spread points');
+  assert.deepEqual(p1, B.arrows[0].points);
+  const mid = pm[16], full = p1[16];
+  assert.ok(near1(mid.y, (400 + full.y) / 2) && mid.y < 400 - 50, 'half bent in the middle of the morph');
+  // Monotone and smooth on the way: no point overtakes its neighbour.
+  assert.ok(pm.every((p, i) => !i || p.x > pm[i - 1].x));
+  // A loop on one side only is routed afresh in every frame and fades in.
+  const fresh = arrow(blend(0.5), 'b>b');
+  assert.equal(fresh.alpha, 0.5);
+  assert.deepEqual(fresh.points, B.arrows[2].points);
+  // A diagram that only moves: the loop glides with its box.
+  const C = layoutDiagram({ grid, boxes: boxes(2), arrows: [ab, aa] }, size);
+  const move = makeDiagramBlend(A, C, o, { x: 40, y: 0 })(0.5);
+  const box = move.boxes.find(x => x.key === 'n:a').rect, loop = arrow(move, 'a>a').points;
+  const here = loopRoute(box, 'above', 10, 0.36 * A.unit).points;
+  loop.forEach((p, i) => assert.ok(near1(p.x, here[i].x, 1e-6) && near1(p.y, here[i].y, 1e-6), 'the loop sits on the gliding box'));
+});
+
+test('checkAttrs: bend, loop, double', () => {
+  assert.deepEqual(checkAttrs('box', [['name', 'q'], ['shape', 'circle'], ['double', '']]), []);
+  assert.deepEqual(checkAttrs('arrow', [['from', 'a'], ['to', 'b'], ['bend', '0.25']]), []);
+  assert.deepEqual(checkAttrs('arrow', [['from', 'a'], ['to', 'b'], ['bend', '-.3'], ['flip', '']]), []);
+  assert.deepEqual(checkAttrs('arrow', [['from', 'q'], ['to', 'q']]), []);
+  assert.deepEqual(checkAttrs('arrow', [['from', 'q'], ['to', 'q'], ['loop', 'left']]), []);
+  assert.deepEqual(checkAttrs('arrow', [['from', 'q'], ['to', 'q'], ['loop', 'top']]), ['<arrow loop="top">: allowed are above, below, left, right']);
+  assert.deepEqual(checkAttrs('arrow', [['from', 'a'], ['to', 'b'], ['bend', 'left']]), ['<arrow bend="left">: a number, say 0.25 (negative: to the other side)']);
+  assert.deepEqual(checkAttrs('arrow', [['from', 'a'], ['to', 'b'], ['bend', '']]), ['<arrow bend="">: a number, say 0.25 (negative: to the other side)']);
+  assert.deepEqual(checkAttrs('arrow', [['from', 'a'], ['to', 'b'], ['loop', 'above']]), ['<arrow loop>: a loop needs the same box in from and to']);
+  assert.deepEqual(checkAttrs('arrow', [['from', '0 1'], ['to', '0 1'], ['loop', 'above']]), ['<arrow loop>: a loop needs the same box in from and to']);
+  assert.deepEqual(checkAttrs('arrow', [['from', 'a'], ['to', 'b'], ['bend', '0.2'], ['via', '1 2']]), ['<arrow>: bend has no effect together with via']);
+  assert.deepEqual(checkAttrs('arrow', [['from', 'q'], ['to', 'q'], ['bend', '0.2']]), ['<arrow>: bend has no effect on a loop (from and to are the same box)']);
+  assert.deepEqual(checkAttrs('arrow', [['from', 'q'], ['to', 'q'], ['via', '1 2'], ['route', 'hv']]), ['<arrow>: via, route have no effect on a loop (from and to are the same box)']);
+  assert.deepEqual(checkAttrs('arrow', [['from', 'a'], ['to', 'b'], ['bent', '0.2']]), ['<arrow>: unknown attribute bent (did you mean bend?)']);
+  assert.deepEqual(checkAttrs('box', [['doubel', '']]), ['<box>: unknown attribute doubel (did you mean double?)']);
 });
 
 // --- Tables -----------------------------------------------------------------

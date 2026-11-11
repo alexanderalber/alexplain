@@ -18,8 +18,8 @@ export const TAGS = {
          'x-label', 'value-label', 'orient', 'legend'],
   pie: ['data', 'label', 'value', 'row', 'of', 'levels', 'focus', 'where', 'hole', 'start', 'sweep', 'highlight', 'turn', 'labels', 'center', 'zoom', 'pull', 'max'],
   diagram: ['grid', 'show-grid'],
-  box: ['name', 'shape', 'fill'],
-  arrow: ['from', 'to', 'route', 'via', 'head', 'dashed', 'flip'],
+  box: ['name', 'shape', 'fill', 'double'],
+  arrow: ['from', 'to', 'route', 'via', 'bend', 'loop', 'head', 'dashed', 'flip'],
   datatable: ['data', 'columns', 'sort', 'rows', 'where', 'highlight', 'filter'],
   join: ['tables', 'step', 'on', 'pivot', 'columns', 'where', 'highlight', 'duration', 'left'],
   matrix: ['data', 'label', 'of', 'norm', 'x-label', 'y-label', 'highlight', 'values', 'cmap', 'duration'],
@@ -45,6 +45,7 @@ const VALUES = {
   'box shape': ['rect', 'round', 'circle', 'none'],
   'arrow route': ['straight', 'hv', 'vh'],
   'arrow head': ['end', 'both', 'none'],
+  'arrow loop': ['above', 'below', 'left', 'right'],
   'demo keys': ['demo'],
   'scatter mark': ['points', 'density'],
   'scatter shadow': ['', 'on', 'off'],
@@ -107,6 +108,24 @@ function checkMedia(tag, attrs) {
   return out;
 }
 
+// <arrow>: bend is a number; loop needs the same box at both ends; attributes
+// that lose against another one (the order is loop, via, bend, route, as in
+// core/diagram.js placeArrow) are named, so nobody wonders why nothing bends.
+function checkArrow(attrs) {
+  const a = new Map(attrs.map(([name, value]) => [name, String(value ?? '').trim()]));
+  const out = [];
+  const bend = a.has('bend'), numeric = bend && a.get('bend') !== '' && Number.isFinite(Number(a.get('bend')));
+  if (bend && !numeric) out.push(`<arrow bend="${a.get('bend')}">: a number, say 0.25 (negative: to the other side)`);
+  const point = /^-?[\d.]+[\s,]+-?[\d.]+$/.test(a.get('from') || '');
+  const self = a.has('from') && a.get('from') === a.get('to') && !point;
+  if (a.has('loop') && !self) out.push('<arrow loop>: a loop needs the same box in from and to');
+  if (self) {
+    const lost = ['bend', 'via', 'route'].filter(n => a.has(n));
+    if (lost.length) out.push(`<arrow>: ${lost.join(', ')} ${lost.length > 1 ? 'have' : 'has'} no effect on a loop (from and to are the same box)`);
+  } else if (bend && a.has('via')) out.push('<arrow>: bend has no effect together with via');
+  return out;
+}
+
 // Attributes that moved elsewhere: "tag attr" -> hint.
 const MOVED = {
   'deck texture': 'no longer exists, the texture is now set per slide: <slide texture>',
@@ -131,6 +150,7 @@ export function checkAttrs(tag, attrs) {
       out.push(`<${tag} ${name}="${value}">: allowed are ${allowed.join(', ')}`);
     }
   }
+  if (tag === 'arrow') out.push(...checkArrow(attrs));
   return out;
 }
 

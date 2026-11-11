@@ -828,6 +828,45 @@ South,64,61
     </diagram>
   </slide>
 
+  <slide id="turnstile-1">
+    <h1 morph="title">A turnstile</h1>
+    <diagram morph="turnstile" grid="10 5">
+      <box name="locked" at="2 1.75 2 2" shape="circle">Locked</box>
+      <box name="unlocked" at="6 1.75 2 2" shape="circle">Unlocked</box>
+      <arrow from="0.5 2.75" to="locked"></arrow>
+      <arrow from="locked" to="unlocked">coin</arrow>
+    </diagram>
+  </slide>
+
+  <slide id="turnstile-2">
+    <h1 morph="title">A turnstile</h1>
+    <diagram morph="turnstile" grid="10 5">
+      <box name="locked" at="2 1.75 2 2" shape="circle" double>Locked</box>
+      <box name="unlocked" at="6 1.75 2 2" shape="circle">Unlocked</box>
+      <arrow from="0.5 2.75" to="locked"></arrow>
+      <arrow from="locked" to="unlocked" bend="0.25">coin</arrow>
+      <arrow from="unlocked" to="locked" bend="0.25">push</arrow>
+      <arrow from="locked" to="locked" loop="above">push</arrow>
+      <arrow from="unlocked" to="unlocked" loop="above">coin</arrow>
+    </diagram>
+  </slide>
+
+  <slide id="curved">
+    <h1>Bends, loops, double outlines</h1>
+    <diagram grid="12 5">
+      <box name="a" at="1 2 2 1" double>A</box>
+      <box name="b" at="5 2 2 1" shape="round" double>B</box>
+      <box name="c" at="9 2 2 1" fill double class="accent">C</box>
+      <arrow from="a" to="b" bend="0.3">bend="0.3"</arrow>
+      <arrow from="a" to="b" bend="-0.3" dashed>bend="-0.3"</arrow>
+      <arrow from="b" to="c" bend="0.15" head="both" flip>flip</arrow>
+      <arrow from="a" to="a" loop="left"></arrow>
+      <arrow from="c" to="c" loop="above">loop="above"</arrow>
+      <arrow from="c" to="c" loop="right" class="accent"></arrow>
+      <arrow from="c" to="c" loop="below" flip>x</arrow>
+    </diagram>
+  </slide>
+
   <slide id="grid">
     <h1>Grid while writing</h1>
     <diagram grid="8 4" show-grid>

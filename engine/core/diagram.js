@@ -8,6 +8,11 @@ import { lerp } from './tween.js';
 export const SHAPES = ['rect', 'round', 'circle', 'none'];
 export const ROUTES = ['straight', 'hv', 'vh'];
 export const HEADS = ['end', 'both', 'none'];
+export const LOOPS = ['above', 'below', 'left', 'right'];
+// A bent arrow or a loop is a polyline of this many points along a circular
+// arc, so heads, the morph and the export work on it as on any other route.
+export const CURVE_POINTS = 33;
+export const MAX_BEND = 1;
 
 function nums(str) {
   const p = String(str ?? '').trim().split(/[\s,]+/).filter(Boolean).map(Number);
@@ -41,6 +46,16 @@ export function parseVia(str) {
   return String(str ?? '').split(/[;,]/).map(nums).filter(p => p && p.length === 2).map(([x, y]) => ({ x, y }));
 }
 
+// bend="0.25": how far the arrow bulges, as a fraction of its length (the
+// height of the arc over the chord). 0 without the attribute, null if it is
+// not a number; clamped to +-MAX_BEND (0.5 is a half circle).
+export function parseBend(str) {
+  const s = String(str ?? '').trim();
+  if (!s) return 0;
+  const v = Number(s);
+  return Number.isFinite(v) ? Math.max(-MAX_BEND, Math.min(MAX_BEND, v)) : null;
+}
+
 // Grid size from the content: the smallest whole grid holding every box and point.
 export function extent(spec) {
   let cols = 1, rows = 1;
@@ -68,7 +83,7 @@ export const arrowKeys = arrows => uniqueKeys(arrows.map(a => endKey(a.from) + '
 // --- Layout ------------------------------------------------------------------
 
 // spec: { grid, boxes: [{ name, text, cells, shape }],
-//         arrows: [{ from, to, via, route, head, flip, label: { w, h } | null }] }
+//         arrows: [{ from, to, via, route, bend, loop, head, flip, label: { w, h } | null }] }
 // The grid is scaled uniformly into the element (w x h) and centred. Boxes
 // keep a gutter to the cell lines, so neighbours do not touch.
 export function layoutDiagram(spec, size, { gap = 10 } = {}) {
@@ -100,8 +115,11 @@ export function layoutDiagram(spec, size, { gap = 10 } = {}) {
     };
     const ends = [end(a.from), end(a.to)];
     if (!ends[0] || !ends[1]) return;
+    // from and to the same box: a loop, above the box unless loop= says otherwise.
+    const self = !!ends[0].box && ends[0].box === ends[1].box;
     const arrow = { key, index: i, ends, via: (a.via || []).map(toPx), route: ROUTES.includes(a.route) ? a.route : 'straight',
-      head: HEADS.includes(a.head) ? a.head : 'end', flip: !!a.flip, label: a.label || null, gap };
+      bend: Number(a.bend) || 0, loop: self ? (LOOPS.includes(a.loop) ? a.loop : 'above') : null,
+      head: HEADS.includes(a.head) ? a.head : 'end', flip: !!a.flip, label: a.label || null, gap, unit: u };
     placeArrow(arrow, k => boxes.get(k));
     arrows.push(arrow);
   });
@@ -109,10 +127,22 @@ export function layoutDiagram(spec, size, { gap = 10 } = {}) {
   return { grid, unit: u, origin: { x: ox, y: oy }, gutter: g, size, boxes, arrows };
 }
 
-// Route and label position of an arrow, given where its boxes are.
+// Route and label position of an arrow, given where its boxes are. A loop
+// wins over everything else, via over bend, bend over route.
 function placeArrow(arrow, rectOf, shift = { x: 0, y: 0 }) {
   const [a, b] = arrow.ends.map(e => (e.box ? rectOf(e.box) : moved(e.rect, shift)));
-  arrow.points = route(a, b, arrow.route, arrow.gap, (arrow.via || []).map(p => moved(p, shift)));
+  const via = (arrow.via || []).map(p => moved(p, shift));
+  const curve = arrow.loop ? loopRoute(a, arrow.loop, arrow.gap, 0.36 * (arrow.unit || 0)) : arrow.bend && !via.length ? bendRoute(a, b, arrow.bend, arrow.gap) : null;
+  arrow.curved = !!curve;
+  if (curve) {
+    arrow.points = curve.points;
+    // The label sits beyond the apex, on the outer side; flip: on the inner
+    // side of a bent arrow, in the middle of a loop.
+    arrow.at = !arrow.label ? null : arrow.flip && arrow.loop ? { ...curve.center }
+      : beside(curve.apex, arrow.flip ? { x: -curve.out.x, y: -curve.out.y } : curve.out, arrow.label);
+    return arrow;
+  }
+  arrow.points = route(a, b, arrow.route, arrow.gap, via);
   arrow.at = arrow.label ? labelAt(arrow.points, arrow.label, { flip: arrow.flip }) : null;
   return arrow;
 }
@@ -123,6 +153,13 @@ const moved = (r, d) => ({ ...r, x: r.x + d.x, y: r.y + d.y });
 
 const center = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 const inside = (r, p) => r.w > 0 && r.h > 0 && p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
+// Inside the outline of the shape (the ellipse of a circle, else the rectangle).
+function within(r, p) {
+  if (r.shape !== 'circle') return inside(r, p);
+  if (!(r.w > 0 && r.h > 0)) return false;
+  const c = center(r), x = (p.x - c.x) / (r.w / 2), y = (p.y - c.y) / (r.h / 2);
+  return x * x + y * y < 1;
+}
 
 // Distance from p (inside shape r) along the unit direction d to the outline.
 export function exitDistance(r, p, d) {
@@ -164,33 +201,148 @@ export function route(a, b, kind = 'straight', gap = 10, via = []) {
     const bent = Math.abs(ca.x - cb.x) > 1e-6 && Math.abs(ca.y - cb.y) > 1e-6;
     if (bent && !inside(a, corner) && !inside(b, corner)) return [leave(a, ca, corner, gap), corner, leave(b, cb, corner, gap)];
   }
+  const [pa, pb] = anchors(a, b);
+  return [leave(a, pa, pb, gap), leave(b, pb, pa, gap)];
+}
+
+// The points inside both shapes that a straight arrow runs between: the
+// centres, moved onto a level (or plumb) line when the shapes sit side by
+// side (or one above the other).
+function anchors(a, b) {
+  const ca = center(a), cb = center(b);
   const oy0 = Math.max(a.y, b.y), oy1 = Math.min(a.y + a.h, b.y + b.h);
   const ox0 = Math.max(a.x, b.x), ox1 = Math.min(a.x + a.w, b.x + b.w);
   const apartX = b.x >= a.x + a.w || a.x >= b.x + b.w, apartY = b.y >= a.y + a.h || a.y >= b.y + b.h;
-  let pa = ca, pb = cb;
-  if (apartX && oy1 >= oy0) { const y = (oy0 + oy1) / 2; pa = { x: ca.x, y }; pb = { x: cb.x, y }; }
-  else if (apartY && ox1 >= ox0) { const x = (ox0 + ox1) / 2; pa = { x, y: ca.y }; pb = { x, y: cb.y }; }
-  return [leave(a, pa, pb, gap), leave(b, pb, pa, gap)];
+  if (apartX && oy1 >= oy0) { const y = (oy0 + oy1) / 2; return [{ x: ca.x, y }, { x: cb.x, y }]; }
+  if (apartY && ox1 >= ox0) { const x = (ox0 + ox1) / 2; return [{ x, y: ca.y }, { x, y: cb.y }]; }
+  return [ca, cb];
+}
+
+// --- Curves ------------------------------------------------------------------
+
+// A bent arrow: the circular arc over the chord between the anchors of a
+// straight arrow, its apex bend * chord length away from the chord. Positive
+// bends to the left of the direction of travel (upwards for an arrow running
+// to the right), so the two arrows a -> b and b -> a with the same bend form
+// a lens. The arc is cut where it crosses the outlines, plus the gap.
+// Returns { points, apex, out } (out: unit vector to the outer side at the
+// apex), or null when the ends coincide or the bend is 0.
+export function bendRoute(a, b, bend, gap = 10, n = CURVE_POINTS) {
+  const [pa, pb] = anchors(a, b);
+  const dx = pb.x - pa.x, dy = pb.y - pa.y, c = Math.hypot(dx, dy);
+  const s = Math.max(-MAX_BEND, Math.min(MAX_BEND, bend)) * c;
+  if (c < 1e-6 || Math.abs(s) < 1e-6) return null;
+  const left = { x: dy / c, y: -dx / c };
+  const R = (c * c / 4 + s * s) / (2 * Math.abs(s)), k = s - Math.sign(s) * R;
+  const O = { x: (pa.x + pb.x) / 2 + left.x * k, y: (pa.y + pb.y) / 2 + left.y * k };
+  const a0 = Math.atan2(pa.y - O.y, pa.x - O.x);
+  // On the screen y points down, so a bulge to the left of the direction of
+  // travel is a turn clockwise in these coordinates (a growing angle).
+  const sweep = 4 * Math.atan(2 * Math.abs(s) / c) * Math.sign(s);
+  return cutArc(O, R, a0, sweep, a, b, gap, n);
+}
+
+// A loop from a box back to itself: a circle outside the box on the given
+// side, dipping into the outline; drawn clockwise (for a loop above: out on
+// the left, back in on the right). Its radius follows the box (0.3 of its
+// shorter side) and is at least minR (layoutDiagram: 0.36 grid cells), so a
+// loop on a flat box still has room for its head.
+// Returns { points, apex, out, center }.
+export function loopRoute(r, side = 'above', gap = 10, minR = 0, n = CURVE_POINTS) {
+  const dir = { above: { x: 0, y: -1 }, below: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }[side] || { x: 0, y: -1 };
+  const c = center(r), R = Math.max(0.3 * Math.min(r.w, r.h), minR) || 24;
+  const d = exitDistance(r, c, dir) + 0.55 * R;
+  const O = { x: c.x + dir.x * d, y: c.y + dir.y * d };
+  // Starts at the point of the circle deepest inside the box.
+  return cutArc(O, R, Math.atan2(-dir.y, -dir.x), 2 * Math.PI, r, r, gap, n);
+}
+
+// n points along the arc around O (radius R, from angle a0 over sweep),
+// without the parts inside shape a at its start and shape b at its end, and
+// without a gap in front of each.
+function cutArc(O, R, a0, sweep, a, b, gap, n) {
+  const at = t => ({ x: O.x + R * Math.cos(a0 + sweep * t), y: O.y + R * Math.sin(a0 + sweep * t) });
+  const len = R * Math.abs(sweep);
+  let t0 = leaveAt(at, a, 0, 1), t1 = leaveAt(at, b, 1, 0);
+  if (a.w || a.h) t0 += gap / len;
+  if (b.w || b.h) t1 -= gap / len;
+  if (t1 < t0) t0 = t1 = (t0 + t1) / 2;
+  const points = Array.from({ length: n }, (_, i) => at(t0 + (t1 - t0) * i / (n - 1)));
+  const apex = at((t0 + t1) / 2);
+  return { points, apex, out: { x: (apex.x - O.x) / R, y: (apex.y - O.y) / R }, center: O };
+}
+
+// The parameter at which the curve, followed from `from` towards `to`, leaves shape r.
+function leaveAt(at, r, from, to) {
+  if (!within(r, at(from))) return from;
+  const N = 64;
+  let lo = from;
+  for (let i = 1; i <= N; i++) {
+    let hi = from + (to - from) * i / N;
+    if (within(r, at(hi))) { lo = hi; continue; }
+    for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (within(r, at(m))) lo = m; else hi = m; }
+    return hi;
+  }
+  return to;
 }
 
 const f = v => Math.round(v * 10) / 10;
 
 // SVG path data: the line and the filled heads. The line stops inside each
-// head, so the stroke does not blunt the tip.
+// head, so the stroke does not blunt the tip. A head is as long as size, or
+// 0.6 of the run it sits on if that is shorter: the last segment of an elbow,
+// the whole of a curve (a polyline without a corner). On a curve the head
+// points along the chord over its own length, so it does not look kinked.
 export function arrowPaths(points, head = 'end', size = 24) {
-  const pts = points.map(p => ({ ...p }));
+  let pts = points.map(p => ({ ...p }));
   const heads = [];
-  const tip = (i, j) => {
-    const p = pts[i], q = pts[j], dx = p.x - q.x, dy = p.y - q.y, len = Math.hypot(dx, dy);
+  const tip = () => {
+    const run = lastRun(pts);
+    if (!run) return;
+    const L = Math.min(size, run * 0.6), W = L * 0.42;
+    const p = pts.at(-1), q = backAlong(pts, L).point;
+    const dx = p.x - q.x, dy = p.y - q.y, len = Math.hypot(dx, dy);
     if (!len) return;
-    const ux = dx / len, uy = dy / len, L = Math.min(size, len * 0.6), W = L * 0.42;
+    const ux = dx / len, uy = dy / len;
     const bx = p.x - ux * L, by = p.y - uy * L;
     heads.push(`M${f(p.x)} ${f(p.y)}L${f(bx - uy * W)} ${f(by + ux * W)}L${f(bx + uy * W)} ${f(by - ux * W)}Z`);
-    pts[i] = { x: p.x - ux * L * 0.7, y: p.y - uy * L * 0.7 };
+    const cut = backAlong(pts, L * 0.7);
+    pts = [...pts.slice(0, cut.index + 1), cut.point];
   };
-  if (points.length > 1 && (head === 'end' || head === 'both')) tip(pts.length - 1, pts.length - 2);
-  if (points.length > 1 && head === 'both') tip(0, 1);
+  if (points.length > 1 && (head === 'end' || head === 'both')) tip();
+  if (points.length > 1 && head === 'both') { pts.reverse(); tip(); pts.reverse(); }
   return { line: 'M' + pts.map(p => `${f(p.x)} ${f(p.y)}`).join('L'), heads };
+}
+
+// Length of the polyline from its end back to the last corner (a turn of
+// more than 30 degrees), or to its start.
+function lastRun(pts) {
+  let run = 0, ux = 0, uy = 0;
+  for (let i = pts.length - 1; i > 0; i--) {
+    const dx = pts[i].x - pts[i - 1].x, dy = pts[i].y - pts[i - 1].y, len = Math.hypot(dx, dy);
+    if (!len) continue;
+    if (run && (dx * ux + dy * uy) / len < 0.866) break;
+    run += len; ux = dx / len; uy = dy / len;
+  }
+  return run;
+}
+
+// The point d back along the polyline from its end (its start if the line
+// is shorter), and the index of the last point before it.
+function backAlong(pts, d) {
+  for (let i = pts.length - 1; i > 0; i--) {
+    const p = pts[i], q = pts[i - 1], len = Math.hypot(p.x - q.x, p.y - q.y);
+    if (len >= d && len > 0) return { index: i - 1, point: { x: p.x + (q.x - p.x) * d / len, y: p.y + (q.y - p.y) * d / len } };
+    d -= len;
+  }
+  return { index: 0, point: { ...pts[0] } };
+}
+
+// Centre of a label of size {w, h} that sits beside point p in the unit
+// direction n, just clear of it.
+function beside(p, n, size, gap = 12) {
+  const off = gap + Math.abs(n.x) * size.w / 2 + Math.abs(n.y) * size.h / 2;
+  return { x: p.x + n.x * off, y: p.y + n.y * off };
 }
 
 // Centre of a label of size {w, h} next to the longest segment: above a
@@ -210,8 +362,7 @@ export function labelAt(points, size, { flip = false, gap = 12 } = {}) {
   const plumb = Math.abs(d.y) > Math.abs(d.x);
   if (plumb ? n.x < 0 : n.y > 0) n = { x: -n.x, y: -n.y };
   if (flip) n = { x: -n.x, y: -n.y };
-  const off = gap + Math.abs(n.x) * size.w / 2 + Math.abs(n.y) * size.h / 2;
-  return { x: mid.x + n.x * off, y: mid.y + n.y * off };
+  return beside(mid, n, size, gap);
 }
 
 // --- Morph -------------------------------------------------------------------
@@ -219,9 +370,10 @@ export function labelAt(points, size, { flip = false, gap = 12 } = {}) {
 // Blend between two diagram layouts. oa, ob: where each diagram sits in the
 // common frame. Boxes on both sides glide; boxes on one side fade. An arrow
 // on both sides has its points interpolated (a route with fewer points is
-// padded first, so a straight line bends smoothly into an elbow); an arrow on
-// one side is routed afresh every frame between the gliding boxes, so it
-// stays attached while it fades in or out.
+// padded first, so a straight line bends smoothly into an elbow; next to a
+// curve it gets the curve's number of points, spread evenly, so it bends
+// smoothly into the arc); an arrow on one side is routed afresh every frame
+// between the gliding boxes, so it stays attached while it fades in or out.
 // Returns e => { boxes: [{ key, rect, a, b, alpha }], arrows: [{ key, points, at, a, b, alpha }] }
 // where a / b are the layout entries of each side (or undefined).
 export function makeDiagramBlend(A, B, oa, ob) {
@@ -245,7 +397,8 @@ export function makeDiagramBlend(A, B, oa, ob) {
       const a = arrowsA.get(key), b = arrowsB.get(key);
       if (a && b) {
         const n = Math.max(a.points.length, b.points.length);
-        const pa = padPoints(a.points, n).map(p => moved(p, oa)), pb = padPoints(b.points, n).map(p => moved(p, ob));
+        const pad = a.curved || b.curved ? spreadPoints : padPoints;
+        const pa = pad(a.points, n).map(p => moved(p, oa)), pb = pad(b.points, n).map(p => moved(p, ob));
         const points = pa.map((p, i) => ({ x: lerp(p.x, pb[i].x, e), y: lerp(p.y, pb[i].y, e) }));
         // A label on one side only stays at its place and fades with its side.
         const at = a.at && b.at ? { x: lerp(a.at.x + oa.x, b.at.x + ob.x, e), y: lerp(a.at.y + oa.y, b.at.y + ob.y, e) }
@@ -273,6 +426,26 @@ export function padPoints(points, n) {
       if (len > best) { best = len; k = i; }
     }
     out.splice(k + 1, 0, { x: (out[k].x + out[k + 1].x) / 2, y: (out[k].y + out[k + 1].y) / 2 });
+  }
+  return out;
+}
+
+// The polyline with n points, spread evenly: every corner stays, and each
+// segment gets its share of the extra points by its length, at equal steps.
+// The partner of a sampled curve in the morph. The shape stays the same.
+export function spreadPoints(points, n) {
+  const segs = points.length - 1, extra = n - points.length;
+  if (segs < 1 || extra <= 0) return points.map(p => ({ ...p }));
+  const lens = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
+  const total = lens.reduce((x, y) => x + y, 0) || 1;
+  const share = lens.map(l => extra * l / total), add = share.map(Math.floor);
+  const rest = share.map((v, i) => [v - add[i], i]).sort((x, y) => y[0] - x[0] || x[1] - y[1]);
+  for (let k = 0, left = extra - add.reduce((x, y) => x + y, 0); k < left; k++) add[rest[k][1]]++;
+  const out = [{ ...points[0] }];
+  for (let i = 0; i < segs; i++) {
+    const p = points[i], q = points[i + 1];
+    for (let j = 1; j <= add[i]; j++) { const t = j / (add[i] + 1); out.push({ x: lerp(p.x, q.x, t), y: lerp(p.y, q.y, t) }); }
+    out.push({ ...q });
   }
   return out;
 }

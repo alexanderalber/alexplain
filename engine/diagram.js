@@ -2,7 +2,7 @@
 // no auto-layout. Boxes stay HTML (any content, theme colours through CSS),
 // arrow lines go into an SVG underneath, arrow labels are the <arrow>
 // elements themselves. The geometry lives in core/diagram.js.
-import { parseGrid, parseCells, parseEnd, parseVia, layoutDiagram, arrowPaths, makeDiagramBlend, boxKeys, arrowKeys } from './core/diagram.js';
+import { parseGrid, parseCells, parseEnd, parseVia, parseBend, layoutDiagram, arrowPaths, makeDiagramBlend, boxKeys, arrowKeys } from './core/diagram.js';
 import { mixColor } from './core/morph.js';
 import { lerp } from './core/tween.js';
 import { MIX, snapshot, makeClone } from './ghost.js';
@@ -91,6 +91,7 @@ function boxSpec(b) {
 
 function arrowSpec(a) {
   return { from: parseEnd(a.getAttribute('from')), to: parseEnd(a.getAttribute('to')), via: parseVia(a.getAttribute('via')), route: a.getAttribute('route') || 'straight',
+    bend: parseBend(a.getAttribute('bend')) || 0, loop: (a.getAttribute('loop') || '').trim(),
     head: a.getAttribute('head') || 'end', flip: a.hasAttribute('flip') };
 }
 
@@ -157,6 +158,10 @@ export function prepareDiagramMorph(a, b, A, B, overlay) {
     if (!ghosts.has(id)) {
       const sa = ea && snapshot(ea), sb = eb && snapshot(eb);
       const same = ea && eb && ea.innerHTML === eb.innerHTML;
+      // <box double> on one side only: the ring is CSS on the attribute, not
+      // a blended style, so the stand-in carries the attribute and fades the
+      // ring through --ax-ring (1: it comes, -1: it goes).
+      const ring = same && ea.hasAttribute('double') !== eb.hasAttribute('double') ? (eb.hasAttribute('double') ? 1 : -1) : 0;
       const list = [];
       if (eb) list.push({ el: makeClone(eb, sb), side: 'b' });
       if (ea && !same) list.push({ el: makeClone(ea, sa), side: 'a' });
@@ -164,9 +169,10 @@ export function prepareDiagramMorph(a, b, A, B, overlay) {
         g.el.style.visibility = 'visible';
         // Labels are centred on their point, like the originals.
         if (kind !== 'b:') g.el.style.transform = 'translate(-50%, -50%)';
+        if (ring) g.el.setAttribute('double', '');
         box.append(g.el);
       }
-      ghosts.set(id, { list, sa: sa || sb, sb: sb || sa, same });
+      ghosts.set(id, { list, sa: sa || sb, sb: sb || sa, same, ring });
     }
     return ghosts.get(id);
   }
@@ -190,6 +196,7 @@ export function prepareDiagramMorph(a, b, A, B, overlay) {
         Object.assign(el.style, style);
         const own = g.same || !(x.a && x.b) ? 1 : side === 'b' ? e : 1 - e;
         el.style.opacity = String(x.alpha * own * lerp(g.sa.opacity, g.sb.opacity, e));
+        if (g.ring) el.style.setProperty('--ax-ring', String(g.ring > 0 ? e : 1 - e));
       }
     }
     const lines = [];
