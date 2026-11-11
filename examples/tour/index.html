@@ -893,6 +893,45 @@ South,64,61
     </ul>
   </slide>
 
+  <!-- Formulas: <tex>, typeset by the vendored KaTeX -->
+
+  <slide id="formulas" bare>
+    <h2>Formulas</h2>
+    <p class="muted">TeX, typeset offline</p>
+  </slide>
+
+  <slide id="formula">
+    <h1>In the line and on a line of their own</h1>
+    <p>The equation <tex>ax^2 + bx + c = 0</tex> has the solutions</p>
+    <tex block>x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}</tex>
+    <p><small>&lt;tex&gt; in the line, &lt;tex block&gt; on a line of its own</small></p>
+  </slide>
+
+  <slide id="formula-places">
+    <h1>A matrix, an accent, a label</h1>
+    <tex block>
+      \begin{pmatrix} a & b \\ c & d \end{pmatrix} \begin{pmatrix} x \\ y \end{pmatrix}
+      = \begin{pmatrix} \htmlClass{accent}{ax + by} \\ cx + dy \end{pmatrix}
+    </tex>
+    <diagram grid="10 2">
+      <box name="x" at="1 0.5 2 1"><tex>x</tex></box>
+      <box name="y" at="7 0.5 2 1"><tex>x^2 + 1</tex></box>
+      <arrow from="x" to="y"><tex>f(x) = x^2 + 1</tex></arrow>
+    </diagram>
+  </slide>
+
+  <slide id="formula-sum">
+    <h1 morph="title">The same formula glides, another one fades in</h1>
+    <tex block morph="sum" at="600 420 300 240">\sum_{k=1}^{n} k</tex>
+    <tex block morph="value" at="880 472 520 160">= 1 + 2 + \dots + n</tex>
+  </slide>
+
+  <slide id="formula-sum-2">
+    <h1 morph="title">The same formula glides, another one fades in</h1>
+    <tex block morph="sum" at="460 420 300 240">\sum_{k=1}^{n} k</tex>
+    <tex block morph="value" at="740 438 440 200">= \frac{n(n+1)}{2}</tex>
+  </slide>
+
   <!-- Tables -->
 
   <slide id="tables" bare>

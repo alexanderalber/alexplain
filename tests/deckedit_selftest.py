@@ -21,7 +21,7 @@ import urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 TOUR = REPO / "examples" / "tour" / "index.html"
-N = 156   # slides of the tour
+N = 161   # slides of the tour
 
 
 def load(name, path):

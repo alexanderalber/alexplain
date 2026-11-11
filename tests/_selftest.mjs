@@ -3430,5 +3430,105 @@ test('demo theme: the alber.me profile resolves without problems in every theme'
   }
 });
 
+// --- Formulas: <tex> and the vendored KaTeX ------------------------------------
+
+const TEX = await import('../engine/core/tex.js');
+const katex = (await import('../engine/vendor/katex/katex.mjs')).default;
+const { readdirSync } = await import('node:fs');
+const { createHash } = await import('node:crypto');
+
+test('tex: the source does not depend on indentation and line breaks', () => {
+  const { texSource } = TEX;
+  assert.equal(texSource('\\frac{a}{b}'), '\\frac{a}{b}');
+  assert.equal(texSource('\n      \\frac{a}{b}\n    '), '\\frac{a}{b}');
+  assert.equal(texSource('  a\r\n   + b  \n\n  = c\n'), 'a + b = c');
+  assert.equal(texSource('a   +   b'), 'a   +   b', 'spaces inside a line stay, TeX ignores them anyway');
+  assert.equal(texSource('a % a comment\n  + b'), 'a % a comment\n+ b', 'a comment ends at the line break, so that one stays');
+  assert.equal(texSource('50\\% of\n  x'), '50\\% of x', 'an escaped percent sign is no comment');
+  assert.equal(texSource('   \n  '), '');
+  assert.equal(texSource(null), '');
+});
+
+test('tex: options, error text, tag hint', () => {
+  const { texOptions, texProblem, texTagProblem } = TEX;
+  assert.deepEqual(texOptions(false), { displayMode: false, throwOnError: true, output: 'html', strict: 'ignore', trust: true });
+  assert.equal(texOptions(true).displayMode, true);
+  assert.equal(texProblem('KaTeX parse error: Undefined control sequence: \\foo at position 5: a + \\\u0332f\u0332o\u0332o\u0332'),
+    'Undefined control sequence: \\foo at position 5: a + \\foo');
+  assert.equal(texProblem('something else'), 'something else');
+  assert.match(texTagProblem('b'), /HTML tag <b>.*\\lt or &lt; or put a space/);
+});
+
+test('tex: lint knows the tag, a slide with a formula is set up on load', () => {
+  assert.deepEqual(checkAttrs('tex', [['block', ''], ['class', 'accent'], ['morph', 'f'], ['at', '1 2']]), []);
+  assert.deepEqual(checkAttrs('tex', [['blok', '']]), ['<tex>: unknown attribute blok (did you mean block?)']);
+  assert.deepEqual(checkAttrs('tex', [['display', '']]), ['<tex>: unknown attribute display']);
+  assert.ok(Object.keys(TAGS).includes('tex'));
+  assert.equal(isPlain('<slide><p>Solve <tex>x^2 = 2</tex></p></slide>'), false, 'the overview reloads instead of showing the bare source');
+});
+
+test('tex: the vendored KaTeX typesets with the engine options, the same source gives the same HTML', () => {
+  const { texOptions, texSource, texProblem } = TEX;
+  const a = katex.renderToString(texSource('\n   \\frac{a}{b}\n'), texOptions(false));
+  const b = katex.renderToString(texSource('\\frac{a}{b}'), texOptions(false));
+  assert.equal(a, b, 'a morph compares the typeset HTML: equal for equal formulas');
+  assert.ok(a.startsWith('<span class="katex"><span class="katex-html" aria-hidden="true">'), a.slice(0, 80));
+  assert.ok(!a.includes('<math'), 'no MathML copy');
+  assert.ok(!/#[0-9a-f]{3,6}|rgb\(/i.test(a), 'no colour of its own');
+  assert.notEqual(katex.renderToString('\\frac{a}{c}', texOptions(false)), a);
+  const block = katex.renderToString('\\sum_{k=1}^{n} k', texOptions(true));
+  assert.ok(block.startsWith('<span class="katex-display">'));
+  // A matrix with & (the HTML parser hands a lone & on unchanged) and theme classes through \htmlClass.
+  assert.ok(katex.renderToString('\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}', texOptions(true)).includes('mtable'));
+  assert.ok(katex.renderToString('a + \\htmlClass{accent}{b}', texOptions(false)).includes('class="enclosing accent"'));
+  // Errors throw, so engine/tex.js can report them and show the source.
+  for (const bad of ['\\frac{a}{b', 'a + \\nosuchcommand', '\\begin{pmatrix} a']) {
+    let msg = null;
+    try { katex.renderToString(bad, texOptions(false)); } catch (e) { msg = texProblem(e.message); }
+    assert.ok(msg && !msg.startsWith('KaTeX') && !msg.includes('\u0332'), bad + ' -> ' + msg);
+  }
+});
+
+test('vendored KaTeX: the folder is what SOURCE.txt says, byte for byte', () => {
+  const dir = new URL('../engine/vendor/katex/', import.meta.url);
+  const source = readFileSync(new URL('SOURCE.txt', dir), 'utf8');
+  const version = /^Version:\s+(\S+)/m.exec(source)[1];
+  assert.equal(katex.version, version);
+  assert.match(source, new RegExp(`registry\\.npmjs\\.org/katex/-/katex-${version.replace(/\./g, '\\.')}\\.tgz`));
+  assert.match(source, /SHA-256 of katex-[\d.]+\.tgz:\s+[0-9a-f]{64}\b/);
+  const listed = new Map([...source.matchAll(/^([0-9a-f]{64})  (\S+)$/gm)].map(m => [m[2], m[1]]));
+  const files = ['katex.mjs', 'katex.min.css', 'LICENSE', ...readdirSync(new URL('fonts/', dir)).map(f => 'fonts/' + f)];
+  assert.deepEqual([...listed.keys()].sort(), [...files].sort(), 'every file listed, nothing else in the folder');
+  assert.deepEqual(readdirSync(dir).sort(), ['LICENSE', 'SOURCE.txt', 'fonts', 'katex.min.css', 'katex.mjs']);
+  for (const [name, hash] of listed) {
+    assert.equal(createHash('sha256').update(readFileSync(new URL(name, dir))).digest('hex'), hash, name + ' differs from SOURCE.txt');
+  }
+  assert.equal(files.filter(f => f.startsWith('fonts/')).length, 20);
+  assert.ok(files.every(f => !f.startsWith('fonts/') || f.endsWith('.woff2')), 'woff2 only');
+});
+
+test('vendored KaTeX: the stylesheet finds its fonts with woff2 alone and brings no colour', () => {
+  const dir = new URL('../engine/vendor/katex/', import.meta.url);
+  const css = readFileSync(new URL('katex.min.css', dir), 'utf8');
+  assert.ok(css.includes(`.katex-version:after{content:"${katex.version}"}`), 'stylesheet and module are the same release');
+  const faces = css.match(/@font-face\{[^}]*\}/g);
+  assert.equal(faces.length, 20);
+  for (const f of faces) {
+    const first = /src:url\(([^)]+)\) format\("([^"]+)"\)/.exec(f);
+    assert.ok(first && first[2] === 'woff2', 'woff2 comes first, so the browser never asks for woff or ttf: ' + f.slice(0, 80));
+    assert.ok(existsSync(new URL(first[1], dir)), first[1]);
+    assert.ok(f.includes('font-display:block'));
+  }
+  // Every colour is a CSS variable (CLAUDE.md); KaTeX only ever uses currentColor.
+  const rest = css.replace(/@font-face\{[^}]*\}/g, '');
+  assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(rest), 'no colour values');
+  const paints = [...new Set(rest.match(/(?:color|fill|stroke|background(?:-color)?):[^;}]+/g))].sort();
+  assert.deepEqual(paints, ['color:currentColor', 'fill:currentColor', 'stroke:currentColor', 'stroke:none']);
+  // The engine's own rules for <tex> exist and scale the formula.
+  const own = readFileSync(new URL('../engine/alexplain.css', import.meta.url), 'utf8');
+  assert.match(own, /tex \.katex \{ font-size: calc\(var\(--ax-tex-scale, 1\.15\) \* 1em\); \}/);
+  assert.match(own, /tex:not\(\[data-ax-tex\]\) \{ visibility: hidden; \}/);
+});
+
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }
 console.log('\nall tests ok');

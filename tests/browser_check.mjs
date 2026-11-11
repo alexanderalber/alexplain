@@ -53,7 +53,7 @@ const BROWSERS = [
   'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
   '/usr/bin/google-chrome', '/usr/bin/chromium',
 ];
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.csv': 'text/csv' };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -314,7 +314,7 @@ async function mockPlay() {
 }
 
 // ?edit helpers.
-const TOUR = 156;   // slides of examples/tour
+const TOUR = 161;   // slides of examples/tour
 const waitEdit = async () => {
   for (let i = 0; i < 100; i++) { if (await js('!!(window.alexplain && window.alexplain.edit)').catch(() => false)) break; await sleep(100); }
   return js('window.alexplain.edit.ready');
@@ -1135,6 +1135,214 @@ section('diagrams', async () => {
   await js(`window.alexplain.go(${await diaIdx('lines')})`); await settle(); await sleep(100);
   await shot('diagram-light');
   await themeTo('grey'); await sleep(100);
+});
+
+section('tex', async () => {
+  // <tex> formulas (engine/tex.js, vendored KaTeX in engine/vendor/katex/), on tests/fixtures/tex.
+  const texUrl = `${base}/tests/fixtures/tex/index.html`;
+  const katexFonts = `[...document.fonts].filter(f => /KaTeX_/.test(f.family)).map(f => f.status)`;
+  await openUrl(texUrl);
+  // Straight after ready, without waiting any longer: typeset, fonts in.
+  const first = await js(`(() => { const all = [...document.querySelectorAll('tex')], ok = all.filter(t => !t.classList.contains('ax-tex-error') && t.id !== 'empty');
+    return { n: all.length, typeset: ok.every(t => t.querySelector(':scope > .katex, :scope > .katex-display > .katex') && t.hasAttribute('data-ax-tex')),
+      visible: all.every(t => getComputedStyle(t).visibility === 'visible'), fonts: ${katexFonts},
+      css: [...document.querySelectorAll('link[rel=stylesheet]')].filter(l => l.href.endsWith('/engine/vendor/katex/katex.min.css')).length,
+      woff2: performance.getEntriesByType('resource').filter(r => /vendor\\/katex\\/fonts\\//.test(r.name)).every(r => r.name.endsWith('.woff2')),
+      label: document.querySelector('tex').getAttribute('aria-label') }; })()`);
+  check('tex: every formula typeset when the deck is ready, none hidden', first.n >= 25 && first.typeset && first.visible && first.css === 1
+    && first.label === 'e^{i\\pi} + 1 = 0', JSON.stringify(first));
+  check('tex: KaTeX fonts loaded before ready (20 faces, woff2 only)', first.fonts.length === 20 && first.fonts.every(s => s === 'loaded') && first.woff2, JSON.stringify(first.fonts));
+
+  // Size and baseline next to Inter, colour from the text around.
+  const inline = await js(`(() => { const t = document.querySelector('#probe'), p = t.parentNode, k = t.querySelector('.katex');
+    const mark = document.createElement('span'); mark.style.cssText = 'display:inline-block;width:0;height:0'; p.append(mark);
+    const base = mark.getBoundingClientRect().bottom; mark.remove();
+    const strut = k.querySelector('.katex-strut'), li = document.querySelector('li.accent'), mu = document.querySelector('li.muted');
+    const col = e => getComputedStyle(e).color;
+    return { text: parseFloat(getComputedStyle(p).fontSize), tex: parseFloat(getComputedStyle(k).fontSize), family: getComputedStyle(k).fontFamily.split(',')[0],
+      base, strut: strut.getBoundingClientRect().bottom, valign: getComputedStyle(strut).verticalAlign,
+      accent: col(li) === col(li.querySelector('.katex .mord')) && col(li) !== col(p), muted: col(mu) === col(mu.querySelector('.katex .mord')),
+      small: parseFloat(getComputedStyle(document.querySelector('small .katex')).fontSize) / parseFloat(getComputedStyle(document.querySelector('small')).fontSize),
+      h1: !!document.querySelector('slide#inline > h1 .katex') }; })()`);
+  check('tex inline: 1.15 times the text size next to Inter, also in <small> and in a heading', Math.abs(inline.tex / inline.text - 1.15) < 0.001
+    && Math.abs(inline.small - 1.15) < 0.001 && inline.family === 'KaTeX_Main' && inline.h1, JSON.stringify(inline));
+  check('tex inline: on the baseline of the line', Math.abs(inline.base - inline.strut) <= 1.5, JSON.stringify(inline));
+  check('tex inline: takes the colour of .accent and .muted', inline.accent && inline.muted, JSON.stringify(inline));
+  await shot('tex-inline');
+  // The theme switches without typesetting again.
+  const html0 = await js(`document.querySelector('slide#inline').innerHTML`);
+  const col0 = await js(`getComputedStyle(document.querySelector('#probe .mord')).color`);
+  await toggleTheme(); await sleep(150);
+  check('tex: T recolours the formulas, nothing typeset again', (await js(`document.querySelector('slide#inline').innerHTML`)) === html0
+    && (await js(`getComputedStyle(document.querySelector('#probe .mord')).color`)) !== col0);
+  await shot('tex-inline-light');
+  await themeTo('dark'); await sleep(150);
+  await shot('tex-inline-dark');
+  await themeTo('grey'); await sleep(100);
+
+  // Block formulas, and the source whatever its indentation.
+  await goId('block'); await settle(); await sleep(150);
+  const block = await js(`(() => { const R = e => e.getBoundingClientRect(), q = document.querySelector('#quad'), i = document.querySelector('#inpara');
+    const k = R(q.querySelector('.katex-html')), slide = R(q.closest('slide')), line = R(i.parentNode), f = R(i);
+    return { display: getComputedStyle(q).display, src: q.getAttribute('data-ax-tex'), centre: (k.left + k.right) / 2 - (slide.left + slide.right) / 2,
+      ownLine: f.top > line.top + 40 && f.bottom < line.bottom - 40 && f.width > 0.9 * line.width, matrix: document.querySelectorAll('#matrix .mtable').length }; })()`);
+  check('tex block: display style, centred, the source without the indentation of the file', block.display === 'block' && Math.abs(block.centre) < 2
+    && block.src === 'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}' && block.matrix === 3, JSON.stringify(block));
+  check('tex block: inside a paragraph it takes a line of its own', block.ownLine, JSON.stringify(block));
+  await shot('tex-block');
+
+  // What the HTML parser hands on: "<" and "&" as text when a space (or anything but a name) follows.
+  await goId('parser'); await settle(); await sleep(150);
+  const parser = await js(`Object.fromEntries([...document.querySelectorAll('slide#parser tex')].map(t => [t.id, [t.getAttribute('data-ax-tex'), t.classList.contains('ax-tex-error'), t.querySelectorAll('.katex').length]]))`);
+  const typeset = id => parser[id] && !parser[id][1] && parser[id][2] === 1;
+  check('tex and HTML: "a < b", \\lt, &lt; and > all work', parser['lt-space'][0] === 'a < b' && parser['lt-cmd'][0] === 'a \\lt b' && parser['lt-ent'][0] === 'a < b'
+    && parser.gt[0] === 'a > b' && ['lt-space', 'lt-cmd', 'lt-ent', 'gt'].every(typeset), JSON.stringify(parser));
+  check('tex and HTML: & in a matrix works bare (with or without spaces) and as &amp;', parser['amp-space'][0].includes('1 & 2') && parser['amp-tight'][0].includes('1&2')
+    && parser['amp-ent'][0] === parser['amp-space'][0] && parser['amp-letter'][0].includes('a&b') && ['amp-space', 'amp-tight', 'amp-ent', 'amp-letter'].every(typeset), JSON.stringify(parser));
+  check('tex and HTML: & directly before lt or copy is taken for an entity', parser['amp-legacy'][0] === '\\begin{matrix} x< \\\\ y\u00a9 \\end{matrix}', JSON.stringify(parser['amp-legacy']));
+  const part = await js(`(() => { const s = document.querySelector('#colored .accent'), d = document.createElement('i'); d.style.color = 'var(--ax-accent)'; document.querySelector('slide#parser').append(d);
+    const acc = getComputedStyle(d).color; d.remove(); return [getComputedStyle(s).color === acc, s.textContent, getComputedStyle(document.querySelector('#colored .mord')).color !== acc].join(); })()`);
+  check('tex: \\htmlClass{accent}{...} colours a part with the theme', part === 'true,b,true', part);
+  await shot('tex-parser');
+
+  // In a table and in a diagram: the label is measured after typesetting.
+  await goId('places'); await settle(); await sleep(200);
+  const places = await js(`(() => { const R = e => e.getBoundingClientRect(), d = document.querySelector('slide#places diagram');
+    const lab = R(d.querySelector('arrow')), line = R(d.querySelector('.ax-arrow-line')), boxes = [...d.querySelectorAll('box')];
+    return { cells: document.querySelectorAll('slide#places td .katex').length, labW: Math.round(lab.width), dx: (lab.left + lab.right) / 2 - (line.left + line.right) / 2,
+      above: lab.bottom <= line.top + 1 && line.top - lab.bottom < 30, shown: boxes.map(b => getComputedStyle(b).display !== 'none' && R(b).width > 0).join(),
+      inBox: boxes.slice(0, 2).every(b => { const k = R(b.querySelector('.katex')), r = R(b); return k.left > r.left && k.right < r.right && Math.abs((k.top + k.bottom) / 2 - (r.top + r.bottom) / 2) < 12; }),
+      vis: d.querySelector('arrow').style.visibility }; })()`);
+  check('tex in a table cell and in boxes (also a box known only by its formula)', places.cells === 2 && places.shown === 'true,true,true' && places.inBox, JSON.stringify(places));
+  check('tex as an arrow label: centred above its arrow at its typeset size', places.labW > 150 && Math.abs(places.dx) < 12 && places.above && places.vis === '', JSON.stringify(places));
+  await shot('tex-places');
+
+  // Morph: the same formula glides as one stand-in, a different one crossfades.
+  await goId('sum-a'); await settle(); await sleep(150);
+  const sumA = await js(`document.querySelector('slide#sum-a tex[morph]').getBoundingClientRect().left`);
+  const sumB = await js(`(() => { const a = document.querySelector('slide#sum-a tex[morph]'), b = document.querySelector('slide#sum-b tex[morph]'); return [a.innerHTML === b.innerHTML, a.getAttribute('at'), b.getAttribute('at')].join('|'); })()`);
+  await key('ArrowRight'); await sleep(Math.round((await deckSpeed()) * 0.5));
+  const mid = await js(`(() => { const o = [...document.querySelector('.ax-morph').children].filter(c => c.querySelector('.katex'));
+    return o.map(c => [c.localName, Number(c.style.opacity).toFixed(2), Math.round(c.getBoundingClientRect().left), c.getAttribute('data-ax-tex') || c.querySelector('tex').getAttribute('data-ax-tex')].join(' ')); })()`);
+  const glide = mid.filter(m => m.startsWith('tex ')), fade = mid.filter(m => m.startsWith('p '));
+  check('tex morph: the same formula is one stand-in that glides', sumB.startsWith('true|') && glide.length === 1 && glide[0].split(' ')[1] === '1.00'
+    && Number(glide[0].split(' ')[2]) < sumA - 40, JSON.stringify([sumA, sumB, mid]));
+  check('tex morph: two different formulas crossfade', fade.length === 2 && fade.every(m => { const o = Number(m.split(' ')[1]); return o > 0.05 && o < 0.95; })
+    && fade[0].includes('frac') !== fade[1].includes('frac'), JSON.stringify(mid));
+  await shot('tex-morph-mid');
+  await settle(); await sleep(100);
+  check('tex morph: cleaned up afterwards', (await js(clean)) === '0 0 0', await js(clean));
+
+  // Computer Modern around it: the formula has the size of the text.
+  await goId('serif'); await settle(); await sleep(150);
+  const serif = await js(`(() => { const t = document.querySelector('#serif-probe'), tw = [...document.querySelectorAll('tex.twin')];
+    return [parseFloat(getComputedStyle(t.querySelector('.katex')).fontSize) / parseFloat(getComputedStyle(t.parentNode).fontSize),
+      tw[0].getAttribute('data-ax-tex') === tw[1].getAttribute('data-ax-tex') && tw[0].innerHTML === tw[1].innerHTML && tw[0].getAttribute('data-ax-tex') === '\\\\frac{a}{b}']; })()`);
+  check('tex next to .serif: the size of the text', Math.abs(serif[0] - 1) < 0.001, JSON.stringify(serif));
+  check('tex: the same source with other line breaks gives the same HTML', serif[1] === true, JSON.stringify(serif));
+  await shot('tex-serif');
+
+  // Errors: a warning with the slide number each, the source shown and marked, no exception.
+  await goId('errors'); await settle(); await sleep(150);
+  const errs = await js(`Object.fromEntries([...document.querySelectorAll('slide#errors tex')].map(t => [t.id, [t.classList.contains('ax-tex-error'), t.textContent, t.querySelectorAll('.katex').length, getComputedStyle(t).textDecorationLine]]))`);
+  check('tex errors: the source is shown, marked', errs.bad[0] && errs.bad[1] === '\\frac{a}{b' && errs.bad[2] === 0 && errs.bad[3] === 'underline'
+    && errs.unknown[0] && errs.unknown[1] === 'a + \\nosuchcommand' && errs.tag[0] && errs.tag[1] === 'a' && !errs.empty[0] && errs.empty[1] === '', JSON.stringify(errs));
+  const want = [/^alexplain: Slide 8: <tex>: Unexpected end of input.*\\frac\{a\}\{b$/, /^alexplain: Slide 8: <tex>: Undefined control sequence: \\nosuchcommand at position 5: a \+ \\nosuchcommand$/,
+    /^alexplain: Slide 8: <tex>: the formula contains the HTML tag <b<>.*write \\lt or &lt; or put a space after it$/, /^alexplain: Slide 8: <tex> is empty$/, /^alexplain: Slide 8: unknown tag <b<>/];
+  check('tex errors: each one is an engine warning with its slide, nothing else warns', want.every(re => warnings.filter(w => re.test(w)).length === 1) && warnings.length === want.length
+    && !warnings.some(w => w.includes('\u0332')), '\n  ' + warnings.join('\n  '));
+  await shot('tex-errors');
+  // Typesetting again (the engine does it for copies of typeset elements) changes nothing and does not warn twice.
+  const again = await js(`(async () => { const deck = document.querySelector('deck'), before = deck.innerHTML;
+    const m = await import('${base}/engine/tex.js'); await m.setupTex(deck); return deck.innerHTML === before; })()`);
+  check('tex: typesetting twice gives the same DOM and no second warning', again === true && warnings.length === want.length, String(warnings.length));
+  warnings.length = 0;
+
+  // ?print (export.py): ready means typeset, fonts in, labels placed.
+  await openUrl(texUrl + '?print');
+  const pr = await js(`(() => { const R = e => e.getBoundingClientRect(), d = document.querySelector('slide#places diagram'), lab = R(d.querySelector('arrow')), line = R(d.querySelector('.ax-arrow-line'));
+    return { fonts: ${katexFonts}.every(s => s === 'loaded'), n: document.querySelectorAll('tex .katex').length, dx: (lab.left + lab.right) / 2 - (line.left + line.right) / 2, w: Math.round(lab.width),
+      family: getComputedStyle(document.querySelector('#quad .katex')).fontFamily.split(',')[0] }; })()`);
+  check('?print: formulas typeset with their fonts and labels placed when ready resolves', pr.fonts && pr.n >= 25 && Math.abs(pr.dx) < 12 && pr.w === places.labW && pr.family === 'KaTeX_Main', JSON.stringify([pr, places.labW]));
+  const pdf = Buffer.from((await cdp('Page.printToPDF', { printBackground: true, preferCSSPageSize: true })).data, 'base64').toString('latin1');
+  const fontNames = [...new Set((pdf.match(/\/FontName\s*\/[A-Z]{6}\+KaTeX_[A-Za-z0-9-]+/g) || []).map(s => s.split('+')[1]))].sort();
+  check('print: formulas are text in KaTeX fonts in the PDF', ['KaTeX_Main-Regular', 'KaTeX_Math-Italic', 'KaTeX_Size1-Regular'].every(f => fontNames.includes(f)), fontNames.join(', '));
+  await js(`window.alexplain.printOnly(1)`); await sleep(100);
+  await shot('tex-print-block');
+  warnings.length = 0;
+
+  // A deck without a formula fetches nothing of this.
+  await openUrl(`${base}/tests/fixtures/svg-ids/index.html`);
+  const none = await js(`[performance.getEntriesByType('resource').filter(r => /katex|\\/tex\\.js/.test(r.name)).length, document.querySelectorAll('link[href*=katex]').length,
+    [...document.fonts].filter(f => /KaTeX/.test(f.family)).length].join()`);
+  check('tex: a deck without <tex> loads neither tex.js nor KaTeX', none === '0,0,0', none);
+
+  // The tour: formula slides in every theme, the label in the diagram.
+  await openUrl(`${base}/examples/tour/index.html#formula`); await settle(); await sleep(200);
+  await shot('tex-tour-formula');
+  await goId('formula-places'); await settle(); await sleep(200);
+  const tour = await js(`(() => { const R = e => e.getBoundingClientRect(), d = document.querySelector('slide#formula-places diagram'), lab = R(d.querySelector('arrow')), line = R(d.querySelector('.ax-arrow-line'));
+    return [Math.abs((lab.left + lab.right) / 2 - (line.left + line.right) / 2) < 12, lab.bottom <= line.top + 1, document.querySelectorAll('slide#formula-places .katex .accent').length].join(); })()`);
+  check('tour: formula as an arrow label, an accent inside a formula', tour === 'true,true,1', tour);
+  await shot('tex-tour-places');
+  await toggleTheme(); await sleep(200);
+  await shot('tex-tour-places-light');
+  await themeTo('dark'); await sleep(200);
+  await shot('tex-tour-places-dark');
+  await themeTo('grey'); await sleep(100);
+  await goId('formula-sum'); await settle(); await sleep(150);
+  await key('ArrowRight'); await sleep(Math.round((await deckSpeed()) * 0.5));
+  const tourMid = await js(`[...document.querySelector('.ax-morph').children].filter(c => c.localName === 'tex').map(c => Number(c.style.opacity).toFixed(1)).sort().join()`);
+  check('tour: formula morph pair, one glides, two crossfade', /^0\.[1-9],0\.[1-9],1\.0$/.test(tourMid), tourMid);
+  await shot('tex-tour-morph-mid');
+  await settle();
+
+  // ?edit under the deck's own serve.py, on a copy of the tour of its own: the
+  // server hands out .mjs and .woff2 with types the browser accepts, the cells
+  // show the formulas typeset, and what is written to index.html is the
+  // author's <tex>source</tex>, never KaTeX's HTML.
+  const ownDir = join(tmpdir(), 'alexplain-tex-' + process.pid);
+  await copyTour(ownDir);
+  const own = await serveCopy(ownDir);
+  if (own.py) extraServers.push(own.py);
+  if (!own.port) { console.log('skip tex in ?edit: python not found or the serve.py server did not start'); return; }
+  const ownFile = () => readFile(join(ownDir, 'examples', 'tour', 'index.html'), 'utf8');
+  const reloaded = async () => {
+    for (let i = 0; i < 80; i++) { if (await js(`!window.__axMark && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
+    await waitEdit(); await sleep(200);
+  };
+  const quad = '<tex block>x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}</tex>', line = '<tex>ax^2 + bx + c = 0</tex>';
+  const typesetHtml = /katex|data-ax-tex|aria-label|role="math"/;
+  await openUrl(`http://127.0.0.1:${own.port}/examples/tour/index.html?edit#formula`);
+  await waitEdit(); await sleep(300);
+  const types = await js(`Promise.all(['katex.mjs', 'katex.min.css', 'fonts/KaTeX_Main-Regular.woff2'].map(f =>
+    fetch('/engine/vendor/katex/' + f).then(r => r.status + ' ' + (r.headers.get('content-type') || '').split(';')[0]))).then(a => a.join(' | '))`);
+  check('serve.py: KaTeX module, stylesheet and fonts with types the browser accepts', types === '200 text/javascript | 200 text/css | 200 font/woff2', types);
+  const fi = await idx('formula');
+  await js(`window.alexplain.edit.select(${fi})`);
+  const cellOf = i => js(`[...document.querySelectorAll('.ax-main > slide')[${i}].querySelectorAll('tex')].map(t => t.querySelectorAll('.katex').length + ':' + t.getAttribute('data-ax-tex')).join(' | ')`);
+  const ed = { src: await js(`window.alexplain.edit.source(${fi})`), field: await js(`document.querySelector('.ax-edit-src').value`), cell: await cellOf(fi),
+    fonts: await js(`${katexFonts}.every(s => s === 'loaded')`), writable: await js(`window.alexplain.edit.writable`) };
+  check('?edit: the cell shows the formulas typeset', ed.cell === '1:ax^2 + bx + c = 0 | 1:x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}' && ed.fonts && ed.writable, JSON.stringify(ed.cell));
+  check('?edit: the source field holds the author\'s <tex> source', ed.src.includes(line) && ed.src.includes(quad) && ed.field.includes(line) && ed.field.includes(quad)
+    && !typesetHtml.test(ed.src + ed.field), JSON.stringify(ed.field));
+  // A source edit of a slide with a formula is saved and the page reloads (the engine typesets on load).
+  const edited = ed.src.replace('ax^2 + bx + c = 0', 'ax^2 + bx = -c');
+  await js('window.__axMark = 1');
+  await js(`(window.alexplain.edit.setSource(${fi}, ${JSON.stringify(edited)}).then(() => window.alexplain.edit.save()), true)`);
+  await reloaded();
+  const f1 = await ownFile();
+  check('?edit: an edited formula is written as source and typeset after the reload', f1.includes('<tex>ax^2 + bx = -c</tex>') && f1.includes(quad) && !f1.includes(line)
+    && !typesetHtml.test(f1) && (await cellOf(fi)).startsWith('1:ax^2 + bx = -c | 1:x = '), await cellOf(fi));
+  // Duplicate copies the block from the file, not from the page.
+  await js(`window.alexplain.edit.select(${fi})`);
+  await js('window.__axMark = 1');
+  await js(`(window.alexplain.edit.duplicate(), true)`);
+  await reloaded();
+  const f2 = await ownFile();
+  check('?edit: a duplicated formula slide is the source twice, both typeset', f2.split(quad).length === 3 && f2.split('<tex>ax^2 + bx = -c</tex>').length === 3 && !typesetHtml.test(f2)
+    && (await js(`document.querySelectorAll('.ax-main > slide').length`)) === TOUR + 1 && (await cellOf(fi + 1)) === (await cellOf(fi)), await cellOf(fi + 1));
+  await shot('tex-edit');
 });
 
 section('tables', async () => {
@@ -3114,12 +3322,12 @@ section('edit-writable', async () => {
 // --- run ---------------------------------------------------------------------
 // The quick set (the default): navigation, the walk with ?speed, theme, morph,
 // bands, hash, print, every fixture section and the overview. --full runs all.
-const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'demo-import', 'edit', 'edit-writable']);
+const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'tex', 'demo-import', 'edit', 'edit-writable']);
 // Sections run alone at the end, after the parallel ones (none so far).
 const SERIAL = new Set([]);
 // Rough seconds per section (one job): the queue starts with the long ones,
 // so no long section is left over for the end.
-const COST = { 'edit-writable': 78, walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, ambient: 26, lines: 25, scatter: 20, edit: 30, print: 21, shapes: 18, 'demo-import': 10 };
+const COST = { 'edit-writable': 78, walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, ambient: 26, lines: 25, scatter: 20, edit: 30, print: 21, tex: 33, shapes: 18, 'demo-import': 10 };
 
 if (LIST) {
   console.log(SECTIONS.map(s => s.name + (QUICK.has(s.name) ? '   (quick)' : '')).join('\n'));

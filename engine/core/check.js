@@ -32,6 +32,7 @@ export const TAGS = {
   lines: ['data', 'x', 'y', 'series', 'band', 'density', 'bandwidth', 'fill', 'where', 'highlight', 'legend',
           'x-label', 'y-label', 'range', 'x-range', 'reveal', 'stack', 'labels'],
   player: ['src', 'volume', 'leave'],
+  tex: ['block'],
 };
 
 // "tag attr" -> allowed values, for attributes with a fixed set of values.

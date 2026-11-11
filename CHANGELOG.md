@@ -209,3 +209,19 @@ Engine version: `engine/VERSION`.
   outline fades in. Lint (`core/check.js`): `bend` not a number, unknown `loop` side, `loop` between two different
   boxes, `bend` next to `via`, `bend`/`via`/`route` on a loop. Tour slides `#turnstile-1`, `#turnstile-2`, `#curved`
   (156 slides now). "Not yet available" in the reference is empty again.
+- 0.47.0 done: formulas. `<tex>\frac{a}{b}</tex>` in the line, `<tex block>` in display style on a line of its own,
+  typeset by KaTeX 0.19.1. KaTeX is the one documented exception to "no third-party code": an unchanged local copy in
+  `engine/vendor/katex/` (ES module, stylesheet, 20 woff2 fonts, licence; `SOURCE.txt` with origin and SHA-256 of the
+  archive and of every file, checked by the selftest; `.gitattributes` keeps the files byte for byte). No CDN, no npm
+  step; `engine/tex.js` and KaTeX are fetched only by a deck that contains a `<tex>`. Works in text, headings, lists,
+  table cells, `<small>`, and in `<box>` and `<arrow>` of a diagram (labels are measured again after typesetting and
+  after the fonts are in; a box without a name is keyed by the formula source). The source is kept in `data-ax-tex`
+  (indentation and line breaks do not matter), formulas take `currentColor` (themes, `.accent`, `.muted`, a part
+  with `\htmlClass{accent}{...}`), size 1.15 em next to Inter and 1 em next to Computer Modern (`--ax-tex-scale`).
+  An invalid formula shows its source, marked, and is reported as an engine warning with its slide, so `export.py`
+  lists it; so is a formula broken by the HTML parser (`a<b`). `alexplain.ready` waits for typesetting and for all
+  KaTeX fonts, so print and export never show a fallback font; in the PDF formulas are text in KaTeX's fonts. Morph
+  compares the typeset HTML: the same formula glides, different ones crossfade. `?edit` reloads on changes to a slide
+  with a formula and writes the author's source. DOM-free part in `engine/core/tex.js`. Reference: new section
+  "Formulas". Fixture `tests/fixtures/tex/`, browser section `tex` (in the quick set), tour section "Formulas"
+  (`#formulas` to `#formula-sum-2`, 161 slides now).

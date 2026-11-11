@@ -14,6 +14,13 @@ modern-serif-{regular,bold,italic,bolditalic}.woff
   from OTF to WOFF with fontTools. Renamed to "AX Modern Serif" because
   the OFL reserves the original font name for unmodified versions.
 
+../vendor/katex/fonts/KaTeX_*.woff2
+  The 20 fonts of KaTeX (formulas, <tex>), by Khan Academy, based on the
+  MathJax fonts of Design Science. SIL Open Font License 1.1.
+  Source: the npm package katex, see ../vendor/katex/SOURCE.txt.
+  Unmodified, under their own names. KaTeX itself is under the MIT licence
+  (../vendor/katex/LICENSE).
+
 
 ===========================================================================
 INTER
@@ -221,3 +228,22 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+===========================================================================
+KATEX FONTS
+===========================================================================
+
+Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>)
+Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>),
+with Reserved Font Names KaTeX_AMS, KaTeX_Caligraphic, KaTeX_Fraktur,
+KaTeX_Main, KaTeX_Math, KaTeX_SansSerif, KaTeX_Script, KaTeX_Size1,
+KaTeX_Size2, KaTeX_Size3, KaTeX_Size4 and KaTeX_Typewriter.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied above (the text is the same for all fonts in this
+file), and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+(Copyright and licence lines as each font file states them in its name
+table, one Reserved Font Name per family.)

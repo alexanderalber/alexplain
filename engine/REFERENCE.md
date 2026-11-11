@@ -20,7 +20,7 @@ python serve.py                      in the talk folder: starts the server and o
 ## Contents
 
 - **Start:** [What alexplain does not do](#what-alexplain-does-not-do) · [Not yet available (do not use)](#not-yet-available-do-not-use)
-- **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Free placement: `at`](#free-placement-at) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
+- **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Formulas: `<tex>`](#formulas-tex) · [Free placement: `at`](#free-placement-at) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
 - **Live demos:** [Live demos: `<demo>`](#live-demos-demo) · [Importing a web page as a demo](#importing-a-web-page-as-a-demo)
 - **Charts:** [Scatter plots: `<data>` and `<scatter>`](#scatter-plots-data-and-scatter) · [Bars and pies: `<bars>` and `<pie>`](#bars-and-pies-bars-and-pie) · [Curves: `<lines>`](#curves-lines) · [Diagrams: `<diagram>`, `<box>`, `<arrow>`](#diagrams-diagram-box-arrow) · [Tables: `<table>` and `<datatable>`](#tables-table-and-datatable) · [Joining tables: `<join>`](#joining-tables-join) · [Confusion matrix and Sankey: `<matrix>` and `<sankey>`](#confusion-matrix-and-sankey-matrix-and-sankey) · [Sets: `<venn>` and `<upset>`](#sets-venn-and-upset) · [Radar and histogram: `<radar>` and `<histogram>`](#radar-and-histogram-radar-and-histogram) · [Dendrogram: `<dendrogram>`](#dendrogram-dendrogram)
 - **Look:** [Colours and themes](#colours-and-themes) · [Glass: text over photos](#glass-text-over-photos) · [Parallax: `<backdrop>`](#parallax-backdrop)
@@ -101,7 +101,7 @@ contains `#number` or `#id`). The server sends `Cache-Control: no-store` for tha
 </html>
 ```
 
-Tags of alexplain: `<deck>`, `<slide>`, `<backdrop>`, `<data>`, `<demo>`, the charts `<scatter>`,
+Tags of alexplain: `<deck>`, `<slide>`, `<backdrop>`, `<data>`, `<demo>`, `<tex>`, the charts `<scatter>`,
 `<bars>`, `<pie>`, `<lines>`, `<diagram>` with `<box>` and `<arrow>`, `<datatable>`, `<join>`,
 `<matrix>`, `<sankey>`, `<venn>`, `<upset>`, `<radar>`, `<histogram>` and `<dendrogram>`, and
 `<player>`. `<deck fx="halloween">` adds `<spiderweb>`, `<graveyard>` and `<deadtree>` (see Effects
@@ -172,12 +172,15 @@ themes.
   with `<b>`. `<small>` or `.small` for sources and footnotes.
 - Classes: `.muted` (toned down), `.accent` (accent colour), `.accent-2` (second accent colour),
   `.serif` (Computer Modern), `.sans` (Inter or the font from `<deck sans>`/`<deck sans-src>`).
-- Formulas: Computer Modern with Unicode (`<i>x</i>² + α → ∞`), without a TeX engine. Included
-  are Latin and Greek letters, arrows and mathematical operators.
+- Formulas: `<tex>\frac{a}{b}</tex>` typesets TeX (see Formulas). For a single symbol or a
+  short expression, Unicode in Computer Modern is enough and stays the simpler choice
+  (`<p class="serif"><i>x</i>² + α → ∞</p>`); included are Latin and Greek letters, arrows and
+  mathematical operators.
 
 ### Custom font (e.g. a corporate typeface)
 
-The engine ships only Inter and Computer Modern. Another font, say a company's corporate
+For text the engine ships only Inter and Computer Modern (formulas bring KaTeX's own
+fonts, see Formulas). Another font, say a company's corporate
 typeface, gets into the talk in one of two ways:
 
 - **`<deck sans-src>`, recommended:** the font files live in the talk folder; the talk looks
@@ -206,6 +209,103 @@ typeface, gets into the talk in one of two ways:
   in git, add `assets/fonts/` to `.gitignore` when the repo goes public. The export contains
   the font as an embedded subset (PDF) or only as an image (PPTX); whether that may be passed
   on is governed by the font's licence.
+
+## Formulas: `<tex>`
+
+Formulas are written in TeX and typeset by [KaTeX](https://katex.org/). A copy of KaTeX ships
+with the engine (`engine/vendor/katex/`, the one piece of third-party code in it): it works
+offline, and only a talk that contains a `<tex>` loads it.
+
+```html
+<slide>
+  <h1>Solving a quadratic</h1>
+  <p>The equation <tex>ax^2 + bx + c = 0</tex> has the solutions</p>
+  <tex block>x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}</tex>
+</slide>
+```
+
+| Form | Effect |
+|---|---|
+| `<tex>\frac{a}{b}</tex>` | inline: the formula stands in the line of the text around it, in TeX's text style (small fractions, limits beside the sum sign) |
+| `<tex block>...</tex>` | display style (large fractions, limits above and below), centred on a line of its own. As a direct child of `<slide>` it is one of the stacked elements; inside a `<p>` it breaks the line before and after. |
+
+`<tex>` has no other attributes of its own. `class`, `at` and `morph` work on it as on any
+element. It always needs its closing tag.
+
+- **Where:** in running text, headings (`<h1>` too), list items, table cells (`<td>`, `<th>`),
+  `<small>`, and in the `<box>` and `<arrow>` of a `<diagram>`. Not in chart labels and axis
+  titles (`x-label="..."`), not in `<datatable>` cells and not in the footer: those are plain
+  text.
+- **The source** is TeX math mode, without `$`. What KaTeX supports is listed at
+  <https://katex.org/docs/supported.html> (fractions, roots, sums, integrals, matrices with
+  `pmatrix`/`bmatrix`, `cases`, `aligned`, Greek letters, `\mathbb`, `\text{...}` and so on).
+  Indentation and line breaks do not matter, so a long formula may span several lines of the
+  file; spaces at both ends are dropped. Each formula stands alone: a `\newcommand` in one
+  formula is unknown in the next.
+- **HTML comes first.** The browser parses the slide as HTML before KaTeX sees the formula:
+  - `<` directly followed by a letter starts an HTML tag and swallows the rest of the formula
+    (`a<b`). Write a space after it (`a < b`), or `\lt`, or `&lt;`. `>` is harmless; `\gt`
+    exists too. The engine warns ("the formula contains the HTML tag ...") and shows what is
+    left as an error.
+  - `&` works as it is in matrices and `aligned`, with or without spaces around it
+    (`a & b`, `1&2`). `&amp;` works too. The one trap: `&` directly followed by the name of an
+    HTML entity is replaced by that character (`x&lt` becomes `x<`, `y&copy` becomes `y©`);
+    a space after the `&` avoids it.
+  - `\\` (the row break), `{`, `}`, `^`, `_` and `%` mean nothing to HTML and need no care.
+- **Size:** a formula follows the size of the text around it (so it is smaller in `<small>`,
+  in a table, in a box). Next to Inter it is set at 1.15 times the text size: KaTeX's own
+  default of 1.21 is meant for a serif text face, and at 1.15 the lower-case letters of the
+  formula are as tall as Inter's while capitals and digits stay only slightly taller. Next to
+  Computer Modern (`<deck font="serif">`, `.serif`) it is 1 times the text size, since that is
+  the same typeface. A talk with its own font (`sans-src`) can set another factor:
+  `<deck style="--ax-tex-scale: 1.1">`. Do not set `font-size` on a formula.
+- **Colour:** a formula has the colour of its text, so `class="accent"`, `class="muted"` and
+  the themes apply (on the `<tex>` or on anything around it), and T switches it with
+  everything else. A part of a formula takes a class with
+  `\htmlClass{accent}{...}` (also `muted`, `accent-2`). Do not use `\color` or `\textcolor`:
+  a fixed colour does not follow the theme.
+- **Errors:** a formula KaTeX cannot typeset does not break the slide. Its source is shown in
+  its place, in a typewriter face with a wavy underline, and the browser console and
+  `export.py` report it with the slide number and KaTeX's message
+  (`Slide 7: <tex>: Undefined control sequence: \foo at position 5: a + \foo`).
+- **Morph:** an element with the same formula on two consecutive slides and the same `morph`
+  name glides, like any element with the same content; if the formulas differ, the old one
+  fades into the new one while the box glides. `morph` goes on the `<tex>` itself or on an
+  element around it:
+
+  ```html
+  <slide>
+    <tex block morph="sum" at="600 420 300 240">\sum_{k=1}^{n} k</tex>
+    <tex block morph="value" at="880 472 520 160">= 1 + 2 + \dots + n</tex>
+  </slide>
+  <slide>
+    <tex block morph="sum" at="460 420 300 240">\sum_{k=1}^{n} k</tex>
+    <tex block morph="value" at="740 438 440 200">= \frac{n(n+1)}{2}</tex>
+  </slide>
+  ```
+
+  Same means the same formula, however it is broken into lines in the file. In a box given
+  by `at`, a formula sits at the top; two formulas side by side are lined up by their `at`.
+- **In a diagram:** a formula as the label of an `<arrow>` or as the content of a `<box>`
+  works as text does; labels are measured after typesetting. A box is a row of its parts, so
+  text next to a formula in the same box loses the space between them: wrap both in a
+  `<span>` (`<box><span>State <tex>q_1</tex></span></box>`). A formula alone needs nothing.
+  In a `<diagram morph>` a box without `name` is recognised by its text, a formula by its
+  source.
+- **Export:** in the PDF formulas are text in KaTeX's fonts (sharp at any zoom), in the PPTX
+  they are part of the slide image. The export waits until every formula is typeset and its
+  fonts are loaded.
+- **`?edit`:** the cells show the formulas typeset; the source field and everything written
+  to `index.html` hold your `<tex>source</tex>`. A slide with a formula is not previewed while
+  you type; saving reloads the page.
+- **`\text{...}`** inside a formula is set in KaTeX's serif face, not in Inter. Put words
+  outside the formula where you can.
+- For a single symbol in a sentence, Unicode is still the simpler choice (`x²`, `α`, `→`), see
+  Text.
+- The fonts: KaTeX brings its own 20 font files (Computer Modern in several cuts). They are
+  loaded only by a talk with a formula. Licences: `engine/vendor/katex/LICENSE` (MIT) and
+  `engine/fonts/FONTS.txt` (the fonts, SIL Open Font License).
+- Example: `examples/tour/` in the framework repo, section "Formulas".
 
 ## Free placement: `at`
 
@@ -820,7 +920,8 @@ a bent arrow and beyond a loop.
   adds or highlights something. A straight arrow that gets a `bend` on the next slide bends
   smoothly into the arc (and back); loops move with their box; a `double` outline that is new
   fades in.
-- For formulas in boxes the same applies as in text (`<i>x</i>²`, `.serif`).
+- Formulas in boxes and as arrow labels: `<tex>` (see Formulas), or Unicode as in text
+  (`<i>x</i>²`, `.serif`).
 - Example: `examples/tour/` in the framework repo, section "Boxes and arrows" (the turnstile
   for bends, loops and the double outline).
 
@@ -1430,7 +1531,7 @@ python export.py --log --json    messages additionally to export/<talk>.log and 
 - Needs Chrome or Edge (runs invisibly in the background), nothing else.
 - Every slide becomes one page, as it looks when you stand on it: with parallax bands in
   their place, footer and progress bar. Transitions and morph do not exist on paper.
-- **PDF:** text, SVG, diagrams and scatter plots stay vectors (sharp, text searchable).
+- **PDF:** text, formulas, SVG, diagrams and scatter plots stay vectors (sharp, text searchable).
 - The glow of `<img ambient>` is a small picture of its own and is exported as on screen.
 - **PPTX:** every slide one image, not editable. Meant for other people's machines on which
   only PowerPoint runs. The images are additionally available as PNG in `export/png/`.
@@ -1443,7 +1544,8 @@ python export.py --log --json    messages additionally to export/<talk>.log and 
   export, prefer setting `rows`.
 - **Messages:** at the end `export.py` lists errors and warnings from the talk, with slide
   number: unknown tags, unknown or misspelt attributes on alexplain tags, invalid values
-  (`layout="splt"`), arrows to boxes that do not exist, missing data columns. The same
+  (`layout="splt"`), arrows to boxes that do not exist, formulas that cannot be typeset,
+  missing data columns. The same
   messages appear in the browser console. `--log` writes them one per line into a file
   (without the terminal's line breaks), `--json` additionally title, slide count and output
   paths as JSON; both optionally with a custom file name (`--log messages.txt`). The output
@@ -1487,8 +1589,8 @@ not on paper.
   setting of the panel (speed is only written, the overview has no transitions) and source
   edits of slides without charts and the like (the grid glides; with "reduce motion" set in
   the system it jumps). The page reloads for new or edited slides with charts, tables,
-  diagrams, demos or sound, which the engine sets up on load; the selection and the scroll
-  position survive the reload.
+  diagrams, formulas, demos or sound, which the engine sets up on load; the selection and the
+  scroll position survive the reload.
 - **Read-only:** served by anything but the deck's own `serve.py` (another server, `file://`),
   the overview only shows; the panel says so and every control is off. Decks created before
   the overview have an older `serve.py`, and one older than the engine makes the panel say

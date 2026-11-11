@@ -19,6 +19,11 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
 ## Rules
 
 - No build step, no bundler, no npm dependencies. Vanilla JS as ES modules.
+  The one documented exception to "no third-party code": the vendored KaTeX in
+  `engine/vendor/katex/` for `<tex>` formulas, an unchanged local copy (see `SOURCE.txt` there
+  for version, origin and hashes, which the selftest checks; `.gitattributes` keeps the files
+  byte for byte). No CDN, no npm at run time, loaded only by decks with a formula
+  (`engine/tex.js`). No other third-party code.
 - **Every colour is a CSS variable** (`--ax-*`). Nothing that has colour may bypass this.
   Only exception: data colours from colormaps (`engine/core/colormaps.js`).
   The theme blocks in `alexplain.css` also set `--ax-cmap`, `--ax-series` (series colours for
@@ -47,6 +52,6 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
 - `python tests/deckedit_selftest.py`: slide reordering (`engine/deckedit.py`) and the `/_alexplain/edit`
   endpoint of `template/serve.py`, on temporary copies of the tour.
 - `node tests/browser_check.mjs`: starts its own static server and headless Chrome/Edge via the
-  DevTools protocol, checks navigation, theme, demo focus, parallax, morph, path morph, scatter plots, bars and pies, diagrams, tables, matrix and Sankey, Venn and UpSet, player and sound, print view, slide overview, console errors; screenshots go to
+  DevTools protocol, checks navigation, theme, demo focus, parallax, morph, path morph, scatter plots, bars and pies, diagrams, formulas (`--only tex`, on `tests/fixtures/tex/`), tables, matrix and Sankey, Venn and UpSet, player and sound, print view, slide overview, console errors; screenshots go to
   `tests/_shots/` (gitignored). Look at the screenshots after layout changes.
 - Quick by default (about a minute: nav, walk with `?speed=100`, theme, morph, bands, hash, print, fixtures, edit), `--full` before a release or a commit of engine changes. Sections run side by side in 3 tabs (`--jobs N`). While working on one area run only its sections: `node tests/browser_check.mjs --only edit` (comma list, names from `--list`, quick set marked). By default only section slides, one slide per chart kind and the named shots are screenshotted; `--shots all` shoots every slide.

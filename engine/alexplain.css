@@ -431,6 +431,27 @@ slide foreignObject > div {
 slide foreignObject li + li { margin-top: 0; }
 :is(slide, .ax-morph) .label { font-size: 0.75em; }
 
+/* --- Formulas -------------------------------------------------------- */
+/* <tex> is typeset by the vendored KaTeX (engine/tex.js fetches it, with its
+   own stylesheet engine/vendor/katex/katex.min.css, only for a deck that has
+   a formula). Until then a formula is invisible, so its source never flashes.
+   Colour is currentColor throughout, so .accent, .muted and the themes apply.
+   Size: KaTeX sets its font to 1.21em of the text around it, sized for a
+   serif text face. Next to Inter 1.15em balances better (x-height nearly the
+   same, capitals and digits not much taller); next to Computer Modern
+   (font="serif", .serif), which is KaTeX's own design, it is 1em. A deck
+   with another typeface may set --ax-tex-scale on <deck>. */
+tex:not([data-ax-tex]) { visibility: hidden; }
+tex[block] { display: block; }
+tex .katex { font-size: calc(var(--ax-tex-scale, 1.15) * 1em); }
+tex[block] > .katex-display { margin: 0; }
+:is(p, li, td, th, small) > tex[block] { margin: 0.4em 0; }
+deck[font="serif"], :is(slide, .ax-morph) .serif { --ax-tex-scale: 1; }
+:is(slide, .ax-morph) .sans { --ax-tex-scale: 1.15; }
+/* A formula KaTeX cannot typeset shows its source instead (and the engine warns). */
+tex.ax-tex-error { font-family: ui-monospace, Consolas, monospace; font-size: 0.7em; white-space: pre-wrap;
+  color: var(--ax-accent); text-decoration: underline wavy; text-underline-offset: 0.2em; }
+
 /* --- Demos --------------------------------------------------------- */
 demo { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; }
 demo > iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--ax-bg); }

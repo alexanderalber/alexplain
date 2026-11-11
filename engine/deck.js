@@ -20,7 +20,7 @@ import { warn, checkDeck } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 
-export const VERSION = '0.46.0';
+export const VERSION = '0.47.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -202,6 +202,16 @@ function build(deck, effects) {
   const tables = loadTables(deck);
   const scatters = setupScatters(deck, tables);
   const diagrams = setupDiagrams(deck);
+  // <tex>: formulas. The module, and with it the vendored KaTeX, is fetched
+  // only by a deck that has one. The diagrams are drawn again when the
+  // formulas are typeset and when their fonts are in (arrow labels change size).
+  const formulas = deck.querySelector('tex')
+    ? import('./tex.js').then(m => m.setupTex(deck, () => diagrams.refresh())).catch(e => {
+      // Without the module the formulas would stay hidden (alexplain.css): show their source.
+      warn(`<tex>: engine/tex.js cannot be loaded (${e.message}); the formulas show their source`);
+      for (const t of deck.querySelectorAll('tex:not([data-ax-tex])')) { t.setAttribute('data-ax-tex', t.textContent.trim()); t.classList.add('ax-tex-error'); }
+    })
+    : Promise.resolve();
   const charts = setupCharts(deck, tables);
   charts.ready.then(() => chartsDone());
   setupTables(deck, tables);
@@ -608,11 +618,11 @@ function build(deck, effects) {
   window.addEventListener('beforeprint', enterPrint);
   window.addEventListener('afterprint', leavePrint);
 
-  // Everything the slides need: fonts, data, pictures; in print mode also the
-  // demos. Resolves after the next frame has been painted.
+  // Everything the slides need: fonts, data, pictures, typeset formulas; in
+  // print mode also the demos. Resolves after the next frame has been painted.
   const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const images = [...deck.querySelectorAll('img')].map(img => img.decode().catch(() => {}));
-  const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, charts.ready, ...images, graded, texture.ready(), ...fxWaits])
+  const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, charts.ready, ...images, graded, texture.ready(), formulas, ...fxWaits])
     .then(() => { glowing = true; return ambient.apply(); })
     .then(() => (printParam !== null ? demos.loadAll() : null))
     .then(() => {

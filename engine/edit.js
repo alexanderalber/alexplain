@@ -154,7 +154,7 @@ const TIP = {
   texture: 'Textured background, for section slides only. Theme: the theme\'s colour (light and grey red, dark black); red and black stay the same in every theme. Written as <code>&lt;slide texture&gt;</code>; an image path is possible in the source. Applied after a reload.',
   bare: 'Hides footer and progress bar on this slide, for title and closing slides. Written as <code>&lt;slide bare&gt;</code>. Applied after a reload.',
   backup: 'Keeps the slide in the file but out of the talk, print and export, written as <code>&lt;slide hidden&gt;</code>. Same as dropping it below the Backup rule: the slide moves there.',
-  source: 'The slide\'s HTML as it stands in the file. Plain slides preview while you type; slides with charts, tables, demos, texture or sound show the change after saving (reload). Ctrl+S writes it back, Ctrl+Z reverts to the saved text; unknown tags and attributes are listed below the field.',
+  source: 'The slide\'s HTML as it stands in the file. Plain slides preview while you type; slides with charts, tables, formulas, demos, texture or sound show the change after saving (reload). Ctrl+S writes it back, Ctrl+Z reverts to the saved text; unknown tags and attributes are listed below the field.',
 };
 
 // ctx: { slides, ids, hidden, current, themes, setTheme, add(i, node), renumber() }. add

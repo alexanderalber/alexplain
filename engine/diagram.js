@@ -85,8 +85,18 @@ class Diagram {
   }
 }
 
+// The text of a box, by which a box without a name is recognised. A formula
+// counts by its source, typeset or not (KaTeX replaces the text of a <tex>
+// after the diagram is set up), whatever its line breaks.
+function boxText(b) {
+  if (!b.querySelector('tex')) return b.textContent.trim();
+  const c = b.cloneNode(true);
+  for (const t of c.querySelectorAll('tex')) t.textContent = (t.getAttribute('data-ax-tex') ?? t.textContent).replace(/\s+/g, ' ').trim();
+  return c.textContent.trim();
+}
+
 function boxSpec(b) {
-  return { name: b.getAttribute('name') || '', text: b.textContent.trim(), cells: parseCells(b.getAttribute('at')), shape: b.getAttribute('shape') || 'rect' };
+  return { name: b.getAttribute('name') || '', text: boxText(b), cells: parseCells(b.getAttribute('at')), shape: b.getAttribute('shape') || 'rect' };
 }
 
 function arrowSpec(a) {

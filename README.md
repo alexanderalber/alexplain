@@ -1,7 +1,7 @@
 # alexplain
 
 A presentation framework for the browser. Slides are HTML. Live demos run inside the slide.
-No build step, no dependencies, no internet connection needed. It does need a local static
+No build step, nothing to install, no internet connection needed. It does need a local static
 server: `serve.py` in every talk folder (Python standard library only). Opening `index.html`
 via `file://` does not work.
 
@@ -48,7 +48,9 @@ every build step is its own slide, there is no Markdown and no fragment syntax.
 - **Look**: themes grey, light and dark. Every colour is a CSS variable. `<img grade>`
   matches photos to the theme palette, `<img ambient>` lets the background around a photo take
   up its colours. Glass panels put text over photos. Texture backgrounds
-  for section slides. Two bundled typefaces: Inter, plus Computer Modern for formulas.
+  for section slides. Two bundled typefaces: Inter and Computer Modern.
+- **Formulas** (`<tex>`): TeX, typeset by a bundled copy of KaTeX, offline. Formulas take the
+  theme's colours, morph like everything else and stay text in the PDF.
 - **Live demos** (`<demo>`): any HTML page inside a slide. Clear rules decide when keystrokes
   go to the demo and when to the talk. `demo_import.py` copies a page from a website into the
   talk (offline, with everything it loads) and makes it follow the talk's theme.
@@ -108,7 +110,7 @@ examples/tour` exports an example.
   (in English, like the example slides).
 - [examples/tour/](examples/tour/): one slide per basic feature (layouts, fonts,
   demos, morph), plus path morph, colours and themes, texture slides, then every chart
-  (scatter plots, bars and pies, boxes and arrows, tables with live filter, joins, matrix and
+  (scatter plots, bars and pies, boxes and arrows, formulas, tables with live filter, joins, matrix and
   Sankey, Venn and UpSet, radar, histogram, dendrogram, curves). Start with
   `python examples/tour/serve.py`. `tune.html` next to it has sliders for the texture.
 - [examples/halloween/](examples/halloween/): the effect module `fx="halloween"` (spider
@@ -132,5 +134,11 @@ python tests/pptx_selftest.py  PowerPoint import, fixture in tests/fixtures/pptx
 The code is under the MIT licence, see [LICENSE](LICENSE). A copy lives in
 `engine/LICENSE` and so travels with every talk.
 
-The bundled fonts (Inter, Computer Modern Unicode) are under the SIL Open Font
-License, see [engine/fonts/FONTS.txt](engine/fonts/FONTS.txt).
+The bundled fonts (Inter, Computer Modern Unicode, the KaTeX fonts) are under the SIL Open
+Font License, see [engine/fonts/FONTS.txt](engine/fonts/FONTS.txt).
+
+The engine contains one piece of third-party code: [KaTeX](https://katex.org/) for formulas,
+an unchanged local copy in `engine/vendor/katex/` under the MIT licence
+([LICENSE](engine/vendor/katex/LICENSE), origin and hashes in
+[SOURCE.txt](engine/vendor/katex/SOURCE.txt)). It is loaded only by talks that contain a
+formula; there is no CDN and no npm step.

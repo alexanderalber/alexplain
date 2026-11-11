@@ -1,0 +1,2 @@
+# Vendored third-party files stay byte for byte as published (engine/vendor/katex/SOURCE.txt lists their hashes).
+engine/vendor/** -text

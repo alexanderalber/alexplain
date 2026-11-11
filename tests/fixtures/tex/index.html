@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>tex</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for <tex> formulas (engine/tex.js, vendored KaTeX). Driven by
+     tests/browser_check.mjs, section "tex": where formulas may stand, size
+     and colour, what the HTML parser does to < and &, errors, morph. The
+     slide "errors" warns on purpose. -->
+<deck themes="grey light dark">
+  <slide id="inline">
+    <h1>Heading with <tex>e^{i\pi} + 1 = 0</tex></h1>
+    <p>Text xnH 0123 <tex id="probe">xnH 0123</tex> around <tex>\frac{a}{b}</tex> a formula.</p>
+    <ul>
+      <li>a list item with <tex>\sum_{k=1}^{n} k</tex></li>
+      <li class="accent">an accent item with <tex>x^2</tex></li>
+      <li class="muted">a muted item with <tex>\sqrt{2}</tex></li>
+    </ul>
+    <p><small>small print with <tex>\alpha \le \beta</tex></small></p>
+  </slide>
+
+  <slide id="block">
+    <h1>Block formulas</h1>
+    <tex block id="quad">
+      x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
+    </tex>
+    <tex block id="matrix">\begin{pmatrix} a & b \\ c & d \end{pmatrix} \begin{pmatrix} x \\ y \end{pmatrix} = \begin{pmatrix} ax + by \\ cx + dy \end{pmatrix}</tex>
+    <p>In a sentence: <tex block id="inpara">\int_0^1 x \, dx = \tfrac12</tex> and on.</p>
+  </slide>
+
+  <slide id="parser">
+    <h1>What the HTML parser does</h1>
+    <p><tex id="lt-space">a < b</tex>, <tex id="lt-cmd">a \lt b</tex>, <tex id="lt-ent">a &lt; b</tex>, <tex id="gt">a > b</tex></p>
+    <p><tex id="amp-space">\begin{matrix} 1 & 2 \\ 3 & 4 \end{matrix}</tex>
+       <tex id="amp-tight">\begin{matrix} 1&2 \\ 3&4 \end{matrix}</tex>
+       <tex id="amp-ent">\begin{matrix} 1 &amp; 2 \\ 3 &amp; 4 \end{matrix}</tex>
+       <tex id="amp-letter">\begin{matrix} a&b \\ c&d \end{matrix}</tex>
+       <tex id="amp-legacy">\begin{matrix} x&lt \\ y&copy \end{matrix}</tex></p>
+    <p><tex id="colored">a + \htmlClass{accent}{b} = c</tex></p>
+  </slide>
+
+  <slide id="places">
+    <h1>In tables and diagrams</h1>
+    <table>
+      <tr><th>Name</th><th>Formula</th></tr>
+      <tr><td>Circle</td><td><tex>A = \pi r^2</tex></td></tr>
+      <tr><td>Sphere</td><td><tex>V = \tfrac43 \pi r^3</tex></td></tr>
+    </table>
+    <diagram grid="10 2">
+      <box name="x" at="1 0.5 2 1"><tex>x</tex></box>
+      <box at="7 0.5 2 1" class="accent"><tex>
+        x^2
+        + 1
+      </tex></box>
+      <box name="y" at="7 0.5 2 1" shape="none"></box>
+      <arrow from="x" to="y"><tex>f(x) = x^2 + 1</tex></arrow>
+    </diagram>
+  </slide>
+
+  <slide id="sum-a">
+    <h1 morph="title">Morph</h1>
+    <tex block morph="sum" at="660 400 600 240">\sum_{k=1}^{n} k</tex>
+    <p morph="rhs" at="1100 440 600 160"><tex>= 1 + 2 + \dots + n</tex></p>
+  </slide>
+
+  <slide id="sum-b">
+    <h1 morph="title">Morph</h1>
+    <tex block morph="sum" at="260 400 600 240">\sum_{k=1}^{n} k</tex>
+    <p morph="rhs" at="800 440 600 160"><tex>= \frac{n(n+1)}{2}</tex></p>
+  </slide>
+
+  <slide id="serif">
+    <h1 class="serif">Serif text xnH <tex id="serif-probe">xnH</tex></h1>
+    <p class="serif">In Computer Modern the formula <tex>f(x) = \alpha x^2</tex> has the size of the text.</p>
+    <p>Twice the same source: <tex class="twin">
+        \frac{a}{b}
+      </tex> and <tex class="twin">\frac{a}{b}</tex></p>
+  </slide>
+
+  <slide id="errors">
+    <h1>Errors show their source</h1>
+    <p>Invalid: <tex id="bad">\frac{a}{b</tex></p>
+    <p>Unknown: <tex id="unknown">a + \nosuchcommand</tex></p>
+    <p>A tag: <tex id="tag">a<b</tex></p>
+    <p>Empty: <tex id="empty">  </tex>.</p>
+  </slide>
+</deck>
+</body>
+</html>
