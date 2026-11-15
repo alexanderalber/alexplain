@@ -352,3 +352,16 @@ Engine version: `engine/VERSION`.
   `_selftest.mjs`; browser section `flow` (quick set) on `tests/fixtures/flow/` with the fixture skins
   `skin/skin.css` (column, progress as a scrollbar), `mode.css` (column in dark, row in light), `grid.css`,
   `css.css`. No shipped skin uses the hook yet.
+  `terminal` in a column (`--ax-flow: column`): light is one strip of fan-fold paper pulled upward (a plain
+  travel), perforated between the sheets; bars, holes and margin dashes take the pitch nearest to 216 / 54 px that
+  divides the sheet (slide plus bleed), so they run on across sheets at every aspect ratio. Dark changes with a cut
+  plus a scroll in eight steps (`translate` on `.ax-main` and `.ax-texture-windows` during the turn mark, 270 ms
+  hold, no wait), scanlines and tube glow stand still on `.ax-stage::before`, and the progress bar is a scrollbar
+  at the right edge whose thumb steps with the scroll (`@property --ax-progress`). Section fields count per sheet
+  (`--ax-texture-slide-y`, `--ax-texture-period`), on paper too. All column rules are scoped to
+  `html[data-ax-flow="column"]`. **Provisional, remove after the user's choice:** `terminal-cut`
+  (`engine/skins/terminal-cut.css`, in `SKINS` right after `terminal`), the previous `terminal`: `@import` of
+  `terminal.css`, `--ax-flow: row` and the cut with tear (dark) and paper feed (light), moved there unchanged.
+  To drop it: delete the file, the `SKINS` entry, its REFERENCE row and the `terminal-cut` checks in the tests;
+  to keep it instead, fold it back into `terminal.css`. The selftest inlines a skin's `@import` of a sibling.
+  `sketch`: the table rules moved from `th/td::after` to `::before`, so the sort arrow of `<datatable>` shows.

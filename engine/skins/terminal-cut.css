@@ -1,0 +1,159 @@
+/* terminal-cut: PROVISIONAL, for comparing two ways of changing slides; one of
+   terminal and terminal-cut goes once the choice is made (CHANGELOG 0.48.0).
+
+   The terminal skin as it was before the vertical flow: the same look
+   (everything comes from terminal.css, imported below), but the slides lie
+   in a row and change with a cut. Dark: the tube redraws the picture with
+   a short tear in horizontal bands. Light: the sheet feeds up a few lines.
+   This file only sets the flow back to a row and adds the cut and its
+   effect; the column rules of terminal.css are scoped to
+   html[data-ax-flow="column"] and stay out. Switch with Shift+T (the two
+   lie next to each other in the cycle) or ?skin=terminal-cut. */
+
+@import url("terminal.css");
+
+:root { --ax-flow: row; }
+
+/* --- The slide change -----------------------------------------------------------
+   A tube does not slide its picture sideways, it redraws it; paper feeds.
+   Both through the engine's turn hook (the marks data-ax-turn on <html> and
+   on the outgoing and incoming slide, --ax-turn-ms, --ax-turn-seed); a
+   slide's own transition= and morph pairs still win over these defaults,
+   and with reduced motion, in print, the export and ?edit the engine sets
+   no mark, so nothing below runs.
+
+   Dark: a cut. The old picture stays up 40 ms and tears, dimming; then the
+   new one comes up torn in horizontal bands, a little bright, with its
+   horizontal hold lost for a frame, and snaps into place in four stepped
+   frames (about 100 ms), while a narrow sync band rolls down once. 260 ms
+   in all. The tearing is an SVG filter (noise that varies only from row to
+   row, quantised to a few shifts, displacing the picture sideways: whole
+   bands of scanlines move, not blocks of the layout), eight of them from
+   data URIs (four wide tears, two finer, two faint; generated). A seed
+   cannot be set from CSS, so the redraw is four sequences of the same
+   length in one animation, and --ax-turn-seed picks one by a negative
+   delay; the hold offset and the band's start also come from the seed.
+   Every sequence ends at rest long before the mark ends. No flash: only
+   the slide's own picture is brightened a little (the dark ground stays
+   dark), the band is narrow and faint. */
+:root {
+  --ax-terminal-tear-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.012' numOctaves='3' seed='3'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .2 .35 .47 .5 .5 .53 .65 .8 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='300' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.016' numOctaves='3' seed='8'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .2 .35 .47 .5 .5 .53 .65 .8 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='300' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.01' numOctaves='3' seed='13'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .2 .35 .47 .5 .5 .53 .65 .8 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='300' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-4: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.014' numOctaves='3' seed='21'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .2 .35 .47 .5 .5 .53 .65 .8 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='300' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-5: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.03' numOctaves='2' seed='5'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .5 .1 .44 .5 .5 .56 .9 .5 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='120' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-6: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.026' numOctaves='2' seed='17'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .5 .1 .44 .5 .5 .56 .9 .5 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='120' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-7: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.035' numOctaves='2' seed='9'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .5 .1 .44 .5 .5 .56 .9 .5 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='40' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-8: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.022' numOctaves='2' seed='27'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .5 .1 .44 .5 .5 .56 .9 .5 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='40' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+}
+:root[data-ax-theme="dark"] {
+  --ax-transition: cut;
+  --ax-turn-out: 40ms;
+  --ax-turn-hold: 220ms;
+}
+:root[data-ax-theme="dark"][data-ax-turn~="cut"] slide[data-ax-turn="out"] {
+  animation: ax-terminal-tear-out var(--ax-turn-ms) step-end both;
+}
+@keyframes ax-terminal-tear-out {
+  0% { filter: var(--ax-terminal-tear-4) brightness(1.15); }
+  50%, 100% { filter: var(--ax-terminal-tear-2) brightness(0.8); }
+}
+:root[data-ax-theme="dark"][data-ax-turn~="cut"] slide[data-ax-turn="in"] {
+  --ax-terminal-hold: calc(8px + mod(var(--ax-turn-seed, 0.5) * 7, 1) * 12px);
+  animation: ax-terminal-redraw calc(4 * var(--ax-turn-ms)) step-end both;
+  animation-delay: calc(-1 * round(down, var(--ax-turn-seed, 0) * 3.99, 1) * var(--ax-turn-ms));
+}
+@keyframes ax-terminal-redraw {
+  0% { translate: calc(1 * var(--ax-terminal-hold)) 0; filter: var(--ax-terminal-tear-1) brightness(1.45); }
+  3.75% { translate: none; filter: var(--ax-terminal-tear-2) brightness(1.3); }
+  7.5% { translate: none; filter: var(--ax-terminal-tear-5) brightness(1.2); }
+  11.25% { translate: none; filter: var(--ax-terminal-tear-7) brightness(1.1); }
+  15% { translate: none; filter: brightness(1.05); }
+  18% { translate: none; filter: none; }
+  25% { translate: calc(-1 * var(--ax-terminal-hold)) 0; filter: var(--ax-terminal-tear-3) brightness(1.45); }
+  28.75% { translate: none; filter: var(--ax-terminal-tear-4) brightness(1.3); }
+  32.5% { translate: none; filter: var(--ax-terminal-tear-6) brightness(1.2); }
+  36.25% { translate: none; filter: var(--ax-terminal-tear-8) brightness(1.1); }
+  40% { translate: none; filter: brightness(1.05); }
+  43% { translate: none; filter: none; }
+  50% { translate: calc(-1 * var(--ax-terminal-hold)) 0; filter: var(--ax-terminal-tear-2) brightness(1.45); }
+  53.75% { translate: none; filter: var(--ax-terminal-tear-3) brightness(1.3); }
+  57.5% { translate: none; filter: var(--ax-terminal-tear-5) brightness(1.2); }
+  61.25% { translate: none; filter: var(--ax-terminal-tear-8) brightness(1.1); }
+  65% { translate: none; filter: brightness(1.05); }
+  68% { translate: none; filter: none; }
+  75% { translate: calc(1 * var(--ax-terminal-hold)) 0; filter: var(--ax-terminal-tear-4) brightness(1.45); }
+  78.75% { translate: none; filter: var(--ax-terminal-tear-1) brightness(1.3); }
+  82.5% { translate: none; filter: var(--ax-terminal-tear-6) brightness(1.2); }
+  86.25% { translate: none; filter: var(--ax-terminal-tear-7) brightness(1.1); }
+  90% { translate: none; filter: brightness(1.05); }
+  93% { translate: none; filter: none; }
+  100% { translate: none; filter: none; }
+}
+/* The sync band: a narrow, faint band with a brighter lower edge, rolling
+   down over the upper part of the window in four steps, then gone. On the
+   HUD (fixed to the window, above the slides), across the bleed. */
+:root[data-ax-theme="dark"][data-ax-turn~="cut"] .ax-stage > .ax-hud::before {
+  content: ""; position: absolute; pointer-events: none;
+  left: calc(-1 * var(--ax-bleed-x)); right: calc(-1 * var(--ax-bleed-x)); height: 64px;
+  --ax-terminal-band-y: calc(-1 * var(--ax-bleed-y) + mod(var(--ax-turn-seed, 0.5) * 13, 1) * 300px);
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--ax-fg) 9%, transparent) 70%,
+    color-mix(in srgb, var(--ax-fg) 30%, transparent) 94%, transparent);
+  animation: ax-terminal-sync var(--ax-turn-ms) step-end both;
+}
+@keyframes ax-terminal-sync {
+  0% { top: var(--ax-terminal-band-y); }
+  16% { top: calc(var(--ax-terminal-band-y) + 260px); }
+  30% { top: calc(var(--ax-terminal-band-y) + 520px); }
+  44% { top: calc(var(--ax-terminal-band-y) + 780px); }
+  58%, 100% { top: 0; opacity: 0; }
+}
+
+/* Light: a cut with a paper feed. The old sheet moves up two lines (36 px,
+   a third of a green bar) in the 60 ms before the cut, the new one comes
+   from two lines below and steps up into place: 210 ms, five line feeds,
+   backwards for a step back. While a sheet feeds its paper runs on 216 px
+   above and below (a whole bar period, so bars and holes keep their
+   phase), the slide lets it out (a taller window clip), and the
+   perforation between two sheets shows at its top and bottom edge. Section
+   slides do not feed (their sheet is the texture window, which stays). */
+:root[data-ax-theme="light"] {
+  --ax-transition: cut;
+  --ax-turn-out: 60ms;
+  --ax-turn-hold: 150ms;
+}
+:root[data-ax-theme="light"][data-ax-turn~="cut"] slide[data-ax-turn]:not([data-ax-texture]) {
+  --ax-terminal-lf: -36px;
+  clip-path: inset(calc(-1 * var(--ax-bleed-y) - 216px) calc(-1 * var(--ax-bleed-x)));
+}
+:root[data-ax-theme="light"][data-ax-turn~="back"] slide[data-ax-turn]:not([data-ax-texture]) { --ax-terminal-lf: 36px; }
+:root[data-ax-theme="light"][data-ax-turn~="cut"] slide[data-ax-turn]:not([data-ax-texture])::before {
+  top: calc(-1 * var(--ax-bleed-y) - 216px); bottom: calc(-1 * var(--ax-bleed-y) - 216px);
+}
+:root[data-ax-theme="light"][data-ax-turn~="cut"] slide[data-ax-turn]:not([data-ax-texture])::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  left: calc(-1 * var(--ax-bleed-x)); right: calc(-1 * var(--ax-bleed-x)); top: -1px; bottom: -1px;
+  background:
+    repeating-linear-gradient(to right, var(--ax-terminal-perf) 0 10px, transparent 10px 16px) 0 0 / 100% 2px no-repeat,
+    repeating-linear-gradient(to right, var(--ax-terminal-perf) 0 10px, transparent 10px 16px) 0 100% / 100% 2px no-repeat;
+}
+:root[data-ax-theme="light"][data-ax-turn~="cut"] slide[data-ax-turn="out"]:not([data-ax-texture]) {
+  animation: ax-terminal-feed-out var(--ax-turn-ms) step-end both;
+}
+@keyframes ax-terminal-feed-out {
+  0% { translate: 0 var(--ax-terminal-lf); }
+  50%, 100% { translate: 0 calc(2 * var(--ax-terminal-lf)); }
+}
+:root[data-ax-theme="light"][data-ax-turn~="cut"] slide[data-ax-turn="in"]:not([data-ax-texture]) {
+  animation: ax-terminal-feed-in var(--ax-turn-ms) step-end both;
+}
+@keyframes ax-terminal-feed-in {
+  0% { translate: 0 calc(-2 * var(--ax-terminal-lf)); }
+  30% { translate: 0 calc(-1 * var(--ax-terminal-lf)); }
+  60%, 100% { translate: none; }
+}
+/* The perforation of the incoming sheet goes once the sheet is in place. */
+:root[data-ax-theme="light"][data-ax-turn~="cut"] slide[data-ax-turn="in"]:not([data-ax-texture])::after {
+  animation: ax-terminal-perf var(--ax-turn-ms) step-end both;
+}
+@keyframes ax-terminal-perf { 0% { opacity: 1; } 60%, 100% { opacity: 0; } }

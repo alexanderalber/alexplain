@@ -1488,7 +1488,8 @@ take up to a second on a deck with many graded pictures.
 | `riso` | risograph print: blue ink and fluorescent pink on paper, grain, headings slightly out of register |
 | `sketch` | hand-drawn: all text in handwriting, marker swipes behind titles, trembling outlines. Light: ink on paper. Dark: chalk on a board |
 | `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent |
-| `terminal` | monospace throughout. Dark: green phosphor with scanlines; slides cut, the tube redraws with a short tear. Light: a printout on green-bar paper; slides cut with a paper feed |
+| `terminal` | monospace throughout, the slides in a column (`--ax-flow: column`). Dark: green phosphor with scanlines; the text scrolls up in steps, the progress bar is a scrollbar on the right. Light: a printout on green-bar fan-fold paper, pulled upward, perforated between the pages |
+| `terminal-cut` | provisional, for comparison: `terminal` in a row. Dark: slides cut, the tube redraws with a short tear. Light: slides cut with a paper feed |
 
 **A skin of the talk's own.** A value with `/` or ending in `.css` is a path relative to
 `index.html` (the same convention as `<deck fx>`): `<deck skin="skin/skin.css">` with the file
@@ -1555,8 +1556,10 @@ Rules:
 - **Every colour as a variable.** Everything with colour in the deck comes from the `--ax-*`
   variables (see the table above), so a skin needs no JS. Data colours too: `--ax-cmap` takes
   hex stops, so a skin needs no colormap file.
-- **No web fonts**, nothing loaded from the internet. Fonts are the deck's business
-  (`<deck font>`, `sans`, `sans-src`).
+- **No web fonts**, nothing loaded from the internet. A skin may bundle one OFL font in its
+  own folder (`engine/skins/<name>/`), with the licence text beside it, listed in
+  `engine/fonts/FONTS.txt` (`sketch` does, with Architects Daughter). Otherwise fonts are the
+  deck's business (`<deck font>`, `sans`, `sans-src`).
 - **May add structural CSS** of its own besides the variables (it is a plain stylesheet).
   With the same specificity as `alexplain.css` it wins by load order.
 - **Still.** A skin does not animate: nothing moves, blinks or loops while a slide is on

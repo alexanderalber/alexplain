@@ -23,7 +23,8 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
   `engine/vendor/katex/` for `<tex>` formulas, an unchanged local copy (see `SOURCE.txt` there
   for version, origin and hashes, which the selftest checks; `.gitattributes` keeps the files
   byte for byte). No CDN, no npm at run time, loaded only by decks with a formula
-  (`engine/tex.js`). No other third-party code.
+  (`engine/tex.js`). No other third-party code. Fonts are not code and follow their own rule:
+  OFL only, bundled with the licence text, listed in `engine/fonts/FONTS.txt` (see skins below).
 - **Every colour is a CSS variable** (`--ax-*`). Nothing that has colour may bypass this.
   Only exception: data colours from colormaps (`engine/core/colormaps.js`).
 - **Themes and skins.** Two themes only, `dark` and `light` (T switches). Their look is a
@@ -39,7 +40,9 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
   colours on textured slides (`:is(slide, .ax-hud)[data-ax-texture="accent|neutral"]`). The
   full list is in the comment at the top of `alexplain.css`; `engine/skins/red.css` is the
   commented reference skin. Contrast targets per skin and mode: fg/bg at least 7, muted/bg
-  4.5, accent/bg 3. No web fonts in a skin.
+  4.5, accent/bg 3. No web fonts in a skin: nothing loaded from the internet; a skin may bundle
+  one OFL font in its own folder (`engine/skins/<name>/`), with the licence text, listed in
+  `engine/fonts/FONTS.txt` (only `sketch` does, with Architects Daughter).
 - Design rule for texture: only section slides, never behind images or complex content,
   static (no animation except the parallax while paging), two ramps per skin (accent and
   neutral).

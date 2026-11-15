@@ -16,10 +16,13 @@
    paper bars, holes and perforation (light) as background images of plain
    slides; a "> " prompt before titles and a block cursor after headings of
    section slides; "- " list marks; square panels with a phosphor edge;
-   dashed table rules; a progress bar made of blocks. Slides do not travel
-   (--ax-transition: cut): on the tube the picture is redrawn with a short
-   tear in horizontal bands, on paper the sheet feeds up a few lines (see
-   "The slide change" at the end).
+   dashed table rules; a progress bar made of blocks. The slides lie in a
+   column (--ax-flow: column, see "The column" at the end): on paper one
+   long fan-fold strip pulled upward, perforated between the sheets; on the
+   tube the text scrolls up in steps under standing scanlines, and the
+   progress bar is a scrollbar on the right. terminal-cut.css (provisional)
+   is the same look in a row, changing slides with a cut: a tear on the
+   tube, a paper feed on paper.
 
    Contrast (WCAG): dark fg 15.6 (13.0 on the brightest glow), muted 9.4
    (7.9), accent 10.6 (8.8); light fg 15.4 (13.4 on a green bar), muted 6.3
@@ -340,146 +343,163 @@ diagram > box[shape="round"] { border-radius: 0.25em; }
 }
 :root[data-ax-theme="light"] slide[data-ax-texture="accent"] { --ax-terminal-strip: transparent; --ax-terminal-foldline: linear-gradient(transparent, transparent); }
 
-/* --- The slide change -----------------------------------------------------------
-   A tube does not slide its picture sideways, it redraws it; paper feeds.
-   Both through the engine's turn hook (the marks data-ax-turn on <html> and
-   on the outgoing and incoming slide, --ax-turn-ms, --ax-turn-seed); a
-   slide's own transition= and morph pairs still win over these defaults,
-   and with reduced motion, in print, the export and ?edit the engine sets
-   no mark, so nothing below runs.
 
-   Dark: a cut. The old picture stays up 40 ms and tears, dimming; then the
-   new one comes up torn in horizontal bands, a little bright, with its
-   horizontal hold lost for a frame, and snaps into place in four stepped
-   frames (about 100 ms), while a narrow sync band rolls down once. 260 ms
-   in all. The tearing is an SVG filter (noise that varies only from row to
-   row, quantised to a few shifts, displacing the picture sideways: whole
-   bands of scanlines move, not blocks of the layout), eight of them from
-   data URIs (four wide tears, two finer, two faint; generated). A seed
-   cannot be set from CSS, so the redraw is four sequences of the same
-   length in one animation, and --ax-turn-seed picks one by a negative
-   delay; the hold offset and the band's start also come from the seed.
-   Every sequence ends at rest long before the mark ends. No flash: only
-   the slide's own picture is brightened a little (the dark ground stays
-   dark), the band is narrow and faint. */
-:root {
-  --ax-terminal-tear-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.012' numOctaves='3' seed='3'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .2 .35 .47 .5 .5 .53 .65 .8 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='300' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
-  --ax-terminal-tear-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.016' numOctaves='3' seed='8'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .2 .35 .47 .5 .5 .53 .65 .8 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='300' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
-  --ax-terminal-tear-3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.01' numOctaves='3' seed='13'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .2 .35 .47 .5 .5 .53 .65 .8 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='300' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
-  --ax-terminal-tear-4: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.014' numOctaves='3' seed='21'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .2 .35 .47 .5 .5 .53 .65 .8 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='300' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
-  --ax-terminal-tear-5: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.03' numOctaves='2' seed='5'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .5 .1 .44 .5 .5 .56 .9 .5 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='120' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
-  --ax-terminal-tear-6: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.026' numOctaves='2' seed='17'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .5 .1 .44 .5 .5 .56 .9 .5 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='120' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
-  --ax-terminal-tear-7: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.035' numOctaves='2' seed='9'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .5 .1 .44 .5 .5 .56 .9 .5 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='40' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
-  --ax-terminal-tear-8: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.022' numOctaves='2' seed='27'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .5 .1 .44 .5 .5 .56 .9 .5 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='40' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+/* --- The column ------------------------------------------------------------------
+   The slides lie top to bottom (--ax-flow: column), paging moves down the
+   column. Light: one long strip of fan-fold paper pulled upward (a plain
+   travel), perforated between the sheets, the hole strips running on with
+   the paper. Dark: a terminal that scrolls, line by line in eight steps, the
+   progress bar a scrollbar at the right edge. Everything below is scoped to
+   html[data-ax-flow="column"], so terminal-cut.css, which imports this file
+   and sets the row again, keeps the look and the cut of before. On paper
+   and in ?edit the pages stand apart as always and keep the sheets above;
+   only the scrollbar and the section fields (which count from each page's
+   top here too) apply there as well. */
+:root { --ax-flow: column; }
+
+/* A sheet is a slide plus the strips above and below it (the bleed), as
+   long as the slide spacing (no deck gap assumed), so two sheets meet at
+   the window edge. Each sheet holds a whole number of green bars, of holes
+   and of margin dashes, so they run on across the perforation at every
+   aspect ratio: the pitch is the one nearest to 216 px (bars) and 54 px
+   (holes; dashes a third of it) that divides the sheet: exactly 216 and 54
+   at 16:9 and wider, 205.7 and 53.3 at 4:3 (sheet 1440). tan(atan2(a, b))
+   is a / b as a number. */
+html[data-ax-flow="column"] :is(slide, .ax-texture-css) {
+  --ax-terminal-sheet: calc(1080px + 2 * var(--ax-bleed-y));
+  --ax-terminal-bars: calc(var(--ax-terminal-sheet) / round(tan(atan2(var(--ax-terminal-sheet), 216px))));
+  --ax-terminal-holes: calc(var(--ax-terminal-sheet) / round(tan(atan2(var(--ax-terminal-sheet), 54px))));
+  --ax-terminal-dash: calc(var(--ax-terminal-holes) / 3);
+  --ax-terminal-margin: repeating-linear-gradient(to bottom, var(--ax-terminal-perf) 0 calc(var(--ax-terminal-dash) / 2),
+    transparent calc(var(--ax-terminal-dash) / 2) var(--ax-terminal-dash));
+  --ax-terminal-tearline: repeating-linear-gradient(to right, var(--ax-terminal-perf) 0 10px, transparent 10px 16px);
 }
+/* The plain sheet, top first: holes, margin perforation, the perforation
+   across the sheet at its top and bottom edge (1 px each, 2 px where two
+   sheets meet), green bars starting at the sheet's top. */
+html[data-ax-flow="column"]:not(.ax-print, .ax-edit, .ax-edit-loading) slide:not([data-ax-texture])::before {
+  background-image:
+    radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
+    radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
+    var(--ax-terminal-margin), var(--ax-terminal-margin),
+    var(--ax-terminal-tearline), var(--ax-terminal-tearline),
+    repeating-linear-gradient(to bottom, var(--ax-terminal-bar) 0 calc(var(--ax-terminal-bars) / 2),
+      transparent calc(var(--ax-terminal-bars) / 2) var(--ax-terminal-bars));
+  background-size: 54px var(--ax-terminal-holes), 54px var(--ax-terminal-holes), 2px 100%, 2px 100%, 100% 1px, 100% 1px, auto;
+  background-position: left 4px top 0, right 4px top 0, left 66px top 0, right 66px top 0, 0 0, 0 100%, 0 0;
+  background-repeat: repeat-y, repeat-y, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}
+/* The tube is the window, not the text: scanlines and glow stand still on
+   the stage, behind the slides, while the column scrolls past (at rest
+   exactly where the plain slides drew them before). Transparent in light. */
+html[data-ax-flow="column"]:not(.ax-print, .ax-edit, .ax-edit-loading) .ax-stage::before {
+  content: ""; position: absolute; pointer-events: none;
+  inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x));
+  background-image:
+    repeating-linear-gradient(to bottom, transparent 0 3px, var(--ax-terminal-scan) 3px 4px),
+    radial-gradient(ellipse 70% 65% at 50% 48%, var(--ax-terminal-tube), transparent);
+  background-position: 0 var(--ax-bleed-y), 0 0;
+  background-repeat: repeat, no-repeat;
+}
+/* Light section sheets: the same holes, margin and perforation as the plain
+   sheets, over the strips and the fold of the carbon copy. */
+html[data-ax-flow="column"][data-ax-theme="light"]:not(.ax-print, .ax-edit, .ax-edit-loading) slide[data-ax-texture]:not([data-ax-texture="picture"])::after {
+  background-image:
+    radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
+    radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
+    var(--ax-terminal-margin), var(--ax-terminal-margin),
+    var(--ax-terminal-tearline), var(--ax-terminal-tearline),
+    var(--ax-terminal-foldline), var(--ax-terminal-foldline),
+    linear-gradient(var(--ax-terminal-strip), var(--ax-terminal-strip)), linear-gradient(var(--ax-terminal-strip), var(--ax-terminal-strip));
+  background-size: 54px var(--ax-terminal-holes), 54px var(--ax-terminal-holes), 2px 100%, 2px 100%, 100% 1px, 100% 1px,
+    68px 1080px, 68px 1080px, 68px 100%, 68px 100%;
+  background-position: left 4px top 0, right 4px top 0, left 66px top 0, right 66px top 0, 0 0, 0 100%,
+    left 0 top var(--by), right 0 top var(--by), left 0 top 0, right 0 top 0;
+  background-repeat: repeat-y, repeat-y, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}
+/* The section fields per sheet: in a column a run's pattern origin sticks
+   to the world, so what belongs to each sheet counts from the top of the
+   run's first slide (--ax-texture-slide-y) in steps of the slide spacing
+   (--ax-texture-period). Light accent: bars from each sheet's top. Light
+   neutral: the fold at the same rows as in the strips. Dark neutral: the
+   roll bar low on every sheet, the dump's calm zone behind every title. */
+html[data-ax-flow="column"][data-ax-theme="light"] .ax-texture-css[data-ax-texture="accent"] {
+  background-image: repeating-linear-gradient(to bottom, var(--ax-ramp-2) 0 calc(var(--ax-terminal-bars) / 2),
+    transparent calc(var(--ax-terminal-bars) / 2) var(--ax-terminal-bars));
+  background-position: 0 calc(var(--ax-texture-slide-y) - var(--ax-bleed-y));
+}
+html[data-ax-flow="column"][data-ax-theme="light"] .ax-texture-css[data-ax-texture="neutral"] {
+  background-image: linear-gradient(to bottom, transparent 0 432px, var(--ax-ramp-2) 885.6px, var(--ax-ramp-3) 887.76px 896.4px, transparent 898.56px);
+  background-size: 100% var(--ax-texture-period);
+  background-position: 0 var(--ax-texture-slide-y);
+  background-repeat: repeat-y;
+}
+html[data-ax-flow="column"][data-ax-theme="dark"] .ax-texture-css[data-ax-texture="neutral"] {
+  background-image:
+    repeating-linear-gradient(to bottom, transparent 0 2px, var(--ax-terminal-scan-heavy) 2px 4px),
+    linear-gradient(to bottom, transparent 690px, color-mix(in srgb, var(--ax-ramp-3) 14%, transparent) 855px, transparent 990px);
+  background-size: auto, 100% var(--ax-texture-period);
+  background-position: 0 var(--ax-texture-y), 0 var(--ax-texture-slide-y);
+  background-repeat: repeat, repeat-y;
+}
+html[data-ax-flow="column"] .ax-texture-css[data-ax-texture="neutral"]::before {
+  -webkit-mask: var(--ax-terminal-dump) var(--ax-terminal-at) / 1904px 1092px,
+    radial-gradient(ellipse 900px 240px at 960px 540px, rgb(0 0 0 / .15) 55%, rgb(0 0 0) 100%)
+      var(--ax-texture-slide-x) var(--ax-texture-slide-y) / 1920px var(--ax-texture-period);
+  -webkit-mask-composite: source-in;
+  mask: var(--ax-terminal-dump) var(--ax-terminal-at) / 1904px 1092px,
+    radial-gradient(ellipse 900px 240px at 960px 540px, rgb(0 0 0 / .15) 55%, rgb(0 0 0) 100%)
+      var(--ax-texture-slide-x) var(--ax-texture-slide-y) / 1920px var(--ax-texture-period);
+  mask-composite: intersect;
+}
+
+/* Dark: the progress bar is a scrollbar down the right edge of the window,
+   a track in the light-shade character and a thumb of four blocks (as the
+   row of blocks it replaces) at the share of the talk done (--ax-progress,
+   on screen on the HUD, on paper on each page's .ax-print-hud). The
+   engine's bar sets its inner width inline, hence the !important. */
+html[data-ax-flow="column"][data-ax-theme="dark"] .ax-progress {
+  left: auto; right: calc(-1 * var(--ax-bleed-x)); top: calc(-1 * var(--ax-bleed-y)); bottom: calc(-1 * var(--ax-bleed-y));
+  width: 12px; height: auto;
+  background: radial-gradient(circle at 3px 3px, var(--ax-faint) 0 1.6px, transparent 2.2px) 0 0 / 6px 8px;
+}
+html[data-ax-flow="column"][data-ax-theme="dark"] .ax-progress > div {
+  position: absolute; left: 0; right: 0; height: 82px; width: auto !important;
+  top: calc(var(--ax-progress) * (100% - 82px));
+  background: repeating-linear-gradient(to bottom, var(--ax-accent) 0 16px, transparent 16px 22px);
+}
+
+/* --- The slide change -----------------------------------------------------------
+   Dark: a cut (--ax-transition), and while the engine marks it (data-ax-turn,
+   --ax-turn-ms; see Skins in engine/REFERENCE.md) the column scrolls from the
+   old slide to the new one in eight even steps of about 34 ms, no glide:
+   right after the cut the slides and the section fields are put back by
+   one slide spacing (down for a step forward, up for a step back) with
+   translate, which the camera's inline transform leaves alone, and step
+   into place; at rest after 236 ms, the mark lasts 270 ms. The scrollbar's
+   thumb takes the same eight steps (--ax-progress registered as a number,
+   so it can step). Jumps (Home, End, a number, the overview) are plain
+   cuts, as are changes with reduced motion, in print and in ?edit, where
+   the engine sets no mark. Morph pairs still stay and a slide's own
+   transition= still wins. Light: unset, so slides travel: the paper is
+   pulled up smoothly. Nothing changes brightness, nothing flashes. */
+@property --ax-progress { syntax: "<number>"; inherits: true; initial-value: 0; }
 :root[data-ax-theme="dark"] {
   --ax-transition: cut;
-  --ax-turn-out: 40ms;
-  --ax-turn-hold: 220ms;
+  --ax-turn-hold: 270ms;
 }
-:root[data-ax-theme="dark"][data-ax-turn~="cut"] slide[data-ax-turn="out"] {
-  animation: ax-terminal-tear-out var(--ax-turn-ms) step-end both;
+html[data-ax-flow="column"][data-ax-theme="dark"][data-ax-turn~="cut"]:is([data-ax-turn~="forward"], [data-ax-turn~="back"])
+    .ax-world > :is(.ax-main, .ax-texture-windows) {
+  --ax-terminal-run: calc(1080px + 2 * var(--ax-bleed-y));
+  animation: ax-terminal-scroll var(--ax-turn-ms) steps(8, jump-start) both;
 }
-@keyframes ax-terminal-tear-out {
-  0% { filter: var(--ax-terminal-tear-4) brightness(1.15); }
-  50%, 100% { filter: var(--ax-terminal-tear-2) brightness(0.8); }
+html[data-ax-flow="column"][data-ax-theme="dark"][data-ax-turn~="cut"][data-ax-turn~="back"] .ax-world > :is(.ax-main, .ax-texture-windows) {
+  --ax-terminal-run: calc(-1080px - 2 * var(--ax-bleed-y));
 }
-:root[data-ax-theme="dark"][data-ax-turn~="cut"] slide[data-ax-turn="in"] {
-  --ax-terminal-hold: calc(8px + mod(var(--ax-turn-seed, 0.5) * 7, 1) * 12px);
-  animation: ax-terminal-redraw calc(4 * var(--ax-turn-ms)) step-end both;
-  animation-delay: calc(-1 * round(down, var(--ax-turn-seed, 0) * 3.99, 1) * var(--ax-turn-ms));
+@keyframes ax-terminal-scroll {
+  from { translate: 0 var(--ax-terminal-run); }
+  to { translate: none; }
 }
-@keyframes ax-terminal-redraw {
-  0% { translate: calc(1 * var(--ax-terminal-hold)) 0; filter: var(--ax-terminal-tear-1) brightness(1.45); }
-  3.75% { translate: none; filter: var(--ax-terminal-tear-2) brightness(1.3); }
-  7.5% { translate: none; filter: var(--ax-terminal-tear-5) brightness(1.2); }
-  11.25% { translate: none; filter: var(--ax-terminal-tear-7) brightness(1.1); }
-  15% { translate: none; filter: brightness(1.05); }
-  18% { translate: none; filter: none; }
-  25% { translate: calc(-1 * var(--ax-terminal-hold)) 0; filter: var(--ax-terminal-tear-3) brightness(1.45); }
-  28.75% { translate: none; filter: var(--ax-terminal-tear-4) brightness(1.3); }
-  32.5% { translate: none; filter: var(--ax-terminal-tear-6) brightness(1.2); }
-  36.25% { translate: none; filter: var(--ax-terminal-tear-8) brightness(1.1); }
-  40% { translate: none; filter: brightness(1.05); }
-  43% { translate: none; filter: none; }
-  50% { translate: calc(-1 * var(--ax-terminal-hold)) 0; filter: var(--ax-terminal-tear-2) brightness(1.45); }
-  53.75% { translate: none; filter: var(--ax-terminal-tear-3) brightness(1.3); }
-  57.5% { translate: none; filter: var(--ax-terminal-tear-5) brightness(1.2); }
-  61.25% { translate: none; filter: var(--ax-terminal-tear-8) brightness(1.1); }
-  65% { translate: none; filter: brightness(1.05); }
-  68% { translate: none; filter: none; }
-  75% { translate: calc(1 * var(--ax-terminal-hold)) 0; filter: var(--ax-terminal-tear-4) brightness(1.45); }
-  78.75% { translate: none; filter: var(--ax-terminal-tear-1) brightness(1.3); }
-  82.5% { translate: none; filter: var(--ax-terminal-tear-6) brightness(1.2); }
-  86.25% { translate: none; filter: var(--ax-terminal-tear-7) brightness(1.1); }
-  90% { translate: none; filter: brightness(1.05); }
-  93% { translate: none; filter: none; }
-  100% { translate: none; filter: none; }
+html[data-ax-flow="column"][data-ax-theme="dark"][data-ax-turn~="cut"]:is([data-ax-turn~="forward"], [data-ax-turn~="back"]) .ax-stage > .ax-hud {
+  transition: --ax-progress var(--ax-turn-ms) steps(8, jump-start);
 }
-/* The sync band: a narrow, faint band with a brighter lower edge, rolling
-   down over the upper part of the window in four steps, then gone. On the
-   HUD (fixed to the window, above the slides), across the bleed. */
-:root[data-ax-theme="dark"][data-ax-turn~="cut"] .ax-stage > .ax-hud::before {
-  content: ""; position: absolute; pointer-events: none;
-  left: calc(-1 * var(--ax-bleed-x)); right: calc(-1 * var(--ax-bleed-x)); height: 64px;
-  --ax-terminal-band-y: calc(-1 * var(--ax-bleed-y) + mod(var(--ax-turn-seed, 0.5) * 13, 1) * 300px);
-  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--ax-fg) 9%, transparent) 70%,
-    color-mix(in srgb, var(--ax-fg) 30%, transparent) 94%, transparent);
-  animation: ax-terminal-sync var(--ax-turn-ms) step-end both;
-}
-@keyframes ax-terminal-sync {
-  0% { top: var(--ax-terminal-band-y); }
-  16% { top: calc(var(--ax-terminal-band-y) + 260px); }
-  30% { top: calc(var(--ax-terminal-band-y) + 520px); }
-  44% { top: calc(var(--ax-terminal-band-y) + 780px); }
-  58%, 100% { top: 0; opacity: 0; }
-}
-
-/* Light: a cut with a paper feed. The old sheet moves up two lines (36 px,
-   a third of a green bar) in the 60 ms before the cut, the new one comes
-   from two lines below and steps up into place: 210 ms, five line feeds,
-   backwards for a step back. While a sheet feeds its paper runs on 216 px
-   above and below (a whole bar period, so bars and holes keep their
-   phase), the slide lets it out (a taller window clip), and the
-   perforation between two sheets shows at its top and bottom edge. Section
-   slides do not feed (their sheet is the texture window, which stays). */
-:root[data-ax-theme="light"] {
-  --ax-transition: cut;
-  --ax-turn-out: 60ms;
-  --ax-turn-hold: 150ms;
-}
-:root[data-ax-theme="light"][data-ax-turn~="cut"] slide[data-ax-turn]:not([data-ax-texture]) {
-  --ax-terminal-lf: -36px;
-  clip-path: inset(calc(-1 * var(--ax-bleed-y) - 216px) calc(-1 * var(--ax-bleed-x)));
-}
-:root[data-ax-theme="light"][data-ax-turn~="back"] slide[data-ax-turn]:not([data-ax-texture]) { --ax-terminal-lf: 36px; }
-:root[data-ax-theme="light"][data-ax-turn~="cut"] slide[data-ax-turn]:not([data-ax-texture])::before {
-  top: calc(-1 * var(--ax-bleed-y) - 216px); bottom: calc(-1 * var(--ax-bleed-y) - 216px);
-}
-:root[data-ax-theme="light"][data-ax-turn~="cut"] slide[data-ax-turn]:not([data-ax-texture])::after {
-  content: ""; position: absolute; z-index: -1; pointer-events: none;
-  left: calc(-1 * var(--ax-bleed-x)); right: calc(-1 * var(--ax-bleed-x)); top: -1px; bottom: -1px;
-  background:
-    repeating-linear-gradient(to right, var(--ax-terminal-perf) 0 10px, transparent 10px 16px) 0 0 / 100% 2px no-repeat,
-    repeating-linear-gradient(to right, var(--ax-terminal-perf) 0 10px, transparent 10px 16px) 0 100% / 100% 2px no-repeat;
-}
-:root[data-ax-theme="light"][data-ax-turn~="cut"] slide[data-ax-turn="out"]:not([data-ax-texture]) {
-  animation: ax-terminal-feed-out var(--ax-turn-ms) step-end both;
-}
-@keyframes ax-terminal-feed-out {
-  0% { translate: 0 var(--ax-terminal-lf); }
-  50%, 100% { translate: 0 calc(2 * var(--ax-terminal-lf)); }
-}
-:root[data-ax-theme="light"][data-ax-turn~="cut"] slide[data-ax-turn="in"]:not([data-ax-texture]) {
-  animation: ax-terminal-feed-in var(--ax-turn-ms) step-end both;
-}
-@keyframes ax-terminal-feed-in {
-  0% { translate: 0 calc(-2 * var(--ax-terminal-lf)); }
-  30% { translate: 0 calc(-1 * var(--ax-terminal-lf)); }
-  60%, 100% { translate: none; }
-}
-/* The perforation of the incoming sheet goes once the sheet is in place. */
-:root[data-ax-theme="light"][data-ax-turn~="cut"] slide[data-ax-turn="in"]:not([data-ax-texture])::after {
-  animation: ax-terminal-perf var(--ax-turn-ms) step-end both;
-}
-@keyframes ax-terminal-perf { 0% { opacity: 1; } 60%, 100% { opacity: 0; } }

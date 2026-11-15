@@ -314,18 +314,19 @@ diagram > box[shape="circle"][fill] { box-shadow: none; }
 
 /* --- Tables: hand-ruled lines ---------------------------------------------------- */
 /* The rules are masks on pseudo-elements, so the cells keep their metrics
-   (also in <datatable>, which measures its own column widths). */
+   (also in <datatable>, which measures its own column widths). ::before,
+   because ::after of a sorted <datatable> header holds the engine's arrow. */
 :is(slide, .ax-morph) :is(th, td) { border-bottom-color: transparent; position: relative; }
-:is(slide, .ax-morph) :is(th, td)::after {
+:is(slide, .ax-morph) :is(th, td)::before {
   content: ""; position: absolute; left: -2px; right: -2px; bottom: -3px; height: 7px; pointer-events: none;
   background: var(--ax-faint);
   -webkit-mask: var(--ax-sketch-rule) 0 0 / 100% 100% no-repeat;
   mask: var(--ax-sketch-rule) 0 0 / 100% 100% no-repeat;
 }
-:is(slide, .ax-morph) th::after { background: var(--ax-line); }
-:is(slide, .ax-morph) tbody tr:last-child td::after { display: none; }
+:is(slide, .ax-morph) th::before { background: var(--ax-line); }
+:is(slide, .ax-morph) tbody tr:last-child td::before { display: none; }
 :is(slide, .ax-morph) datatable th { position: sticky; }
-:is(slide, .ax-morph) datatable :is(th, td)::after { bottom: 0; }
+:is(slide, .ax-morph) datatable :is(th, td)::before { bottom: 0; }
 /* <datatable> sizes each column for its widest entry with every digit
    measured as a 0, assuming tabular figures; the hand has none, and its 4, 5
    and 8 are wider than its 0. Narrower side padding (the engine reserves

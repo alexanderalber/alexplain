@@ -4187,6 +4187,68 @@ section('flow', async () => {
   await waitEdit(); await sleep(200);
   for (let i = errors.length - 1; i >= editErrFrom; i--) if (/_alexplain\/edit|status of 404/.test(errors[i])) errors.splice(i, 1);
   check('flow: ?edit shows every slide as a cell', (await js(`document.querySelectorAll('.ax-main > slide').length`)) === 9 && (await flowMark()) === 'column');
+
+  // The shipped terminal skin in a column, and the provisional terminal-cut
+  // (the row and the cut of before). A sampler logs every frame: [ms, mark,
+  // translate of .ax-main and .ax-texture-windows, --ax-progress on the HUD].
+  const turnLog = (action, ms) => js(`new Promise(done => {
+    const log = [], t0 = performance.now(), r = document.documentElement, hud = document.querySelector('.ax-stage > .ax-hud');
+    const f = () => {
+      log.push([Math.round(performance.now() - t0), r.dataset.axTurn || '', getComputedStyle(document.querySelector('.ax-main')).translate,
+        getComputedStyle(document.querySelector('.ax-texture-windows')).translate, getComputedStyle(hud).getPropertyValue('--ax-progress').trim()]);
+      if (performance.now() - t0 < ${ms}) requestAnimationFrame(f); else done(log);
+    };
+    f(); ${action}; f();
+  })`);
+  const ty = v => (v === 'none' ? 0 : parseFloat(v.split(' ')[1] || '0'));
+  await fixture('?skin=terminal&theme=dark', '#one');
+  check('flow: terminal lies in a column, cuts in dark', (await flowMark()) === 'column' && (await lay()) === column(1080)
+    && (await cssVar('--ax-transition')).trim() === 'cut');
+  await sleep(400);
+  const s1 = await turnLog(`window.alexplain.go(1)`, 500);
+  const ys = s1.filter(e => e[1]).map(e => ty(e[2]));
+  const steps = [...new Set(ys)];
+  check('flow: terminal dark, a step forward scrolls in steps of 1080 / 8 from below up to rest, windows along, no mark left',
+    steps.length >= 4 && steps.every(v => Math.abs(v / 135 - Math.round(v / 135)) < 0.01 && v >= 0 && v < 1080)
+    && ys.every((v, k) => k === 0 || v <= ys[k - 1]) && s1.filter(e => e[1]).every(e => e[2] === e[3]) && s1.at(-1)[1] === '' && s1.at(-1)[2] === 'none'
+    && (await js(`document.querySelector('.ax-main').getAnimations().length`)) === 0, JSON.stringify(s1.map(e => [e[0], e[1], e[2]])));
+  const ps = [...new Set(s1.filter(e => e[1]).map(e => e[4]))];
+  check('flow: terminal dark, the scrollbar thumb steps with the scroll (--ax-progress in between)', ps.length >= 3 && Number(s1.at(-1)[4]) === 0.125, JSON.stringify(ps));
+  await sleep(400);
+  const s2 = await turnLog(`window.alexplain.go(0)`, 500);
+  check('flow: terminal dark, a step back scrolls from above (negative offsets)', s2.filter(e => e[1]).some(e => ty(e[2]) < -100) && s2.at(-1)[2] === 'none',
+    JSON.stringify(s2.map(e => [e[0], e[2]])));
+  await sleep(400);
+  const s3 = await turnLog(`location.hash = '#last'`, 400);
+  check('flow: terminal dark, a jump is a plain cut (no scroll)', s3.every(e => e[2] === 'none') && (await js('window.alexplain.index')) === 8, JSON.stringify(s3.map(e => [e[1], e[2]])));
+  const tube = await js(`getComputedStyle(document.querySelector('.ax-stage'), '::before').backgroundImage.includes('radial-gradient')`);
+  const bar = await js(`(() => { const r = document.querySelector('.ax-stage > .ax-hud .ax-progress > div').getBoundingClientRect(); return [Math.round(r.right), Math.round(r.bottom), Math.round(r.height)]; })()`);
+  check('flow: terminal dark, the tube on the stage, the thumb at the right edge, at the bottom on the last slide', tube && bar.join() === '1920,1080,82', JSON.stringify(bar));
+  await js(`window.alexplain.setTheme('light')`); await settle();
+  await js(`window.alexplain.go(0)`); await settle(); await sleep(400);
+  const s4 = await turnLog(`window.alexplain.go(1)`, 300);
+  check('flow: terminal light travels (paper pulled up), no stepped offset', (await flowMark()) === 'column' && s4.some(e => e[1] === 'travel forward') && s4.every(e => e[2] === 'none'),
+    JSON.stringify([...new Set(s4.map(e => e[1]))]));
+  await settle();
+  // 4:3: the sheet (1440) holds whole bars, holes and dashes, so they run on across sheets.
+  await size(1440, 1080);
+  const pitch = await js(`(() => { const c = getComputedStyle(document.querySelector('slide#two'), '::before'); return [c.backgroundSize, c.backgroundImage.match(/(\\d+(\\.\\d+)?)px\\)\\s*$/)?.[1]]; })()`);
+  const hole = parseFloat(pitch[0].split(',')[0].split(' ')[1]);
+  check('flow: terminal light 4:3, the hole pitch divides the sheet (1440 / 27)', Math.abs(hole - 1440 / 27) < 0.01, JSON.stringify(pitch));
+  await size(1920, 1080);
+  // Shift+T to terminal-cut: a row again, laid out anew, the cut of before.
+  await js(`window.alexplain.go(1)`); await settle();
+  await js(`window.alexplain.setSkin('terminal-cut')`); await settle();
+  check('flow: setSkin terminal-cut, a row again on the same slide, no tube on the stage', (await flowMark()) === 'row'
+    && (await lay()) === Array.from({ length: 9 }, (_, i) => `${i * 1920}px,0px`).join(' ') && same(await cam(), [-1920, 0])
+    && (await js(`getComputedStyle(document.querySelector('.ax-stage'), '::before').content`)) === 'none');
+  await sleep(400);
+  const s5 = await turnLog(`window.alexplain.go(2)`, 400);
+  check('flow: terminal-cut light, a cut with the paper feed wait (out, then in), no scroll offset',
+    s5.some(e => e[1] === 'cut forward') && s5.every(e => e[2] === 'none') && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--ax-turn-out').trim()`)) === '60ms',
+    JSON.stringify([...new Set(s5.map(e => e[1]))]));
+  await js(`window.alexplain.setSkin('terminal')`); await settle();
+  check('flow: and back to terminal, a column again on the same slide', (await flowMark()) === 'column' && same(await cam(), [0, -2160]));
 });
 
 

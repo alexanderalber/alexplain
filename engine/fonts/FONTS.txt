@@ -21,6 +21,12 @@ modern-serif-{regular,bold,italic,bolditalic}.woff
   Unmodified, under their own names. KaTeX itself is under the MIT licence
   (../vendor/katex/LICENSE).
 
+../skins/sketch/architects-daughter-latin.woff2
+  Architects Daughter (version 1.003), by Kimberly Geswein. SIL Open Font
+  License 1.1, licence text beside it (../skins/sketch/OFL-architects-daughter.txt).
+  Loaded only by the skin sketch. Latin subset (per the file name); where the
+  file was downloaded from was not recorded. No Reserved Font Name.
+
 
 ===========================================================================
 INTER
@@ -247,3 +253,18 @@ http://scripts.sil.org/OFL
 
 (Copyright and licence lines as each font file states them in its name
 table, one Reserved Font Name per family.)
+
+
+===========================================================================
+ARCHITECTS DAUGHTER
+===========================================================================
+
+Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied above (the text is the same for all fonts in this
+file) and beside the font in ../skins/sketch/OFL-architects-daughter.txt,
+and is also available with a FAQ at: http://scripts.sil.org/OFL
+
+(Copyright line as the font file states it in its name table and as the
+licence file beside it states it.)
