@@ -332,7 +332,7 @@ on the **later** slide and applies in both directions:
 
 | Value | Effect |
 |---|---|
-| `travel` | the camera travels sideways to the next slide (default) |
+| `travel` | the camera travels sideways to the next slide (default; down, if the skin lays the slides out in a column, see Skins, "Which way the slides lie") |
 | `stay` | the camera stays put, the slides crossfade in place |
 | `cut` | hard cut, no animation |
 
@@ -1307,7 +1307,9 @@ Use only these variables:
 | `--ax-slide-clip` | `slide` (default) or `window`: where slides clip on screen, at their own edge or at the window edge (see Skins, "The bleed"). Set by the skin, in `:root` or per theme; read by the engine |
 | `--ax-bleed-x`, `--ax-bleed-y`, `--ax-bleed` | set by the engine on the stage: the width of the strips beside the slide (x) or above and below it (y) when the screen is not 16:9, in slide px, and the larger of the two; `0px` on paper and in `?edit`. For a skin's decoration that reaches to the window edge. Do not set yourself |
 | `--ax-ramp-0` to `--ax-ramp-3` | set by the engine on `accent` and `neutral` textured slides, on the HUD while such a slide is current, and on `.ax-texture-css`: the slide's texture ramp, shadow to highlight. Read by skins, do not set yourself |
-| `--ax-texture-x`, `--ax-texture-y`, `--ax-texture-period`, `--ax-texture-slide-x` | set by the engine on `.ax-texture-css` (`kind css`): pattern origin following the parallax, slide spacing, the first slide's left edge in the element (see Skins, "A texture drawn in CSS"). Do not set yourself |
+| `--ax-texture-x`, `--ax-texture-y`, `--ax-texture-period`, `--ax-texture-slide-x`, `--ax-texture-slide-y` | set by the engine on `.ax-texture-css` (`kind css`): pattern origin following the parallax, slide spacing, the first slide's left and top edge in the element (see Skins, "A texture drawn in CSS"). Do not set yourself |
+| `--ax-flow` | `row` (default) or `column`: the slides left to right or top to bottom, paging moves the camera sideways or down (see Skins, "Which way the slides lie"). Set by the skin, in `:root` or per theme; read by the engine, which marks `<html data-ax-flow>` |
+| `--ax-progress` | set by the engine on the HUD (`.ax-stage > .ax-hud`, and each page's `.ax-print-hud`): the share of the talk done, `0` on the first slide to `1` on the last, the width of the progress bar. For a skin that draws the bar itself. Do not set yourself |
 | `--ax-transition`, `--ax-turn-out`, `--ax-turn-hold` | the skin's default kind of slide change (`travel`, `stay`, `cut`), the wait before a cut and the hold for its own effect (see Skins, "An effect during the slide change"). Set by the skin, in `:root` or per theme; read by the engine |
 | `--ax-turn-ms`, `--ax-turn-seed` | set by the engine while a slide change is marked, for the skin's effect: length of the mark in ms, a random number 0 to 1 per change. Do not set yourself |
 | `--ax-ambient`, `--ax-ambient-spread`, `--ax-ambient-blur`, `--ax-ambient-saturate`, `--ax-ambient-lift` | glow of `<img ambient>`: opacity right at the picture, reach into the background, smoothing of its colours along the edge, colour boost, share by which its colours move toward the lightness of the background (in `slate`: dark 0.55, 320px, 120px, 1.2, 0.2; light 0.5, 320px, 120px, 1.4, 0.7, pastel on white). Set by the skin per theme; a talk may override them, see below |
@@ -1565,6 +1567,44 @@ Rules:
   the slide's attribute and morph pairs still win). Unset: `travel`. A paper look keeps
   `travel`, a screen that redraws may say `cut`. Read anew on every theme and skin switch; a
   value that is none of the three warns once and counts as unset.
+- **Which way the slides lie.** `--ax-flow: column` in a plain `:root` block or per theme
+  block lays the slides out top to bottom instead of left to right, and paging moves the
+  camera down: paper pulled upward, a terminal that scrolls. Unset (or `row`): the row, as
+  always. Read anew on every theme and skin switch (T, Shift+T, `setSkin()`, `?skin=`): the
+  deck is laid out again at once, the camera stays on the current slide. A value that is
+  neither warns once and counts as `row`. The engine marks the flow in force on
+  `<html data-ax-flow="row|column">`, so the skin's CSS can differ per flow. What changes in
+  a column:
+  - Neighbours lie `gap` plus twice `--ax-bleed-y` apart (the strips above and below), so on
+    a 4:3 screen the next slide starts where the strip ends; on a wide screen, with no strips
+    above and below, they touch. `--ax-slide-spacing: grid` rounds the vertical spacing.
+  - `<backdrop>` bands and their layers stand still: parallax exists only in a row.
+  - The relief of textured slides sticks to the slides (no parallax offset), and its edge
+    stays straight while paging (no arc, no edge shadow). Runs of textured slides are runs
+    along y. With `kind css` each `.ax-texture-css` is a run along y: `--ax-texture-period`
+    is the vertical spacing, `--ax-texture-slide-y` the top of its first slide in it,
+    `--ax-texture-slide-x` its left edge (the bleed), and the pattern origin
+    `--ax-texture-x/-y` sticks to the slides (on paper: the origin of the standing camera,
+    as in a row).
+  - The HUD switches to the slide nearest to the camera along y, halfway through a travel.
+  - Transitions, morph, the turn hook, the address, print, export and `?edit` work as in a row
+    (on paper the pages stack as always).
+
+  For a progress bar drawn as a scrollbar on the right the HUD carries `--ax-progress`, the
+  share of the talk done (`0` to `1`; on paper each page's `.ax-print-hud`); the engine's own
+  bar keeps setting its inner width inline, so a rule for a vertical bar overrides it:
+
+  ```css
+  :root { --ax-flow: column; }
+  html[data-ax-flow="column"] .ax-progress {
+    left: auto; right: calc(-1 * var(--ax-bleed-x)); top: calc(-1 * var(--ax-bleed-y));
+    bottom: calc(-1 * var(--ax-bleed-y)); width: 10px; height: auto;
+  }
+  html[data-ax-flow="column"] .ax-progress > div {
+    position: absolute; left: 0; right: 0; height: 120px; width: auto !important;
+    top: calc(var(--ax-progress) * (100% - 120px)); background: var(--ax-accent);
+  }
+  ```
 - **A drawing grid.** A skin that draws a grid on its slides sets `--ax-snap` to the grid's
   pitch in a plain `:root` block, e.g. `--ax-snap: 24px` (unset or `0`: off, the default).
   The grid counts from the slide's top left corner, so it is the same on every slide. The
@@ -1625,8 +1665,8 @@ Rules:
   Composed per slide (a calm zone behind the title, a disc in a corner, a drawing centred on
   the sheet): each `.ax-texture-css` also has `--ax-texture-period`, the distance from one
   slide's left edge to the next one's in world px (slide, `gap` and bleed included), and
-  `--ax-texture-slide-x`, the left edge of the first slide of its window inside the element.
-  So `calc(var(--ax-texture-slide-x) + n * var(--ax-texture-period))` is the left edge of
+  `--ax-texture-slide-x`, the left edge of the first slide of its window inside the element
+  (`--ax-texture-slide-y` its top edge). So `calc(var(--ax-texture-slide-x) + n * var(--ax-texture-period))` is the left edge of
   the n-th slide of the window, and a layer of size `var(--ax-texture-period) 100%` at
   `var(--ax-texture-slide-x) 0`, `repeat-x`, repeats with the slides; such a layer stands still
   on its slides, it does not follow the parallax. On paper and in the `?edit` cells each page

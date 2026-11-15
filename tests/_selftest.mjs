@@ -1,7 +1,7 @@
 // Selftests for the DOM-free engine parts. Run: node tests/_selftest.mjs
 import assert from 'node:assert/strict';
 import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, widenRange,
-         parseParallax, parseLayer, tileSpan, demoOnly } from '../engine/core/nav.js';
+         parseParallax, parseLayer, tileSpan, demoOnly, parseFlow, flowAxis, nearestSlide } from '../engine/core/nav.js';
 import { Camera, animate, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
 import { transitionKind, cameraPairs, matchPairs, parseColor, mixColor, mixNumbers, mixLayers, mixPaint, lerpRect, progressAlong } from '../engine/core/morph.js';
 import { parsePath, arcCurves, ellipseShape, rectShape, polyShape, transformShape, pathData, refine, alignShapes,
@@ -99,6 +99,41 @@ test('layoutSlides puts slides in a row', () => {
   assert.ok(p.every(q => q.y === 0 && q.s === 1));
 });
 
+test('layoutSlides in column flow: top to bottom, slide height plus the gap apart', () => {
+  const p = layoutSlides(3, 100, 'column');
+  assert.deepEqual(p.map(q => q.y), [0, 1180, 2360]);
+  assert.ok(p.every(q => q.x === 0 && q.s === 1));
+  assert.deepEqual(layoutSlides(3, 100, 'row'), layoutSlides(3, 100), 'row is the default');
+  assert.deepEqual(layoutSlides(2, 0, 'nonsense'), layoutSlides(2, 0), 'anything else counts as row');
+});
+
+test('parseFlow: --ax-flow row (unset) or column; anything else warns and counts as row', () => {
+  for (const v of ['', undefined, null, 'row', ' row ', '"row"']) assert.deepEqual(parseFlow(v), { flow: 'row', problem: null }, String(v));
+  for (const v of ['column', ' column', "'column'"]) assert.deepEqual(parseFlow(v), { flow: 'column', problem: null }, v);
+  const bad = parseFlow('vertical');
+  assert.equal(bad.flow, 'row');
+  assert.match(bad.problem, /--ax-flow: "vertical" is not row or column/);
+});
+
+test('flowAxis: the axis the slides line up on, its slide length and the bleed that spaces them', () => {
+  assert.deepEqual(flowAxis('row', 320, 0), { axis: 'x', length: 1920, bleed: 320 });
+  assert.deepEqual(flowAxis('column', 320, 60), { axis: 'y', length: 1080, bleed: 60 });
+});
+
+test('nearestSlide: the slide nearest to the camera along the flow, clamped', () => {
+  const row = layoutSlides(4, 80), col = layoutSlides(4, 80, 'column');
+  assert.equal(nearestSlide({ x: 0, y: 0 }, row), 0);
+  assert.equal(nearestSlide({ x: 999, y: 0 }, row), 0, 'just under halfway');
+  assert.equal(nearestSlide({ x: 1000, y: 0 }, row), 1, 'halfway rounds up, as Math.round');
+  assert.equal(nearestSlide({ x: 99999, y: 0 }, row), 3);
+  assert.equal(nearestSlide({ x: -500, y: 0 }, row), 0);
+  assert.equal(nearestSlide({ x: 0, y: 580 }, col, 'column'), 1, 'halfway rounds up, as Math.round');
+  assert.equal(nearestSlide({ x: 0, y: 579 }, col, 'column'), 0);
+  assert.equal(nearestSlide({ x: 5000, y: 2320 }, col, 'column'), 2, 'x does not count in a column');
+  assert.equal(nearestSlide({ x: 0, y: 0 }, [{ x: 0, y: 0, s: 1 }]), 0, 'one slide');
+  assert.equal(nearestSlide({ x: 0, y: 0 }, []), 0, 'no poses');
+});
+
 test('slideSpace: gap plus both bleeds; with a drawing grid the slide spacing rounded up to whole steps', () => {
   assert.equal(slideSpace(0, 0), 0);
   assert.equal(slideSpace(40, 320), 680);
@@ -116,6 +151,10 @@ test('slideSpace: gap plus both bleeds; with a drawing grid the slide spacing ro
   assert.equal(parseSlideSpacing('grid'), 'grid');
   assert.equal(parseSlideSpacing(' "grid" '), 'grid');
   for (const v of ['', undefined, 'free', 'snap', '24px']) assert.equal(parseSlideSpacing(v), 'free', String(v));
+  // column flow: the slide height counts (1080 is 45 steps of 24)
+  assert.equal(slideSpace(0, 180, 24, 1080), 360, '4:3: 1440 is 60 steps');
+  assert.equal(slideSpace(0, 100, 24, 1080), 216, '1280 is no multiple of 24, 1296 is');
+  assert.equal((1080 + slideSpace(0, 37, 25, 1080)) % 25, 0);
 });
 
 test('demoOnly: a slide whose only content is one <demo>; the engine\'s own children (class ax-*) do not count', () => {
@@ -1336,6 +1375,10 @@ test('textureWindows: runs of one colour, or one window per slide that meets its
   // a slide without a pose (added in ?edit) ends a run and gets no window
   assert.deepEqual(textureWindows([0, 0, 0], [0, null, 4320], { bleed: 0 }).map(w => [w.x0, w.x1, w.first]), [[0, 1920, 0], [4320, 6240, 2]]);
   assert.deepEqual(textureWindows([], [], {}), []);
+  // column flow: the same along y, slides 1080 high (gap 0, 4:3 bleed 180: spacing 1440)
+  const ys = [0, 1440, 2880];
+  assert.deepEqual(textureWindows([0, 0, -1], ys, { bleed: 180, width: 1080 }).map(w => [w.x0, w.x1, w.first, w.last]), [[-180, 2700, 0, 1]]);
+  assert.deepEqual(textureWindows([0, 0, -1], ys, { bleed: 180, width: 1080, perSlide: true }).map(w => [w.x0, w.x1]), [[-180, 1260], [1260, 2700]]);
 });
 
 test("resolveScene: engine, kind defaults, skin, deck; a deck with another kind drops the skin's values", () => {

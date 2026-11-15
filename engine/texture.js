@@ -20,6 +20,8 @@
 // the edge of the window bows out into a large arc with a soft shadow on the
 // plain side, like a sheet of paper sliding over. When the camera stands the
 // arc is flat and the edge lies exactly at the screen edge.
+// In a column (the skin's --ax-flow, deck.js) the windows are runs along y,
+// the relief sticks to the slides (no parallax) and the edge stays straight.
 // Without WebGL2 a textured slide gets the second colour of its ramp, flat.
 // Patterns: kind in the scene (engine/core/scene.js) picks what the relief
 // shows: folds (the default above), pleats, rings, rays, dots or contours,
@@ -64,6 +66,8 @@ uniform float uShift;   // relief x = world x + uShift (parallax)
 uniform vec4 uSpan[4];  // windows: x0, x1 (world px), ramp (0, 1)
 uniform int uSpans;
 uniform float uBulge;   // 0 to 1: how far the window edges bow out
+uniform int uFlow;      // 0 row: the windows span x; 1 column: they span y
+uniform float uCamY;    // world y of the top of the slide frame on screen (0 in a row)
 uniform vec3 uRamp[8];  // two ramps of four colours
 // PARAMS as uniforms: tuning changes them without compiling the shader again.
 uniform float ${NUMBERS.map(k => 'P_' + k).join(', ')};
@@ -224,7 +228,7 @@ float scene(vec2 w) {
   // The grid turned by angle: p in grid coordinates, the light turned with it.
   float ca = cos(P_angle), sa = sin(P_angle);
   p = vec2(ca * p.x + sa * p.y, -sa * p.x + ca * p.y);
-  vec2 q = vec2(w.x - uOrigin.x, w.y);   // slide px from the screen's left edge
+  vec2 q = vec2(w.x - uOrigin.x, w.y - uCamY);   // slide px from the screen's left edge and the slide frame's top
   float el = P_el, az = P_az - P_angle;
   vec3 L = vec3(vec2(cos(az), sin(az)) * cos(el), sin(el));
   vec2 toL = normalize(L.xy);
@@ -334,7 +338,8 @@ void main() {
   int k = 0;
   for (int i = 0; i < 4; i++) {
     if (i >= uSpans) break;
-    float d = max(uSpan[i].x - e - w.x, w.x - uSpan[i].y - e);
+    float a = uFlow == 1 ? w.y : w.x;
+    float d = max(uSpan[i].x - e - a, a - uSpan[i].y - e);
     if (d < sd) { sd = d; k = int(uSpan[i].z); }
   }
   float cover = clamp(0.5 - sd / uUnit, 0.0, 1.0);
@@ -371,11 +376,12 @@ function program(canvas) {
   const loc = gl.getAttribLocation(prog, 'p');
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = Object.fromEntries(['uRes', 'uUnit', 'uOrigin', 'uShift', 'uSpan', 'uSpans', 'uBulge', 'uRamp', 'uKind']
+  const U = Object.fromEntries(['uRes', 'uUnit', 'uOrigin', 'uShift', 'uSpan', 'uSpans', 'uBulge', 'uRamp', 'uKind', 'uFlow', 'uCamY']
     .map(n => [n, gl.getUniformLocation(prog, n)]));
   const P = NUMBERS.map(k => [k, gl.getUniformLocation(prog, 'P_' + k)]);
-  // spans: [[x0, x1, ramp], ...] at most 4; ramps: 8 colours [r, g, b] 0..255.
-  function draw({ unit, origin, shift, spans, bulge, ramps }) {
+  // spans: [[x0, x1, ramp], ...] at most 4 (y0, y1 in a column); ramps: 8
+  // colours [r, g, b] 0..255; column: the windows span y; camY: see uCamY.
+  function draw({ unit, origin, shift, spans, bulge, ramps, column = false, camY = 0 }) {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -389,6 +395,8 @@ function program(canvas) {
     gl.uniform4fv(U.uSpan, s);
     gl.uniform1i(U.uSpans, spans.length);
     gl.uniform1f(U.uBulge, bulge);
+    gl.uniform1i(U.uFlow, column ? 1 : 0);
+    gl.uniform1f(U.uCamY, camY);
     gl.uniform3fv(U.uRamp, new Float32Array(ramps.flat().map(x => x / 255)));
     for (const [k, u] of P) gl.uniform1f(u, PARAMS[k]);
     gl.uniform1i(U.uKind, Math.max(0, KINDS.indexOf(PARAMS.kind)));
@@ -433,6 +441,10 @@ export function setupTexture(deck, slides, { world = null } = {}) {
   let looks = attrs.map(() => null);   // per slide: 'accent', 'neutral', 'picture' or null
   let ramps = null;                     // 8 colours: accent ramp, neutral ramp
   let poses = [], bleed = 0, period = 1920;   // period: slide spacing in world px
+  let column = false;                   // the slides in a column (--ax-flow), see layout()
+  // A slide's place along the flow; the slide's length on it.
+  const along = p => (column ? p.y : p.x);
+  const LENGTH = () => (column ? 1080 : 1920);
   let cam = { x: 0, y: 0, s: 1 }, par = cam;
   let canvas = null, gl = null, paused = false, queued = false;
   let css = false;                      // kind css: the skin draws, no relief
@@ -454,14 +466,16 @@ export function setupTexture(deck, slides, { world = null } = {}) {
   // Windows in world px (core/scene.js): runs of neighbouring slides of the
   // same colour, or one per slide of such a run (perSlide).
   const windowsOf = perSlide => textureWindows(looks.map(k => COLOURS.indexOf(k)),
-    looks.map((_, i) => (poses[i] ? poses[i].x : null)), { bleed, perSlide });
+    looks.map((_, i) => (poses[i] ? along(poses[i]) : null)), { bleed, perSlide, width: LENGTH() });
   // The runs as the shader takes them: [x0, x1, ramp].
   const spans = () => windowsOf(false).map(w => [w.x0, w.x1, w.ramp]);
   let allSpans = [];
 
   // How far the camera is between two neighbouring slides, as sin(pi f):
-  // 0 when it stands on a slide, 1 halfway.
+  // 0 when it stands on a slide, 1 halfway. Always 0 in a column: the edge
+  // does not bow there.
   function travel(x) {
+    if (column) return 0;
     for (let i = 0; i + 1 < poses.length; i++) {
       const a = poses[i].x, b = poses[i + 1].x;
       if (x > a && x < b) return Math.sin(Math.PI * (x - a) / (b - a));
@@ -481,11 +495,11 @@ export function setupTexture(deck, slides, { world = null } = {}) {
     const ox = (W - 1920 * Math.min(W / 1920, H / 1080)) / 2, oy = (H - 1080 * Math.min(W / 1920, H / 1080)) / 2;
     const origin = [cam.x - ox / s, cam.y - oy / s];
     const margin = PARAMS.bulge + PARAMS.edgeW * 4;
-    const left = origin[0] - margin, right = origin[0] + W / s + margin;
+    const k = column ? 1 : 0, left = origin[k] - margin, right = origin[k] + (column ? H : W) / s + margin;
     gl.draw({
-      unit: 1 / (s * RES), origin, shift: par.x * PARAMS.parallax - cam.x,
+      unit: 1 / (s * RES), origin, shift: column ? 0 : par.x * PARAMS.parallax - cam.x,
       spans: allSpans.filter(sp => sp[1] > left && sp[0] < right).slice(0, 4),
-      bulge: travel(cam.x), ramps,
+      bulge: travel(cam.x), ramps, column, camY: column ? cam.y : 0,
     });
   }
   // Camera and parallax both report every frame; draw once, before the paint.
@@ -501,17 +515,32 @@ export function setupTexture(deck, slides, { world = null } = {}) {
   // One .ax-texture-css per window (a run, or a slide with window slide), in
   // world px; rebuilt when the windows or the colours change. Each knows the
   // slide spacing and where its first slide starts in it, so a skin can
-  // compose its pattern per slide.
+  // compose its pattern per slide. In a column a window spans y (top and
+  // height inline, left and width from the bleed), and the
+  // pattern origin sticks to the slides: world 0, 0, set once here.
   function buildWindows() {
     const want = css ? windowsOf(PARAMS.window === 'slide') : [];
     windows = want.map(({ x0, x1, ramp: r, first }, k) => {
       const node = windows[k]?.[0] || document.createElement('div');
       node.className = 'ax-texture-css';
       node.dataset.axTexture = COLOURS[r];
-      node.style.left = x0 + 'px';
-      node.style.width = (x1 - x0) + 'px';
+      // Across the flow the window covers the slide and the bleed (in a row
+      // alexplain.css does it).
+      const [pos, size] = column ? ['top', 'height'] : ['left', 'width'];
+      node.style[pos] = x0 + 'px';
+      node.style[size] = (x1 - x0) + 'px';
+      node.style[column ? 'left' : 'top'] = column ? 'calc(-1 * var(--ax-bleed-x))' : '';
+      node.style[column ? 'width' : 'height'] = column ? 'calc(1920px + 2 * var(--ax-bleed-x))' : '';
       node.style.setProperty('--ax-texture-period', period + 'px');
-      node.style.setProperty('--ax-texture-slide-x', (poses[first].x - x0) + 'px');
+      if (column) {
+        node.style.setProperty('--ax-texture-slide-x', 'var(--ax-bleed-x)');
+        node.style.setProperty('--ax-texture-slide-y', (poses[first].y - x0) + 'px');
+        node.style.setProperty('--ax-texture-x', 'var(--ax-bleed-x)');
+        node.style.setProperty('--ax-texture-y', -x0 + 'px');
+      } else {
+        node.style.setProperty('--ax-texture-slide-x', (poses[first].x - x0) + 'px');
+        for (const n of ['--ax-texture-slide-y', '--ax-texture-y']) node.style.removeProperty(n);
+      }
       setRamp(node, rampOf(r));
       return [node, x0];
     });
@@ -523,10 +552,12 @@ export function setupTexture(deck, slides, { world = null } = {}) {
   // pattern origin follows the parallax. The relief at world x shows its
   // point x + parallax * (pose followed) - camera x, so in a window starting
   // at world x0 the pattern's origin lies at camera x - parallax * pose x - x0.
-  // One transform and one variable per window, no layout.
+  // One transform and one variable per window, no layout. In a column the
+  // pattern does not move on its window (buildWindows set the origin).
   function moveWindows() {
     if (!windows.length) return;
     cssBox.style.transform = `scale(${cam.s}) translate(${-cam.x}px, ${-cam.y}px)`;
+    if (column) return;
     for (const [node, x0] of windows) node.style.setProperty('--ax-texture-x', (cam.x - par.x * PARAMS.parallax - x0).toFixed(2) + 'px');
   }
 
@@ -587,8 +618,11 @@ export function setupTexture(deck, slides, { world = null } = {}) {
   return {
     update,
     // Slide positions, the bleed beside them and the slide spacing (world
-    // px, gap and bleed included), after every layout.
-    layout(p, b, per = p.length > 1 ? p[1].x - p[0].x : 1920 + 2 * b) { poses = p; bleed = b; period = per; allSpans = spans(); buildWindows(); request(); },
+    // px, gap and bleed included), after every layout; flow: row or column
+    // (then bleed and spacing are along y).
+    layout(p, b, per = p.length > 1 ? p[1].x - p[0].x : 1920 + 2 * b, flow = 'row') {
+      poses = p; bleed = b; period = per; column = flow === 'column'; allSpans = spans(); buildWindows(); request();
+    },
     // The camera pose: where the windows are on screen.
     setCamera(pose) { cam = pose; request(); },
     // The pose the relief follows (parallax); differs from the camera during
@@ -599,18 +633,20 @@ export function setupTexture(deck, slides, { world = null } = {}) {
     // picture, no WebGL); { url } for the relief as a picture; for kind css
     // { css: colour, x: --ax-texture-x on the page, ramp: --ax-ramp-0..3,
     // period: --ax-texture-period } (the page is a window of its own, its
-    // --ax-texture-slide-x 0).
+    // --ax-texture-slide-x 0); in a column also y: --ax-texture-y, the
+    // pattern sticking to the slides.
     // A slide without a pose (added in ?edit) gets a window of its own.
     printLook(i) {
       const r = COLOURS.indexOf(looks[i]);
       if (r < 0) return null;
-      const x = poses[i] ? poses[i].x : 0;
-      if (css) return { css: COLOURS[r], x: -x * PARAMS.parallax, ramp: rampOf(r), period };
+      const x = poses[i] ? along(poses[i]) : 0, L = LENGTH();
+      if (css) return column ? { css: COLOURS[r], x: 0, y: -x, ramp: rampOf(r), period } : { css: COLOURS[r], x: -x * PARAMS.parallax, ramp: rampOf(r), period };
       if (!gl) return null;
       const [w, h] = [canvas.width, canvas.height];
       canvas.width = 1920; canvas.height = 1080;
-      const spans = poses[i] ? allSpans.filter(sp => sp[0] <= x && sp[1] >= x + 1920) : [[x - bleed, x + 1920 + bleed, r]];
-      gl.draw({ unit: 1, origin: [x, 0], shift: x * PARAMS.parallax - x, spans, bulge: 0, ramps });
+      const spans = poses[i] ? allSpans.filter(sp => sp[0] <= x && sp[1] >= x + L) : [[x - bleed, x + L + bleed, r]];
+      if (column) gl.draw({ unit: 1, origin: [0, x], shift: 0, spans, bulge: 0, ramps, column, camY: x });
+      else gl.draw({ unit: 1, origin: [x, 0], shift: x * PARAMS.parallax - x, spans, bulge: 0, ramps });
       const url = canvas.toDataURL('image/png');
       canvas.width = w; canvas.height = h;
       return { url };

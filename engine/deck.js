@@ -2,7 +2,7 @@
 // the keyboard. Exposes window.alexplain for tests and for demos.
 
 import { SLIDE_W, SLIDE_H, clamp, parseHash, formatHash, fillTemplate, parseAt,
-         layoutSlides, widenRange, parseParallax, parseLayer, tileSpan, demoOnly } from './core/nav.js';
+         layoutSlides, widenRange, parseParallax, parseLayer, tileSpan, demoOnly, parseFlow, flowAxis, nearestSlide } from './core/nav.js';
 import { Camera, lerpPose } from './core/tween.js';
 import { transitionKind, cameraPairs } from './core/morph.js';
 import { setupDemos, releaseFocus, themeMessage, deckFonts } from './demo.js';
@@ -350,8 +350,21 @@ function build(deck, effects) {
   }
 
   let poses = [];
-  let bleedX = 0;
+  let bleedX = 0, bleedY = 0;
   let space = 0;   // between neighbouring slides, see layoutAll
+  // The skin's --ax-flow (read on every theme and skin switch): row, the
+  // slides left to right, or column, top to bottom. <html data-ax-flow>
+  // carries it for the skin's CSS. Parallax exists only in a row: in a
+  // column the backdrop layers stand still and the relief sticks to the slides.
+  let flow = 'row';
+  const flowWarned = new Set();
+  function readFlow() {
+    const { flow: f, problem } = parseFlow(getComputedStyle(deck).getPropertyValue('--ax-flow'));
+    if (problem && !flowWarned.has(problem)) { flowWarned.add(problem); warn(`skin ${skinName}: ${problem}`); }
+    return f;
+  }
+  // The space between neighbours along flow f: from the bleed on that axis.
+  const spaceOf = f => { const a = flowAxis(f, bleedX, bleedY); return slideSpace(userGap, a.bleed, snapStep(), a.length); };
   // The step the slide spacing is rounded to: a skin's drawing grid
   // (--ax-snap), if the skin asks for it with --ax-slide-spacing: grid; 0
   // otherwise. Opt-in: a skin whose texture counts on the old spacing (a
@@ -360,24 +373,29 @@ function build(deck, effects) {
     const cs = getComputedStyle(deck);
     return parseSlideSpacing(cs.getPropertyValue('--ax-slide-spacing')) === 'grid' ? parseSnap(cs.getPropertyValue('--ax-snap')) : 0;
   };
-  // The slides in a row, the deck's gap plus the bleed on both sides apart;
-  // with a drawing grid the spacing is whole grid steps (core/snap.js), so
-  // the grids of two neighbours meet without a jump during a page turn.
-  function layoutAll(bleed) {
-    space = slideSpace(userGap, bleed, snapStep());
-    poses = layoutSlides(slides.length, space);   // ?edit may add or remove slides
+  // The slides in a row (or a column), the deck's gap plus the bleed on both
+  // sides apart; with a drawing grid the spacing is whole grid steps
+  // (core/snap.js), so the grids of two neighbours meet without a jump
+  // during a page turn.
+  function layoutAll() {
+    const a = flowAxis(flow, bleedX, bleedY);
+    space = spaceOf(flow);
+    poses = layoutSlides(slides.length, space, flow);   // ?edit may add or remove slides
     placeSlides();
     bands.forEach(fillBand);
-    texture.layout(poses, bleed, SLIDE_W + space);
+    texture.layout(poses, a.bleed, a.length + space, flow);
   }
-  // After a skin or theme switch: a new drawing grid may change the spacing.
-  // The camera stays on the current slide; on paper the page scaffolds (the
-  // backdrop copies count by the poses) are made anew.
+  // After a skin or theme switch: a new flow or drawing grid may change the
+  // layout. The camera stays on the current slide; on paper the page
+  // scaffolds (the backdrop copies count by the poses) are made anew.
   function relayout() {
-    if (slideSpace(userGap, bleedX, snapStep()) === space) return;
+    const f = readFlow();
+    root.dataset.axFlow = f;
+    if (f === flow && spaceOf(f) === space) return;
+    flow = f;
     endTurn();
     endTransition();
-    layoutAll(bleedX);
+    layoutAll();
     if (printed) slides.forEach((s, i) => printScaffold(s, i));
     else camera.moveTo(poses[current], { instant: true });
   }
@@ -388,12 +406,16 @@ function build(deck, effects) {
     });
   }
   // Transforms of the parallax layers only; the main layer follows the camera.
+  // In a column they stand still (the camera's x is 0 there).
   function applyParallax(pose) {
     texture.setPose(pose);
-    for (const l of layers) if (l.f !== 1) l.el.style.transform = `scale(${pose.s}) translate(${-pose.x * l.f}px, ${-pose.y * l.f}px)`;
+    const y = flow === 'column' ? 0 : pose.y;
+    for (const l of layers) if (l.f !== 1) l.el.style.transform = `scale(${pose.s}) translate(${-pose.x * l.f}px, ${-y * l.f}px)`;
   }
 
-  layoutAll(0);
+  const root = document.documentElement;
+  root.dataset.axFlow = flow;
+  layoutAll();
 
   // Boxes in a <diagram> count at= in grid cells, see diagram.js. A skin
   // with a drawing grid (--ax-snap) puts the edges of elements placed on a
@@ -444,10 +466,14 @@ function build(deck, effects) {
   }
   const progress = el('div', 'ax-progress');
   progress.append(el('div'));
-  const progressWidth = i => {
+  // The share of the talk done at slide i, 0..1: the bar's width, and
+  // --ax-progress on the HUD for a skin that draws the bar itself.
+  const progressShare = i => {
     const n = guest ? talkTotal : slides.length, k = talkNo(i) - 1;
-    return (n > 1 ? (k / (n - 1)) * 100 : 100) + '%';
+    return n > 1 ? k / (n - 1) : 1;
   };
+  const progressWidth = i => (progressShare(i) * 100) + '%';
+  const markProgress = (node, i) => node.style.setProperty('--ax-progress', String(+progressShare(i).toFixed(4)));
   if (deck.hasAttribute('progress')) hud.append(progress);
   const gotoBox = el('div', 'ax-goto');
   const blank = el('div', 'ax-blank');
@@ -482,11 +508,15 @@ function build(deck, effects) {
     stage.style.setProperty('--ax-bleed', Math.max(bx, by) + 'px');
     stage.style.setProperty('--ax-scale', String(s));
     if (camera) { scatters.refresh(slides[current], duration); diagrams.refresh(); charts.refresh(); emit('fit'); }
-    if (bx !== bleedX) {
+    // A row is spaced by the side strips; a column by the strips above and
+    // below, and its bands (tiled across the width) follow the side strips.
+    const changed = bx !== bleedX || (flow === 'column' && by !== bleedY);
+    bleedY = by;
+    if (changed) {
       bleedX = bx;
       endTurn();
       endTransition();
-      layoutAll(bx);
+      layoutAll();
       if (camera) camera.moveTo(poses[current], { instant: !camera.moving, duration });
     }
   }
@@ -659,7 +689,6 @@ function build(deck, effects) {
     if (clip === 'window') stage.dataset.axSlideClip = 'window'; else delete stage.dataset.axSlideClip;
   }
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const root = document.documentElement;
   let turn = null;            // { kind, from, to, timers, move, changing, held, fromFar }
   let lastChange = -Infinity; // performance.now() of the last change, marked or not
   const markSlide = (slide, phase, ms) => {
@@ -789,7 +818,7 @@ function build(deck, effects) {
   let hudKey = '';
   function markTexture(pose = camera?.pose) {
     let i = current;
-    if (pose && poses.length > 1) i = clamp(Math.round((pose.x - poses[0].x) / (poses[1].x - poses[0].x)), total);
+    if (pose && poses.length > 1) i = nearestSlide(pose, poses, flow, total);
     const s = slides[i], k = s?.dataset.axTexture;
     hud.dataset.axTexture = k === 'accent' || k === 'neutral' ? k : '';
     if (!s) return;
@@ -811,6 +840,7 @@ function build(deck, effects) {
     if (footerTpl !== null) fillFooter(footer, current);
     if (dev) dev.textContent = `${talkNo(current)} / ${talkTotal}` + (ids[current] ? `  #${ids[current]}` : '') + (guest === slides[current] ? '  backup' : '');
     progress.firstChild.style.width = progressWidth(current);
+    markProgress(hud, current);
     hud.classList.toggle('ax-bare', slides[current].hasAttribute('bare'));
     history.replaceState(null, '', hashOf(current) || location.pathname + location.search);
     if (!editParam) demos.prepare(current);
@@ -856,9 +886,10 @@ function build(deck, effects) {
   // its parallax offset, footer and progress bar from the deck's CURRENT
   // attributes (?edit changes footer, progress and bare live). An old
   // scaffold of the slide goes first. A slide past the laid-out poses (added
-  // in ?edit) gets the pose the row layout would give it.
+  // in ?edit) gets the pose the row layout would give it. In a column the
+  // bands stand still: no offset.
   const SCAFFOLD = ['ax-print-back', 'ax-print-front', 'ax-print-hud'];
-  const poseX = i => (poses[i] ? poses[i].x : poses.length > 1 ? poses[0].x + i * (poses[1].x - poses[0].x) : 0);
+  const poseX = i => (flow === 'column' ? 0 : poses[i] ? poses[i].x : poses.length > 1 ? poses[0].x + i * (poses[1].x - poses[0].x) : 0);
   function printScaffold(slide, i) {
     markDemo(slide);
     for (const c of [...slide.children]) {
@@ -883,6 +914,7 @@ function build(deck, effects) {
     }
     if (slide.hasAttribute('bare')) return;
     const h = el('div', 'ax-hud ax-print-hud');
+    markProgress(h, i);
     const tpl = deck.getAttribute('footer');
     if (tpl !== null) {
       const f = el('div', 'ax-footer');
@@ -922,12 +954,14 @@ function build(deck, effects) {
         t.dataset.axTexture = look.css;
         t.style.backgroundImage = '';
         t.style.setProperty('--ax-texture-x', look.x.toFixed(2) + 'px');
+        // In a column the pattern sticks to the slides: the origin above the page.
+        if (look.y === undefined) t.style.removeProperty('--ax-texture-y'); else t.style.setProperty('--ax-texture-y', look.y.toFixed(2) + 'px');
         t.style.setProperty('--ax-texture-period', look.period + 'px');
         t.style.setProperty('--ax-texture-slide-x', '0px');
         setRamp(t, look.ramp);
       } else {
         delete t.dataset.axTexture;
-        for (const n of ['--ax-texture-x', '--ax-texture-period', '--ax-texture-slide-x']) t.style.removeProperty(n);
+        for (const n of ['--ax-texture-x', '--ax-texture-y', '--ax-texture-period', '--ax-texture-slide-x']) t.style.removeProperty(n);
         setRamp(t, null);
         t.style.backgroundImage = `url("${look.url}")`;
       }
@@ -937,6 +971,7 @@ function build(deck, effects) {
   function renumber() {
     slides.forEach((slide, i) => {
       const h = slide.querySelector(':scope > .ax-print-hud');
+      if (h) markProgress(h, i);
       const f = h?.querySelector('.ax-footer');
       if (f && deck.hasAttribute('footer')) fillFooter(f, i);
       const p = h?.querySelector('.ax-progress > div');

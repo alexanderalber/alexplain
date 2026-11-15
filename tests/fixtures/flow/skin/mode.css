@@ -1,0 +1,4 @@
+/* A skin of the deck's own for tests/browser_check.mjs (section flow): the
+   flow per mode, a column in dark and the row in light (T relays out live). */
+:root[data-ax-theme="dark"] { --ax-flow: column; }
+:root[data-ax-theme="light"] { --ax-flow: row; }

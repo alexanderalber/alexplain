@@ -5,7 +5,7 @@
 // Run: node tests/browser_check.mjs                  the quick set (about a minute):
 //                                                    nav, walk, theme, morph, bands,
 //                                                    hash, print, the fixture sections,
-//                                                    demo-import, skins, turn, edit, edit-writable
+//                                                    demo-import, skins, turn, flow, edit, edit-writable
 //      node tests/browser_check.mjs --full           every section (before a release or a
 //                                                    commit of engine changes)
 //      node tests/browser_check.mjs --list           names of the sections, (quick) marked
@@ -4070,10 +4070,130 @@ section('edit-writable', async () => {
 });
 
 
+section('flow', async () => {
+  // The vertical flow (--ax-flow: column; deck.js, core/nav.js, texture.js) on
+  // tests/fixtures/flow/ with the deck's own skins: skin/skin.css a column in
+  // both modes (the progress bar as a scrollbar from --ax-progress), mode.css
+  // a column in dark and the row in light, grid.css on a 24 px grid with grid
+  // spacing, css.css a texture drawn in CSS.
+  const fixture = (q = '?theme=dark', hash = '') => openUrl(`${base}/tests/fixtures/flow/index.html${q}${hash}`);
+  const size = async (w, h) => { await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(300); await settle(); };
+  const cam = () => js(`(() => { const m = new DOMMatrix(getComputedStyle(document.querySelector('.ax-main')).transform); return [m.e, m.f]; })()`);
+  const band = () => js(`(() => { const m = new DOMMatrix(getComputedStyle(document.querySelector('.ax-layer:not(.ax-main)')).transform); return [m.e, m.f]; })()`);
+  const lay = () => js(`[...document.querySelectorAll('.ax-main > slide')].map(s => s.style.left + ',' + s.style.top).join(' ')`);
+  const column = step => Array.from({ length: 9 }, (_, i) => `0px,${i * step}px`).join(' ');
+  const flowMark = () => js('document.documentElement.dataset.axFlow');
+  const goTo = async id => { await goId(id); await settle(); };
+  const same = (a, b) => a.every((v, k) => Math.abs(v - b[k]) <= 2);
+  await fixture();
+  const bg = (await rgbOf(await cssVar('--ax-bg'))).match(/\d+/g).map(Number);
+
+  check('flow: the skin\'s --ax-flow: column marks <html data-ax-flow="column">', (await flowMark()) === 'column');
+  check('flow: slides top to bottom, 1080 apart at 16:9', (await lay()) === column(1080), await lay());
+  await goTo('two');
+  check('flow: paging moves the camera down, not sideways', same(await cam(), [0, -1080]), JSON.stringify(await cam()));
+  // Mid-travel: x stays 0, y between the two slides; the band stands still.
+  const mid = await js(`new Promise(r => { window.alexplain.go(2); setTimeout(() => {
+    const m = new DOMMatrix(getComputedStyle(document.querySelector('.ax-main')).transform);
+    const b = new DOMMatrix(getComputedStyle(document.querySelector('.ax-layer:not(.ax-main)')).transform);
+    r([m.e, m.f, b.e, b.f]); }, 450); })`);
+  check('flow: mid-travel the camera is between the slides on y only, the band stands still', mid[0] === 0 && mid[1] < -1100 && mid[1] > -2140
+    && mid[2] === 0 && mid[3] === 0, JSON.stringify(mid));
+  await shot('flow-mid');
+  await settle();
+  check('flow: on the textured slide the HUD has its texture, the band still stands', (await js(`document.querySelector('.ax-stage > .ax-hud').dataset.axTexture`)) === 'accent'
+    && same(await band(), [0, 0]), JSON.stringify(await band()));
+  check('flow: --ax-progress on the HUD (slide 3 of 9: 0.25), the skin draws a scrollbar with it', (await cssVar('--ax-progress', '.ax-stage > .ax-hud')) === '0.25'
+    && Math.abs((await js(`document.querySelector('.ax-progress > div').getBoundingClientRect().top`)) - 240) < 2,
+    await js(`document.querySelector('.ax-progress > div').getBoundingClientRect().top`));
+  const tex = await pixelAt(960, 20);
+  check('flow: the relief covers the textured slide', tex.some((v, k) => Math.abs(v - bg[k]) > 8), JSON.stringify([tex, bg]));
+  await shot('flow-dark-chapter');
+  await goTo('placed');
+  check('flow: the relief of the slide above does not reach the plain one', same(await pixelAt(960, 3), bg) && same(await pixelAt(960, 1076), bg),
+    JSON.stringify([await pixelAt(960, 3), await pixelAt(960, 1076)]));
+  check('flow: HUD back to plain', (await js(`document.querySelector('.ax-stage > .ax-hud').dataset.axTexture`)) === '');
+  // A morph pair in a column: stays, cleans up.
+  await goTo('morph-a');
+  await goTo('morph-b');
+  check('flow: a morph in a column ends on the slide, clean', same(await cam(), [0, -6 * 1080]) && (await js(clean)) === '0 0 0', JSON.stringify([await cam(), await js(clean)]));
+
+  // 4:3: the strips above and below space the slides; nothing of a neighbour peeks in.
+  await size(1440, 1080);
+  check('flow: 4:3 lays out anew, slide height plus twice --ax-bleed-y apart', (await lay()) === column(1440)
+    && same(await cam(), [0, -6 * 1440]), JSON.stringify([await lay(), await cam()]));
+  await goTo('placed');
+  check('flow: 4:3, the neighbour\'s texture ends at the window edge', same(await pixelAt(720, 2), bg) && same(await pixelAt(720, 1077), bg),
+    JSON.stringify([await pixelAt(720, 2), await pixelAt(720, 1077)]));
+  await goTo('chapter-2');
+  await shot('flow-dark-4x3-chapter-2');
+  check('flow: 4:3, the run of texture fills the window', (await pixelAt(720, 2)).some((v, k) => Math.abs(v - bg[k]) > 8));
+  // 21:9: no strips above and below, the band is tiled across the width.
+  await size(2560, 1080);
+  check('flow: 21:9 back to 1080 apart, the band covers the width', (await lay()) === column(1080)
+    && await js(`(() => { const r = document.querySelector('backdrop').getBoundingClientRect(); return r.left <= 0 && r.right >= 2560; })()`), await lay());
+  await size(1920, 1080);
+
+  // Live switches, without a reload: a skin with the flow per mode, T.
+  await goTo('chapter');
+  await js(`window.alexplain.setSkin('skin/mode.css')`);
+  check('flow: setSkin to a column skin keeps the column and the slide', (await flowMark()) === 'column' && (await js('window.alexplain.index')) === 2
+    && same(await cam(), [0, -2160]));
+  await js(`window.alexplain.setTheme('light')`); await settle();
+  const rowLay = await lay();
+  check('flow: light of the same skin is a row: laid out anew, the camera on the same slide', (await flowMark()) === 'row'
+    && rowLay === Array.from({ length: 9 }, (_, i) => `${i * 1920}px,0px`).join(' ') && same(await cam(), [-3840, 0]), JSON.stringify([rowLay, await cam()]));
+  check('flow: in a row the band has its parallax again', Math.abs((await band())[0] - 0.15 * -3840) < 1, JSON.stringify(await band()));
+  await shot('flow-light-row');
+  await js(`window.alexplain.setTheme('dark')`); await settle();
+  check('flow: back to dark, a column again', (await flowMark()) === 'column' && (await lay()) === column(1080) && same(await cam(), [0, -2160]) && same(await band(), [0, 0]));
+
+  // --ax-slide-spacing: grid rounds the spacing along y (1920 x 1100: 1100 free, 1104 on 24 px).
+  await size(1920, 1100);
+  check('flow: 1920 x 1100 without a grid, 1100 apart', (await lay()) === column(1100), await lay());
+  await js(`window.alexplain.setSkin('skin/grid.css')`);
+  check('flow: --ax-slide-spacing: grid rounds the vertical spacing up to whole steps (1104)', (await lay()) === column(1104), await lay());
+  await size(1920, 1080);
+
+  // kind css: one window per run, along y, the pattern stuck to the slides.
+  await js(`window.alexplain.setSkin('skin/css.css')`);
+  await goTo('chapter');
+  const win = () => js(`[...document.querySelectorAll('.ax-texture-windows > .ax-texture-css')].map(n => { const c = getComputedStyle(n);
+    return [n.style.top, n.style.height, c.left, c.width, c.getPropertyValue('--ax-texture-y').trim(), c.getPropertyValue('--ax-texture-period').trim(),
+      c.getPropertyValue('--ax-texture-slide-y').trim()].join(' '); })`);
+  const w1 = await win();
+  check('flow: kind css, a window per run along y (top, height inline; the pattern origin at world 0)',
+    w1.join(' / ') === '2160px 2160px 0px 1920px -2160px 1080px 0px / 7560px 1080px 0px 1920px -7560px 1080px 0px', w1.join(' / '));
+  await shot('flow-dark-css');
+  await size(2560, 1080);
+  const w2 = await win();
+  check('flow: kind css at 21:9, the window spans the width with the bleed', w2[0] === '2160px 2160px -320px 2560px -2160px 1080px 0px', w2.join(' / '));
+  await size(1920, 1080);
+
+  // Hash: the start slide and the camera on it.
+  await fixture('?theme=dark', '#placed');
+  check('flow: a hash opens on its slide, the camera there', (await js('window.alexplain.index')) === 4 && same(await cam(), [0, -4320]));
+
+  // On paper: stacked as always; the relief of the page, --ax-progress per page.
+  await fixture('?print');
+  check('flow: ?print stacks the pages as always', await js(`[...document.querySelectorAll('slide')].every((s, i) => Math.abs(s.getBoundingClientRect().top - i * 1080) < 0.5)`));
+  check('flow: ?print, the textured page has its relief picture, each page HUD its --ax-progress', await js(`/^url/.test(document.querySelector('slide#chapter-2 > .ax-print-texture').style.backgroundImage)`)
+    && (await cssVar('--ax-progress', 'slide#two > .ax-print-hud')) === '0.125');
+  await js(`window.alexplain.setSkin('skin/css.css')`);
+  check('flow: ?print with kind css, the page origin above the page (--ax-texture-y)', (await js(`document.querySelector('slide#chapter-2 > .ax-print-texture').style.getPropertyValue('--ax-texture-y')`)) === '-3240.00px');
+  // ?edit opens as usual (read-only here: the probe for the write endpoint 404s).
+  const editErrFrom = errors.length;
+  await openUrl(`${base}/tests/fixtures/flow/index.html?edit`);
+  await waitEdit(); await sleep(200);
+  for (let i = errors.length - 1; i >= editErrFrom; i--) if (/_alexplain\/edit|status of 404/.test(errors[i])) errors.splice(i, 1);
+  check('flow: ?edit shows every slide as a cell', (await js(`document.querySelectorAll('.ax-main > slide').length`)) === 9 && (await flowMark()) === 'column');
+});
+
+
 // --- run ---------------------------------------------------------------------
 // The quick set (the default): navigation, the walk with ?speed, theme, morph,
 // bands, hash, print, every fixture section and the overview. --full runs all.
-const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'tex', 'demo-import', 'skins', 'turn', 'edit', 'edit-writable']);
+const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'tex', 'demo-import', 'skins', 'turn', 'flow', 'edit', 'edit-writable']);
 // Sections run alone at the end, after the parallel ones (none so far).
 const SERIAL = new Set([]);
 // Rough seconds per section (one job): the queue starts with the long ones,

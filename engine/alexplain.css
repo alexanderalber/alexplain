@@ -46,6 +46,9 @@
                  (engine/core/turn.js; this file has no rule for the mark).
    --ax-slide-clip  slide (unset) or window: where slides clip on screen, at
                  their edge or at the window edge (see slide.ax-far below).
+   --ax-flow     row (unset) or column: the slides left to right or top to
+                 bottom; the engine marks <html data-ax-flow> (deck.js). The
+                 HUD carries the deck's progress as --ax-progress, 0 to 1.
    --ax-glass, --ax-frost   share of --ax-glass-tint in the background of
                  .glass and .frost panels; --ax-glass-blur their blur (.frost
                  blurs more). The rest of the glass look, per theme:
@@ -239,13 +242,15 @@ deck > slide[hidden] { display: none; }
    parallax: background-position: var(--ax-texture-x) var(--ax-texture-y)
    makes a pattern travel like the relief; the slide spacing as
    --ax-texture-period and the left edge of the first slide in it as
-   --ax-texture-slide-x, for patterns composed per slide (with "window slide"
-   in the params one element per slide). Without the skin's own rules the
-   second ramp colour, flat. */
+   --ax-texture-slide-x (the top as --ax-texture-slide-y), for patterns
+   composed per slide (with "window slide" in the params one element per
+   slide). In a column (--ax-flow) a window is a run along y, texture.js sets
+   its box inline, the period is vertical and the pattern origin sticks to
+   the slides. Without the skin's own rules the second ramp colour, flat. */
 .ax-texture-windows { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; display: none; }
 .ax-texture-windows.ax-on { display: block; }
 .ax-texture-windows > .ax-texture-css { position: absolute; top: calc(-1 * var(--ax-bleed-y)); height: calc(1080px + 2 * var(--ax-bleed-y)); }
-.ax-texture-css { --ax-texture-y: var(--ax-bleed-y, 0px); pointer-events: none; }
+.ax-texture-css { --ax-texture-y: var(--ax-bleed-y, 0px); --ax-texture-slide-y: var(--ax-bleed-y, 0px); pointer-events: none; }
 :where(.ax-texture-css) { background-color: var(--ax-ramp-1); }
 /* texture="assets/x.jpg": the picture behind the content, into the bleed. */
 slide[data-ax-texture="picture"] { overflow: visible; }

@@ -334,3 +334,21 @@ Engine version: `engine/VERSION`.
   "Morph stand-ins", "The current slide on the HUD", "A texture drawn in CSS", "A drawing grid"), variables table,
   Transitions; tests in `_selftest.mjs`, browser checks in `nav`, `ultrawide`, `morph` and `skins` on the fixture
   `tests/fixtures/skins/hooks.html` with `own/hooks.css` and `own/window.css`.
+  Vertical flow, a skin hook: `--ax-flow: row | column` (in `:root` or per theme block; unset `row`, today's
+  layout, unchanged). With `column` the slides lie top to bottom and paging moves the camera down; read anew on
+  every theme and skin switch (T, Shift+T, `setSkin()`, `?skin=`), which lays the deck out again live and keeps
+  the camera on the current slide; a value that is neither warns once and counts as `row`. In a column the slide
+  spacing comes from `--ax-bleed-y` (and `gap`, and `--ax-slide-spacing: grid` rounds it to whole steps of the
+  slide height plus space); the HUD switches to the slide nearest the camera along y; textured windows are runs
+  along y, the relief sticks to the slides (no parallax offset) and its edge does not bow, without the edge shadow;
+  with `kind css` each `.ax-texture-css` has its top and height inline (left and width from the bleed),
+  `--ax-texture-period` is the vertical spacing, `--ax-texture-slide-y` the top of its first slide (new, also in a
+  row, where it is the bleed), and the pattern origin `--ax-texture-x/-y` sticks to the slides. `<backdrop>` bands
+  and their layers stand still: parallax exists only in a row (agreed with the user). Print, export, `?edit`,
+  hash, morph and the turn hook work as before. For a skin to build on: `<html data-ax-flow="row|column">`, and
+  the deck's progress as `--ax-progress` (0 to 1, the share the progress bar fills) on the window HUD and on
+  every page's `.ax-print-hud`, so a skin can draw the progress bar as a scrollbar. DOM-free part in
+  `core/nav.js` (`parseFlow`, `flowAxis`, `nearestSlide`, `layoutSlides(count, gap, flow)`), tests in
+  `_selftest.mjs`; browser section `flow` (quick set) on `tests/fixtures/flow/` with the fixture skins
+  `skin/skin.css` (column, progress as a scrollbar), `mode.css` (column in dark, row in light), `grid.css`,
+  `css.css`. No shipped skin uses the hook yet.

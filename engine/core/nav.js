@@ -32,13 +32,37 @@ export function parseAt(str) {
   return parts.length === 4 ? { x, y, w, h } : { x, y };
 }
 
-// Camera position for every slide. Today: one row, left to right. The camera
-// carries a scale as well, so free 2D placement and zoom can come later
-// without changing the renderer.
-export function layoutSlides(count, gap = 0) {
+// Camera position for every slide: one row, left to right (flow row, the
+// default), or one column, top to bottom (flow column). gap: the space
+// between two neighbours along the flow. The camera carries a scale as well,
+// so free 2D placement and zoom can come later without changing the renderer.
+export function layoutSlides(count, gap = 0, flow = 'row') {
   const out = [];
-  for (let i = 0; i < count; i++) out.push({ x: i * (SLIDE_W + gap), y: 0, s: 1 });
+  for (let i = 0; i < count; i++) out.push(flow === 'column' ? { x: 0, y: i * (SLIDE_H + gap), s: 1 } : { x: i * (SLIDE_W + gap), y: 0, s: 1 });
   return out;
+}
+
+// The skin's --ax-flow: row (unset) or column, a CSS string unquoted.
+// Anything else is row, with a problem to warn about.
+export function parseFlow(value) {
+  const v = String(value ?? '').trim().replace(/^(["'])(.*)\1$/, '$2').trim();
+  if (v === '' || v === 'row') return { flow: 'row', problem: null };
+  if (v === 'column') return { flow: 'column', problem: null };
+  return { flow: 'row', problem: `--ax-flow: "${v}" is not row or column; using row` };
+}
+
+// What the flow lines the slides up along: the axis, the slide's length on
+// it, and the bleed that spaces neighbours apart (the strip on that axis).
+export function flowAxis(flow, bleedX, bleedY) {
+  return flow === 'column' ? { axis: 'y', length: SLIDE_H, bleed: bleedY } : { axis: 'x', length: SLIDE_W, bleed: bleedX };
+}
+
+// The slide nearest to the camera pose along the flow (poses evenly spaced,
+// as layoutSlides lays them out), clamped to count slides; 0 without two poses.
+export function nearestSlide(pose, poses, flow = 'row', count = poses.length) {
+  if (!pose || poses.length < 2) return 0;
+  const a = flow === 'column' ? 'y' : 'x';
+  return clamp(Math.round((pose[a] - poses[0][a]) / (poses[1][a] - poses[0][a])), count);
 }
 
 // A slide whose only content is one <demo>: it gets no padding, the demo
