@@ -458,10 +458,12 @@ async function serveCopy(tmp) {
     'spec = importlib.util.spec_from_file_location("serve", sys.argv[1])',
     'mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)',
     'root = pathlib.Path(sys.argv[2]); mod.HERE = root; mod.ROOT = root',
-    // The default listen backlog of 5 refuses part of a burst of module
-    // requests on Windows (net::ERR_NO_BUFFER_SPACE in Chrome, a page that never boots).
-    'http.server.ThreadingHTTPServer.request_queue_size = 128',
-    'srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(mod.Handler, directory=str(root)))',
+    // serve.py's own Server (listen backlog 128) and Handler (keep-alive):
+    // the ?edit sections load the tour over a few connections, not over one
+    // per file (with HTTP/1.0 a --full run left about 2000 sockets in
+    // TIME_WAIT, and its occasional net::ERR_NO_BUFFER_SPACE named files of
+    // these sections).
+    'srv = mod.Server(("127.0.0.1", 0), functools.partial(mod.Handler, directory=str(root)))',
     'print(srv.server_address[1], flush=True)',
     'srv.serve_forever()',
   ].join('\n');

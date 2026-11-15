@@ -36,6 +36,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json",
         ".csv": "text/csv; charset=utf-8", ".html": "text/html; charset=utf-8",
     }
+    # Keep-alive: the browser loads a deck over a few connections instead of
+    # one per file (HTTP/1.0). A page in ?edit loads well over a hundred files,
+    # and a socket per file piles up in TIME_WAIT on Windows. Every answer
+    # carries a Content-Length; errors close the connection (send_error).
+    protocol_version = "HTTP/1.1"
+    timeout = 60   # an idle connection is closed after a minute
 
     def end_headers(self):
         # No cache: after every change a reload shows the current state.
@@ -58,16 +64,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         origin = self.headers.get("Origin")
         name = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
         if name not in ("127.0.0.1", "localhost") or (origin is not None and origin != f"http://{host}"):
+            self.close_connection = True   # the body, if any, is left unread
             return self.send_json(403, {"ok": False, "message": "Only same-origin requests from this machine."})
         deckedit = load_deckedit()
         if deckedit is None:
             if method == "GET":
                 return self.send_json(200, {"writable": False, "message": "engine/deckedit.py missing, update the engine."})
+            self.close_connection = True
             return self.send_json(501, {"ok": False, "message": "engine/deckedit.py missing, update the engine."})
         body = b""
         if method == "POST":
             length = int(self.headers.get("Content-Length") or 0)
             if length > 4 << 20:
+                self.close_connection = True
                 return self.send_json(413, {"ok": False, "message": "Request too large."})
             body = self.rfile.read(length)
         try:
@@ -83,6 +92,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+        if self.close_connection:
+            self.send_header("Connection", "close")
         self.end_headers()   # adds Cache-Control: no-store
         self.wfile.write(data)
 

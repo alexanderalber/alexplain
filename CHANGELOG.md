@@ -459,3 +459,9 @@ Engine version: `engine/VERSION`.
   own. Accent and `muted` are set apart in lightness, not only in hue (a blue and a grey of equal lightness
   merge on thin lines and small text): light muted `#736f66` (4.79) with accent `#1748b0` (7.76), dark muted
   `#8f8c85` (5.02) with accent `#86b6ff` (8.14), the same on the section sheets.
+  `template/serve.py` answers with keep-alive (HTTP/1.1, an idle connection closes after 60 s): a page loads
+  over a few connections instead of one per file. The tour in `?edit` loads about 130 files; over HTTP/1.0 each
+  left a socket in TIME_WAIT (about 1100 connections for three loads in three tabs, 55 with keep-alive; a
+  `tests/browser_check.mjs --full` run about 2100 new TIME_WAIT before, about 400 after). The occasional
+  `net::ERR_NO_BUFFER_SPACE` of that run named files of its `?edit` sections, which use this Handler. Answers
+  that leave a request body unread close the connection.
