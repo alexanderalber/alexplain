@@ -1560,7 +1560,12 @@ Rules:
 - **No web fonts**, nothing loaded from the internet. A skin may bundle one OFL font in its
   own folder (`engine/skins/<name>/`), with the licence text beside it, listed in
   `engine/fonts/FONTS.txt` (`sketch` does, with Architects Daughter). Otherwise fonts are the
-  deck's business (`<deck font>`, `sans`, `sans-src`).
+  deck's business (`<deck font>`, `sans`, `sans-src`). Two shipped skins use a monospace font
+  installed on the system: `terminal` (and `terminal-cut`) sets all slide text
+  in Consolas, Cascadia Mono, SF Mono, Menlo, DejaVu Sans Mono or Liberation Mono, the first one
+  installed; `brutal` only the table head and the footer, in ui-monospace, Cascadia Mono or
+  Consolas. Where none of them exists, both fall back to the deck's sans (Inter, or the font
+  of `<deck sans>`/`sans-src`): the look stays, only less in character.
 - **May add structural CSS** of its own besides the variables (it is a plain stylesheet).
   With the same specificity as `alexplain.css` it wins by load order.
 - **Still.** A skin does not animate: nothing moves, blinks or loops while a slide is on

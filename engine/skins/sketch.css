@@ -5,7 +5,8 @@
 
    Type: all slide text is handwriting, set through --ax-font (Architects
    Daughter, bundled in skins/sketch/, OFL; Latin with umlauts, no Greek or
-   arrows, see the second face below), so body text, lists, tables, diagram
+   arrows, see the second face below; the digit 1 reads like a lowercase l
+   in Architects Daughter, W127 looks like Wl27), so body text, lists, tables, diagram
    labels, chart labels (the chart layout measures with the same font) and
    the footer follow. The ?edit panel keeps its own sans, <tex> keeps KaTeX,
    .serif and .sans keep their fonts, <code> stays the browser's monospace.

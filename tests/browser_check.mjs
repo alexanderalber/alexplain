@@ -134,6 +134,13 @@ async function start() {
   // One connection to the browser; each section's tab is a flat session on it.
   ws = new WebSocket(version.webSocketDebuggerUrl);
   await new Promise(r => ws.addEventListener('open', r, { once: true }));
+  // A closed connection would leave every pending command waiting for ever:
+  // say why and fail them, so the run ends.
+  ws.addEventListener('close', ev => {
+    if (ev.code === 1000 && !pending.size) return;   // the end of the run
+    console.log(`DevTools connection closed (code ${ev.code}${ev.reason ? ', ' + ev.reason : ''}), ${pending.size} command(s) pending`);
+    for (const [id, done] of pending) { done({ error: { message: `connection closed (code ${ev.code})` } }); pending.delete(id); }
+  });
   ws.addEventListener('message', ev => {
     const msg = JSON.parse(ev.data);
     if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); return; }
@@ -157,6 +164,7 @@ const errors = perSection('errors');
 const warnings = perSection('warnings');
 // A command to the running section's tab (to the browser outside a section).
 function cdp(method, params = {}, sessionId = cur().sessionId) {
+  if (ws.readyState !== WebSocket.OPEN) return Promise.reject(new Error(`${method}: connection closed`));
   const id = ++seq;
   ws.send(JSON.stringify(sessionId ? { id, method, params, sessionId } : { id, method, params }));
   return new Promise((res, rej) => pending.set(id, m => (m.error ? rej(new Error(method + ': ' + m.error.message)) : res(m.result))));
@@ -178,6 +186,19 @@ async function settle() {
 async function shot(name) {
   const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
   await writeFile(join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
+}
+// The page as a PDF, read as a stream in chunks: a whole tour in a skin with
+// grain is too large for one DevTools message (the connection drops).
+async function printPdf() {
+  const { stream } = await cdp('Page.printToPDF', { printBackground: true, preferCSSPageSize: true, transferMode: 'ReturnAsStream' });
+  const parts = [];
+  for (;;) {
+    const r = await cdp('IO.read', { handle: stream, size: 1 << 20 });
+    parts.push(Buffer.from(r.data, r.base64Encoded ? 'base64' : 'latin1'));
+    if (r.eof) break;
+  }
+  await cdp('IO.close', { handle: stream });
+  return Buffer.concat(parts);
 }
 // T, then wait until the theme sweep (view transition) has finished.
 async function toggleTheme() { await key('t'); await sleep(50); await settle(); }
@@ -689,6 +710,44 @@ section('morph', async () => {
   check(`morph-a -> morph-b in every shipped skin (${skins.length}): stand-ins mid-morph, cleaned up after, no console errors`,
     skins.length > 2 && bad.length === 0 && errors.length === morphErrFrom, JSON.stringify([bad, errors.slice(morphErrFrom)]));
 
+  // brutal and comic keep the incoming title stand-in opaque mid-morph
+  // (.ax-morph > h1:has(+ h1) { opacity: 1 !important }), so the band or
+  // caption box stays solid while the outgoing one fades above it. The rule
+  // relies on the engine inserting the incoming stand-in first; this catches
+  // a change of that order. Time is frozen at the middle of the morph
+  // (performance.now held, which the tween reads); slate is the control, where
+  // both stand-ins fade.
+  await openUrl(`${base}/tests/fixtures/skins/morph-title.html?theme=dark`);
+  const realNow = await js(`(() => { const real = performance.now.bind(performance), vt = window.__axVt = { frozen: false, t: 0, off: 0 };
+    performance.now = () => vt.frozen ? vt.t : real() + vt.off;
+    window.__axFreeze = () => { vt.t = real() + vt.off; vt.frozen = true; };
+    window.__axStep = ms => { vt.t += ms; };
+    window.__axThaw = () => { vt.off = vt.t - real(); vt.frozen = false; };
+    return true; })()`);
+  const titleMid = async skin => {
+    await js(`window.alexplain.setSkin(${JSON.stringify(skin)})`); await sleep(150);
+    await goId('one'); await settle(); await sleep(50);
+    await js('__axFreeze()'); await goId('two');
+    await js('__axStep(500)'); await sleep(250);
+    const r = await js(`[...document.querySelector('.ax-morph').children].filter(c => c.localName === 'h1')
+      .map(c => ({ text: c.textContent.trim(), op: Number(getComputedStyle(c).opacity), inline: Number(c.style.opacity || 1) }))`);
+    if (skin === 'brutal' || skin === 'comic') await shot(`morph-title-mid-${skin}`);
+    await js('__axStep(5000)'); await js('__axThaw()'); await settle(); await sleep(50);
+    return r;
+  };
+  const tm = {};
+  for (const s of ['slate', 'brutal', 'comic']) tm[s] = await titleMid(s);
+  const inOut = l => [l.find(c => c.text.startsWith('A second')) || {}, l.find(c => c.text.startsWith('The first')) || {}];
+  const half = v => v > 0.2 && v < 0.8;
+  const [sIn, sOut] = inOut(tm.slate);
+  check('morph title, slate (control): frozen mid-morph, two title stand-ins, the incoming one first, both half faded',
+    realNow && tm.slate.length === 2 && tm.slate[0] === sIn && half(sIn.op) && half(sOut.op), JSON.stringify(tm.slate));
+  for (const s of ['brutal', 'comic']) {
+    const [i, o] = inOut(tm[s]);
+    check(`morph title, ${s}: frozen mid-morph, the incoming title stand-in is opaque under the fading outgoing one (depends on the engine's insertion order)`,
+      tm[s].length === 2 && tm[s][0] === i && i.op === 1 && half(i.inline) && half(o.op), JSON.stringify(tm[s]));
+  }
+
   // Stand-ins know their slide (tests/fixtures/skins/hooks.html, own/hooks.css):
   // markers and the text colours of the slide they come from; a single
   // stand-in switches from the old slide's to the new one's at the middle.
@@ -734,7 +793,8 @@ section('morph', async () => {
 });
 
 section('glass', async () => {
-  await ensureTour();
+  // The default skin's glass values (slate), not the tour's own skin.
+  await open('tour', '?skin=slate');
   // Glass: panels over a full picture blur what lies behind them, lie above
   // the picture, and the morph from .glass to .frost blends the blur.
   await js(`window.alexplain.go(${await idx('glass')})`); await settle(); await sleep(150);
@@ -901,8 +961,10 @@ section('ambient', async () => {
   const bgRgb = () => js(`getComputedStyle(document.querySelector('deck')).backgroundColor.match(/[\\d.]+/g).slice(0, 3).map(Number)`);
   const diff = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 
-  // The tour slide in both themes.
-  await ensureTour();
+  // The tour slide in both themes, in the default skin (slate: a plain
+  // background, so the edge of the glow can be read against it; the tour's
+  // own skin, riso, lays grain over the ground).
+  await open('tour', '?skin=slate');
   await js('window.alexplain.ready');
   await js(`window.alexplain.go(${await idx('ambient')})`); await settle(); await sleep(200);
   const keys = [];
@@ -1010,7 +1072,9 @@ section('ambient', async () => {
 });
 
 section('texture', async () => {
-  await ensureTour();
+  // The relief (a canvas behind the stage) of the default skin, slate; the
+  // tour's own skin, riso, draws its texture in CSS (kind css, section skins).
+  await open('tour', '?skin=slate');
   // Texture (tour, texture): only on textured slides, in the skin's accent or
   // neutral ramp, still, parallax. The colours come from the skin's variables
   // (--ax-texture, --ax-texture-accent/-neutral, --ax-bg), not hard-coded.
@@ -1443,7 +1507,7 @@ section('tex', async () => {
     return { fonts: ${katexFonts}.every(s => s === 'loaded'), n: document.querySelectorAll('tex .katex').length, dx: (lab.left + lab.right) / 2 - (line.left + line.right) / 2, w: Math.round(lab.width),
       family: getComputedStyle(document.querySelector('#quad .katex')).fontFamily.split(',')[0] }; })()`);
   check('?print: formulas typeset with their fonts and labels placed when ready resolves', pr.fonts && pr.n >= 25 && Math.abs(pr.dx) < 12 && pr.w === places.labW && pr.family === 'KaTeX_Main', JSON.stringify([pr, places.labW]));
-  const pdf = Buffer.from((await cdp('Page.printToPDF', { printBackground: true, preferCSSPageSize: true })).data, 'base64').toString('latin1');
+  const pdf = (await printPdf()).toString('latin1');
   const fontNames = [...new Set((pdf.match(/\/FontName\s*\/[A-Z]{6}\+KaTeX_[A-Za-z0-9-]+/g) || []).map(s => s.split('+')[1]))].sort();
   check('print: formulas are text in KaTeX fonts in the PDF', ['KaTeX_Main-Regular', 'KaTeX_Math-Italic', 'KaTeX_Size1-Regular'].every(f => fontNames.includes(f)), fontNames.join(', '));
   await js(`window.alexplain.printOnly(1)`); await sleep(100);
@@ -2012,14 +2076,16 @@ section('stack', async () => {
 section('print', async () => {
   // Ctrl+P on the live deck: beforeprint lays out every slide, afterprint restores the talk.
   await openUrl(`${base}/examples/tour/index.html#color`);
-  const pdf = Buffer.from((await cdp('Page.printToPDF', { printBackground: true, preferCSSPageSize: true })).data, 'base64').toString('latin1');
+  const pdf = (await printPdf()).toString('latin1');
   const pages = (pdf.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
   const boxes = [...new Set(pdf.match(/\/MediaBox\s*\[[^\]]*\]/g))];
   check('print from the talk: one page per slide, 16:9', pages === (await js('window.alexplain.total')) && boxes.length === 1 && boxes[0].includes('1440 810'), `${pages} ${boxes}`);
   check('talk view again after printing', await js(`!document.documentElement.classList.contains('ax-print') && !document.querySelector('.ax-print-hud')
     && document.querySelectorAll('slide.ax-far').length > 0 && getComputedStyle(document.querySelector('slide#color scatter canvas')).display !== 'none'
     && document.querySelectorAll('slide#color scatter circle:not(.ax-scatter-ring)').length === 0`));
-  await openUrl(`${base}/examples/tour/index.html?print&speed=100`);
+  // The paper checks below are about the default skin (slate: point shadows
+  // in dark, relief pictures on textured pages); riso's paper follows them.
+  await openUrl(`${base}/examples/tour/index.html?print&speed=100&skin=slate`);
   check('?print: ?speed is ignored', (await deckSpeed()) === 1200);
   check('?print: slides stacked, 1080 high each', await js(`[...document.querySelectorAll('slide')].every((s, i) => Math.abs(s.getBoundingClientRect().top - i * 1080) < 0.5)`));
   check('?print: shadow in theme dark, shadow="off" switches it off', await js(`document.querySelectorAll('slide#color scatter filter').length === 1
@@ -2055,7 +2121,7 @@ section('print', async () => {
   await js(`window.alexplain.printOnly(${await idx('bands')})`); await sleep(100);
   await shot('print-night-bands-light');
 
-  await openUrl(`${base}/examples/tour/index.html?print&theme=light`);
+  await openUrl(`${base}/examples/tour/index.html?print&theme=light&skin=slate`);
   check('?print light: pictures graded', await js(`[...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
   check('?print: glass without blur, tinted denser', await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glass .glass')); return cs.backdropFilter === 'none' && cs.backgroundColor.includes('srgb'); })()`));
   check('?print: smoke and milk without blur', await js(`[...document.querySelectorAll('slide .smoke, slide .milk')].every(e => getComputedStyle(e).backdropFilter === 'none')`));
@@ -2068,6 +2134,14 @@ section('print', async () => {
     && await js(`document.querySelector('.ax-print-texture').style.backgroundImage.startsWith('url("data:image/png')`), `${await printed()} ${textured}`);
   await js(`window.alexplain.printOnly(${await idx('chapter')})`); await sleep(100);
   await shot('print-tour-chapter-light');
+  // The tour in its own skin, riso (kind css): a CSS texture page on every
+  // textured page instead of a relief picture, in the colour of its slide.
+  await openUrl(`${base}/examples/tour/index.html?print&theme=light`);
+  const risoPrint = await js(`[...document.querySelectorAll('slide')].map(s => { const t = s.querySelector(':scope > .ax-print-texture');
+    return !t ? 0 : t.classList.contains('ax-texture-css') && !t.style.backgroundImage && t.dataset.axTexture === s.dataset.axTexture ? 1 : 'x'; }).join('')`);
+  check('?print, riso: a CSS texture page (kind css) on each textured slide, of its colour', (await js('window.alexplain.skin')) === 'riso' && risoPrint === textured, `${risoPrint} ${textured}`);
+  await js(`window.alexplain.printOnly(${await idx('chapter')})`); await sleep(100);
+  await shot('print-tour-chapter-light-riso');
   await openUrl(`${base}/examples/tour/index.html?print&theme=dark&skin=red`);
   check('?print dark, ?skin=red: pictures graded', await js(`[...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
   await js(`window.alexplain.printOnly(${await idx('comparison')})`); await sleep(100);
@@ -2515,13 +2589,18 @@ section('skins', async () => {
     check(`skins: --ax-accent differs between slate and red (${theme})`, look[`slate ${theme}`].accent !== look[`red ${theme}`].accent, JSON.stringify(look));
   }
 
-  // ?skin= takes shipped names only: a path is rejected with a warning.
+  // ?skin= takes shipped names only: a path is rejected with a warning, and
+  // the deck's own skin stays (the tour's <deck skin="riso">).
+  await tour('?theme=dark');
+  const riso = { skin: await js('window.alexplain.skin'), accent: (await colours()).accent };
   let warnFrom = warnings.length;
   await tour('?skin=../x.css&theme=dark');
-  const rej = { skin: await js('window.alexplain.skin'), link: (await linkInfo()).n, warn: warnings.slice(warnFrom).filter(w => w.includes('?skin=../x.css')),
+  const rejLink = await linkInfo();
+  const rej = { skin: await js('window.alexplain.skin'), link: rejLink.n, href: rejLink.href, warn: warnings.slice(warnFrom).filter(w => w.includes('?skin=../x.css')),
     accent: (await colours()).accent };
-  check('?skin=../x.css: a path from the address is rejected with a warning, slate stays', rej.skin === 'slate' && rej.link === 0 && rej.warn.length === 1
-    && /unknown skin/.test(rej.warn[0]) && rej.accent === look['slate dark'].accent, JSON.stringify(rej));
+  check('?skin=../x.css: a path from the address is rejected with a warning, the skin of the deck (riso) stays', riso.skin === 'riso'
+    && rej.skin === 'riso' && rej.link === 1 && rej.href.endsWith('/engine/skins/riso.css') && rej.warn.length === 1
+    && /unknown skin/.test(rej.warn[0]) && rej.accent === riso.accent && rej.accent !== look['slate dark'].accent, JSON.stringify([riso, rej]));
   drop(warnings, warnFrom, /\?skin=\.\.\/x\.css/);
 
   // A deck's own skin by path, partial: its accents, everything else from slate.
@@ -2540,8 +2619,10 @@ section('skins', async () => {
   check('?skin=red overrides the deck\'s own skin', (await js('window.alexplain.skin')) === 'red' && (await colours()).accent === look['red dark'].accent
     && (await linkInfo()).href.endsWith('/engine/skins/red.css'));
 
-  // setSkin at run time: swaps the sheet, charts and texture follow, an event fires.
-  await tour('?theme=dark');
+  // setSkin at run time: swaps the sheet, charts and texture follow, an event
+  // fires. Starts in slate (?skin=slate over the tour's riso), so setSkin('')
+  // comes back to the look it started from.
+  await tour('?skin=slate&theme=dark');
   await goId('stacked'); await settle(); await sleep(250);
   const fill = () => js(`document.querySelector('slide#stacked svg.ax-chart rect').getAttribute('fill')`);
   const series0 = async () => rgbOf((await cssVar('--ax-series')).split(',')[0]);
@@ -2765,17 +2846,19 @@ section('skins', async () => {
   await keyT('T', SHIFT);
   await events(2);
   check('without reduced motion: Shift+T sweeps (one view transition)', (await js('window.alexplain.skin')) === 'red' && (await js('window.__axVt')) === 1);
-  // Forget the stored skins of this section: the tour below starts in slate.
+  // Forget the stored skins of this section: the tour below starts in its own skin (riso).
   await js('(sessionStorage.clear(), true)');
   // Without <deck skins> the cycle is every shipped skin in the order of SKINS.
   await tour('?theme=dark');
   const dflt = { skins: await js('window.alexplain.skins'), shipped: await js(`import('/engine/core/skins.js').then(m => m.SKINS)`) };
   check('no <deck skins>: the cycle is every shipped skin, slate first', dflt.skins.join() === dflt.shipped.join() && dflt.skins[0] === 'slate' && dflt.skins.length > 2,
     JSON.stringify(dflt));
+  const start = await js('window.alexplain.skin'), next = dflt.shipped[(dflt.shipped.indexOf(start) + 1) % dflt.shipped.length];
   await listen();
   await keyT('T', SHIFT);
   await events(1);
-  check('tour: Shift+T goes from slate to the second shipped skin', (await js('window.alexplain.skin')) === dflt.shipped[1]);
+  check('tour: starts in its own skin riso, Shift+T goes on to the next shipped skin after it', start === 'riso' && next !== 'riso'
+    && (await js('window.alexplain.skin')) === next, JSON.stringify([start, next]));
   await js(`window.alexplain.setSkin('')`);
   await js('(sessionStorage.clear(), true)');
 
@@ -3146,8 +3229,8 @@ section('edit', async () => {
   check('?edit panel: deck, slide, source open, keys closed; 400 px wide', ro.secs === 'deck+,slide+,source+,keys-' && ro.width === 400, JSON.stringify(ro));
   check('?edit panel: read-only, every control disabled, the source read-only, the warn line', ro.n > 15 && ro.off && ro.src
     && ro.state === 'Read-only: editing needs serve.py' && ro.kind === 'warn', JSON.stringify(ro));
-  check('?edit panel: deck values from the page (themes, start, footer, progress), slide header', ro.themes === 'dark light' && ro.inputs === 2 && ro.start === 'dark'
-    && ro.skin === 'slate' && ro.skins.startsWith('slate red')
+  check('?edit panel: deck values from the page (themes, start, skin riso, footer, progress), slide header', ro.themes === 'dark light' && ro.inputs === 2 && ro.start === 'dark'
+    && ro.skin === 'riso' && ro.skins.startsWith('slate red')
     && ro.footer === 'alexplain · Tour | {n} / {total}' && ro.progress && ro.slide.startsWith('Slide ') && ro.slide.includes('#chapter'), JSON.stringify(ro));
   const tipOf = `document.querySelector('details[data-ax-sec="deck"] .ax-edit-info')`;
   const tip0 = await js(`getComputedStyle(${tipOf}.querySelector('.ax-edit-info-box')).visibility`);
@@ -3268,6 +3351,10 @@ section('edit', async () => {
     && document.querySelectorAll('slide')[7].classList.contains('ax-edit-selected')`), await js('location.href') + ' / ' + hash);
 
   // T in the overview: theme cycles, textured slides get new print pictures.
+  // Those are the relief pictures of the default skin; the tour's own skin,
+  // riso, draws its texture in CSS (kind css, checked in section skins), so
+  // switch to slate for this part (the overview here is read-only).
+  await js(`window.alexplain.setSkin('slate')`); await sleep(300);
   const themeErrFrom = errors.length;
   const texOf = id => js(`document.querySelector('slide#${id} .ax-print-texture')?.style.backgroundImage || ''`);
   for (let i = 0; i < 3 && (await js('document.documentElement.dataset.axTheme')) !== 'light'; i++) { await key('t'); await sleep(200); }
@@ -3680,16 +3767,20 @@ section('edit-writable', async () => {
     check('panel writable: bare on and off, live (print footer of the slide goes and comes back)', ba.mark === 1 && !ba.hud
       && ba.tag === '<slide id="list-renamed" bare>' && ba2.mark === 1 && ba2.hud && ba2.tag === '<slide id="list-renamed">', JSON.stringify([ba, ba2]));
     // Texture, live: the scene of the cell appears and goes (texture.js retexture).
-    const texOf = () => js(`(() => { const s = document.querySelectorAll('.ax-main > slide')[${li}];
+    // The tour is in riso, which draws its texture in CSS (kind css): the cell
+    // gets a CSS texture page of the new colour, no relief picture (the relief
+    // pictures in the cells: section edit, in slate).
+    const texOf = () => js(`(() => { const s = document.querySelectorAll('.ax-main > slide')[${li}], t = s.querySelector(':scope > .ax-print-texture');
       return { kind: s.dataset.axTexture || '', copy: s.querySelectorAll(':scope > .ax-print-texture').length,
-        bg: s.querySelector(':scope > .ax-print-texture')?.style.backgroundImage.slice(0, 22) || '',
+        css: !!t?.classList.contains('ax-texture-css'), cssKind: t?.dataset.axTexture || '',
+        bg: t?.style.backgroundImage.slice(0, 22) || '',
         pic: !!s.querySelector(':scope > img.ax-texture-picture') }; })()`);
     await segBtn('texture', 'accent');
     const tx = { ...(await lived()), ...(await texOf()), tag: tagOf(await file(), 'list-renamed'),
       pressed: await js(`document.querySelector('.ax-edit-seg[data-ax-name="texture"] > [aria-pressed="true"]')?.dataset.axValue`) };
-    check('panel writable: texture accent is written and shown live (the scene appears in the cell)', tx.mark === 1 && tx.sel === li
+    check('panel writable: texture accent is written and shown live (riso: the CSS texture page appears in the cell)', tx.mark === 1 && tx.sel === li
       && tx.tag === '<slide id="list-renamed" texture="accent">' && tx.pressed === 'accent' && tx.kind === 'accent' && tx.copy === 1
-      && tx.bg.startsWith('url("data:image/png'), JSON.stringify(tx));
+      && tx.css && tx.cssKind === 'accent' && tx.bg === '', JSON.stringify(tx));
     await js('window.scrollTo(0, 0)'); await sleep(100);
     await js(`document.querySelectorAll('.ax-main > slide')[${li}].scrollIntoView({ block: 'center' })`); await sleep(100);
     await shot('edit-texture-live');

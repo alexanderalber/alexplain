@@ -384,3 +384,15 @@ Engine version: `engine/VERSION`.
   long as the pitch (the slide lets them out with its clip), so a deck with `gap` scrolls without a jump and the
   sheets meet mid-gap; where a run of section sheets ends, the half gap beyond its field is plain paper or tube.
   Unchanged without a gap; `terminal-cut` unchanged.
+  The tour is in `riso` (`<deck skin="riso">`); its skins slide says so. Browser checks that are about the default
+  skin load it with `?skin=slate` (`glass`, `ambient`, `setSkin` at run time, the `?print` pages with point
+  shadows and relief pictures) or switch to slate (`?edit` T and the relief pictures); the others now expect
+  riso (`?skin=` path rejected keeps the deck's skin, `?edit` panel shows `riso`, Shift+T goes on from riso, a
+  texture set live in a writable `?edit` gets riso's CSS texture page, so does every textured page in
+  `?print`). `browser_check.mjs` reads PDFs as a stream (the whole tour in riso, with its grain, was too large
+  for one DevTools message and dropped the connection, which hung the run) and ends the run with a message if
+  the connection closes. New browser check in `morph` (fixture `tests/fixtures/skins/morph-title.html`): a title morph of
+  different text frozen at its middle, the incoming stand-in opaque in `brutal` and `comic` (their rule depends
+  on the engine's insertion order), both fading in slate. Reference: Skins says which fonts `terminal` and
+  `brutal` use and that they fall back to the deck's sans. `sketch.css`: the digit 1 of Architects Daughter
+  reads like a lowercase l, noted in the header.

@@ -10,7 +10,7 @@
   <script type="module" src="../../engine/alexplain.js"></script>
 </head>
 <body>
-<deck themes="dark light" footer="alexplain · Tour | {n} / {total}" progress>
+<deck themes="dark light" skin="riso" footer="alexplain · Tour | {n} / {total}" progress>
 
   <!-- Data for the charts (assets/ and inline), all made up. -->
   <data id="hikes" src="assets/hikes.csv" key="name"></data>
@@ -343,12 +343,12 @@ Pumpkin,1,0,2,17
     <p class="muted">T switches between dark and light</p>
   </slide>
 
-  <!-- Skins: the look of both themes. This tour keeps the default, slate,
+  <!-- Skins: the look of both themes. This tour is in riso (<deck skin="riso">)
        and has no <deck skins>: Shift+T goes through every shipped skin. -->
   <slide id="skins">
     <h1>A skin is the look of both themes</h1>
     <ul>
-      <li><code>&lt;deck skin="red"&gt;</code> picks one, slate is the default</li>
+      <li><code>&lt;deck skin="riso"&gt;</code> picks one (this tour), slate is the default</li>
       <li>or Skin in the panel of <code>?edit</code></li>
       <li class="accent">a path to a .css file of the talk's own</li>
       <li>Shift+T switches to the next skin, <code>&lt;deck skins&gt;</code> sets the order</li>

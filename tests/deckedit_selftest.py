@@ -294,7 +294,7 @@ def test_rev_state(html):
     check("rev is stable", de._rev(html) == de._rev(str(html)))
     check("rev changes with the content", de._rev(html) != de._rev(html + " "))
     st = de.state(html)
-    check("state: deck tag", st["deck"] == '<deck themes="dark light" footer="alexplain · Tour | {n} / {total}" progress>',
+    check("state: deck tag", st["deck"] == '<deck themes="dark light" skin="riso" footer="alexplain · Tour | {n} / {total}" progress>',
           st["deck"])
     check("state: one source per slide", len(st["slides"]) == N and [s["id"] for s in st["slides"]] == ids_of(html))
     s0 = st["slides"][0]["source"]
