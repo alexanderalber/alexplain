@@ -41,7 +41,9 @@
    highlight 1.6 to 1.7, shadow 1.3 to 1.7; light rim/floor 1.18,
    face/floor 1.27, shadow 2.1 to 2.3, highlight 1.1 to 1.4. Texture ramps:
    dark white 11.4/9.3 (accent), 13.6/9.2 (neutral); light ink #121a33 on
-   the pale ramps at least 9 on the studs behind the title. */
+   the pale ramps at least 9. Section slides measured from pixels (title
+   and subtitle, at rest and mid-change): dark fg 10.8, muted 8.0; light
+   fg 11.3, muted 7.4. */
 
 /* --- dark --------------------------------------------------------------- */
 :root[data-ax-theme="dark"] {
@@ -130,17 +132,26 @@
   color-scheme: light;
 }
 
-/* --- Texture: a studded sheet ------------------------------------------- */
-/* Section slides show the skin's raised pieces as a surface: an even grid
-   of low, soft studs lit from the top left, pressed in as one recessed
-   field like every other slide (the recess below). Dark: a muted ink blue
-   and graphite with white text. Light: the porcelain itself, pale blue
-   (accent) and grey (neutral), with dark text, so section slides keep the
-   skin's low-contrast surface instead of turning into dark blocks. */
+/* --- Texture: two pressed channels ------------------------------------------ */
+/* Section slides show the skin's pressed surface: each one carries two long
+   recessed channels, one in a band above the title (y 120 to 290) and one
+   below it (y 790 to 960), pressed in like the progress groove (shadow under
+   the top left edge, light along the bottom right) and pressed in as one
+   recessed field like every other slide (the recess below). The channels
+   are mirror-symmetric: inset 90 px from the window edge on both sides (60
+   px inside the slide tray's edge at any aspect ratio), round at both ends.
+   One element per slide (window slide), so each slide has its own pair and
+   it rides with its slide: no parallax, no run across neighbours. Box
+   shadows on two pseudo-elements that stand still on their slide: painted
+   once, nothing repaints while paging. The title zone (y 412 to 668) stays
+   free. Dark: a muted ink blue and graphite with white text. Light: the
+   porcelain itself, pale blue (accent) and grey (neutral), with dark text,
+   so section slides keep the skin's low-contrast surface instead of turning
+   into dark blocks. */
 :root {
   --ax-texture-accent: #111b36, #22386e, #2b4585, #6f8bcf;
   --ax-texture-neutral: #14171c, #2a2e36, #424854, #7a8292;
-  --ax-texture-params: "kind dots, cell 140, size 0.34, vary 0, tilt 0.35, height 10, shadow 0.28, shadowW 20, sharp 1.1, angle 0";
+  --ax-texture-params: "kind css, window slide";
 }
 :root[data-ax-theme="light"] {
   --ax-texture-accent: #8a9fcb, #b6c5e6, #c6d3ee, #eef2fb;
@@ -164,6 +175,30 @@
   --ax-fg: #1b2030; --ax-muted: #363e50; --ax-line: #1b2030; --ax-faint: #9ea7b6;
   --ax-accent: #1d3f91; --ax-accent-2: #1b2030; color: var(--ax-fg);
 }
+
+.ax-texture-css {
+  --ax-soft-ch-hi: color-mix(in srgb, var(--ax-ramp-3) 70%, transparent);
+  --ax-soft-ch-lo: color-mix(in srgb, var(--ax-ramp-0) 95%, transparent);
+  --ax-soft-ch-shade: color-mix(in srgb, var(--ax-ramp-0) 60%, transparent);
+  --ax-soft-ch-glow: color-mix(in srgb, var(--ax-ramp-3) 30%, transparent);
+  --ax-soft-ch-floor: color-mix(in srgb, var(--ax-ramp-0) 22%, transparent);
+  --ax-soft-ch-rim: color-mix(in srgb, var(--ax-ramp-0) 40%, transparent);
+  overflow: hidden;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--ax-ramp-2) 45%, var(--ax-ramp-1)), var(--ax-ramp-1) 60%);
+}
+:root[data-ax-theme="light"] .ax-texture-css {
+  background: linear-gradient(170deg, color-mix(in srgb, var(--ax-ramp-3) 40%, var(--ax-ramp-2)), var(--ax-ramp-2) 60%);
+}
+.ax-texture-css::before, .ax-texture-css::after {
+  content: ""; position: absolute; pointer-events: none; height: 170px; border-radius: 85px;
+  left: calc(var(--ax-texture-slide-x) - var(--ax-bleed-x, 0px) + 90px); width: calc(1920px + 2 * var(--ax-bleed-x, 0px) - 180px);
+  background: var(--ax-soft-ch-floor);
+  box-shadow: inset 6px 6px 4px var(--ax-soft-ch-lo), inset 22px 22px 34px var(--ax-soft-ch-shade),
+    inset -3px -3px 2px var(--ax-soft-ch-hi), inset -14px -14px 24px var(--ax-soft-ch-glow),
+    -2px -2px 2px var(--ax-soft-ch-rim), 2px 2px 2px var(--ax-soft-ch-hi);
+}
+.ax-texture-css::before { top: calc(var(--ax-texture-slide-y) + 120px); }
+.ax-texture-css::after { top: calc(var(--ax-texture-slide-y) + 790px); }
 
 /* --- The recess ------------------------------------------------------------ */
 /* The deck shows the rim colour, so the strips beside a slide on a screen
@@ -197,7 +232,7 @@ slide:not([layout="full"], [data-ax-texture], [data-ax-demo-only])::before {
 }
 
 /* Textured section slides: the same recess, but shading only (no floor
-   colour, no rim), so the studded sheet shows through as a pressed-in
+   colour, no rim), so the section texture shows through as a pressed-in
    field. */
 slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"]) { isolation: isolate; }
 slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::before {

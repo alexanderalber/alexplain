@@ -1481,14 +1481,14 @@ take up to a second on a deck with many graded pictures.
 | `blueprint` | technical drawing. Dark: white line work on blueprint blue. Light: blue ink on drafting paper. A 24 px grid that charts, diagrams and panels snap to (`--ax-snap`), dimension lines under titles |
 | `brutal` | neo-brutalism: a lime title band, hot magenta, square corners, thick borders, hard shadows |
 | `comic` | comic page: titles in yellow caption boxes with thick outlines and hard offset shadows, halftone dots, speech-bubble panels. Dark: the night edition |
-| `deco` | Art Deco: a double frame with stepped corners and fans around every slide, a sunburst on title slides, wide-tracked capitals. Dark: gold on black. Light: bronze on ivory |
+| `deco` | Art Deco: a double frame with stepped corners and quarter fans around every slide, a sunburst on title slides, wide-tracked capitals. Dark: gold on black. Light: bronze on ivory |
 | `fjord` | colours only: cool blue-grey with an icy accent |
 | `forest` | colours only: conifer green with sand in dark, pale sage with ochre in light |
-| `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii. Section slides: colour fields drifting with the parallax behind frosted panes, the title kept clear |
+| `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii. Section slides: three sheets of glass from the top edge and three from the bottom, edges offset and lit, streaks of light drifting behind them with the parallax, the title kept clear |
 | `paper` | editorial: warm paper, serif titles, fine rules, one restrained accent |
 | `riso` | risograph print: blue ink and fluorescent pink on paper, grain, headings slightly out of register |
 | `sketch` | hand-drawn: all text in handwriting, marker swipes behind titles, trembling outlines. Light: ink on paper. Dark: chalk on a board |
-| `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent |
+| `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent. Section slides: two long channels pressed in above and below the title, mirror-symmetric, one pair per slide (no parallax) |
 | `terminal` | monospace throughout, the slides in a column (`--ax-flow: column`). Dark: green phosphor with scanlines; the text scrolls up in steps, the progress bar is a scrollbar on the right. Light: a printout on green-bar fan-fold paper, pulled upward, perforated between the pages |
 | `terminal-cut` | provisional, for comparison: `terminal` in a row. Dark: slides cut, the tube redraws with a short tear. Light: slides cut with a paper feed |
 

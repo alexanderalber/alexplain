@@ -2968,6 +2968,50 @@ section('skins', async () => {
   check('talk view after that: red from the file (the stored skin of before no longer counts)', (await js('window.alexplain.skin')) === 'red');
 });
 
+section('skin-textures', async () => {
+  // Section textures of two shipped skins drawn in CSS (tour, chapter and
+  // chapter-2: a run of two textured slides). glass: one window per run, the
+  // streaks (::before) drift by a transform with --ax-texture-x, the sheets
+  // (::after) stand still on a layer of their own, the title zone is free of
+  // both. soft: one window per slide (window slide), its two channels
+  // mirror-symmetric about the slide's centre, 90 px inside the window edge.
+  const hidePseudo = on => js(`(() => { let s = document.getElementById('ax-check-nopseudo');
+    if (!s) { s = document.createElement('style'); s.id = 'ax-check-nopseudo'; document.head.append(s); }
+    s.textContent = 'slide > :is(h1, h2, p) { color: transparent !important; }'
+      + (${on} ? ' .ax-texture-css::before, .ax-texture-css::after { visibility: hidden !important; }' : '');
+    return true; })()`);
+  await openUrl(`${base}/examples/tour/index.html?skin=glass&theme=dark`);
+  await goId('chapter'); await settle(); await sleep(200);
+  const g = await js(`(() => { const w = [...document.querySelectorAll('.ax-texture-windows > .ax-texture-css')];
+    const one = w[0], cs = getComputedStyle(one), b = getComputedStyle(one, '::before'), a = getComputedStyle(one, '::after');
+    const x = parseFloat(one.style.getPropertyValue('--ax-texture-x')), m = ((x % 2400) + 2400) % 2400 - 2400;
+    return { n: w.length, bx: new DOMMatrix(b.transform).e, want: m, aT: a.transform, aWill: a.willChange, bWill: b.willChange,
+      run: one.getBoundingClientRect().width > 3000 }; })()`);
+  check('glass texture: one window for the run of two, the streaks moved by a transform with --ax-texture-x, the sheets still on a layer of their own',
+    g.n >= 1 && g.run && Math.abs(g.bx - g.want) < 1 && g.aT === 'none' && g.aWill === 'transform' && g.bWill === 'transform', JSON.stringify(g));
+  await hidePseudo(false); await sleep(100);
+  const withP = [await pixelAt(120, 540), await pixelAt(1800, 560), await pixelAt(120, 230)];
+  await hidePseudo(true); await sleep(100);
+  const noP = [await pixelAt(120, 540), await pixelAt(1800, 560), await pixelAt(120, 230)];
+  await hidePseudo(false);
+  check('glass texture: the title zone shows the ground only, the band above it the sheets',
+    withP[0].join() === noP[0].join() && withP[1].join() === noP[1].join() && withP[2].join() !== noP[2].join(), JSON.stringify([withP, noP]));
+  await shot('skin-tex-glass-chapter');
+  await openUrl(`${base}/examples/tour/index.html?skin=soft&theme=dark`);
+  await goId('chapter'); await settle(); await sleep(200);
+  const s = await js(`(() => { const ids = ['chapter', 'chapter-2'], sl = ids.map(id => document.getElementById(id).getBoundingClientRect());
+    const k = sl[0].width / 1920;
+    const w = [...document.querySelectorAll('.ax-texture-windows > .ax-texture-css')].map(n => {
+      const r = n.getBoundingClientRect(), out = {};
+      for (const p of ['::before', '::after']) { const c = getComputedStyle(n, p); out[p] = [r.left + parseFloat(c.left) * k, parseFloat(c.width) * k, parseFloat(c.height) * k]; }
+      return out; });
+    return { n: w.length, mid: w.slice(0, 2).map((o, i) => Object.values(o).map(([l, wd]) => Math.round(l + wd / 2 - (sl[i].left + sl[i].width / 2)))),
+      inset: Math.round((w[0]['::before'][0] - sl[0].left) / k), h: Math.round(w[0]['::after'][2] / k) }; })()`);
+  check('soft texture: one window per textured slide, both channels centred on their slide, 90 px in from the edge, 170 px high',
+    s.n >= 2 && s.mid.flat().every(v => Math.abs(v) <= 1) && s.inset === 90 && s.h === 170, JSON.stringify(s));
+  await shot('skin-tex-soft-chapter');
+});
+
 section('turn', async () => {
   // The skin's default transition and the mark of a slide change
   // (engine/core/turn.js, deck.js): tests/fixtures/skins/turn.html with

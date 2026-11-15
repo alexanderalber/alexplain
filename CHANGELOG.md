@@ -380,6 +380,21 @@ Engine version: `engine/VERSION`.
   violet above, hem, glow and brightness harmonics of the tile, with the fine rays. In a column the bands repeat
   per slide pitch and ride with their slide. Before, both drew one composition per slide without parallax, with
   a visible seam between two section slides mid-change.
+  `glass` section slides redrawn (the user's choice among four concepts, "layered sheets"): three sheets of glass
+  hang from the top edge and three stand on the bottom edge with offset edges, each a slightly different tint,
+  each edge a lit lip with a bevel, a sheen, a dark line and long glints; soft streaks of light drift behind them
+  with the parallax (a strip moved by a transform), the sheets stand still on a layer of their own, so paging
+  only composites. The colours are precomputed per texture colour and the row stops are plain px, because the
+  engine restyles the window every frame. Replaces the two rows of panes. New skin variable
+  `--ax-glass-tex-teal`.
+  `soft` section slides: two long recessed channels above and below the title instead of the studded relief,
+  mirror-symmetric (90 px in from the window edge on both sides, round ends), one pair per slide
+  (`"kind css, window slide"`), so they ride with their slide and have no parallax.
+  `deco`: the ornament at the foot of the frame (stepped pediment with a half fan) is gone, it got in the way of
+  content; the fine bottom rule runs straight through. Corners, all other lines and the sunburst on bare title
+  slides are unchanged.
+  New browser check section `skin-textures` (full run): `glass` window, streaks and sheets, title zone free;
+  `soft` one window per slide, channels centred.
   `terminal` in a column uses `--ax-slide-period`: the dark scroll moves by the pitch and the light sheets are as
   long as the pitch (the slide lets them out with its clip), so a deck with `gap` scrolls without a jump and the
   sheets meet mid-gap; where a run of section sheets ends, the half gap beyond its field is plain paper or tube.
