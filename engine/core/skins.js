@@ -95,13 +95,41 @@ export function nextSkin(cycle, current) {
 // The skin a reload starts in: ?skin= (shipped names only, already checked
 // by the caller) over the stored one over <deck skin>. stored is what
 // storedSkin() read back: [attr, skin], the skin chosen while <deck skin> was
-// attr. It counts only while the attribute is still the same (a write of the
-// ?edit Skin select or an edit of the file wins) and the skin is in the cycle.
+// attr. It counts only while the attribute is still the same (Write to deck
+// in ?edit or an edit of the file wins) and the skin is in the cycle or a
+// shipped one (the ?edit Skin select previews every shipped skin; its paths
+// are those of the cycle).
 export function startSkinOf({ param = null, stored = null, attr = '', cycle = [] } = {}) {
   if (param) return param;
   const a = String(attr ?? '').trim();
-  if (Array.isArray(stored) && stored.length === 2 && String(stored[0]) === a && cycle.includes(skinKey(stored[1]))) return skinKey(stored[1]);
+  if (Array.isArray(stored) && stored.length === 2 && String(stored[0]) === a) {
+    const k = skinKey(stored[1]);
+    if (cycle.includes(k) || SKINS.includes(k)) return k;
+  }
   return a;
+}
+
+// The Skin row of the ?edit panel. The select is a preview (as Shift+T): it
+// shows the skin in view; Write to deck puts that one into <deck skin>.
+//   file   the <deck skin> of the file ('' without the attribute)
+//   view   the skin in force (deck.js; never an unknown name, that falls back to slate)
+//   cycle  the Shift+T cycle (skinCycle), whose paths become options too
+// Returns { value, options: [{ value, label }], differs, file, fileLabel, write }:
+// value the option to show (the skin in view), options the shipped skins plus
+// one "own: path" per path of the file, the cycle and the view (unknown names
+// are no option: choosing one would only show slate), differs true while the
+// view is not the file's skin, file and fileLabel the file's skin and how the
+// panel names it, write the value for set-attr skin (false for slate: no attribute).
+export function skinChoice({ file = '', view = DEFAULT_SKIN, cycle = [] } = {}) {
+  const fileKey = skinKey(file), viewKey = skinKey(view);
+  const options = SKINS.map(k => ({ value: k, label: k }));
+  for (const v of [fileKey, ...cycle, viewKey]) {
+    const k = skinKey(v);
+    if (parseSkin(k).kind === 'path' && !options.some(o => o.value === k)) options.push({ value: k, label: 'own: ' + k });
+  }
+  const unknown = parseSkin(fileKey).kind === 'unknown';
+  return { value: viewKey, options, differs: fileKey !== viewKey, file: fileKey,
+    fileLabel: unknown ? `${fileKey} (unknown)` : fileKey, write: viewKey === DEFAULT_SKIN ? false : viewKey };
 }
 
 // sessionStorage text <-> [attr, skin]; null for anything else.

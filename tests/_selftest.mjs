@@ -3862,16 +3862,51 @@ test('skins: startSkinOf, storeSkin, storedSkin (the skin of a reload)', () => {
   assert.equal(SK.startSkinOf({ stored: ['red', 'comic'], attr: 'red', cycle }), 'comic');
   assert.equal(SK.startSkinOf({ stored: null, attr: 'red', cycle }), 'red');
   assert.equal(SK.startSkinOf({ attr: '', cycle: SK.SKINS }), '');
-  // The stored skin counts only while <deck skin> is what it was then (the
-  // ?edit Skin select or an edit of the file wins) and it is in the cycle.
+  // The stored skin counts only while <deck skin> is what it was then (Write
+  // to deck in ?edit or an edit of the file wins) and it is in the cycle or
+  // shipped (a shipped skin outside the cycle: a preview of the ?edit Skin
+  // select); a path outside the cycle does not count.
   assert.equal(SK.startSkinOf({ stored: ['', 'comic'], attr: 'red', cycle }), 'red');
-  assert.equal(SK.startSkinOf({ stored: ['red', 'deco'], attr: 'red', cycle }), 'red');
+  assert.equal(SK.startSkinOf({ stored: ['red', 'deco'], attr: 'red', cycle }), 'deco');
+  assert.equal(SK.startSkinOf({ stored: ['red', 'own/x.css'], attr: 'red', cycle: ['red', 'own/x.css'] }), 'own/x.css');
+  assert.equal(SK.startSkinOf({ stored: ['red', 'own/y.css'], attr: 'red', cycle }), 'red');
+  assert.equal(SK.startSkinOf({ stored: ['red', 'signl'], attr: 'red', cycle }), 'red', 'an unknown stored name does not count');
   assert.equal(SK.startSkinOf({ stored: [' red ', 'comic'], attr: 'red', cycle }), 'red', 'storeSkin trims, the stored attr is compared as written');
   assert.equal(SK.startSkinOf({ stored: ['red', 'slate'], attr: ' red ', cycle }), 'slate');
   // Round trip; anything else reads back as null.
   assert.equal(SK.storeSkin(' own/x.css ', ''), '["own/x.css","slate"]');
   assert.deepEqual(SK.storedSkin(SK.storeSkin(null, 'red')), ['', 'red']);
   for (const t of [null, '', 'red', '{}', '["red"]', '[1,2]', '["a","b","c"]', '[']) assert.equal(SK.storedSkin(t), null, String(t));
+});
+
+test('skins: skinChoice (the Skin row of ?edit: preview select, Write to deck)', () => {
+  const vals = c => c.options.map(o => o.value);
+  // File and view agree: nothing to write.
+  const same = SK.skinChoice({ file: 'riso', view: 'riso', cycle: SK.SKINS });
+  assert.equal(same.value, 'riso');
+  assert.equal(same.differs, false);
+  assert.deepEqual(vals(same), SK.SKINS, 'the shipped skins, slate first');
+  assert.deepEqual(same.options[0], { value: 'slate', label: 'slate' });
+  // No attribute is slate; a view of slate against it is no difference.
+  assert.equal(SK.skinChoice({ file: '', view: 'slate' }).differs, false);
+  assert.equal(SK.skinChoice({ file: ' slate ', view: '' }).differs, false);
+  // A preview: the select shows the view, the file is named, write is the view.
+  const prev = SK.skinChoice({ file: 'riso', view: 'brutal' });
+  assert.deepEqual([prev.value, prev.differs, prev.file, prev.fileLabel, prev.write], ['brutal', true, 'riso', 'riso', 'brutal']);
+  const toSlate = SK.skinChoice({ file: 'riso', view: 'slate' });
+  assert.deepEqual([toSlate.differs, toSlate.write], [true, false], 'slate is written as no attribute');
+  assert.deepEqual([SK.skinChoice({ file: '', view: 'red' }).file, SK.skinChoice({ file: '', view: 'red' }).write], ['slate', 'red']);
+  // Paths of the file, the cycle and the view become "own:" options, once each.
+  const own = SK.skinChoice({ file: 'skin/a.css', view: 'skin/b.css', cycle: ['skin/a.css', 'slate', 'skin/c.css'] });
+  assert.deepEqual(vals(own).slice(SK.SKINS.length), ['skin/a.css', 'skin/c.css', 'skin/b.css']);
+  assert.equal(own.options.at(-1).label, 'own: skin/b.css');
+  assert.deepEqual([own.value, own.differs, own.write], ['skin/b.css', true, 'skin/b.css']);
+  const ownSame = SK.skinChoice({ file: 'skin/a.css', view: 'skin/a.css', cycle: ['skin/a.css'] });
+  assert.deepEqual([ownSame.differs, vals(ownSame).length], [false, SK.SKINS.length + 1]);
+  // An unknown name in the file: no option (the engine shows slate), named as unknown, writing slate fixes it.
+  const typo = SK.skinChoice({ file: 'signl', view: 'slate' });
+  assert.deepEqual(vals(typo), SK.SKINS);
+  assert.deepEqual([typo.value, typo.differs, typo.fileLabel, typo.write], ['slate', true, 'signl (unknown)', false]);
 });
 
 // The skin files and slate, read from the CSS. Comments out, then every

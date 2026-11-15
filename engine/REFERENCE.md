@@ -1515,14 +1515,16 @@ it) always belongs to the cycle: if `skins` does not name it, it comes first. So
 `skin="comic"` as well. After the last one Shift+T wraps to the first. A press while a switch is
 still running is ignored. Shift decides, not the letter's case: with caps lock on, T still
 switches the theme. In a demo that has the keyboard Shift+T does nothing, as T; in `?edit`
-it previews the next skin without writing `<deck skin>` (the Skin select writes).
+it previews the next skin without writing `<deck skin>` (only Write to deck in the panel writes).
 
 The skin in force survives a reload of the page in this tab, as the theme does
 (`sessionStorage`, key `alexplain-skin:<path of the page>`). Precedence on load: `?skin=` over
 that stored skin over `<deck skin>`. The stored skin counts only while `<deck skin>` is still
-what it was when it was stored and the skin is in the cycle; so after the Skin select of
-`?edit` (or an edit of the file) writes a new `skin`, that one wins. `?skin=` sets the start
-skin and so the place in the cycle; a `?skin=` outside the cycle goes on to the first entry.
+what it was when it was stored and the skin is in the cycle or a shipped one (the Skin
+select of `?edit` previews every shipped skin; a path counts only in the cycle); so after Write
+to deck in `?edit` (or an edit of the file) puts a new `skin` into the file, that one wins.
+`?skin=` sets the start skin and so the place in the cycle; a skin outside the cycle goes on
+to the first entry.
 
 After the start the engine fetches the stylesheets of the other skins of the cycle in idle
 time and grades the `<img grade>` pictures ahead for the next skin (current theme only), so a
@@ -2162,7 +2164,8 @@ not on paper.
   diagrams, formulas, demos or sound, which the engine sets up on load; the selection and the
   scroll position survive the reload.
 - **Read-only:** served by anything but the deck's own `serve.py` (another server, `file://`),
-  the overview only shows; the panel says so and every control is off. Decks created before
+  the overview only shows; the panel says so and every control is off (the Skin select
+  still previews). Decks created before
   the overview have an older `serve.py`, and one older than the engine makes the panel say
   "serve.py is older than the engine: update it": `update_deck.py` replaces it if its `ROOT`
   line is still the template's (the old one goes to `serve.py.bak`), otherwise copy `serve.py`
@@ -2180,12 +2183,19 @@ info icon at the end of a row explains it.
 
 - **Deck:** Themes as two checkboxes in the fixed order dark, light; the first checked one is
   the start theme ("start"), the T key cycles through the checked ones; at least one stays.
-  Written as `themes="dark light"`, an old `theme` attribute is removed. Skin: a select of the
-  shipped skins, applied at once (`slate` removes the attribute); a talk's own skin file shows
-  as an extra entry "own: path" (a name that is not shipped as "unknown: name") and stays
-  until something else is chosen. The select shows what the file says; Shift+T only
-  previews. The Shift+T cycle (`skins`) has no field here (fourteen checkboxes would bloat
-  the panel); write it in the source. Footer, Progress, Speed (empty = 1200 ms) and Font (Inter
+  Written as `themes="dark light"`, an old `theme` attribute is removed. Skin: a select and
+  the button **Write to deck**. The select is only a preview, as Shift+T: the skin shows at
+  once, is kept for a reload in this tab (see Skins) and nothing is written; it shows the skin
+  in view, also one from Shift+T, from the stored preview or from `?skin=`. Its entries are
+  the shipped skins plus "own: path" for every skin file of the talk's own (in `skin`, in
+  `skins` or in view). Write to deck writes the skin in view as `<deck skin>` (`slate`
+  removes the attribute) and changes nothing else in the file; it is on only while the view
+  differs from the file, and then the line under the select names the file's skin ("In the
+  file: riso"; a name that is not shipped as "name (unknown)"). Back to the file's skin
+  without writing: choose it in the select (a new tab starts from the file anyway).
+  Ctrl+Z undoes a write and shows the old skin again. Read-only the select still previews,
+  Write to deck stays off. The Shift+T cycle (`skins`) has no field here (fourteen checkboxes
+  would bloat the panel); write it in the source. Footer, Progress, Speed (empty = 1200 ms) and Font (Inter
   or serif), see `<deck>`: attributes.
   Text fields are written on Enter or when you leave them; Esc puts the old value back.
 - **Slide:** Id, Transition (auto = no attribute), Layout, Texture (none, theme, accent, neutral;

@@ -241,8 +241,13 @@ Engine version: `engine/VERSION`.
   `--ax-texture-accent`/`--ax-texture-neutral` set by the skin, text colours on textured slides via
   `:is(slide, .ax-hud)[data-ax-texture="accent|neutral"]`; design rule: only section slides, never behind images or
   complex content, static, two ramps per skin. Lint (`core/check.js`): `<deck skin>` (shipped name or a path) and
-  the names in `<deck themes>`. DOM-free part in `engine/core/skins.js`. `?edit`: Skin select in the deck panel
-  (applied live, a talk's own file as "own: path"), Themes as two checkboxes, Texture segments none, theme,
+  the names in `<deck themes>`. DOM-free part in `engine/core/skins.js`. `?edit`: Skin row in the deck panel, a
+  select that only previews (as Shift+T: shown at once, kept for a reload in this tab, nothing written, also on a
+  read-only server; it shows the skin in view, also from Shift+T or `?skin=`; a talk's own files as "own: path")
+  and the button Write to deck, the only thing that writes `<deck skin>` (the skin in view, `slate` as no
+  attribute, nothing else in the file), on only while the view differs from the file, which the line under it
+  names then ("In the file: riso"); back without writing by choosing the file's skin, Ctrl+Z undoes a write
+  (DOM-free part `skinChoice` in `core/skins.js`). Themes as two checkboxes, Texture segments none, theme,
   accent, neutral. `export.py`: `--theme {dark,light}`, new `--skin NAME`. `pptx_import.py` writes `themes="dark light"`;
   the demo theme bridge (`core/demotheme.js`, profile `alber.me`) maps `dark` to the site's `grey`. Reference: new
   section "Skins" (choosing, shipped skins, a skin of the talk's own, writing one, contrast targets).
@@ -278,8 +283,8 @@ Engine version: `engine/VERSION`.
   the order of `SKINS`; the start skin (`<deck skin>`, slate without it) is always in it, first if not listed;
   lint warns about unknown names. The skin in force survives a reload like the theme (`sessionStorage`, key
   `alexplain-skin:<path>`, stored with the `<deck skin>` of the time): `?skin=` over the stored skin over
-  `<deck skin>`, and a stored skin counts only while `<deck skin>` is unchanged and it is in the cycle, so a write
-  of the `?edit` Skin select wins. Every `setSkin` stores; calls run one after the other. Warm-up after the deck
+  `<deck skin>`, and a stored skin counts only while `<deck skin>` is unchanged and it is in the cycle or shipped
+  (a shipped skin outside the cycle: a preview of the `?edit` Skin select), so Write to deck in `?edit` wins. Every `setSkin` stores; calls run one after the other. Warm-up after the deck
   is ready: the stylesheets of the cycle are fetched in idle time, and the `<img grade>` pictures are graded ahead
   for the next skin in the current theme (palette read in a hidden blank frame; `grade.js` `plan(palette)`); on
   the tour a switch takes about 0.1 s warmed against 0.6 to 1 s cold. New `alexplain.nextSkin()` and

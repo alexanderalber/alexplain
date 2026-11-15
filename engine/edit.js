@@ -43,8 +43,8 @@
 // page instead; html.ax-edit-loading avoids a flash, selection and scroll
 // position survive the reload (sessionStorage).
 //
-// Panel: header (counts, zoom), DECK (themes, footer, progress, speed,
-// font), SLIDE (id, transition, layout, texture, bare, backup), SOURCE (the
+// Panel: header (counts, zoom), DECK (themes, skin: a preview select and
+// Write to deck, footer, progress, speed, font), SLIDE (id, transition, layout, texture, bare, backup), SOURCE (the
 // slide's HTML: live preview while typing for plain slides, Ctrl+S saves,
 // Ctrl+Z reverts, lint line from core/check.js), KEYS, and the message line.
 // The open state of each section is kept in localStorage.
@@ -100,7 +100,7 @@ import { parseTag, isPlain, splitBlocks, stripId, selectionRange, extendSelectio
 import { TAGS, checkAttrs, closest, placeholderKind, placeholderWarning } from './core/check.js';
 import { TEMPLATES, templateById, withEngine, indentSource, slideIndent } from './core/templates.js';
 import { setupAmbient } from './ambient.js';
-import { SKINS, DEFAULT_SKIN, isSkinPath } from './core/skins.js';
+import { DEFAULT_SKIN, skinChoice } from './core/skins.js';
 
 const ENDPOINT = '/_alexplain/edit';
 const PROTOCOL = 2;                        // deckedit.py VERSION this engine needs
@@ -152,7 +152,7 @@ const TIP = {
   id: 'Name of the slide, written as <code>&lt;slide id&gt;</code>. Appears in the address (<code>#name</code>) and is more stable than a number. Letters, digits, <code>-</code> and <code>_</code>, starting with a letter; unique in the deck.',
   transition: 'Transition from the previous slide to this one (both directions): travel sideways, stay and crossfade, or cut. Auto = stay when the two slides have morph pairs, else the default of the skin (travel unless the skin sets --ax-transition). Written as <code>&lt;slide transition&gt;</code>.',
   layout: 'Full: the first <code>&lt;img&gt;</code> or <code>&lt;video&gt;</code> fills the whole slide, an <code>&lt;h1&gt;</code> sits on top. Split: two columns, one child element each, an <code>&lt;h1&gt;</code> above. Written as <code>&lt;slide layout&gt;</code>.',
-  skin: 'The look of both themes: colours, data colours, glass, textures. Slate is the default; the others are files in <code>engine/skins/</code>, a path to a .css file of the talk\'s own goes in the source. Written as <code>&lt;deck skin&gt;</code>; takes effect at once.',
+  skin: 'The look of both themes: colours, data colours, glass, textures. Slate is the default; the others are files in <code>engine/skins/</code>, a path to a .css file of the talk\'s own goes in the source. The select only previews (as Shift+T; kept for a reload in this tab). <b>Write to deck</b> writes the skin in view as <code>&lt;deck skin&gt;</code>; while the two differ, the skin in the file is named below.',
   texture: 'Textured background, for section slides only. Theme: the colour the skin picks for the current theme; accent and neutral are the skin\'s two texture colours. Written as <code>&lt;slide texture&gt;</code>; an image path is possible in the source. Applied after a reload.',
   bare: 'Hides footer and progress bar on this slide, for title and closing slides. Written as <code>&lt;slide bare&gt;</code>. Applied after a reload.',
   backup: 'Keeps the slide in the file but out of the talk, print and export, written as <code>&lt;slide hidden&gt;</code>. Same as dropping it below the Backup rule: the slide moves there.',
@@ -166,12 +166,14 @@ const TIP = {
 // backup slides, hidden[i] marks them. slides, ids and hidden are the deck's
 // own arrays: a move reorders them in place, so deck.js sees the new order
 // too; renumber() then refills the print footers and progress bars.
-// setSkin(value) swaps the deck's skin at run time (deck.js), for the Skin select;
-// cycleSkin() goes to the next skin of the Shift+T cycle.
+// setSkin(value) swaps the deck's skin at run time (deck.js), for the Skin select
+// (a preview) and after a write of <deck skin>; cycleSkin() goes to the next
+// skin of the Shift+T cycle; skinNow() is the skin in force, skinList() that cycle.
 // restyle() grades new <img grade> and paints the <img ambient> glows again
 // after slide content changed live. textureCss() is true while the skin draws
 // textured slides itself (texture kind css), for the template miniatures.
-export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], setTheme = null, setSkin = null, cycleSkin = null, add, renumber = () => {},
+export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], setTheme = null, setSkin = null, cycleSkin = null,
+  skinNow = () => DEFAULT_SKIN, skinList = () => [], add, renumber = () => {},
   adopt = s => s, scaffold = () => {}, scaffoldAll = () => {}, printTextures = () => {}, retexture = null, textureCss = () => false, restyle = () => {} }) {
   let n = slides.length;   // changes with a live insert or delete
   const root = document.documentElement;
@@ -408,18 +410,25 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     themeChecks[t] = c;
   }
   themeBox.addEventListener('change', e => { e.target.blur(); writeThemes(e.target.dataset.axTheme); });
-  // Skin: the shipped ones; a path or an unknown name in the file shows as an
-  // extra option of its own (fillDeck), kept until something else is chosen.
-  const fSkin = ctl(document.createElement('select'));
+  // Skin (core/skins.js skinChoice): the select is a preview like Shift+T, it
+  // shows the skin in view and works without a writable server too; Write to
+  // deck writes that skin as <deck skin>, on only while it is not the file's.
+  // Below them, while the two differ, the skin the file names.
+  const fSkin = document.createElement('select');
   Object.assign(fSkin, { id: 'ax-edit-f-skin', className: 'ax-edit-field' });
-  for (const k of SKINS) fSkin.append(new Option(k, k));
-  const skinOther = new Option('', '');
+  const wSkin = el('button', 'ax-edit-btn ax-edit-btn-write', 'Write to deck');
+  Object.assign(wSkin, { type: 'button', id: 'ax-edit-w-skin', title: 'Write the skin in view to the file, as <deck skin>' });
+  wSkin.dataset.axAction = 'write-skin';
+  const skinFile = el('span', 'ax-edit-note ax-edit-skin-file');
+  const skinBox = el('div', 'ax-edit-skin');
+  skinBox.append(fSkin, wSkin, skinFile);
   fSkin.addEventListener('change', () => {
     fSkin.blur();
     const v = fSkin.value;
-    if (!v || v === skinOther.value) return;
-    writeDeck('skin', v === DEFAULT_SKIN ? false : v);
+    if (v && setSkin) setSkin(v);   // fillSkin follows on alexplain:skin
   });
+  wSkin.addEventListener('click', () => { wSkin.blur(); writeSkin(); });
+  document.addEventListener('alexplain:skin', () => fillSkin());
   const fFooter = field('ax-edit-f-footer');
   const fProgress = toggle('ax-edit-f-progress');
   const fSpeed = field('ax-edit-f-speed', 'number');
@@ -430,7 +439,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   const progressBox = el('div');
   progressBox.append(fProgress);
   const fFont = seg('font', ['Inter', 'serif']);
-  deckSec.d.append(row('Themes', themeBox, TIP.themes), row('Skin', fSkin, TIP.skin, fSkin.id), row('Footer', fFooter, TIP.footer, fFooter.id),
+  deckSec.d.append(row('Themes', themeBox, TIP.themes), row('Skin', skinBox, TIP.skin, fSkin.id), row('Footer', fFooter, TIP.footer, fFooter.id),
     row('Progress', progressBox, TIP.progress, fProgress.id), row('Speed', speedBox, TIP.speed, fSpeed.id),
     row('Font', fFont.node, TIP.font));
 
@@ -833,7 +842,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     else if (k === '0') { localStorage.removeItem(ZOOM_KEY); setCols(DEFAULT_COLS, false); }
     // No sweep for T and Shift+T: a view transition over the whole grid is
     // slow and adds nothing. Shift+T previews the next skin of the cycle; it
-    // does not write <deck skin> (the Skin select does).
+    // does not write <deck skin> (Write to deck does).
     else if (low === 't' && shift && cycleSkin) cycleSkin({ sweep: false });
     else if (low === 't' && !shift && setTheme && themes.length) {
       setTheme(themes[(themes.indexOf(root.dataset.axTheme) + 1) % themes.length]);
@@ -1378,18 +1387,35 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
       c.parentNode.querySelector('.ax-edit-start')?.remove();
       if (t === THEMES.find(x => list.includes(x))) c.parentNode.append(el('span', 'ax-edit-start', 'start'));
     }
-    const skin = str(a.get('skin')).trim() || DEFAULT_SKIN;
-    if (SKINS.includes(skin)) skinOther.remove();
-    else {
-      skinOther.value = skin;
-      skinOther.textContent = (isSkinPath(skin) ? 'own: ' : 'unknown: ') + skin;
-      fSkin.append(skinOther);
-    }
-    fSkin.value = skin;
+    fillSkin();
     setField(fFooter, str(a.get('footer')));
     fProgress.checked = a.has('progress');
     setField(fSpeed, str(a.get('speed')));
     fFont.set(a.get('font') === 'serif' ? 'serif' : 'Inter');
+  }
+  // The Skin row: the select on the skin in view (its options rebuilt only
+  // when the list changes), Write to deck on while the view is not the file's
+  // skin and the server can write, the file's skin named while they differ.
+  const skinNowChoice = () => skinChoice({ file: str(deckAttrs().get('skin')), view: skinNow(), cycle: skinList() });
+  function fillSkin() {
+    const c = skinNowChoice();
+    const have = [...fSkin.options].map(o => o.value + '=' + o.textContent).join('|');
+    if (have !== c.options.map(o => o.value + '=' + o.label).join('|')) fSkin.replaceChildren(...c.options.map(o => new Option(o.label, o.value)));
+    fSkin.value = c.value;
+    wSkin.disabled = !canWrite() || !c.differs;
+    wSkin.classList.toggle('ax-on', c.differs);
+    skinFile.hidden = !c.differs;
+    skinFile.textContent = c.differs ? 'In the file: ' + c.fileLabel : '';
+    skinBox.classList.toggle('ax-edit-skin-differs', c.differs);
+  }
+  // Write to deck: the skin in view into <deck skin> (slate removes the
+  // attribute). liveApply sets the attribute and calls setSkin with the same
+  // skin, which stores it for a reload with the new attribute: the preview is
+  // then simply the file's skin again.
+  function writeSkin() {
+    const c = skinNowChoice();
+    if (!c.differs) { fillSkin(); return Promise.resolve({ ok: false, message: 'The file has this skin already.' }); }
+    return writeDeck('skin', c.write);
   }
   // The selected slide, or the common values of a selected range: a mixed
   // segment shows no pressed button, a mixed switch is off and dimmed.
@@ -1741,6 +1767,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     const on = canWrite();
     for (const c of controls) { if (c === src) c.readOnly = !on; else c.disabled = !on; }
     fId.disabled = !on || range()[1] > range()[0];
+    fillSkin();
     srcState();
   }
 

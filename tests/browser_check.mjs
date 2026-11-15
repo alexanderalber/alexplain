@@ -403,6 +403,14 @@ const waitEdit = async (cond = 'true') => {
   await waitFor(`(${cond}) && window.alexplain && window.alexplain.edit`, `the overview (${cond})`);
   return awaitPage('window.alexplain.edit.ready');
 };
+// The Skin select of the panel set to v (a preview), then wait for the
+// alexplain:skin event of that switch: the panel has filled its Skin row by
+// then (its own listener was added first).
+const pickSkin = async v => {
+  await js(`(() => { window.__axPick = null; document.addEventListener('alexplain:skin', e => { window.__axPick = e.detail.skin; }, { once: true });
+    const f = document.querySelector('#ax-edit-f-skin'); f.value = ${JSON.stringify(v)}; f.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+  await waitFor(`window.__axPick === ${JSON.stringify(v)} && document.querySelector('#ax-edit-f-skin').value === ${JSON.stringify(v)}`, `the preview of ${v}`);
+};
 const slideAt = (i, fx = 0.5) => js(`(() => { const r = document.querySelectorAll('slide')[${i}].getBoundingClientRect();
   return [r.left + r.width * ${fx}, r.top + r.height / 2]; })()`);
 // Press at a, ten moves to b, release at b unless hold.
@@ -3081,8 +3089,9 @@ section('skins', async () => {
   const inEdit = { tex: await pageTex(), demo: await js(`document.querySelector('slide#demo').hasAttribute('data-ax-demo-only')`) };
   check('kind css in ?edit cells: slide-x 0, the period; the demo-only slide marked', inEdit.tex === '0px/1960px,0px/1960px' && inEdit.demo, JSON.stringify(inEdit));
 
-  // ?edit: the Skin select writes <deck skin>, applies it live, undo writes the
-  // old value back; slate removes the attribute. On a copy of the fixture.
+  // ?edit: the Skin select previews, Write to deck writes <deck skin> (live),
+  // undo writes the old value back; slate removes the attribute. On a copy of
+  // the fixture (the writable details in edit-writable).
   const ownDir = join(tmpdir(), 'alexplain-skins-' + process.pid);
   extraDirs.push(ownDir);
   await cp(join(REPO, 'tests', 'fixtures', 'skins'), join(ownDir, 'tests', 'fixtures', 'skins'), { recursive: true });
@@ -3098,42 +3107,52 @@ section('skins', async () => {
   const deckTag = async () => [...(await readFile(join(ownDir, 'tests', 'fixtures', 'skins', 'index.html'), 'utf8')).matchAll(/<deck\b[^>]*>/g)].at(-1)[0];
   const sel = () => js(`(() => { const f = document.querySelector('#ax-edit-f-skin');
     return { value: f.value, opts: [...f.options].map(o => o.value + '=' + o.textContent).join('|'), off: f.disabled }; })()`);
-  const choose = async v => { await js(`(() => { const f = document.querySelector('#ax-edit-f-skin'); f.value = ${JSON.stringify(v)};
-    f.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await idle(); await sleep(250); };
-  const state = async () => ({ tag: await deckTag(), skin: await js('window.alexplain.skin'), link: (await linkInfo()).n, sel: (await sel()).value, accent: (await colours()).accent });
+  // The select previews (wait for the skin in force), Write to deck writes (wait for the queue).
+  const choose = pickSkin;
+  const writeSkin = async () => { await js(`document.querySelector('#ax-edit-w-skin').click()`); await idle(); };
+  const undoSkin = async v => { await js(`${E}.undo()`); await idle(); await waitFor(`window.alexplain.skin === ${JSON.stringify(v)} && document.querySelector('#ax-edit-f-skin').value === ${JSON.stringify(v)}`, `undo to ${v}`); };
+  const state = async () => ({ tag: await deckTag(), skin: await js('window.alexplain.skin'), link: (await linkInfo()).n, sel: (await sel()).value, accent: (await colours()).accent,
+    write: await js(`!document.querySelector('#ax-edit-w-skin').disabled`) });
   const s0 = await sel();
   check('?edit Skin select: the shipped skins, slate first, plus the deck\'s own path as an extra option, selected', s0.value === 'own/skin.css' && !s0.off
     && s0.opts.startsWith('slate=slate|red=red') && s0.opts.includes('own/skin.css=own: own/skin.css'), JSON.stringify(s0));
   await choose('red');
+  const w0 = await state();
+  check('?edit Skin select: red is a preview only (applied live, the file keeps the path, Write to deck on)', /\sskin="own\/skin\.css"/.test(w0.tag)
+    && w0.skin === 'red' && w0.link === 1 && w0.sel === 'red' && w0.write, JSON.stringify(w0));
+  await writeSkin();
   const w1 = await state();
-  check('?edit Skin select: writes skin="red" and applies it live', /\sskin="red"/.test(w1.tag) && w1.skin === 'red' && w1.link === 1 && w1.sel === 'red',
-    JSON.stringify(w1));
+  check('?edit Write to deck: writes skin="red", the view stays red, the button goes off', /\sskin="red"/.test(w1.tag) && w1.skin === 'red' && w1.link === 1 && w1.sel === 'red'
+    && !w1.write, JSON.stringify(w1));
   await js('window.scrollTo(0, 0)'); await sleep(100);
   await shot('skins-edit-red');
-  await js(`${E}.undo()`); await idle(); await sleep(250);
+  await undoSkin('own/skin.css');
   const w2 = await state();
-  check('?edit Skin select: undo writes the path back and applies it', /\sskin="own\/skin\.css"/.test(w2.tag) && w2.skin === 'own/skin.css' && w2.link === 1
-    && w2.sel === 'own/skin.css' && w2.accent === own.accent, JSON.stringify(w2));
+  check('?edit Write to deck: undo writes the path back and applies it', /\sskin="own\/skin\.css"/.test(w2.tag) && w2.skin === 'own/skin.css' && w2.link === 1
+    && w2.sel === 'own/skin.css' && w2.accent === own.accent && !w2.write, JSON.stringify(w2));
   await choose('slate');
+  await writeSkin();
   const w3 = await state();
-  check('?edit Skin select: slate removes the attribute, the link goes', !/\sskin=/.test(w3.tag) && w3.skin === 'slate' && w3.link === 0 && w3.sel === 'slate',
+  check('?edit Write to deck: slate removes the attribute, the link goes', !/\sskin=/.test(w3.tag) && w3.skin === 'slate' && w3.link === 0 && w3.sel === 'slate',
     JSON.stringify(w3));
-  await js(`${E}.undo()`); await idle(); await sleep(250);
+  await undoSkin('own/skin.css');
   const w4 = await state();
-  check('?edit Skin select: undo brings the path back', /\sskin="own\/skin\.css"/.test(w4.tag) && w4.skin === 'own/skin.css' && w4.sel === 'own/skin.css', JSON.stringify(w4));
+  check('?edit Write to deck: undo brings the path back', /\sskin="own\/skin\.css"/.test(w4.tag) && w4.skin === 'own/skin.css' && w4.sel === 'own/skin.css', JSON.stringify(w4));
   // Shift+T in ?edit: previews the next skin (own/skin.css, then slate of the
-  // default cycle), writes nothing, the select keeps the file's value, T stays the theme.
+  // default cycle), writes nothing; the select follows the view, T stays the theme.
   const th0 = await js('window.alexplain.theme');
-  await keyT('T', SHIFT); await sleep(300);
+  await keyT('T', SHIFT);
+  await waitFor(`window.alexplain.skin === 'slate' && document.querySelector('#ax-edit-f-skin').value === 'slate'`, 'Shift+T to slate');
   const e1 = await state();
-  check('?edit Shift+T: the next skin as a preview, the file and the select unchanged, the theme stays',
-    e1.skin === 'slate' && e1.sel === 'own/skin.css' && /\sskin="own\/skin\.css"/.test(e1.tag) && (await js('window.alexplain.theme')) === th0, JSON.stringify(e1));
-  // A write of the select after that wins, on a reload too.
+  check('?edit Shift+T: the next skin as a preview, the select shows it, the file unchanged, Write to deck on, the theme stays',
+    e1.skin === 'slate' && e1.sel === 'slate' && e1.write && /\sskin="own\/skin\.css"/.test(e1.tag) && (await js('window.alexplain.theme')) === th0, JSON.stringify(e1));
+  // A write after that wins, on a reload too.
   await choose('red');
+  await writeSkin();
   await openUrl(`http://127.0.0.1:${srv.port}/tests/fixtures/skins/index.html?edit`);
-  await waitEdit(); await sleep(200);
+  await waitEdit();
   const e2 = await state();
-  check('?edit: after Shift+T, a write of the Skin select wins, also after a reload', e2.skin === 'red' && e2.sel === 'red' && /\sskin="red"/.test(e2.tag),
+  check('?edit: after Shift+T, Write to deck wins, also after a reload', e2.skin === 'red' && e2.sel === 'red' && /\sskin="red"/.test(e2.tag) && !e2.write,
     JSON.stringify(e2));
   await openUrl(`http://127.0.0.1:${srv.port}/tests/fixtures/skins/index.html?theme=dark`);
   check('talk view after that: red from the file (the stored skin of before no longer counts)', (await js('window.alexplain.skin')) === 'red');
@@ -3479,6 +3498,28 @@ section('edit', async () => {
   check('?edit panel: deck values from the page (themes, start, skin riso, footer, progress), slide header', ro.themes === 'dark light' && ro.inputs === 2 && ro.start === 'dark'
     && ro.skin === 'riso' && ro.skins.startsWith('slate red')
     && ro.footer === 'alexplain · Tour | {n} / {total}' && ro.progress && ro.slide.startsWith('Slide ') && ro.slide.includes('#chapter'), JSON.stringify(ro));
+  // The Skin select is a preview, so it works read-only too; Write to deck
+  // stays off. Inside the panel (not cut off), also 1000 px high.
+  const skinRow = () => js(`(() => { const p = document.querySelector('.ax-edit-panel'), f = p.querySelector('#ax-edit-f-skin'),
+    b = p.querySelector('#ax-edit-w-skin'), n = p.querySelector('.ax-edit-skin-file'), pr = p.getBoundingClientRect(), br = b.getBoundingClientRect();
+    return { sel: f.value, selOff: f.disabled, btnOff: b.disabled, label: b.textContent, note: n.hidden ? null : n.textContent, skin: window.alexplain.skin,
+      inside: br.left >= pr.left + 8 && br.right <= pr.left + p.clientWidth - 8 && br.width >= b.scrollWidth && br.height > 10,
+      noWrap: br.height < 30 }; })()`);
+  const rs0 = await skinRow();
+  check('?edit read-only Skin row: the select on, showing riso; Write to deck off and inside the panel, no file note', rs0.sel === 'riso' && !rs0.selOff
+    && rs0.btnOff && rs0.label === 'Write to deck' && rs0.note === null && rs0.inside && rs0.noWrap, JSON.stringify(rs0));
+  await pickSkin('brutal');
+  const view0 = await js('[innerWidth, innerHeight]');
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await waitFor(`innerHeight === 1000`, 'the window at 1000 px');
+  const rs1 = await skinRow();
+  check('?edit read-only Skin select: brutal previewed, the file skin riso named, Write to deck still off (read-only), not cut off at 1920 x 1000',
+    rs1.skin === 'brutal' && rs1.sel === 'brutal' && rs1.btnOff && rs1.note === 'In the file: riso' && rs1.inside && rs1.noWrap, JSON.stringify(rs1));
+  // Back to the window of before (clearing the override can leave another width).
+  await cdp('Emulation.setDeviceMetricsOverride', { width: view0[0], height: view0[1], deviceScaleFactor: 1, mobile: false });
+  await waitFor(`innerHeight === ${view0[1]} && innerWidth === ${view0[0]}`, 'the window of before');
+  await pickSkin('riso');
+  check('?edit read-only Skin select: back to riso, the file note gone', await js(`document.querySelector('.ax-edit-skin-file').hidden`));
   const tipOf = `document.querySelector('details[data-ax-sec="deck"] .ax-edit-info')`;
   const tip0 = await js(`getComputedStyle(${tipOf}.querySelector('.ax-edit-info-box')).visibility`);
   const ib = await js(`(() => { const r = ${tipOf}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
@@ -4407,6 +4448,81 @@ section('edit-writable', async () => {
   await key('Escape'); await sleep(100);
   await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: er.x, y: er.y, button: 'left', buttons: 0, clickCount: 1 });
   await sleep(200);
+
+  // The Skin row, writable (a copy of the backup deck in riso with the cycle
+  // riso, slate): the select previews and writes nothing, Write to deck is on
+  // only while the view differs and writes skin and nothing else, a reload
+  // keeps the preview (also one outside the cycle), the file's skin is named.
+  const kFile = join(tmp, 'tests', 'fixtures', 'backup', 'skin.html');
+  const kOrig = (await readFile(join(REPO, 'tests', 'fixtures', 'backup', 'index.html'), 'utf8'))
+    .replace('<deck footer="{n} / {total}">', '<deck footer="{n} / {total}" skin="riso" skins="riso slate">');
+  await writeFile(kFile, kOrig);
+  const kUrl = q => `http://127.0.0.1:${pyPort}/tests/fixtures/backup/skin.html?edit${q}`;
+  const kRow = () => js(`(() => { const f = document.querySelector('#ax-edit-f-skin'), b = document.querySelector('#ax-edit-w-skin'),
+    n = document.querySelector('.ax-edit-skin-file');
+    return { skin: window.alexplain.skin, sel: f.value, on: !b.disabled, note: n.hidden ? null : n.textContent,
+      stored: sessionStorage.getItem('alexplain-skin:' + location.pathname) }; })()`);
+  const kPick = pickSkin;
+  const kWrite = async () => {
+    const r = await js(`(() => { const b = document.querySelector('#ax-edit-w-skin'); b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    await click(r[0], r[1]);
+    await js('window.alexplain.edit.idle.then(() => true)');
+  };
+  await openUrl(kUrl(''));
+  await waitEdit();
+  const k0 = await kRow();
+  check('skin ?edit writable: file and view riso: the select on riso, Write to deck off, no file note', k0.skin === 'riso' && k0.sel === 'riso' && !k0.on && k0.note === null,
+    JSON.stringify(k0));
+  await kPick('brutal');
+  const k1 = { ...(await kRow()), file: await readFile(kFile, 'utf8') };
+  check('skin ?edit writable: choosing brutal shows it and does not touch the file; Write to deck on, "In the file: riso"',
+    k1.skin === 'brutal' && k1.file === kOrig && k1.on && k1.note === 'In the file: riso' && !existsSync(kFile + '.bak'), JSON.stringify({ ...k1, file: undefined }));
+  await openUrl(kUrl(''));
+  await waitEdit();
+  const k2 = { ...(await kRow()), file: await readFile(kFile, 'utf8') };
+  check('skin ?edit writable: a reload keeps the preview brutal (outside the cycle riso slate), still not written', k2.skin === 'brutal' && k2.sel === 'brutal'
+    && k2.on && k2.note === 'In the file: riso' && k2.stored === '["riso","brutal"]' && k2.file === kOrig, JSON.stringify({ ...k2, file: undefined }));
+  await kPick('riso');
+  const k3 = { ...(await kRow()), file: await readFile(kFile, 'utf8') };
+  check('skin ?edit writable: back to the file\'s riso with the select alone: Write to deck off, the note gone, nothing written', k3.skin === 'riso'
+    && !k3.on && k3.note === null && k3.file === kOrig, JSON.stringify({ ...k3, file: undefined }));
+  await kPick('brutal');
+  await kWrite();
+  const k4 = { ...(await kRow()), file: await readFile(kFile, 'utf8') };
+  check('skin ?edit writable: Write to deck writes skin="brutal" and changes nothing else in the file', k4.file === kOrig.replace(' skin="riso"', ' skin="brutal"'),
+    JSON.stringify(k4.file.split('\n').filter((l, i) => l !== kOrig.split('\n')[i])));
+  check('skin ?edit writable: after the write file and view agree: Write to deck off, no note, the view stays brutal', k4.skin === 'brutal' && k4.sel === 'brutal'
+    && !k4.on && k4.note === null, JSON.stringify({ ...k4, file: undefined }));
+  await openUrl(kUrl(''));
+  await waitEdit();
+  const k5 = await kRow();
+  check('skin ?edit writable: reload after the write: brutal from the file, Write to deck off', k5.skin === 'brutal' && !k5.on && k5.note === null, JSON.stringify(k5));
+  // Shift+T previews the next skin of the cycle (brutal, riso, slate): the same as the select.
+  await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'T', code: 'KeyT', windowsVirtualKeyCode: 84, text: 'T', modifiers: 8 });
+  await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'T', code: 'KeyT', windowsVirtualKeyCode: 84, modifiers: 8 });
+  await waitFor(`window.alexplain.skin === 'riso' && document.querySelector('#ax-edit-f-skin').value === 'riso'`, 'Shift+T to riso');
+  const k6 = { ...(await kRow()), file: await readFile(kFile, 'utf8') };
+  check('skin ?edit writable: Shift+T previews riso, the select follows, Write to deck on, "In the file: brutal", nothing written', k6.on
+    && k6.note === 'In the file: brutal' && k6.file === kOrig.replace(' skin="riso"', ' skin="brutal"'), JSON.stringify({ ...k6, file: undefined }));
+  // slate is written as no attribute; undo writes brutal back and shows it.
+  await kPick('slate');
+  await kWrite();
+  const k7 = await readFile(kFile, 'utf8');
+  check('skin ?edit writable: Write to deck with slate removes the attribute, nothing else', k7 === kOrig.replace(' skin="riso"', ''), JSON.stringify(k7.slice(0, 600)));
+  await js('window.alexplain.edit.undo()'); await js('window.alexplain.edit.idle.then(() => true)');
+  await waitFor(`window.alexplain.skin === 'brutal' && document.querySelector('#ax-edit-f-skin').value === 'brutal'`, 'undo to brutal');
+  const k8 = { ...(await kRow()), file: await readFile(kFile, 'utf8') };
+  // Undo puts the attribute back at the end of the tag; apart from that the file is the original.
+  const noSkin = t => t.replace(/ skin="[^"]*"/, '');
+  check('skin ?edit writable: undo writes skin="brutal" back and shows it, Write to deck off', /<deck [^>]*\bskin="brutal"/.test(k8.file)
+    && noSkin(k8.file) === noSkin(kOrig) && k8.sel === 'brutal' && !k8.on, JSON.stringify({ ...k8, file: k8.file.match(/<deck [^>]*>/)?.[0] }));
+  // ?skin= in the address: the select shows it, the file's skin is named, Write to deck on.
+  await openUrl(kUrl('&skin=red'));
+  await waitEdit();
+  const k9 = { ...(await kRow()), file: await readFile(kFile, 'utf8') };
+  check('skin ?edit writable: ?skin=red: the select shows red, "In the file: brutal", Write to deck on, nothing written', k9.skin === 'red' && k9.sel === 'red'
+    && k9.on && k9.note === 'In the file: brutal' && k9.file === k8.file, JSON.stringify({ ...k9, file: undefined }));
 });
 
 

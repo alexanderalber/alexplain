@@ -1022,6 +1022,7 @@ function build(deck, effects) {
         root.classList.add('ax-edit');
         return import('./edit.js').then(({ setupEdit }) => {
           window.alexplain.edit = setupEdit({ slides, ids, hidden, current, themes, setTheme, setSkin, cycleSkin, renumber, adopt,
+            skinNow: () => skinName, skinList: () => skinsOf(deck),
             scaffold: i => printScaffold(slides[i], i), scaffoldAll: () => slides.forEach(printScaffold), printTextures,
             retexture: (slide, value) => texture.retexture(Number(slide.dataset.axIndex), value, slide),
             textureCss: () => texture.cssDrawn,

@@ -888,6 +888,13 @@ details[open] > .ax-edit-sec-h { margin-bottom: 12px; }
 .ax-edit-inline { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .ax-edit-inline.ax-edit-tight { gap: 6px; }
 .ax-edit-note { color: var(--ax-muted); font-size: 12px; overflow-wrap: anywhere; }
+/* Skin: the preview select, Write to deck next to it (marked while the view
+   is not the file's skin), the file's skin named below while they differ. */
+.ax-edit-skin { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 6px; min-width: 0; }
+.ax-edit-skin > .ax-edit-skin-file { grid-column: 1 / -1; }
+.ax-edit-row:has(> .ax-edit-skin) > :is(.ax-edit-label, .ax-edit-info) { align-self: start; margin-top: 5px; }
+.ax-edit-btn-write { padding: 4px 8px; white-space: nowrap; }
+.ax-edit-btn-write.ax-on:not(:disabled) { border-color: var(--ax-edit-marker); background: var(--ax-edit-active-bg); }
 .ax-edit-switches { display: flex; gap: 28px; }
 .ax-edit-switches > .ax-edit-row { grid-template-columns: 92px auto 14px; }
 .ax-edit-switches > .ax-edit-row + .ax-edit-row { grid-template-columns: auto auto 14px; }
