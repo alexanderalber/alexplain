@@ -411,3 +411,6 @@ Engine version: `engine/VERSION`.
   on the engine's insertion order), both fading in slate. Reference: Skins says which fonts `terminal` and
   `brutal` use and that they fall back to the deck's sans. `sketch.css`: the digit 1 of Architects Daughter
   reads like a lowercase l, noted in the header.
+  A skin sheet that failed to load (`<deck skin="own/missing.css">`) is no longer fetched again by the idle
+  preload of the Shift+T cycle: one 404 in the console instead of two (the late second one broke the browser check's
+  error count under load). Browser checks read mid-morph states at frozen time (`midway()`) instead of by wall clock.

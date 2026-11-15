@@ -60,6 +60,7 @@ export async function boot() {
 // <link> goes directly after the one of alexplain.css.
 let skinName = DEFAULT_SKIN;   // the value in force ('slate', a shipped name or a path)
 let skinLink = null;           // its <link>, null for slate
+const brokenSkins = new Set();  // URLs of skin sheets that failed to load (not preloaded again)
 
 // The skin in force is kept per page for this tab, as the theme is, under
 // alexplain-skin:<path> as [<deck skin> at the time, skin] (core/skins.js).
@@ -115,6 +116,7 @@ async function setSkinSheet(value, { boot = false } = {}) {
   });
   old?.remove();
   if (!ok) {
+    brokenSkins.add(url);
     link.remove();
     skinLink = null;
     skinName = DEFAULT_SKIN;
@@ -630,11 +632,13 @@ function build(deck, effects) {
   }
   // The stylesheet of a skin into the HTTP cache, without applying it (a
   // fetch at low priority; a <link rel=preload> would make the browser warn
-  // about every skin not used soon). One promise per URL, never rejects.
+  // about every skin not used soon). One promise per URL, never rejects. A
+  // sheet that already failed to load is not fetched again (its warning is
+  // out; a second request would only add a second console error).
   const preloaded = new Map();
   function preloadSkin(value) {
     const url = skinUrl(value, new URL('./', import.meta.url).href, document.baseURI);
-    if (!url) return Promise.resolve();
+    if (!url || brokenSkins.has(url)) return Promise.resolve();
     if (!preloaded.has(url)) preloaded.set(url, fetch(url, { priority: 'low' }).then(r => r.blob()).catch(() => {}));
     return preloaded.get(url);
   }

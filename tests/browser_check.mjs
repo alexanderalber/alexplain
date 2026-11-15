@@ -200,6 +200,28 @@ async function printPdf() {
   await cdp('IO.close', { handle: stream });
   return Buffer.concat(parts);
 }
+// Waits until expr is true in the page; an evaluation that throws (the page
+// is still loading or reloading) counts as not yet. Throws after ms with what
+// it waited for, so a page that never boots aborts its section with a reason
+// instead of a TypeError on the next line. Loads under the full run's load
+// take seconds (the tour in ?edit grades every picture before
+// alexplain.edit exists), so the limit is generous: the usual wait is short.
+async function waitFor(expr, what = expr, ms = 30000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await js(`!!(${expr})`).catch(() => false)) return true;
+    await sleep(100);
+  }
+  throw new Error(`timed out after ${ms / 1000} s waiting for ${what} (${await js('location.href').catch(e => e.message)})`);
+}
+// A promise of the page (alexplain.ready, alexplain.edit.ready), with a limit.
+const awaitPage = (expr, ms = 30000) => js(`Promise.race([${expr}, new Promise((_, no) => setTimeout(() => no(new Error('${expr} not settled after ${ms / 1000} s')), ${ms}))])`);
+// After a load or reload: cond (the new page, e.g. !window.__axMark) and the
+// deck object are there, then its ready has resolved.
+async function deckReady(cond = 'true') {
+  await waitFor(`(${cond}) && window.alexplain`, `the deck (${cond})`);
+  return awaitPage('window.alexplain.ready');
+}
 // T, then wait until the theme sweep (view transition) has finished.
 async function toggleTheme() { await key('t'); await sleep(50); await settle(); }
 async function themeTo(name) {
@@ -207,7 +229,7 @@ async function themeTo(name) {
 }
 async function open(path, hash = '') {
   await cdp('Page.navigate', { url: `${base}/examples/${path}/index.html${hash}` });
-  for (let i = 0; i < 50; i++) { if (await js('!!window.alexplain').catch(() => false)) break; await sleep(100); }
+  await waitFor('window.alexplain', `the deck ${path}`);
   await js('document.fonts.ready.then(() => true)');
 }
 // Colour [r, g, b] of one screen pixel: a 1 x 1 screenshot, decoded by hand
@@ -245,9 +267,32 @@ const clean = `[document.querySelector('.ax-morph').children.length,
   [...document.querySelectorAll('[morph]')].filter(e => e.style.visibility !== '').length].join(' ')`;
 const openUrl = async url => {
   await cdp('Page.navigate', { url });
-  for (let i = 0; i < 50; i++) { if (await js('document.readyState === "complete" && !!window.alexplain').catch(() => false)) break; await sleep(100); }
-  await js('window.alexplain.ready');
+  await deckReady('document.readyState === "complete"');
 };
+// Controlled time for reads in the middle of a change. The tweens
+// (core/tween.js) read performance.now() on every frame; CLOCK replaces it in
+// the page (once per load) with a clock that __axFreeze() holds, __axStep(ms)
+// moves on and __axThaw() lets run again. midway(start, ms) freezes it, runs
+// start() (which begins a change), waits until the deck moves, steps ms ahead
+// and returns once two frames have rendered at that time: the state ms into
+// the change, however late frames or DevTools round trips come under load
+// (a wall-clock sleep could land at the start or after the end). thaw() lets
+// the change run to its end.
+const CLOCK = `(() => { if (window.__axVt) return true;
+  const real = performance.now.bind(performance), vt = window.__axVt = { frozen: false, t: 0, off: 0 };
+  performance.now = () => vt.frozen ? vt.t : real() + vt.off;
+  window.__axFreeze = () => { vt.t = real() + vt.off; vt.frozen = true; };
+  window.__axStep = ms => { vt.t += ms; };
+  window.__axThaw = () => { vt.off = vt.t - real(); vt.frozen = false; };
+  return true; })()`;
+const frames2 = 'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))';
+async function midway(start, ms) {
+  await js(CLOCK); await js('__axFreeze()');
+  await start();
+  for (let i = 0; i < 100 && !(await js('window.alexplain.moving')); i++) await sleep(20);
+  await js(`(__axStep(${ms}), ${frames2})`);
+}
+async function thaw() { await js('(__axStep(1e5), __axThaw(), true)'); await settle(); }
 // Boxes of the visible rects and paths of an SVG, in page pixels, sorted.
 const boxesOf = sel => `[...document.querySelector('${sel}').querySelectorAll('rect, path')].filter(e => e.getAttribute('opacity') !== '0')
   .map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(v => Math.round(v)).join(','); }).sort().join(' ')`;
@@ -351,9 +396,10 @@ async function mockPlay() {
 
 // ?edit helpers.
 const TOUR = 162;   // slides of examples/tour
-const waitEdit = async () => {
-  for (let i = 0; i < 100; i++) { if (await js('!!(window.alexplain && window.alexplain.edit)').catch(() => false)) break; await sleep(100); }
-  return js('window.alexplain.edit.ready');
+// The overview is up (after a load or reload; cond: this is the new page).
+const waitEdit = async (cond = 'true') => {
+  await waitFor(`(${cond}) && window.alexplain && window.alexplain.edit`, `the overview (${cond})`);
+  return awaitPage('window.alexplain.edit.ready');
 };
 const slideAt = (i, fx = 0.5) => js(`(() => { const r = document.querySelectorAll('slide')[${i}].getBoundingClientRect();
   return [r.left + r.width * ${fx}, r.top + r.height / 2]; })()`);
@@ -718,12 +764,7 @@ section('morph', async () => {
   // (performance.now held, which the tween reads); slate is the control, where
   // both stand-ins fade.
   await openUrl(`${base}/tests/fixtures/skins/morph-title.html?theme=dark`);
-  const realNow = await js(`(() => { const real = performance.now.bind(performance), vt = window.__axVt = { frozen: false, t: 0, off: 0 };
-    performance.now = () => vt.frozen ? vt.t : real() + vt.off;
-    window.__axFreeze = () => { vt.t = real() + vt.off; vt.frozen = true; };
-    window.__axStep = ms => { vt.t += ms; };
-    window.__axThaw = () => { vt.off = vt.t - real(); vt.frozen = false; };
-    return true; })()`);
+  const realNow = await js(CLOCK);
   const titleMid = async skin => {
     await js(`window.alexplain.setSkin(${JSON.stringify(skin)})`); await sleep(150);
     await goId('one'); await settle(); await sleep(50);
@@ -1008,16 +1049,17 @@ section('ambient', async () => {
   const glowClean = `[document.querySelectorAll('.ax-ambient-ghost').length, [...document.querySelectorAll('slide > canvas.ax-ambient')].filter(c => c.style.visibility !== '').length].join(' ')`;
   await js(`window.alexplain.go(${await idx('move-a')})`); await settle(); await sleep(200);
   const speed = await deckSpeed();
-  await js('window.alexplain.next()'); await sleep(speed / 2);
-  const stayMid = { ghosts: await js(ghosts), hidden: await js(`[...document.querySelectorAll('slide > canvas.ax-ambient')].filter(c => c.style.visibility === 'hidden').length`), moving: await js('window.alexplain.moving') };
+  await midway(() => js('window.alexplain.next()'), speed / 2);
+  const stayMid = await js(`({ ghosts: ${ghosts}, hidden: [...document.querySelectorAll('slide > canvas.ax-ambient')].filter(c => c.style.visibility === 'hidden').length, moving: window.alexplain.moving })`);
   check('ambient morph (stay): two glow copies ride along, the originals hidden', stayMid.moving && stayMid.ghosts === 2 && stayMid.hidden === 2, JSON.stringify(stayMid));
   await shot('ambient-morph-stay-mid');
-  await settle(); await sleep(100);
+  await thaw(); await sleep(100);
   check('ambient morph (stay): cleaned up afterwards', (await js(glowClean)) === '0 0' && (await js(clean)) === '0 0 0', await js(glowClean));
-  await js('window.alexplain.next()'); await sleep(speed / 2);
-  check('ambient morph (travel): glow copies ride along', (await js(ghosts)) === 2 && await js('window.alexplain.moving'));
+  await midway(() => js('window.alexplain.next()'), speed / 2);
+  const travelMid = await js(`({ ghosts: ${ghosts}, moving: window.alexplain.moving })`);
+  check('ambient morph (travel): glow copies ride along', travelMid.ghosts === 2 && travelMid.moving, JSON.stringify(travelMid));
   await shot('ambient-morph-travel-mid');
-  await settle(); await sleep(100);
+  await thaw(); await sleep(100);
   check('ambient morph (travel): cleaned up afterwards', (await js(glowClean)) === '0 0' && (await js(clean)) === '0 0 0', await js(glowClean));
   await shot('ambient-move-c');
 
@@ -1171,7 +1213,7 @@ section('bands', async () => {
   // screen on the first and the last slide, also on an ultra-wide screen;
   // during a stay morph the camera cuts but the bands glide.
   await cdp('Page.navigate', { url: `${base}/examples/halloween/index.html` });
-  for (let i = 0; i < 50; i++) { if (await js('!!window.alexplain').catch(() => false)) break; await sleep(100); }
+  await waitFor('window.alexplain', 'the halloween deck');
   await js('document.fonts.ready.then(() => true)');
   // Layers only: .ax-world also holds .ax-texture-windows (kind css), first.
   const factors = await js(`[...document.querySelectorAll('.ax-world > .ax-layer')].map(l => l.classList.contains('ax-main') ? 1 : Number(l.querySelector('backdrop').getAttribute('layer').replace('bg', 0.15).replace('fg', 1.3))).join(' ')`);
@@ -1306,14 +1348,14 @@ section('diagrams', async () => {
   const diaClean = `[document.querySelectorAll('.ax-diagram-morph').length, [...document.querySelectorAll('diagram')].filter(e => e.style.visibility !== '').length].join(' ')`;
   const diaIdx = idx;
   await js(`window.alexplain.go(${await diaIdx('build-1')})`); await settle(); await sleep(100);
-  await key('ArrowRight'); await sleep(500);
+  await midway(() => key('ArrowRight'), 500);
   const diaMid = await js(`(() => { const m = document.querySelector('.ax-diagram-morph');
     if (!m) return 'no stand-in';
     const yeast = [...m.children].find(c => c.textContent === 'Yeast');
     return [m.querySelectorAll('.ax-arrow').length, yeast ? Number(yeast.style.opacity).toFixed(1) : '-', window.alexplain.moving].join(' '); })()`);
   check('diagram morph: stand-in, new box fades in', /^[34] 0\.[1-9] true$/.test(diaMid), diaMid);
   await shot('diagram-morph-mid');
-  await settle();
+  await thaw();
   check('diagram morph: cleaned up afterwards', (await js(diaClean)) === '0 0', await js(diaClean));
   await key('ArrowRight'); await sleep(500);
   await shot('diagram-morph-mid-2');
@@ -1464,7 +1506,7 @@ section('tex', async () => {
   await goId('sum-a'); await settle(); await sleep(150);
   const sumA = await js(`document.querySelector('slide#sum-a tex[morph]').getBoundingClientRect().left`);
   const sumB = await js(`(() => { const a = document.querySelector('slide#sum-a tex[morph]'), b = document.querySelector('slide#sum-b tex[morph]'); return [a.innerHTML === b.innerHTML, a.getAttribute('at'), b.getAttribute('at')].join('|'); })()`);
-  await key('ArrowRight'); await sleep(Math.round((await deckSpeed()) * 0.5));
+  await midway(() => key('ArrowRight'), Math.round((await deckSpeed()) * 0.5));
   const mid = await js(`(() => { const o = [...document.querySelector('.ax-morph').children].filter(c => c.querySelector('.katex'));
     return o.map(c => [c.localName, Number(c.style.opacity).toFixed(2), Math.round(c.getBoundingClientRect().left), c.getAttribute('data-ax-tex') || c.querySelector('tex').getAttribute('data-ax-tex')].join(' ')); })()`);
   const glide = mid.filter(m => m.startsWith('tex ')), fade = mid.filter(m => m.startsWith('p '));
@@ -1473,7 +1515,7 @@ section('tex', async () => {
   check('tex morph: two different formulas crossfade', fade.length === 2 && fade.every(m => { const o = Number(m.split(' ')[1]); return o > 0.05 && o < 0.95; })
     && fade[0].includes('frac') !== fade[1].includes('frac'), JSON.stringify(mid));
   await shot('tex-morph-mid');
-  await settle(); await sleep(100);
+  await thaw(); await sleep(100);
   check('tex morph: cleaned up afterwards', (await js(clean)) === '0 0 0', await js(clean));
 
   // Computer Modern around it: the formula has the size of the text.
@@ -1532,11 +1574,11 @@ section('tex', async () => {
   await shot('tex-tour-places-light');
   await themeTo('dark'); await sleep(100);
   await goId('formula-sum'); await settle(); await sleep(150);
-  await key('ArrowRight'); await sleep(Math.round((await deckSpeed()) * 0.5));
+  await midway(() => key('ArrowRight'), Math.round((await deckSpeed()) * 0.5));
   const tourMid = await js(`[...document.querySelector('.ax-morph').children].filter(c => c.localName === 'tex').map(c => Number(c.style.opacity).toFixed(1)).sort().join()`);
   check('tour: formula morph pair, one glides, two crossfade', /^0\.[1-9],0\.[1-9],1\.0$/.test(tourMid), tourMid);
   await shot('tex-tour-morph-mid');
-  await settle();
+  await thaw();
 
   // ?edit under the deck's own serve.py, on a copy of the tour of its own: the
   // server hands out .mjs and .woff2 with types the browser accepts, the cells
@@ -1549,8 +1591,7 @@ section('tex', async () => {
   if (!own.port) { console.log('skip tex in ?edit: python not found or the serve.py server did not start'); return; }
   const ownFile = () => readFile(join(ownDir, 'examples', 'tour', 'index.html'), 'utf8');
   const reloaded = async () => {
-    for (let i = 0; i < 80; i++) { if (await js(`!window.__axMark && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
-    await waitEdit(); await sleep(200);
+    await waitEdit('!window.__axMark'); await sleep(200);
   };
   const quad = '<tex block>x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}</tex>', line = '<tex>ax^2 + bx + c = 0</tex>';
   const typesetHtml = /katex|data-ax-tex|aria-label|role="math"/;
@@ -2373,10 +2414,13 @@ section('halloween', async () => {
     for (let i = 0; i < 40 && await js(`!!document.querySelector('.axh-flash')`); i++) await sleep(50);
     check('halloween: lightning gone after two seconds at most', await js(`!document.querySelector('.axh-flash, .axh-bolt')`));
     for (let i = 0; i < 80 && await js(`!!document.querySelector('.axh-flyby')`); i++) await sleep(50);
-    await hgo('boo'); await js('window.alexplain.next()');
-    check('halloween: <slide lightning> flashes on the step forward', await waitFlash());
+    // The flash runs on performance.now(): read 30 ms into it at frozen time
+    // (inside the first stroke, alpha 0.6 or more), not by polling the wall
+    // clock, which under load can miss the whole flash.
+    await hgo('boo'); await midway(() => js('window.alexplain.next()'), 30);
+    check('halloween: <slide lightning> flashes on the step forward', await js(flashOn));
     check('halloween: flicker flickers', await js(`getComputedStyle(document.querySelector('slide#thunderstorm h2')).animationName === 'axh-flicker'`));
-    await settle(); await sleep(900);
+    await thaw(); await sleep(900);
     await hgo('title'); await hgo('thunderstorm');
     check('halloween: jump to the lightning slide without lightning', await js(`!document.querySelector('.axh-flash')`));
     // <datatable haunted>: the row keeps its glitch after sorting; flashlight follows the mouse.
@@ -2400,8 +2444,21 @@ section('halloween', async () => {
     await key('b');
     // A single step fades the dark out with the slide change; back while fading keeps one box.
     const fade = `(() => { const b = [...document.querySelectorAll('.axh-flashlight')]; return { n: b.length, state: b[0]?.dataset.axhState, o: b[0] ? Number(getComputedStyle(b[0]).opacity) : null }; })()`;
-    await js('window.alexplain.next()'); await sleep(600);
-    let fl = await js(fade);
+    // The fade is a CSS transition with a timer behind it: read it in the
+    // page, in the frame the box takes the state, with its opacity
+    // transition held at the middle (then let go), so a late DevTools round
+    // trip cannot land before it or after its end.
+    const fadeMid = st => js(`new Promise(res => { const t0 = performance.now(); const f = () => {
+      const b = [...document.querySelectorAll('.axh-flashlight')], box = b[0];
+      const tr = box ? box.getAnimations().filter(a => a.transitionProperty === 'opacity') : [];
+      if (box?.dataset.axhState === '${st}' && tr.length) {
+        for (const a of tr) { a.pause(); a.currentTime = a.effect.getComputedTiming().endTime / 2; }
+        const r = { n: b.length, state: box.dataset.axhState, o: Number(getComputedStyle(box).opacity) };
+        for (const a of tr) a.play();
+        res(r);
+      } else if (performance.now() - t0 > 5000) res(${fade});
+      else requestAnimationFrame(f); }; f(); })`);
+    let fl = await (async () => { const r = fadeMid('out'); await js('window.alexplain.next()'); return r; })();
     check('halloween: flashlight fades out on the step away', fl.n === 1 && fl.state === 'out' && fl.o > 0.05 && fl.o < 0.95, JSON.stringify(fl));
     await js('window.alexplain.prev()'); await sleep(100);
     fl = await js(fade);
@@ -2411,8 +2468,7 @@ section('halloween', async () => {
     check('halloween: flashlight fully on again after fading in', fl.n === 1 && fl.state === 'on' && fl.o > 0.99, JSON.stringify(fl));
     await js('window.alexplain.next()'); await sleep(1400);
     check('halloween: flashlight gone after the fade', await js(`!document.querySelector('.axh-flashlight')`));
-    await js('window.alexplain.prev()'); await sleep(600);
-    fl = await js(fade);
+    fl = await (async () => { const r = fadeMid('in'); await js('window.alexplain.prev()'); return r; })();
     check('halloween: flashlight fades in on arrival', fl.n === 1 && fl.state === 'in' && fl.o > 0.05 && fl.o < 0.95, JSON.stringify(fl));
     await settle();
     await hgo('end');
@@ -3359,8 +3415,7 @@ section('edit', async () => {
   check('?edit: after - the first row holds six cells that fill the width', fill.n === 6 && fill.slack >= 0 && fill.slack < 40, JSON.stringify(fill));
   await key('0');
   await key('Escape');
-  for (let i = 0; i < 50; i++) { if (await js(`!location.search.includes('edit') && !!window.alexplain && !window.__axMark`).catch(() => false)) break; await sleep(100); }
-  await js('window.alexplain.ready');
+  await deckReady(`!location.search.includes('edit') && !window.__axMark`);
   check('?edit: Escape leaves the overview', await js(`!location.search.includes('edit') && !document.documentElement.classList.contains('ax-edit')`),
     await js('location.href'));
 
@@ -3384,8 +3439,7 @@ section('edit', async () => {
     && document.querySelector('slide.ax-edit-selected')?.id === 'list'`), await js('location.href'));
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 900, y: 500 });
   await key('Escape');
-  for (let i = 0; i < 50; i++) { if (await js(`!location.search.includes('edit') && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
-  await js('window.alexplain.ready');
+  await deckReady(`!location.search.includes('edit')`);
   check('?edit: Escape keeps ?dev as written', await js(`location.search === '?dev' && location.hash === '#list'`), await js('location.href'));
   await js('window.alexplain.go(7)'); await settle();
   const hash = await js('location.hash');
@@ -3420,8 +3474,7 @@ section('edit', async () => {
   for (let i = 0; i < 3 && (await js('document.documentElement.dataset.axTheme')) !== 'dark'; i++) { await key('t'); await sleep(200); }
   check('?edit: T without console errors', errors.slice(themeErrFrom).filter(e => !/_alexplain\/edit(\?\S*)?$/.test(e)).length === 0, errors.slice(themeErrFrom).join(' / '));
   await key('Escape');
-  for (let i = 0; i < 50; i++) { if (await js(`!location.search.includes('edit') && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
-  await js('window.alexplain.ready');
+  await deckReady(`!location.search.includes('edit')`);
 
   // Backup slides (tests/fixtures/backup): one, two, mid (hidden), three,
   // four, spare (hidden). The talk skips both, ?edit shows all six.
@@ -3483,8 +3536,7 @@ section('edit', async () => {
     check('backup ?edit: a click on a backup slide selects it, the hash and the page stay', await js(`window.__axMark === 1 && location.search.includes('edit')
       && location.hash === '#three' && document.querySelector('slide.ax-edit-selected')?.id === 'mid'`), await js('location.href'));
     await dblclick(mx, my);
-    for (let i = 0; i < 50; i++) { if (await js(`!window.__axMark && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
-    await js('window.alexplain.ready');
+    await deckReady('!window.__axMark');
     await settle();
     const foot = `document.querySelector('.ax-stage > .ax-hud .ax-footer').textContent`;
     const g = await js(`(() => ({ search: location.search, hash: location.hash, total: window.alexplain.total,
@@ -3503,7 +3555,7 @@ section('edit', async () => {
     await key('Home'); await settle(); await key('End'); await settle();
     check('backup guest: End goes to the last live slide', await js(`document.querySelectorAll('.ax-main > slide')[window.alexplain.index].id === 'four'`));
     await key('e');
-    for (let i = 0; i < 50; i++) { if (await js(`location.search.includes('edit') && !!window.alexplain?.edit`).catch(() => false)) break; await sleep(100); }
+    await waitEdit(`location.search.includes('edit')`);
     check('backup guest: E opens the overview without ?backup', await js(`location.search === '?edit' && location.hash === '#four'`), await js('location.href'));
     await openUrl(bUrl + '?backup=three');
     check('backup guest: ?backup naming a live slide warns and opens the plain talk', await js(`window.alexplain.total === 4`)
@@ -3514,8 +3566,7 @@ section('edit', async () => {
     await waitEdit(); await sleep(200);
     await js('window.__axMark = 1');
     await dblclick(...await slideAt(4));
-    for (let i = 0; i < 50; i++) { if (await js(`!window.__axMark && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
-    await js('window.alexplain.ready');
+    await deckReady('!window.__axMark');
     check('backup ?edit: a double click on a slide opens the talk there', await js(`!location.search.includes('edit') && location.hash === '#four'`),
       await js('location.href'));
     await cdp('Page.navigate', { url: bUrl + '?edit#one' });
@@ -3523,8 +3574,7 @@ section('edit', async () => {
     await js('window.__axMark = 1');
     await key('ArrowRight'); await key('ArrowRight'); await key('ArrowRight');
     await key('Enter');
-    for (let i = 0; i < 50; i++) { if (await js(`!window.__axMark && !!window.alexplain`).catch(() => false)) break; await sleep(100); }
-    await js('window.alexplain.ready');
+    await deckReady('!window.__axMark');
     check('backup ?edit: Enter opens the selected slide (three, past the backup mid)', await js(`!location.search.includes('edit') && location.hash === '#three'`),
       await js('location.href'));
   }
@@ -3769,8 +3819,7 @@ section('edit-writable', async () => {
       return { mark: await js('window.__axMark'), sel: await js(`${E}.selected`) };
     };
     const reloaded = async () => {
-      for (let i = 0; i < 100; i++) { if (await js(`!window.__axMark && !!(window.alexplain && window.alexplain.edit)`).catch(() => false)) break; await sleep(100); }
-      await waitEdit(); await sleep(200);
+      await waitEdit('!window.__axMark'); await sleep(200);
       const r = { mark: await js('window.__axMark'), sel: await js(`${E}.selected`) };
       await js('window.__axMark = 1');
       return r;
@@ -3853,8 +3902,7 @@ section('edit-writable', async () => {
     await js(`window.scrollBy(0, 37)`); await sleep(100);
     const y0 = await js('window.scrollY');
     await js(`(${E}.save(), true)`);
-    for (let i = 0; i < 100; i++) { if (await js(`!window.__axMark && !!(window.alexplain && window.alexplain.edit)`).catch(() => false)) break; await sleep(100); }
-    await waitEdit(); await sleep(200);
+    await waitEdit('!window.__axMark'); await sleep(200);
     const rl = { mark: await js('window.__axMark'), sel: await js(`${E}.selected`), h1: await js(`document.querySelectorAll('.ax-main > slide')[${ci}].querySelector('h1').textContent`),
       field: await js(`document.querySelector('textarea.ax-edit-src').value.includes('Colormap, edited')`), y0, y: await js('window.scrollY'),
       hist: await js(`${E}.history`) };
@@ -4151,10 +4199,16 @@ section('edit-writable', async () => {
   await shot('edit-backup-drag');
   const [rx, ry] = await slideAt(5, 0.9);
   await js('window.__axMark = 1');
+  // The glide: slide#three gets .ax-edit-flip after the drop. Recorded by an
+  // observer when it happens (the class lives FLIP_MS + 80 ms; a poll after
+  // the save can come after it under load, as for the FLIP probe above).
+  await js(`(() => { const s = document.querySelector('slide#three'); window.__axFlip = false;
+    new MutationObserver((_, o) => { if (s.classList.contains('ax-edit-flip')) { window.__axFlip = true; o.disconnect(); } })
+      .observe(s, { attributes: true, attributeFilter: ['class'] }); return true; })()`);
   prev = await js(`window.alexplain.edit.order.join()`);
   await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rx, y: ry, button: 'left', buttons: 0, clickCount: 1 });
   await waitOrder(prev);
-  const ruleFlip = await js(`document.querySelector('slide#three').classList.contains('ax-edit-flip')`);
+  const ruleFlip = await js('window.__axFlip');
   await sleep(450);
   const b1 = await js(`(() => { const E = window.alexplain.edit, rule = document.querySelector('.ax-edit-rule'), three = document.querySelector('slide#three');
     return { mark: window.__axMark, order: E.order.join(), hidden: E.hidden.join(), rule: E.rule, prev: rule.previousElementSibling.id,
