@@ -52,7 +52,7 @@ export function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-// "#ffffff 3, #0c0c0c 2, #fa000f" -> [{hex, share, lab}], shares normalised,
+// "#ffffff 3, #22262b 2, #0f8f80" -> [{hex, share, lab}], shares normalised,
 // a missing share counts 1. Null if nothing usable is in it.
 export function parsePalette(text) {
   const out = [];

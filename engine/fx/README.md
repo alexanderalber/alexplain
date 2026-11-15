@@ -19,7 +19,7 @@ own CSS files itself (`<link>` with `new URL('./name.css', import.meta.url)`), e
 | `deck`, `slides` | the `<deck>` and the list of `<slide>` elements |
 | `hud` | the HUD layer above everything (1920 × 1080, bleed strips via `--ax-bleed-x/-y`); hidden in print |
 | `overlay` | layer of the morph stand-ins, in world coordinates |
-| `index`, `theme`, `printing` | current slide, current theme, whether the print view is active |
+| `index`, `theme`, `skin`, `printing` | current slide, current theme (`dark` or `light`), current skin (`slate`, a shipped name or a path), whether the print view is active |
 | `on(name, fn)` | events, see below |
 | `waitFor(promise)` | `alexplain.ready` (and with it `export.py`) additionally waits for it; call only in `setup` |
 | `extendTags(tag, attrs, values)` | own tags and attributes for the check at startup, see `core/check.js`: `extendTags('spiderweb', ['spokes'])`, `extendTags('slide', ['ghost'])`, `extendTags('x', ['mode'], { mode: ['a', 'b'] })` |
@@ -36,8 +36,9 @@ Events for `api.on`:
 
 | Name | Argument | when |
 |---|---|---|
-| `slide` | `{ index, slide, from, step, jump }` | after every slide change and once at startup (`from` null, `step` 0). `step` 1 and `jump` false is a single step forward |
-| `theme` | name of the theme | at startup and on every change |
+| `slide` | `{ index, slide, from, step, jump, kind }` | after every slide change and once at startup (`from` null, `step` 0, `kind` null). `step` 1 and `jump` false is a single step forward. `kind` is the transition that runs: `travel`, `stay` or `cut` (jumps are `cut`; a slide without `transition` gets morph pairs' `stay` or the skin's default), so read it instead of the slide's attribute |
+| `theme` | name of the theme | at startup, on every change and after a skin switch (the colours changed) |
+| `skin` | name of the skin in force | after a skin switch at run time (Shift+T, `alexplain.setSkin`, the Skin select in `?edit`), once the new stylesheet is in and the engine has redrawn; not at startup (read `api.skin`) |
 | `fit` | | after every resize of the window |
 | `print` | `{ printing: true, add(i, node) }` or `{ printing: false }` | print view on (`add` appends a node to page i; it is removed again afterwards) or off |
 
@@ -49,5 +50,5 @@ additionally states `duration` in ms; the transition then lasts that long (as wi
 
 Example: `halloween.js` (with the geometry in `spooky.js`, DOM-free and checked by `tests/_selftest.mjs`).
 It draws its tags in SVG with classes instead of colours (colours in `halloween.css` from
-`--ax-*`), so that a theme switch works without redrawing, and its morphs in rgb from the same
+`--ax-*`), so that a theme or skin switch works without redrawing, and its morphs in rgb from the same
 variables, so that the last frame of the morph equals the still image.

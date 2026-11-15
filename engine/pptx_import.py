@@ -1684,7 +1684,7 @@ def convert(source, deck_dir, spec=None):
   Colours of the source and what they became:
 {summary}
 -->
-<deck themes="grey light dark" footer="Import: {esc(source.name)} | PowerPoint slide {{n}}">
+<deck themes="dark light" footer="Import: {esc(source.name)} | PowerPoint slide {{n}}">
 {chr(10).join(blocks)}
 </deck>
 </body>

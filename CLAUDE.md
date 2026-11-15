@@ -26,13 +26,23 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
   (`engine/tex.js`). No other third-party code.
 - **Every colour is a CSS variable** (`--ax-*`). Nothing that has colour may bypass this.
   Only exception: data colours from colormaps (`engine/core/colormaps.js`).
-  The theme blocks in `alexplain.css` also set `--ax-cmap`, `--ax-series` (series colours for
-  `<bars>`/`<pie>`), `--ax-grade` (palette for
-  `<img grade>`), `--ax-texture` (default colour of `<slide texture>`: `red`/`black`) and `--ax-shadow`
-  (shadow under scatter points or `none`). The texture's colour ramps are theme-independent
-  in `--ax-texture-red`/`--ax-texture-black`.
-- Design rule for texture: only section slides, never behind images or complex content, static
-  (no animation except the parallax while paging), only red and black.
+- **Themes and skins.** Two themes only, `dark` and `light` (T switches). Their look is a
+  **skin**: one CSS file loaded after `alexplain.css` (`<deck skin>`, `?skin=`; resolution and
+  the list of shipped names in `engine/core/skins.js`, which must match the files in
+  `engine/skins/`). The default skin `slate` is inline in `alexplain.css` and always loaded, so
+  a skin may be partial. A skin sets, in `:root[data-ax-theme="dark"]` and
+  `[data-ax-theme="light"]`, the `--ax-*` colours plus `--ax-cmap` (colormap name or hex
+  stops), `--ax-series` (series colours for `<bars>`/`<pie>`), `--ax-grade` (palette for
+  `<img grade>`), `--ax-texture` (default colour of `<slide texture>`: `accent`/`neutral`),
+  `--ax-shadow` (shadow under scatter points or `none`), glass and ambient; in `:root` the
+  theme-independent texture ramps `--ax-texture-accent`/`--ax-texture-neutral`; and the text
+  colours on textured slides (`:is(slide, .ax-hud)[data-ax-texture="accent|neutral"]`). The
+  full list is in the comment at the top of `alexplain.css`; `engine/skins/red.css` is the
+  commented reference skin. Contrast targets per skin and mode: fg/bg at least 7, muted/bg
+  4.5, accent/bg 3. No web fonts in a skin.
+- Design rule for texture: only section slides, never behind images or complex content,
+  static (no animation except the parallax while paging), two ramps per skin (accent and
+  neutral).
 - DOM-free logic belongs in `engine/core/` so that `tests/_selftest.mjs` can check it.
 - **`engine/REFERENCE.md` is the only author documentation** (for humans, Claude, Copilot).
   Every visible change to tags, attributes or keys must be reflected there, in the same commit.

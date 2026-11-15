@@ -1,0 +1,208 @@
+/* glass: frosted glass over a soft, colourful gradient, in the manner of
+   current desktop and phone design. Dark: white on deep indigo with violet,
+   blue, plum and teal light fields. Light: ink on a pastel wash of peach,
+   periwinkle, pink and mint.
+
+   Beyond colours this skin adds: the gradient wall behind the slides (also on
+   paper and in the overview), lists and hand-written tables on translucent
+   blurred cards with a light edge, diagram boxes as small glass tiles with
+   rounded corners, larger radii on the glass panels and a rounded progress
+   bar. Cards are drawn with negative margins, so the content keeps its place.
+
+   Skin-private variables are --ax-glass-wall, --ax-glass-card-* and
+   --ax-glass-track (the engine's own --ax-glass-* names are not reused).
+
+   Contrast (WCAG, against the worst point of the wall with a card on top):
+   dark fg 17.8 (worst 7.8), muted 11.4 (5.0), accent 11.4 (5.0); light fg
+   15.7 (12.0), muted 7.6 (5.8), accent 6.8 (5.2). Glass panel over a white
+   or black photo: dark 5.0, light 5.8. Texture ramps: white 10.1/7.8 (accent),
+   15.4/10.1 (neutral). */
+
+/* --- dark --------------------------------------------------------------- */
+:root[data-ax-theme="dark"] {
+  --ax-bg: #13162e;
+  --ax-fg: #ffffff;
+  --ax-muted: #cfcbef;
+  --ax-line: #f2f1ff;
+  --ax-faint: #4a4b78;
+  --ax-accent: #8fd8ff;
+  --ax-accent-2: #f0b0ff;
+  --ax-cmap: #33247a, #5b43d6, #3f8fe8, #5fd8e2, #dcf7ff;
+  --ax-series: #8fd8ff, #4f8ad0, #cfcbef, #908cc0, #5e5a8c;
+  --ax-grade: #ffffff 1, #cfcbef 2, #908cc0 2, #5e5a8c 2, #2d2a5c 3, #13162e 3, #8fd8ff 1, #f0b0ff 1;
+  --ax-texture: accent;
+  --ax-shadow: rgb(6 6 30 / .55);
+  --ax-glass: 64%;
+  --ax-frost: 82%;
+  --ax-glass-blur: 18px;
+  --ax-glass-tint: #1a1c40;
+  --ax-glass-fg: #ffffff;
+  --ax-glass-muted: #e6e4ff;
+  --ax-glass-sheen: rgb(255 255 255 / .14);
+  --ax-glass-edge: rgb(255 255 255 / .3);
+  --ax-glass-hi: rgb(255 255 255 / .55);
+  --ax-glass-lo: rgb(0 0 0 / .25);
+  --ax-glass-shadow: rgb(4 4 24 / .6);
+  --ax-ambient: 0.5;
+  --ax-ambient-spread: 320px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.4;
+  --ax-ambient-lift: 0.1;
+  /* The wall: four soft light fields on deep indigo, held back in
+     saturation (about two thirds of the pure hue) so the glass, not the
+     wall, carries the colour. The lightest field (blue) still carries
+     white text at 7.8:1, also under a card. */
+  --ax-glass-wall:
+    radial-gradient(58% 75% at 6% 8%, #443366 0%, transparent 72%),
+    radial-gradient(52% 70% at 96% 14%, #2c4572 0%, transparent 72%),
+    radial-gradient(60% 72% at 80% 100%, #4d2848 0%, transparent 72%),
+    radial-gradient(48% 62% at 16% 96%, #173b45 0%, transparent 72%),
+    linear-gradient(160deg, #191b3c, #10132a);
+  --ax-glass-card: rgb(255 255 255 / .07);
+  --ax-glass-card-edge: rgb(255 255 255 / .22);
+  --ax-glass-card-hi: rgb(255 255 255 / .28);
+  --ax-glass-card-shadow: rgb(4 4 24 / .45);
+  --ax-glass-track: rgb(255 255 255 / .16);
+  color-scheme: dark;
+}
+
+/* --- light -------------------------------------------------------------- */
+:root[data-ax-theme="light"] {
+  --ax-bg: #f4f1fa;
+  --ax-fg: #15182b;
+  --ax-muted: #474b68;
+  --ax-line: #15182b;
+  --ax-faint: #c9c6de;
+  --ax-accent: #4636d6;
+  --ax-accent-2: #a3207a;
+  --ax-cmap: #c4d1ff, #a9bbff, #6d7bf2, #4636d6, #2a1d8c, #160f4a;
+  --ax-series: #4636d6, #2a1d8c, #bdb9d6, #8a86ab, #5b5877;
+  --ax-grade: #ffffff 4, #f4f1fa 2, #c9c6de 2, #8a86ab 2, #5b5877 2, #2e2c45 1, #15182b 2, #4636d6 1, #a3207a 1;
+  --ax-texture: accent;
+  --ax-shadow: none;
+  --ax-glass: 58%;
+  --ax-frost: 78%;
+  --ax-glass-blur: 18px;
+  --ax-glass-tint: #ffffff;
+  --ax-glass-fg: #15182b;
+  --ax-glass-muted: #2b2e45;
+  --ax-glass-sheen: rgb(255 255 255 / .55);
+  --ax-glass-edge: rgb(255 255 255 / .75);
+  --ax-glass-hi: rgb(255 255 255 / 1);
+  --ax-glass-lo: rgb(40 30 90 / .12);
+  --ax-glass-shadow: rgb(60 40 120 / .25);
+  --ax-ambient: 0.5;
+  --ax-ambient-spread: 320px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.4;
+  --ax-ambient-lift: 0.75;
+  --ax-glass-wall:
+    radial-gradient(58% 75% at 6% 8%, #ffd2c0 0%, transparent 72%),
+    radial-gradient(52% 70% at 96% 14%, #cdd6ff 0%, transparent 72%),
+    radial-gradient(60% 72% at 80% 100%, #f6c8ea 0%, transparent 72%),
+    radial-gradient(48% 62% at 16% 96%, #c4eee3 0%, transparent 72%),
+    linear-gradient(160deg, #f6f3fb, #eeeaf7);
+  --ax-glass-card: rgb(255 255 255 / .5);
+  --ax-glass-card-edge: rgb(255 255 255 / .85);
+  --ax-glass-card-hi: rgb(255 255 255 / 1);
+  --ax-glass-card-shadow: rgb(70 50 140 / .18);
+  --ax-glass-track: rgb(40 30 90 / .12);
+  color-scheme: light;
+}
+
+/* --- Texture ramps: violet glass and night blue ------------------------- */
+:root {
+  --ax-texture-accent: #1d135a, #3a2aa8, #4a3ac2, #a091ff;
+  --ax-texture-neutral: #0b0d1c, #1e2242, #3a3f66, #7e83ad;
+  --ax-texture-params: "kind css";
+  --ax-glass-tex-warm: #b0479a;   /* plum, the second colour field */
+}
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #f1eeff; --ax-line: #ffffff; --ax-faint: #8f80f0;
+  --ax-accent: #ffffff; --ax-accent-2: #13162e; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #cfcbef; --ax-line: #ffffff; --ax-faint: #4a4b78;
+  --ax-accent: #8fd8ff; --ax-accent-2: #f0b0ff; color: var(--ax-fg);
+}
+
+/* --- Structure ------------------------------------------------------------ */
+/* The wall behind everything. On screen it hangs on <deck> and stays put
+   while the slides travel; on paper and in the overview each slide carries
+   its own copy (the overview rule in alexplain.css is overridden by load
+   order, same specificity). */
+deck { background: var(--ax-glass-wall); }
+html.ax-print slide { background: var(--ax-glass-wall); }
+
+/* Cards: lists and hand-written tables that sit directly on a slide. The
+   padding is taken back by a negative margin, so the text stays where it
+   would be without the card. Not on placed elements (at=), whose box is
+   fixed. The rules also match a list's or table's stand-in in a morph (a
+   direct child of .ax-morph, margin 0 and the card's own box; a placed
+   one is told by data-ax-at). */
+:is(slide > :is(ul, ol, table):not([at]), .ax-morph > :is(ul, ol, table):not([data-ax-at])) {
+  background: var(--ax-glass-card);
+  backdrop-filter: blur(16px) saturate(1.5);
+  border: 1px solid var(--ax-glass-card-edge);
+  box-shadow: inset 0 1px 0 var(--ax-glass-card-hi), 0 24px 60px -24px var(--ax-glass-card-shadow);
+  border-radius: 32px;
+}
+:is(slide > :is(ul, ol):not([at]), .ax-morph > :is(ul, ol):not([data-ax-at])) { padding: 0.5em 1em 0.5em 2.2em; margin: -0.5em -1em; }
+:is(slide > table:not([at]), .ax-morph > table:not([data-ax-at])) { border-collapse: separate; border-spacing: 0; padding: 0.6em 0.9em; margin: -0.6em -0.9em; }
+
+/* Diagram boxes: glass tiles. Plain rectangles get a small radius (round
+   boxes keep their larger one, so the two shapes stay distinct). */
+diagram > box:not([fill], [shape="none"]) {
+  background: var(--ax-glass-card);
+  backdrop-filter: blur(12px) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--ax-glass-card-hi), 0 16px 40px -18px var(--ax-glass-card-shadow);
+}
+diagram > box:not([shape]) { border-radius: 0.3em; }
+
+/* Glass panels over pictures: rounder. */
+:is(slide, .ax-morph) :is(.glass, .frost) { border-radius: 36px; }
+
+/* Progress: a rounded bar on a translucent track, aligned with the footer
+   text and, like the footer, placed from the window's foot (on a 16:10
+   screen it does not float above the footer). */
+.ax-progress { left: var(--ax-pad-x); right: var(--ax-pad-x); bottom: calc(14px - var(--ax-bleed-y)); height: 6px; border-radius: 3px;
+  background: var(--ax-glass-track); overflow: hidden; }
+.ax-progress > div { background: var(--ax-accent); border-radius: 3px; }
+
+/* --- Texture: panes of coloured glass (kind css) -------------------------- */
+/* The window is a gradient from the ramp; on every section slide the same
+   composition stands on it, composed per slide (--ax-texture-slide-x and
+   --ax-texture-period, so it moves with the slide and does not follow the
+   parallax): soft colour fields in the four corners and large rounded
+   panes of frosted glass over them along the diagonal, two layers, so where
+   panes overlap the glass is thicker, each with a lit edge. The middle of
+   the slide, where the title stands, stays open: no field or pane edge
+   crosses it. The panes are masks (inline SVG, shape only, one slide wide,
+   not stretched by the wider tile of a screen that is not 16:9), the frost
+   is a backdrop blur. The fields' tile starts at the outer edge of the
+   slide's bleed, so a field that reaches over the slide edge on a wide
+   screen ends at the window edge, not at the slide's. */
+.ax-texture-css {
+  /* Colours of the fields and panes, from the ramp of this window. */
+  --ax-glass-tex-field: color-mix(in srgb, var(--ax-ramp-3) 20%, var(--ax-ramp-1));
+  --ax-glass-tex-field-2: color-mix(in srgb, var(--ax-glass-tex-warm) 28%, var(--ax-ramp-1));
+  --ax-glass-tex-pane: color-mix(in srgb, var(--ax-ramp-3) 12%, transparent);
+  --ax-glass-tex-pane-hi: color-mix(in srgb, var(--ax-ramp-3) 30%, transparent);
+  overflow: hidden;
+  background:
+    radial-gradient(circle 380px at calc(120px + var(--ax-bleed-x, 0px)) 500px, var(--ax-glass-tex-field) 0 calc(100% - 24px), transparent) calc(var(--ax-texture-slide-x) - var(--ax-bleed-x, 0px)) calc(var(--ax-bleed-y, 0px) - 400px) / var(--ax-texture-period) 1880px repeat-x,
+    radial-gradient(circle 380px at calc(1800px + var(--ax-bleed-x, 0px)) 1380px, var(--ax-glass-tex-field-2) 0 calc(100% - 24px), transparent) calc(var(--ax-texture-slide-x) - var(--ax-bleed-x, 0px)) calc(var(--ax-bleed-y, 0px) - 400px) / var(--ax-texture-period) 1880px repeat-x,
+    radial-gradient(circle 260px at calc(1700px + var(--ax-bleed-x, 0px)) 570px, var(--ax-glass-tex-field-2) 0 calc(100% - 24px), transparent) calc(var(--ax-texture-slide-x) - var(--ax-bleed-x, 0px)) calc(var(--ax-bleed-y, 0px) - 400px) / var(--ax-texture-period) 1880px repeat-x,
+    radial-gradient(circle 240px at calc(220px + var(--ax-bleed-x, 0px)) 1300px, var(--ax-glass-tex-field) 0 calc(100% - 24px), transparent) calc(var(--ax-texture-slide-x) - var(--ax-bleed-x, 0px)) calc(var(--ax-bleed-y, 0px) - 400px) / var(--ax-texture-period) 1880px repeat-x,
+    linear-gradient(150deg, var(--ax-ramp-1), var(--ax-ramp-0));
+}
+.ax-texture-css::before, .ax-texture-css::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(160deg, var(--ax-glass-tex-pane-hi), var(--ax-glass-tex-pane) 55%);
+  backdrop-filter: blur(28px) saturate(1.2);
+  mask-repeat: repeat-x; mask-size: var(--ax-texture-period) 1080px;
+  mask-position: var(--ax-texture-slide-x) var(--ax-bleed-y, 0px);
+  pointer-events: none;
+}
+.ax-texture-css::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 1080' preserveAspectRatio='xMinYMin meet'%3E%3Cg fill-opacity='.8' stroke='currentColor' stroke-width='3'%3E%3Crect x='90' y='80' width='560' height='270' rx='44'/%3E%3Crect x='1270' y='700' width='560' height='290' rx='44'/%3E%3C/g%3E%3C/svg%3E"); }
+.ax-texture-css::after { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 1080' preserveAspectRatio='xMinYMin meet'%3E%3Cg fill-opacity='.8' stroke='currentColor' stroke-width='3'%3E%3Crect x='470' y='200' width='360' height='140' rx='44'/%3E%3Crect x='1090' y='740' width='340' height='170' rx='44'/%3E%3C/g%3E%3C/svg%3E"); }

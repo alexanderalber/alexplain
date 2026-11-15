@@ -12,7 +12,7 @@ import { prepareScatterMorph } from './scatter.js';
 import { prepareDiagramMorph } from './diagram.js';
 import { prepareChartMorph, prepareDotsMorph, prepareFallMorph, CHART_TAGS } from './chart.js';
 import { isShape, inSvg, prepareShapeMorph } from './shape.js';
-import { MIX, snapshot, makeClone } from './ghost.js';
+import { MIX, snapshot, makeClone, slideContext, contextSwitch } from './ghost.js';
 import { prepareAmbientMorph } from './ambient.js';
 
 const LAYERED = ['backdropFilter', 'boxShadow', 'backgroundImage', 'borderRadius'];
@@ -147,9 +147,13 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
   }
   const sa = snapshot(a), sb = snapshot(b);
   // Same content: one stand-in that changes box and colour. Different
-  // content: the old one fades out above the new one.
+  // content: the old one fades out above the new one. Each stand-in carries
+  // the marks and text colours of its slide (ghost.js); a single one those of
+  // the old slide until the middle, then the new one's.
   const same = a.tagName === b.tagName && a.innerHTML === b.innerHTML;
-  const clones = same ? [makeClone(b, sb)] : [makeClone(b, sb), makeClone(a, sa)];
+  const ca = slideContext(a), cb = slideContext(b);
+  const clones = same ? [makeClone(b, sb, ca)] : [makeClone(b, sb, cb), makeClone(a, sa, ca)];
+  const context = same ? contextSwitch(clones[0], ca, cb) : () => {};
   overlay.append(...clones);
   // An inline <svg> is hidden with opacity: its clones lose their ids, so
   // their url(#id) still points at the originals' <defs>, and a clip path
@@ -174,6 +178,7 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
         Object.assign(c.style, style);
         c.style.opacity = String(same ? op : op * (k === 0 ? e : 1 - e));
       });
+      context(e);
       glow?.render(e);
     },
     restore() {

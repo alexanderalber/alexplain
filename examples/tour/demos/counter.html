@@ -29,10 +29,13 @@
     if (e.key === 'ArrowRight') set(n + 1);
     if (e.key === 'ArrowLeft') set(n - 1);
   });
-  // alexplain lets us know when the theme changes.
+  // alexplain lets us know when the theme or the skin changes: the name of
+  // the theme and the colours in force, so the demo follows any skin.
   addEventListener('message', e => {
     if (e.data && e.data.alexplain && e.data.type === 'theme') {
-      document.documentElement.dataset.theme = e.data.theme === 'light' ? 'light' : 'dark';
+      const root = document.documentElement, c = e.data.colors || {};
+      root.dataset.theme = e.data.theme === 'light' ? 'light' : 'dark';
+      for (const k of ['bg', 'fg', 'accent']) if (c[k]) root.style.setProperty('--' + k, c[k]);
     }
   });
 </script>

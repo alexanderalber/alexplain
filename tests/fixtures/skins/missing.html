@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>skins: missing file</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck: <deck skin> names a file that does not exist. The engine warns
+     and keeps slate. Driven by tests/browser_check.mjs, section "skins". -->
+<deck skin="own/missing.css">
+  <slide id="title" bare>
+    <h2>Falls back to slate</h2>
+  </slide>
+</deck>
+</body>
+</html>

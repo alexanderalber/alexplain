@@ -478,6 +478,8 @@ def _attr_phrase(name, value, deck, slides):
             return "themes: default" if off else f"themes: {value}"
         if name == "theme":
             return ""   # written together with themes, which says it all
+        if name == "skin":
+            return "skin: slate (default)" if off else f"skin: {value}"
         if name == "footer":
             return "footer removed" if off else "footer set"
         if name == "speed":

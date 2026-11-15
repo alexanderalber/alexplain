@@ -1,0 +1,10 @@
+/* A skin of the deck's own with a CSS texture window per slide (window
+   slide), for tests/browser_check.mjs (tests/fixtures/skins/hooks.html): each
+   .ax-texture-css covers one slide, so a disc can sit at the top of the
+   slide's middle with a pseudo-element. */
+:root { --ax-texture-params: "kind css, window slide"; }
+.ax-texture-css { background: var(--ax-ramp-1); }
+.ax-texture-css::before {
+  content: ""; position: absolute; top: calc(var(--ax-bleed-y, 0px) + 80px); width: 200px; height: 200px; border-radius: 50%;
+  left: calc(var(--ax-texture-slide-x) + 860px); background: var(--ax-ramp-3);
+}

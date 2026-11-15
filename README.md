@@ -20,8 +20,8 @@ A sunburst (`<pie levels>`) swaps its inner and outer level; every wedge finds i
 **Try it:** `cd examples/tour && python serve.py`, then use the arrow keys in the browser.
 The GIFs are recorded with `node tests/readme_gifs.mjs` (headless Chrome/Edge plus ffmpeg).
 
-The style is fixed on purpose: one text size, one statement per slide, white on grey by
-default (light and dark themes included).
+The style is fixed on purpose: one text size, one statement per slide, white on slate grey by
+default (a light theme included, more looks as skins).
 
 alexplain is built to be written with an AI assistant, not by hand. The talk folder
 carries `AGENTS.md` and a copy of `engine/REFERENCE.md`, the single source of truth for
@@ -45,7 +45,9 @@ every build step is its own slide, there is no Markdown and no fragment syntax.
   (`<matrix>`, `<sankey>`), sets (`<venn>`, `<upset>`), radar and histogram (`<radar>`,
   `<histogram>`), dendrograms from Newick text (`<dendrogram>`), curves with bands and
   densities (`<lines>`).
-- **Look**: themes grey, light and dark. Every colour is a CSS variable. `<img grade>`
+- **Look**: two themes, dark and light; the look of both is a swappable skin (`<deck skin>`,
+  one CSS file: shipped ones in `engine/skins/`, or one of the talk's own). Every colour is a
+  CSS variable. `<img grade>`
   matches photos to the theme palette, `<img ambient>` lets the background around a photo take
   up its colours. Glass panels put text over photos. Texture backgrounds
   for section slides. Two bundled typefaces: Inter and Computer Modern.

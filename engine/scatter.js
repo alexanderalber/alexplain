@@ -10,6 +10,7 @@ import { loadColormap } from './cmap.js';
 import { parseColor } from './core/morph.js';
 import { warn, slideOf } from './warn.js';
 import { pageLocale } from './locale.js';
+import { snapOf, snapKey } from './snap.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const plots = new WeakMap();
@@ -128,20 +129,23 @@ class Plot {
     if (!this.table || this.error) return null;
     const w = this.el.offsetWidth, h = this.el.offsetHeight;
     if (!w || !h) return null;
-    const fs = parseFloat(getComputedStyle(this.svg).fontSize) || 31;
-    // cmap="accent" follows the theme, so a theme switch lays out anew.
+    const cs = getComputedStyle(this.svg);
+    const fs = parseFloat(cs.fontSize) || 31, family = cs.fontFamily;
+    // cmap="accent" follows the theme, so a theme switch lays out anew. The
+    // font family and the grid (--ax-snap) may change with the skin.
     const colors = parseCmap(this.cmapName)?.kind === 'accent' ? theme() : null;
-    const sizeKey = w + 'x' + h + ':' + fs + (colors ? ':' + colors.key : '');
+    const snap = snapOf(this.el);
+    const sizeKey = w + 'x' + h + ':' + fs + ':' + family + ':' + snapKey(snap) + (colors ? ':' + colors.key : '');
     if (this.layout && this.sizeKey === sizeKey) return this.layout;
     const ctx = this.canvas.getContext('2d');
-    ctx.font = `${fs}px ${getComputedStyle(this.svg).fontFamily}`;
+    ctx.font = `${fs}px ${family}`;
     const { stops, problem } = cmapStops(this.cmapName, colors || {}, this.loaded);
     if (problem && problem !== this.problem) warn(`<scatter>: ${problem}`, this.el);
     this.problem = problem;
     this.stops = stops;
     try {
       this.layout = layoutScatter(this.table, this.spec(), { w, h },
-        { fs, measure: t => ctx.measureText(String(t)).width, locale: pageLocale() });
+        { fs, measure: t => ctx.measureText(String(t)).width, locale: pageLocale(), snap });
     } catch (err) { this.fail(err.message); return null; }
     this.sizeKey = sizeKey;
     return this.layout;

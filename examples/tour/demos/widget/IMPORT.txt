@@ -1,4 +1,4 @@
-alexplain demo_import, 2026-11-11 17:58
+alexplain demo_import, 2026-11-15 19:59
 Source: tests/fixtures/demo-import/site/tools/widget.html  (site root tests/fixtures/demo-import/site)
 Site root: tests/fixtures/demo-import/site (found by trying the page's folder and its parents: 3 of 6 root-absolute references exist there; --root DIR to set it)
 Public site (for links to other pages): https://example.org, from the page's canonical link

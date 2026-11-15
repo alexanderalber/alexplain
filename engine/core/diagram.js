@@ -4,6 +4,7 @@
 // everything else is slide pixels relative to the top left corner of the
 // <diagram> box.
 import { lerp } from './tween.js';
+import { gridCeil, gridFloor, gridRound } from './snap.js';
 
 export const SHAPES = ['rect', 'round', 'circle', 'none'];
 export const ROUTES = ['straight', 'hv', 'vh'];
@@ -86,19 +87,37 @@ export const arrowKeys = arrows => uniqueKeys(arrows.map(a => endKey(a.from) + '
 //         arrows: [{ from, to, via, route, bend, loop, head, flip, label: { w, h } | null }] }
 // The grid is scaled uniformly into the element (w x h) and centred. Boxes
 // keep a gutter to the cell lines, so neighbours do not touch.
-export function layoutDiagram(spec, size, { gap = 10 } = {}) {
+// snap (core/snap.js, a skin's drawing grid): a cell is a whole number of
+// grid steps, the diagram's origin and every box edge lie on grid lines and
+// the gutter is one step (none for cells under four steps).
+export function layoutDiagram(spec, size, { gap = 10, snap = null } = {}) {
   const grid = spec.grid || extent(spec);
-  const u = Math.min(size.w / grid.cols, size.h / grid.rows);
-  const ox = (size.w - grid.cols * u) / 2, oy = (size.h - grid.rows * u) / 2;
-  const g = Math.min(u * 0.1, 20);
+  let u = Math.min(size.w / grid.cols, size.h / grid.rows);
+  let ox = (size.w - grid.cols * u) / 2, oy = (size.h - grid.rows * u) / 2;
+  let g = Math.min(u * 0.1, 20);
+  const S = snap?.step;
+  if (snap && u >= S) {
+    u = Math.floor(u / S + 1e-6) * S;
+    const fit = (ideal, room, o) => {
+      const lo = gridCeil(0, S, o), hi = gridFloor(room, S, o);
+      return lo <= hi ? Math.min(hi, Math.max(lo, gridRound(ideal, S, o))) : ideal;
+    };
+    ox = fit((size.w - grid.cols * u) / 2, size.w - grid.cols * u, snap.x);
+    oy = fit((size.h - grid.rows * u) / 2, size.h - grid.rows * u, snap.y);
+    g = u >= 4 * S ? S : 0;
+  }
   const toPx = p => ({ x: ox + p.x * u, y: oy + p.y * u });
+  // Box edges: on a grid, rounded to its lines (fractional cells too).
+  const edge = (v, o) => (snap ? gridRound(v, S, o) : v);
 
   const boxes = new Map(), byName = new Map();
   boxKeys(spec.boxes).forEach((key, i) => {
     const b = spec.boxes[i];
     if (!b.cells) return;
     const c = b.cells;
-    const rect = { x: ox + c.x * u + g, y: oy + c.y * u + g, w: Math.max(0, c.w * u - 2 * g), h: Math.max(0, c.h * u - 2 * g),
+    const x0 = edge(ox + c.x * u + g, snap?.x), y0 = edge(oy + c.y * u + g, snap?.y);
+    const x1 = edge(ox + (c.x + c.w) * u - g, snap?.x), y1 = edge(oy + (c.y + c.h) * u - g, snap?.y);
+    const rect = { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0),
       shape: SHAPES.includes(b.shape) ? b.shape : 'rect', index: i };
     boxes.set(key, rect);
     if (b.name && !byName.has(b.name)) byName.set(b.name, key);

@@ -5,8 +5,9 @@
 import { parseGrid, parseCells, parseEnd, parseVia, parseBend, layoutDiagram, arrowPaths, makeDiagramBlend, boxKeys, arrowKeys } from './core/diagram.js';
 import { mixColor } from './core/morph.js';
 import { lerp } from './core/tween.js';
-import { MIX, snapshot, makeClone } from './ghost.js';
+import { MIX, snapshot, makeClone, slideContext, contextSwitch } from './ghost.js';
 import { warn } from './warn.js';
+import { snapOf, snapKey } from './snap.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const diagrams = new WeakMap();
@@ -46,14 +47,15 @@ class Diagram {
     const w = this.el.offsetWidth, h = this.el.offsetHeight;
     if (!w || !h) return null;
     const sizes = this.arrows.map(a => (a.classList.contains('ax-empty') ? null : { w: a.offsetWidth, h: a.offsetHeight }));
-    const key = `${w}x${h}:${sizes.map(s => (s ? s.w + 'x' + s.h : '-')).join(',')}`;
+    const snap = snapOf(this.el);
+    const key = `${w}x${h}:${sizes.map(s => (s ? s.w + 'x' + s.h : '-')).join(',')}:${snapKey(snap)}`;
     if (this.layout && this.sizeKey === key) return this.layout;
     const spec = {
       grid: parseGrid(this.el.getAttribute('grid')),
       boxes: this.boxes.map(boxSpec),
       arrows: this.arrows.map((a, i) => ({ ...arrowSpec(a), label: sizes[i] })),
     };
-    this.layout = layoutDiagram(spec, { w, h });
+    this.layout = layoutDiagram(spec, { w, h }, { snap });
     this.sizeKey = key;
     return this.layout;
   }
@@ -172,9 +174,13 @@ export function prepareDiagramMorph(a, b, A, B, overlay) {
       // a blended style, so the stand-in carries the attribute and fades the
       // ring through --ax-ring (1: it comes, -1: it goes).
       const ring = same && ea.hasAttribute('double') !== eb.hasAttribute('double') ? (eb.hasAttribute('double') ? 1 : -1) : 0;
+      // Each stand-in carries the marks and text colours of its slide
+      // (ghost.js); a single one of a pair those of the old slide until the
+      // middle, then the new one's.
+      const ca = ea && slideContext(ea), cb = eb && slideContext(eb);
       const list = [];
-      if (eb) list.push({ el: makeClone(eb, sb), side: 'b' });
-      if (ea && !same) list.push({ el: makeClone(ea, sa), side: 'a' });
+      if (eb) list.push({ el: makeClone(eb, sb, same ? ca : cb), side: 'b' });
+      if (ea && !same) list.push({ el: makeClone(ea, sa, ca), side: 'a' });
       for (const g of list) {
         g.el.style.visibility = 'visible';
         // Labels are centred on their point, like the originals.
@@ -182,7 +188,7 @@ export function prepareDiagramMorph(a, b, A, B, overlay) {
         if (ring) g.el.setAttribute('double', '');
         box.append(g.el);
       }
-      ghosts.set(id, { list, sa: sa || sb, sb: sb || sa, same, ring });
+      ghosts.set(id, { list, sa: sa || sb, sb: sb || sa, same, ring, context: same ? contextSwitch(list[0].el, ca, cb) : () => {} });
     }
     return ghosts.get(id);
   }
@@ -202,6 +208,7 @@ export function prepareDiagramMorph(a, b, A, B, overlay) {
       const style = { left: x.rect.x + 'px', top: x.rect.y + 'px', width: x.rect.w + 'px', height: x.rect.h + 'px' };
       for (const p of MIX) style[p] = mixColor(g.sa[p], g.sb[p], e);
       style.borderRadius = e < 0.5 ? g.sa.borderRadius : g.sb.borderRadius;
+      g.context(e);
       for (const { el, side } of g.list) {
         Object.assign(el.style, style);
         const own = g.same || !(x.a && x.b) ? 1 : side === 'b' ? e : 1 - e;
@@ -221,6 +228,7 @@ export function prepareDiagramMorph(a, b, A, B, overlay) {
       if (labelEl.classList.contains('ax-empty') || !x.at) continue;
       const g = ghostsFor('a:' + (ea && eb ? '' : x.a ? 'a' : 'b'), x.key, ea, eb);
       seen.add(g);
+      g.context(e);
       for (const { el, side } of g.list) {
         Object.assign(el.style, { left: x.at.x + 'px', top: x.at.y + 'px', width: '', height: '', color: mixColor(g.sa.color, g.sb.color, e) });
         const own = g.same || !(ea && eb) ? 1 : side === 'b' ? e : 1 - e;

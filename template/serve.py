@@ -108,6 +108,12 @@ def load_deckedit():
     return _deckedit[0]
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # The default listen backlog of 5 refuses part of a burst of module
+    # requests on Windows (a page that loads its engine never boots).
+    request_queue_size = 128
+
+
 def free_port(start):
     for port in range(start, start + 50):
         with socket.socket() as s:
@@ -122,7 +128,7 @@ def free_port(start):
 def main():
     port = free_port(FIRST_PORT)
     handler = functools.partial(Handler, directory=str(ROOT))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server = Server(("127.0.0.1", port), handler)
     rel = (HERE / PAGE).relative_to(ROOT).as_posix()
     url = f"http://127.0.0.1:{port}/{rel}"
     print(f"Deck running at {url}  (stop: Ctrl+C)")

@@ -41,6 +41,16 @@ export function layoutSlides(count, gap = 0) {
   return out;
 }
 
+// A slide whose only content is one <demo>: it gets no padding, the demo
+// fills it (data-ax-demo-only). children: the slide's element children as
+// { tag, cls } (cls: the class attribute). The engine's own children (a
+// class ax-..., say the print HUD or a picture texture) do not count, so the
+// answer is the same on screen, on paper and in ?edit.
+export function demoOnly(children) {
+  const own = children.filter(c => !String(c.cls ?? '').split(/\s+/).some(k => k.startsWith('ax-')));
+  return own.length === 1 && own[0].tag === 'demo';
+}
+
 // Parallax factor of layer="bg" | "fg" | number. 1 is the slides themselves.
 export const DEFAULT_PARALLAX = { bg: 0.15, fg: 1.3 };
 

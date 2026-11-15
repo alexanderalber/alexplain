@@ -1,0 +1,10 @@
+/* A partial skin of the deck's own, for tests/browser_check.mjs: only the
+   accents; every other variable keeps the value of slate. */
+:root[data-ax-theme="dark"] {
+  --ax-accent: #ffc04d;
+  --ax-accent-2: #ffe0a6;
+}
+:root[data-ax-theme="light"] {
+  --ax-accent: #8a5a00;
+  --ax-accent-2: #5c3c00;
+}

@@ -9,6 +9,7 @@ import { DEFAULT_LOCALE } from './locale.js';
 import { lerp } from './tween.js';
 import { linearTicks, formatNumber, matchWhere } from './scatter.js';
 import { seriesColor, mixRgb, formatValue } from './chart.js';
+import { snapRect, snapScale, snapBands, shrinkPlot } from './snap.js';
 
 const GAP = 2;   // px between neighbouring columns
 
@@ -51,7 +52,8 @@ export function binCounts(xs, edges) {
 // spec: { x: column, bins: number | null, range: [lo, hi] | null, where:
 //   [...], values: null | 'auto' | digits (numbers above the columns),
 //   xLabel, yLabel: string | null (null: default; x the column, y none) }
-// box: { w, h }. opts: { fs, measure(text) -> px, locale }.
+// box: { w, h }. opts: { fs, measure(text) -> px, locale, snap } (snap: see
+// core/snap.js).
 export function layoutHistogram(table, spec, box, opts = {}) {
   const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
@@ -86,8 +88,18 @@ export function layoutHistogram(table, spec, box, opts = {}) {
   const right = Math.max(gap, lastW / 2 + gap * 0.5);
   const top = digits !== null ? fs * 1.4 : fs * 0.6;
   const bottom = gap + fs * 1.1 + (xTitle ? titleH : 0);
-  const plot = { x: left, y: top, w: Math.max(10, box.w - left - right), h: Math.max(10, box.h - top - bottom) };
-  const k = edges.length - 1, bw = plot.w / k;
+  let plot = { x: left, y: top, w: Math.max(10, box.w - left - right), h: Math.max(10, box.h - top - bottom) };
+  const k = edges.length - 1;
+  // On a grid: edges on grid lines, bins whole cells, count ticks on lines.
+  if (opts.snap) {
+    const S = opts.snap.step;
+    plot = snapRect(plot, opts.snap);
+    const sb = snapBands(plot.w, k, S);
+    if (sb) plot = shrinkPlot(plot, 'x', sb);
+    const sy = snapScale(plot.h, [0, y1], yStep, S, { fixed: true });
+    if (sy) plot = shrinkPlot(plot, 'y', sy);
+  }
+  const bw = plot.w / k;
   const bins = counts.map((n, i) => ({ i, lo: edges[i], hi: edges[i + 1], n, x0: plot.x + i * bw, x1: plot.x + (i + 1) * bw }));
   // Every m-th edge gets a label, so they do not collide.
   const labW = Math.max(...edges.map(v => measure(xLabel(v))));

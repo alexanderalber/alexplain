@@ -23,7 +23,7 @@ python serve.py                      in the talk folder: starts the server and o
 - **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Formulas: `<tex>`](#formulas-tex) · [Free placement: `at`](#free-placement-at) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
 - **Live demos:** [Live demos: `<demo>`](#live-demos-demo) · [Importing a web page as a demo](#importing-a-web-page-as-a-demo)
 - **Charts:** [Scatter plots: `<data>` and `<scatter>`](#scatter-plots-data-and-scatter) · [Bars and pies: `<bars>` and `<pie>`](#bars-and-pies-bars-and-pie) · [Curves: `<lines>`](#curves-lines) · [Diagrams: `<diagram>`, `<box>`, `<arrow>`](#diagrams-diagram-box-arrow) · [Tables: `<table>` and `<datatable>`](#tables-table-and-datatable) · [Joining tables: `<join>`](#joining-tables-join) · [Confusion matrix and Sankey: `<matrix>` and `<sankey>`](#confusion-matrix-and-sankey-matrix-and-sankey) · [Sets: `<venn>` and `<upset>`](#sets-venn-and-upset) · [Radar and histogram: `<radar>` and `<histogram>`](#radar-and-histogram-radar-and-histogram) · [Dendrogram: `<dendrogram>`](#dendrogram-dendrogram)
-- **Look:** [Colours and themes](#colours-and-themes) · [Glass: text over photos](#glass-text-over-photos) · [Parallax: `<backdrop>`](#parallax-backdrop)
+- **Look:** [Colours and themes](#colours-and-themes) · [Skins](#skins) · [Glass: text over photos](#glass-text-over-photos) · [Parallax: `<backdrop>`](#parallax-backdrop)
 - **Sound:** [Sound: `<slide sound>` and `<player>`](#sound-slide-sound-and-player)
 - **Output and presenting:** [Export: PDF and PPTX](#export-pdf-and-pptx) · [Slide overview and reordering: `?edit`](#slide-overview-and-reordering-edit) · [Importing PowerPoint](#importing-powerpoint) · [Keys during the talk](#keys-during-the-talk) · [For scripts and demos: `window.alexplain`](#for-scripts-and-demos-windowalexplain)
 - **Effects modules:** [Effects modules: `<deck fx>`](#effects-modules-deck-fx) · [`fx="halloween"`: spiders and ghosts](#fxhalloween-spiders-and-ghosts)
@@ -116,17 +116,19 @@ They always need a closing tag, including `<demo ...></demo>`. Everything else i
 
 | Attribute | Effect | Default |
 |---|---|---|
-| `theme="grey"` | initial theme: `grey`, `dark` or `light` | `grey` |
-| `themes="grey light"` | order the T key cycles through | `grey light` |
+| `theme="light"` | initial theme: `dark` or `light` | first of `themes` |
+| `themes="dark light"` | order the T key cycles through | `dark light` |
+| `skin="red"` | the look of both themes: a shipped skin, or a path to a `.css` file of the talk's own (see Skins) | `slate` |
+| `skins="slate comic deco"` | order Shift+T cycles through: shipped skins or paths, as for `skin`; the `skin` of the deck is always part of it (first, if not listed) | every shipped skin |
 | `font="serif"` | whole talk in Computer Modern instead of Inter | Inter |
 | `sans="Name"` | a font installed on the machine instead of Inter; if missing, Inter is used | Inter |
 | `sans-src="assets/fonts/x.woff2, …"` | font files from the talk folder instead of Inter, no installation needed (see Custom font) | none |
 | `footer="left \| right"` | footer; `\|` separates the left and right end. `{n}` = slide number, `{total}` = count (without backup slides). For development use `?dev` instead (see For scripts and demos) | none |
 | `progress` | thin progress bar along the bottom edge | off |
 | `speed="1200"` | duration of a slide change in ms (travel and crossfade; the morph between two steps of `<join>`, between `<matrix>` and `<sankey>`, between `<venn>` and `<upset>` and the Halloween morphs take three times as long) | 1200 |
-| `gap="0"` | distance between slides on the canvas, in px | 0 |
+| `gap="0"` | distance between slides on the canvas, in px (plus the bleed on both sides on a screen that is not 16:9; a skin with a drawing grid may round the slide spacing up to whole grid steps) | 0 |
 | `parallax="0.15 1.3"` | speed of the `bg` and `fg` bands relative to the slides (see Parallax) | `0.15 1.3` |
-| `texture-params="cell 600, angle 0.45"` | custom texture scene for this talk (see Texture) | none |
+| `texture-params="cell 600, angle 0.45"` | custom texture scene for this talk, also `kind`, the pattern (see Texture) | none |
 | `fx="name"` | loads an effects module from `engine/fx/` (see Effects modules) | none |
 | `cobwebs` | only with `fx="halloween"`: cobwebs in the screen corners (see Effects modules) | none |
 | `ghost-key="g"`, `lightning-key="l"`, `lightning-sound="…"` | only with `fx="halloween"`: secret keys for ghosts and lightning, plus thunder (see Effects modules) | none |
@@ -146,7 +148,7 @@ Images with `layout="full"` and the progress bar extend to the screen edge.
 | `layout="full"` | the first `<img>`/`<video>` fills the whole slide (bleed); an `<h1>` sits on top |
 | `layout="split"` | two columns side by side, one child element each; an `<h1>` sits above |
 | `transition="stay"` | transition from the previous slide to this one: `travel`, `stay` or `cut` (see Transitions) |
-| `texture`, `texture="red"` | section slide with texture: without a value the theme's colour, otherwise `red`, `black` or an image such as `assets/ground.jpg` (see Texture) |
+| `texture`, `texture="accent"` | section slide with texture: without a value the colour the skin picks for the theme, otherwise `accent`, `neutral` or an image such as `assets/ground.jpg` (see Texture) |
 | `sound="assets/sound.mp3"` | plays the file when you arrive on the slide with a forward step (see Sound) |
 | `sound-volume="0.5"` | volume of this sound, 0 to 1 or percent (see Sound) |
 | `sound-leave="stop"` | what the sound does when you leave the slide: `keep`, `duck`, `stop` (see Sound) |
@@ -334,6 +336,13 @@ on the **later** slide and applies in both directions:
 | `stay` | the camera stays put, the slides crossfade in place |
 | `cut` | hard cut, no animation |
 
+**Which one runs** on a slide without `transition`: if the two slides share morph pairs,
+`stay` (see Morph below); otherwise the skin's default, which is `travel` unless the skin sets
+another (`--ax-transition`, see Skins: a tube screen skin may redraw with `cut`). So the order
+is: the slide's attribute, then morph pairs, then the skin, then `travel`. A skin never
+overrides an attribute and never throws away a morph. A skin with its own default may also
+play a short effect of its own during the change (Skins, "An effect during the slide change").
+
 **Morph:** elements with the same `morph="name"` on two consecutive slides count as the same
 thing. On the change, the element glides from the old to the new place and smoothly changes
 size, colour, background, border colour and opacity on the way. Everything else crossfades.
@@ -352,13 +361,17 @@ size, colour, background, border colour and opacity on the way. Everything else 
 - If two slides have morph pairs, the camera stays put by default (`stay`), as in PowerPoint.
   With `transition="travel"` on the later slide it travels and the pairs glide along.
   A title pair alone, `<h1 morph>`, does not count: the camera still travels and the title
-  glides along.
+  glides along (with a skin whose default is `cut` it cuts, and the title does not glide).
 - Names are unique per slide. A name that exists on only one of the two slides has no effect.
 - Any HTML element, any whole `<svg>` and any single SVG shape can morph (see Path morph
   below).
 - If the content is the same (say the same title), it stays still or glides. If it differs,
   the old content crossfades into the new while the box glides.
 - Jumps over more than one slide are always hard cuts, even with morph.
+- While the pair glides, a stand-in (a copy of the element) is drawn above both slides. It
+  keeps the look of the original, including the text colours of a textured slide and what a
+  skin draws for the slide's layout; skins style it as described under Skins ("Morph
+  stand-ins").
 - Some morphs take longer than `speed` (`<join>` between steps, `<matrix>` ↔ `<sankey>`, `<venn>` ↔ `<upset>`, `<radar>` → `<spiderweb>`, `<bars>` → `<graveyard>`, `<dendrogram>` → `<deadtree>`).
   With `stay` the rest keeps the usual pace: the slides crossfade during the first `speed` ms,
   simple pairs (say a title with new text) likewise. Only the chart takes its time. With
@@ -430,9 +443,10 @@ a triangle becomes a circle, a star becomes a ring. Shapes are `<path>`, `<circl
   there. Without `still` the export shows the demo as it looks right after loading.
 - **Theme to demos:** the engine sends every demo
   `{alexplain: true, type: 'theme', theme, colors, font, fonts}` via `postMessage`, on load
-  and on every change. A demo may listen to it, but need not. `theme` is `'grey'`, `'dark'` or
-  `'light'`; `colors` holds the resolved theme colours `{bg, fg, muted, line, faint, accent,
-  accent2}` (`--ax-bg` and friends, as the theme writes them, e.g. `#55595f`); `font` is the
+  and on every change (theme or skin). A demo may listen to it, but need not. `theme` is
+  `'dark'` or `'light'`; `colors` holds the resolved theme colours `{bg, fg, muted, line, faint,
+  accent, accent2}` (`--ax-bg` and friends, as the skin writes them, e.g. `#55595f`), so a demo
+  follows the skin without knowing its name; `font` is the
   deck's font-family list and `fonts` the font faces of the families named in it (`{family,
   src, weight, style, unicodeRange}`, `src` with absolute URLs, ready for
   `new FontFace(family, src, ...)`). Same-origin demos can also read the last message
@@ -484,8 +498,9 @@ python demo_import.py https://example.org/tools/widget.html --insert   also puts
   knows how the site does its colours. Opened on its own (`demos/NAME/index.html`) the copy keeps
   its own look.
   - Profiles live in `engine/demo_profiles.json`. One is built in: `alber.me` (the tools of
-    `https://alber.me/miscellaneous/`, matched by host or by their markup): the site's three
-    skins get the deck's theme name, its Pico and `--tool-*` colours the deck colours, the deck
+    `https://alber.me/miscellaneous/`, matched by host or by their markup): the site's skin
+    follows the deck's theme (deck `dark` to the site's `grey`, `light` to `light`), its Pico
+    and `--tool-*` colours become the deck colours, the deck
     font; header, footer and back pills are hidden; canvas tools redraw on the site's
     `themechange` event. A page of that site without its own theme switch (the dark-only
     fullscreen tools) stays dark: in the light theme it takes the deck's dark colours.
@@ -523,7 +538,7 @@ python demo_import.py https://example.org/tools/widget.html --insert   also puts
   A profile matches by `hosts` (of the source address or the page's canonical link) or when all
   `markers` (regular expressions over the page's HTML) match; the first match wins. A page that
   does not match `switchable` has one look only and keeps its polarity (`"only": "dark"`). In
-  `config`: `attrs` sets attributes on `<html>` (`"theme"`: grey/dark/light, `"polarity"`:
+  `config`: `attrs` sets attributes on `<html>` (`"theme"`: dark/light, `"polarity"`:
   light/dark, or an object from theme name or polarity to a value); `scheme` sets
   `color-scheme`; `vars` sets CSS variables inline on `<html>` (so they win over the page's own
   rules); `themes` overrides `vars` per polarity, then per theme name (`null` unsets); `font`
@@ -583,7 +598,7 @@ record. A column counts as numeric if every non-empty value is a number, otherwi
 | `where="year < 2020; region = Alps"` | only rows for which all conditions hold (`= != < <= > >=`, separated by `;`) |
 | `highlight="W039, W067"` | these points (values of the `key` column) in the accent colour, on top |
 | `label="W039, W067"` | label these points permanently |
-| `shadow`, `shadow="off"` | soft drop shadow under the points. Without the attribute the theme decides: on in grey (the points stand out better there), off in dark and light. `shadow` forces it on, `shadow="off"` switches it off. Colour and strength from `--ax-shadow`. Fades in and out during a morph |
+| `shadow`, `shadow="off"` | soft drop shadow under the points. Without the attribute the skin decides per theme: in `slate` on in dark (the points stand out better on its mid grey), off in light. `shadow` forces it on, `shadow="off"` switches it off. Colour and strength from `--ax-shadow`. Fades in and out during a morph |
 | `mark="density"` | density instead of points, see below. Default `points` |
 | `bandwidth="0.5"` | only with `mark="density"`: smoothing as a factor on the automatic value (smaller = finer). Default `1` |
 | `morph="tours"` | morph with the chart of the same name on the neighbouring slide |
@@ -596,9 +611,9 @@ record. A column counts as numeric if every non-empty value is a number, otherwi
   `<pie>` (see Bars and pies) and fall onto the curves of a `<lines>` (see Curves).
 - Axis ranges follow the points shown. If the axis should stand still while filtering, set
   `x-range`/`y-range`.
-- **Colormaps:** without `cmap`, the theme's colormap applies (see Colours and themes) and
-  changes with T. Built in, from the theme colours: `ax-red` (reds, light to dark), `ax-teal`
-  (teal). From matplotlib: `viridis`, `plasma`, `magma`, `bone`, `pink`, `winter`,
+- **Colormaps:** without `cmap`, the theme's colormap (`--ax-cmap`, set by the skin) applies
+  (see Colours and themes) and changes with T and with the skin. Built in: `ax-teal` (dark teal
+  to pale turquoise). From matplotlib: `viridis`, `plasma`, `magma`, `bone`, `pink`, `winter`,
   `coolwarm`, `managua`, `berlin`, `YlGnBu`, `GnBu`, `BuPu`, `PuRd`, `PuBuGn`. Reversed with
   `_r` (`magma_r`). An unknown name or a file that cannot be loaded gives a warning and falls
   back to `viridis`. Three more forms, the same for `<scatter>` and `<matrix>`:
@@ -1078,7 +1093,7 @@ Only `<sankey>`:
 | `color="class"` | colour per actual class from `--ax-series` (default). A right node gets the colour of the row with the same name |
 | `color="correct"` | correctly recognised (row and column have the same name; if none match, the diagonal, but only with as many rows as columns) in accent colour, errors grey. Without matching names and not square (say 3 houses × 6 kinds) there is no "correct": everything grey and a warning, then use `color="class"` |
 
-- **Colours:** matrix cells after the theme's colormap (`ax-teal`, `ax-red`, `plasma`): with
+- **Colours:** matrix cells after the theme's colormap (`--ax-cmap` of the skin): with
   counts and `norm="all"` against the largest cell, with `row`/`col` against 100 %. A row with
   60 % therefore does not look perfect. Numbers light or dark, whichever gives more contrast.
 - **Morph** (in both directions):
@@ -1278,56 +1293,96 @@ Use only these variables:
 | `var(--ax-accent)` | the accent colour |
 | `var(--ax-accent-2)` | the second accent colour, even more sparingly (keys in `<join>`) |
 | `var(--ax-stroke)` | default stroke width (4px) |
-| `--ax-glass`, `--ax-frost`, `--ax-glass-blur` | tint (share of `--ax-glass-tint`) and blur of `.glass` and `.frost`, set by the theme. Do not use yourself; use the classes |
-| `--ax-glass-tint`, `--ax-glass-fg`, `--ax-glass-muted`, `--ax-glass-sheen`, `--ax-glass-edge`, `--ax-glass-hi`, `--ax-glass-lo`, `--ax-glass-shadow` | remaining look of the glass panels (tint colour, text and muted text on glass, gradient at the top left, border, light edge top and bottom, drop shadow), set by the theme |
-| `--ax-smoke…`, `--ax-milk…` (`--ax-smoke`, `-tint`, `-blur`, `-fg`, `-muted`, `-sheen`, `-edge`, `-shadow`, `-accent`, likewise for `milk`) | look of `.smoke` and `.milk`, the same in all themes. Slides may use `var(--ax-milk-accent)` and `var(--ax-milk-tint)` on a `milk` panel (label), otherwise use the classes |
-| `--ax-series` | colours of the series in `<bars>`, the segments in `<pie>` and the classes in `<sankey>`, set by the theme (accent, darker accent, then greys). Read by the engine; do not use in slides yourself |
-| `--ax-ambient`, `--ax-ambient-spread`, `--ax-ambient-blur`, `--ax-ambient-saturate`, `--ax-ambient-lift` | glow of `<img ambient>`: opacity right at the picture (grey 0.55, dark 0.45, light 0.5), reach into the background (320px), smoothing of its colours along the edge (120px), colour boost (grey 1.2, dark 1.3, light 1.4), share by which its colours move toward the lightness of the background (grey 0.2, dark 0, light 0.7: pastel on white). Set by the theme; a talk may override them, see below |
+| `--ax-glass`, `--ax-frost`, `--ax-glass-blur` | tint (share of `--ax-glass-tint`) and blur of `.glass` and `.frost`, set by the skin per theme. Do not use yourself; use the classes |
+| `--ax-glass-tint`, `--ax-glass-fg`, `--ax-glass-muted`, `--ax-glass-sheen`, `--ax-glass-edge`, `--ax-glass-hi`, `--ax-glass-lo`, `--ax-glass-shadow` | remaining look of the glass panels (tint colour, text and muted text on glass, gradient at the top left, border, light edge top and bottom, drop shadow), set by the skin per theme |
+| `--ax-smoke…`, `--ax-milk…` (`--ax-smoke`, `-tint`, `-blur`, `-fg`, `-muted`, `-sheen`, `-edge`, `-shadow`, `-accent`, likewise for `milk`) | look of `.smoke` and `.milk`, the same in both themes. Slides may use `var(--ax-milk-accent)` and `var(--ax-milk-tint)` on a `milk` panel (label), otherwise use the classes |
+| `--ax-series` | colours of the series in `<bars>`, the segments in `<pie>` and the classes in `<sankey>`, set by the skin per theme (accent, darker accent, then greys). Read by the engine; do not use in slides yourself |
+| `--ax-cmap` | colormap of `<scatter>` and `<matrix>` without `cmap`: a colormap name (`ax-teal`, `plasma`, `_r` reversed) or a list of hex stops, low to high (`#c4efe8, #2fae9d, #123c37`). Set by the skin per theme; read by the engine |
+| `--ax-grade` | palette that `<img grade>` matches photos toward: `#hex share, …` (a missing share counts 1). Set by the skin per theme; read by the engine |
+| `--ax-texture` | colour of `<slide texture>` without a value: `accent` or `neutral`. Set by the skin per theme |
+| `--ax-texture-accent`, `--ax-texture-neutral` | the two texture ramps, four colours each from shadow to highlight. Set by the skin, for both themes at once (in a plain `:root`) or per theme (in the theme blocks) |
+| `--ax-texture-params` | the skin's own texture scene: pattern (`kind`) and parameters, the syntax of `<deck texture-params>` (see Texture). Set by the skin, in `:root` or per theme |
+| `--ax-shadow` | drop shadow under scatter points, or `none` (see `shadow` under Scatter plots). Set by the skin per theme |
+| `--ax-slide-spacing` | `grid`: the slide spacing is rounded up to whole steps of `--ax-snap` (see Skins, "A drawing grid"); unset: off. Set by the skin in `:root`; read by the engine |
+| `--ax-slide-clip` | `slide` (default) or `window`: where slides clip on screen, at their own edge or at the window edge (see Skins, "The bleed"). Set by the skin, in `:root` or per theme; read by the engine |
+| `--ax-bleed-x`, `--ax-bleed-y`, `--ax-bleed` | set by the engine on the stage: the width of the strips beside the slide (x) or above and below it (y) when the screen is not 16:9, in slide px, and the larger of the two; `0px` on paper and in `?edit`. For a skin's decoration that reaches to the window edge. Do not set yourself |
+| `--ax-ramp-0` to `--ax-ramp-3` | set by the engine on `accent` and `neutral` textured slides, on the HUD while such a slide is current, and on `.ax-texture-css`: the slide's texture ramp, shadow to highlight. Read by skins, do not set yourself |
+| `--ax-texture-x`, `--ax-texture-y`, `--ax-texture-period`, `--ax-texture-slide-x` | set by the engine on `.ax-texture-css` (`kind css`): pattern origin following the parallax, slide spacing, the first slide's left edge in the element (see Skins, "A texture drawn in CSS"). Do not set yourself |
+| `--ax-transition`, `--ax-turn-out`, `--ax-turn-hold` | the skin's default kind of slide change (`travel`, `stay`, `cut`), the wait before a cut and the hold for its own effect (see Skins, "An effect during the slide change"). Set by the skin, in `:root` or per theme; read by the engine |
+| `--ax-turn-ms`, `--ax-turn-seed` | set by the engine while a slide change is marked, for the skin's effect: length of the mark in ms, a random number 0 to 1 per change. Do not set yourself |
+| `--ax-ambient`, `--ax-ambient-spread`, `--ax-ambient-blur`, `--ax-ambient-saturate`, `--ax-ambient-lift` | glow of `<img ambient>`: opacity right at the picture, reach into the background, smoothing of its colours along the edge, colour boost, share by which its colours move toward the lightness of the background (in `slate`: dark 0.55, 320px, 120px, 1.2, 0.2; light 0.5, 320px, 120px, 1.4, 0.7, pastel on white). Set by the skin per theme; a talk may override them, see below |
 
-Themes: T switches during the talk; the order is set by `<deck themes="…">`. The new theme
-wipes in softly from the top right; graded images are already finished by then.
+Themes: there are two, `dark` and `light`. T switches during the talk; the order is set by
+`<deck themes="…">` (default `dark light`). The new theme wipes in softly from the top right;
+graded images are already finished by then. What dark and light look like is decided by the
+skin (see Skins); in the default skin `slate`:
 
-| Theme | Look | Colormap |
+| Theme | Look (`slate`) | Colormap (`slate`) |
 |---|---|---|
-| `grey` | white on mid grey, accent teal | `ax-teal` |
-| `light` | black on white, accents red, plus neutral greys | `ax-red` |
-| `dark` | white on almost black, accent red | `plasma` |
+| `dark` | white on mid slate grey, accent turquoise | `ax-teal` |
+| `light` | slate text on white, accent dark teal, slate greys | stops from pale turquoise to deep teal |
 
-A colormap that follows every theme: `cmap="accent"` on `<scatter>` or `<matrix>` runs from
-`--ax-bg` to `--ax-accent` (see "Colormaps" under Scatter plots).
+A colormap that follows every theme and skin: `cmap="accent"` on `<scatter>` or `<matrix>`
+runs from `--ax-bg` to `--ax-accent` (see "Colormaps" under Scatter plots).
 
-**Texture: only for section slides.** Chapter titles, breaks, transitions; never together with
-images, charts or much text. All other slides stay plain (light white, dark black).
+**Texture: only for section slides.** Chapter titles, breaks, transitions; never behind
+images, charts or other complex content, never with much text. Static: no animation except the
+parallax while paging. Two ramps per skin, `accent` and `neutral`. All other slides stay plain.
 
 ```html
-<slide texture><h2>Chapter 2</h2></slide>          colour from the theme: light and grey red, dark black
-<slide texture="red">…</slide>                      red in every theme
-<slide texture="black">…</slide>                    black in every theme
+<slide texture><h2>Chapter 2</h2></slide>          colour from the skin for the theme (--ax-texture)
+<slide texture="accent">…</slide>                   the accent ramp in both themes
+<slide texture="neutral">…</slide>                  the neutral ramp in both themes
 <slide texture="assets/ground.jpg">…</slide>        own image, full bleed, stands still
 ```
 
-- The texture is a relief of curved cells on a tilted grid, with drop shadows. It stands
-  still; when paging it moves along more slowly than the slides (parallax). Several texture
-  slides of the same colour in a row show one continuous surface that travels on while paging.
+- By default the texture is a relief of curved cells on a tilted grid, with drop shadows (other
+  patterns: `kind`, below). It stands still; when paging it moves along more slowly than the
+  slides (parallax). Several texture slides of the same colour in a row show one continuous
+  surface that travels on while paging.
 - Between a slide with and one without texture, the texture slides over the slide with a
   curved edge and a soft shadow (only with `travel`; with `stay` and `cut` there is no travel).
-- On red and black texture slides the text is light, also in light, likewise footer and
-  progress bar. On red, `.accent` becomes white; on black it stays red.
+- On `accent` and `neutral` texture slides the text is light, also in light, likewise footer
+  and progress bar; the skin sets these colours. In `slate` (and `red`) `.accent` becomes
+  white on `accent` and stays an accent colour on `neutral`.
 - In the export the texture lies on the texture slides, still.
-- Custom scene per talk: `<deck texture-params="…">`, a list of name and number, e.g.
+- Custom scene per talk: `<deck texture-params="…">`, a list of name and value, e.g.
   `texture-params="angle -0.3, cell 800, raised 0.5"`. The most important names:
   `cell` (grid size in px), `angle` (rotation of the grid in radians, 0 = horizontal),
   `breaks` (share of cell boundaries), `cyl` (share of curved cells, the rest are fans),
   `quarter` (share of cells with a quarter circle), `circle` (large circles), `raised` (raised
-  cells), `az`/`el` (direction and height of the light). All names with defaults are in
-  `PARAMS` in `engine/texture.js`; unknown names warn. Values to try out:
+  cells), `az`/`el` (direction and height of the light). All names with defaults and meaning
+  are in `SCENE` in `engine/core/scene.js`; unknown names warn. Values to try out:
   `examples/tour/tune.html` in the framework repo; the "Copy values" field yields the finished
-  line. The colours come from `--ax-texture-red` and `--ax-texture-black` (four colours each
-  from shadow to highlight), overridable in the talk's own CSS.
+  line. The colours come from `--ax-texture-accent` and `--ax-texture-neutral` (four colours
+  each from shadow to highlight; the same in both themes or one pair per theme), set by the skin (see Skins).
+- The skin may bring its own scene: `--ax-texture-params` (see Skins). Precedence: the talk's
+  `<deck texture-params>` over the skin's values over the engine defaults, name by name. If the
+  talk names a `kind` other than the skin's, the skin's values are dropped (they were made for
+  its pattern). Talk values made for the folds (`cell 600`) also apply to another pattern of
+  the skin, where they may mean something else: set only what the talk really needs.
+- **Patterns: `kind`.** `texture-params="kind rings"` (or the same in the skin) swaps the relief
+  for another pattern. Each kind starts from defaults of its own (`KIND_SCENE` in
+  `engine/core/scene.js`), so the name alone looks right; all use the same ramp, light
+  (`amb`, `sharp`, `exposure`, `gamma`, `az`, `el`, `pool`, `bokeh`), `parallax`, travel arc and
+  export picture, and `angle` turns them. `tilt` is how steep the relief is (radians).
+
+  | `kind` | Look | Own parameters (default; sensible range) |
+  |---|---|---|
+  | `folds` | default: bent panels on a turned grid, cast shadows, quarter discs and circles on request | `cell`, `breaks`, `cyl`, `quarter`, `circle`, `raised`, `height`, `shadow`, … (above) |
+  | `pleats` | parallel folds like pleated paper, gently bent | `cell` pleat width (150; 60 to 400), `fold` 0 round wave to 1 crisp crease (0.7), `vary` depth variation per pleat (0.35; 0 to 1), `warp` bend along the pleats, in pleat widths (0.6; 0 to 3) |
+  | `rings` | ripples around a few centres that flow into each other | `cell` ring spacing (120; 50 to 400), `spread` distance between centres in px (2600; 800 to 6000), `fold` (0.5), `vary` (0.25) |
+  | `rays` | sunbursts of folded rays, the beams of neighbouring centres cross | `count` rays per centre (28; 8 to 60), `spread` (4200; 2000 to 8000), `fold` (1), `vary` (0.4) |
+  | `dots` | a field of lit domes with soft shadows, their size swelling and shrinking | `cell` pitch (84; 40 to 200), `size` radius as a share of the pitch (0.28; 0.1 to 0.5), `vary` how much the size swells (0.9; 0 to 1), `spread` size of the swell in px (1300), `height` shadow length (9; up to about a third of `cell`) |
+  | `contours` | terraced hills, a lit topographic map, higher terraces lighter | `cell` size of the hills (800; 300 to 2000), `steps` terraces (14; 4 to 30), `fold` 0 soft waves to 1 crisp steps (0.9), `vary` 0 lighter with height to 1 at random (0.15) |
+  | `css` | no relief: the skin draws the textured slides with CSS (see Skins) | `parallax`, `window` `run` (one element per run of slides, default) or `slide` (one per slide) |
+
+- At run time (tuning): `window.alexplain.tuneTexture({ kind: 'dots', cell: 60 })` sets values
+  over skin and talk, `tuneTexture(null)` drops them; `tune.html` has a pattern select.
 
 **Matching photos to the theme: `<img grade>`.** Decide per image: without `grade` an image
-stays as delivered. With `grade` it is matched to the theme's colours (greys plus accent),
-anew on every theme change. The file stays unchanged; the matching happens on load in the
+stays as delivered. With `grade` it is matched to the theme's colours (greys plus accent, the
+skin's `--ax-grade`), anew on every theme or skin change. The file stays unchanged; the matching happens on load in the
 browser.
 
 ```html
@@ -1363,17 +1418,397 @@ about 300 slide pixels.
 - Strength as a number from 0 to 1, a share of the theme's strength (`--ax-ambient`). For
   stronger or wider glows in a whole talk, in a `<style>` after `alexplain.css`:
   `:root[data-ax-theme="dark"] { --ax-ambient: 0.7; --ax-ambient-spread: 400px; }` (set the
-  values per theme, the themes set their own). For one picture:
+  values per theme, the skin sets its own per theme). For one picture:
   `<img ambient style="--ax-ambient-spread: 200px">`.
 - Works with automatic fit, `at`, `layout="split"`, a title, `grade` (the glow comes from the
-  graded picture) and T (redone for the new theme). On light it is lifted to pastel, on dark
-  and grey it stays close to the picture's colours.
+  graded picture), T and a skin switch (redone for the new colours). On light it is lifted to
+  pastel, on dark it stays close to the picture's colours (in `slate`; `--ax-ambient-lift`).
 - The glow fades out before the slide edge, so a picture close to the edge glows less on that
   side, and nothing of it reaches the neighbouring slide or the strips beside a non-16:9 slide.
 - With `morph` on the picture (or on an element around it) the glow rides along with it.
 - Meant for photos and other opaque pictures: a transparent PNG glows like its rectangle.
 - No effect on `<video>`, on pictures in a `<backdrop>` or on a `layout="full"` slide (no
   background is left there); the engine warns. Example: `examples/tour/`, slide `#ambient`.
+
+## Skins
+
+A skin is the look of both themes: text and line colours, accents, data colours (colormap,
+series), the palette for `<img grade>`, glass, the glow of `<img ambient>`, the two texture
+ramps, the texture pattern and the text colours on textured slides. Technically it is one CSS file that the engine
+loads directly after `alexplain.css`. The theme (dark or light) and the skin are independent:
+T switches the theme, the skin stays; Shift+T switches the skin, the theme stays.
+
+**Choosing one.** `<deck skin="red">`. Without the attribute (or with `skin="slate"`) the
+default skin `slate` applies; it lives inside `alexplain.css` and needs no file. For trying
+out, `?skin=red` in the address overrides the attribute for this page load (shipped names
+only, no paths). The engine waits for the skin's stylesheet before it reads any colour, so
+there is no flash of the default look. A name that is not shipped warns (also in the export's
+list) and keeps `slate`; a file that cannot be loaded warns and falls back to `slate`.
+
+**Switching during the talk: Shift+T.** The next skin of the cycle sweeps in the way a new
+theme does (no sweep with reduced motion or in print). The cycle is `<deck skins="…">`
+(shipped names or paths, in that order; unknown names warn and drop out), without it every
+shipped skin in the order of the list below. The start skin (`<deck skin>`, `slate` without
+it) always belongs to the cycle: if `skins` does not name it, it comes first. So
+`<deck skins="comic deco">` cycles `slate`, `comic`, `deco`; to start in `comic`, write
+`skin="comic"` as well. After the last one Shift+T wraps to the first. A press while a switch is
+still running is ignored. Shift decides, not the letter's case: with caps lock on, T still
+switches the theme. In a demo that has the keyboard Shift+T does nothing, as T; in `?edit`
+it previews the next skin without writing `<deck skin>` (the Skin select writes).
+
+The skin in force survives a reload of the page in this tab, as the theme does
+(`sessionStorage`, key `alexplain-skin:<path of the page>`). Precedence on load: `?skin=` over
+that stored skin over `<deck skin>`. The stored skin counts only while `<deck skin>` is still
+what it was when it was stored and the skin is in the cycle; so after the Skin select of
+`?edit` (or an edit of the file) writes a new `skin`, that one wins. `?skin=` sets the start
+skin and so the place in the cycle; a `?skin=` outside the cycle goes on to the first entry.
+
+After the start the engine fetches the stylesheets of the other skins of the cycle in idle
+time and grades the `<img grade>` pictures ahead for the next skin (current theme only), so a
+switch usually takes a tenth of a second; one pressed again at once, before that warm-up, may
+take up to a second on a deck with many graded pictures.
+
+**The shipped skins** (files in `engine/skins/`, except `slate`):
+
+| Skin | Look |
+|---|---|
+| `slate` | default. Dark: white on mid slate grey, turquoise accent. Light: slate text on white, dark teal accent |
+| `red` | vermilion red. Dark: off-white on warm near-black. Light: near-black on white, warm greys |
+| `aurora` | Dark: night blue with wide dim fields of light, mint accent with a faint glow. Light: the pastel counterpart |
+| `blueprint` | technical drawing. Dark: white line work on blueprint blue. Light: blue ink on drafting paper. A 24 px grid that charts, diagrams and panels snap to (`--ax-snap`), dimension lines under titles |
+| `brutal` | neo-brutalism: a lime title band, hot magenta, square corners, thick borders, hard shadows |
+| `comic` | comic page: titles in yellow caption boxes with thick outlines and hard offset shadows, halftone dots, speech-bubble panels. Dark: the night edition |
+| `deco` | Art Deco: a double frame with stepped corners and fans around every slide, a sunburst on title slides, wide-tracked capitals. Dark: gold on black. Light: bronze on ivory |
+| `fjord` | colours only: cool blue-grey with an icy accent |
+| `forest` | colours only: conifer green with sand in dark, pale sage with ochre in light |
+| `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii |
+| `paper` | editorial: warm paper, serif titles, fine rules, one restrained accent |
+| `riso` | risograph print: blue ink and fluorescent pink on paper, grain, headings slightly out of register |
+| `sketch` | hand-drawn: all text in handwriting, marker swipes behind titles, trembling outlines. Light: ink on paper. Dark: chalk on a board |
+| `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent |
+| `terminal` | monospace throughout. Dark: green phosphor with scanlines. Light: a printout on green-bar paper |
+
+**A skin of the talk's own.** A value with `/` or ending in `.css` is a path relative to
+`index.html` (the same convention as `<deck fx>`): `<deck skin="skin/skin.css">` with the file
+in the talk folder. The `?edit` panel shows it as "own: skin/skin.css".
+
+**Writing a skin.** Start from a copy of `engine/skins/red.css`, which is the commented
+reference. A minimal complete skin:
+
+```css
+/* skin/skin.css */
+:root[data-ax-theme="dark"] {
+  --ax-bg: #1b1f2a; --ax-fg: #f4f5f7; --ax-muted: #b4b9c4;
+  --ax-line: #f4f5f7; --ax-faint: #444a58;
+  --ax-accent: #f2b33d; --ax-accent-2: #c98a14;
+  --ax-cmap: #3a2a0c, #9a6a12, #f2b33d, #fde2a6;
+  --ax-series: #f2b33d, #a8750f, #b4b9c4, #7c8291, #4f5562;
+  --ax-grade: #f4f5f7 1, #b4b9c4 2, #7c8291 2, #444a58 2, #1b1f2a 3, #f2b33d 1;
+  --ax-texture: neutral;
+  color-scheme: dark;
+}
+:root[data-ax-theme="light"] {
+  --ax-bg: #ffffff; --ax-fg: #1b1f2a; --ax-muted: #5c6270;
+  --ax-line: #1b1f2a; --ax-faint: #dcdfe5;
+  --ax-accent: #a86a00; --ax-accent-2: #7a4d00;
+  --ax-cmap: #fde2a6, #f2b33d, #a86a00, #4a2f00;
+  --ax-series: #a86a00, #7a4d00, #c3c7cf, #8a909c, #5c6270;
+  --ax-grade: #ffffff 4, #dcdfe5 2, #8a909c 2, #1b1f2a 2, #a86a00 1;
+  --ax-texture: accent;
+  color-scheme: light;
+}
+:root {
+  --ax-texture-accent: #3d2700, #7a4d00, #8f5c00, #e0a640;
+  --ax-texture-neutral: #0b0d12, #222632, #434959, #8a909c;
+}
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #fde9c4; --ax-line: #ffffff; --ax-faint: #e0a640;
+  --ax-accent: #ffffff; --ax-accent-2: #1b1f2a; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #b4b9c4; --ax-line: #ffffff; --ax-faint: #444a58;
+  --ax-accent: #f2b33d; --ax-accent-2: #c98a14; color: var(--ax-fg);
+}
+```
+
+Rules:
+
+- **Both modes.** Set a `:root[data-ax-theme="dark"]` and a `:root[data-ax-theme="light"]`
+  block, with exactly these selectors (no extra classes, no `!important`): the skin wins over
+  `slate` by load order alone. The texture ramps go into a plain `:root` block, the text
+  colours on textured slides into the two `:is(slide, .ax-hud)[data-ax-texture="…"]` blocks.
+- **May be partial.** Every variable the skin leaves out keeps its value from `slate`. Leave
+  out the glass and ambient variables and you get slate's (as in the example above). If you
+  change the texture ramps, set the two text blocks as well, or the text on textured slides
+  keeps slate's colours.
+- **Contrast targets** (WCAG ratio, in both modes): `--ax-fg` on `--ax-bg` at least 7,
+  `--ax-muted` on `--ax-bg` at least 4.5, `--ax-accent` on `--ax-bg` at least 3; the text on a
+  textured slide (white, or dark ink on a pale ramp in a light mode) at least 4.5 on the two
+  middle colours of its ramp and on whatever a pattern of the skin's own puts behind it.
+- **The default colormap runs one way.** The stops of `--ax-cmap` get steadily lighter or
+  steadily darker (a value is read from the lightness), and the end next to the background
+  still stands off it: every stop at least 1.3 : 1 on `--ax-bg`. In a light mode start with a
+  mid tone, not a pastel. `tests/_selftest.mjs` checks this and the contrast targets for every
+  file in `engine/skins/`.
+- **Every colour as a variable.** Everything with colour in the deck comes from the `--ax-*`
+  variables (see the table above), so a skin needs no JS. Data colours too: `--ax-cmap` takes
+  hex stops, so a skin needs no colormap file.
+- **No web fonts**, nothing loaded from the internet. Fonts are the deck's business
+  (`<deck font>`, `sans`, `sans-src`).
+- **May add structural CSS** of its own besides the variables (it is a plain stylesheet).
+  With the same specificity as `alexplain.css` it wins by load order.
+- **Still.** A skin does not animate: nothing moves, blinks or loops while a slide is on
+  screen. The one exception is an effect during the slide change, through the hook below
+  (and the parallax of the texture while paging, which the engine does).
+- **How slides change.** `--ax-transition: travel | stay | cut` in a plain `:root` block or
+  per theme block: the default for slides without their own `transition` (see Transitions;
+  the slide's attribute and morph pairs still win). Unset: `travel`. A paper look keeps
+  `travel`, a screen that redraws may say `cut`. Read anew on every theme and skin switch; a
+  value that is none of the three warns once and counts as unset.
+- **A drawing grid.** A skin that draws a grid on its slides sets `--ax-snap` to the grid's
+  pitch in a plain `:root` block, e.g. `--ax-snap: 24px` (unset or `0`: off, the default).
+  The grid counts from the slide's top left corner, so it is the same on every slide. The
+  engine then puts on its lines, wherever the element sits on the slide:
+  - `<bars>`, `<lines>`, `<histogram>`, `<scatter>`: the edges of the plot area (the axis
+    lines). On a linear value axis the ticks and gridlines too, a whole number of cells
+    apart: the axis gets a little shorter (at most 30 %) or its domain a little wider (only
+    where it has air anyway; `range=`, `x-range=`, `y-range=` and the x axis of `<lines>`
+    stay as they are and snap only if their ends allow it). Log axes snap only their edges.
+    Bands of a category axis are whole cells, so are histogram bins; the long edges of
+    single and stacked bars lie on lines (grouped bars do not).
+  - `<matrix>`: cells of whole cells, the gaps between them centred on the lines.
+  - `<diagram>`: a grid cell is a whole number of steps, the origin and every box edge lie
+    on lines, the gutter between boxes is one step.
+  - Elements placed with `at=` directly on a slide: every edge to the nearest line.
+  - The slides themselves, if the skin also sets `--ax-slide-spacing: grid` (unset: off):
+    their spacing on the canvas (slide, `gap` and the bleed on both sides) is rounded up to
+    whole steps, so during a page turn the grids of two neighbouring slides meet without a
+    jump, at any aspect ratio (on a 21:9 screen 2568 instead of 2560 px at 24 px). Laid out
+    anew on a skin or theme switch and on a resize. A texture drawn in CSS that repeats per
+    slide then takes its tile from `--ax-texture-period`, not from the slide width plus twice
+    the bleed.
+  Text, the slide layout and the skin's own decoration are the skin's business: round
+  heights and widths in its CSS (`calc-size(auto, round(up, size, 48px))`), set
+  `--ax-pad-y` to a multiple of the pitch.
+- **Its own texture pattern.** `--ax-texture-params` in a plain `:root` block (or per theme
+  block, for a pattern per theme), the syntax of `<deck texture-params>`, quoted or not:
+  `:root { --ax-texture-params: "kind pleats, cell 120, angle 0.3"; }` (patterns and
+  parameters under Texture). Read anew on every theme and skin switch; a value that does not
+  parse warns once. The design rule stays: only section slides, never behind images or
+  complex content, static apart from the parallax while paging.
+- **A texture drawn in CSS.** `--ax-texture-params: "kind css"` switches the relief off; the
+  skin paints `.ax-texture-css` instead. The engine puts these elements behind the slides:
+  on screen one per window (a run of neighbouring textured slides of one colour), in world
+  coordinates, covering the slides, the gaps between them and the bleed on wide screens,
+  moving with the camera; on paper, in the export and in the `?edit` cells one per textured
+  page. Each has `data-ax-texture="accent|neutral"`, the ramp of its colour as `--ax-ramp-0`
+  to `--ax-ramp-3` (shadow to highlight), and the pattern origin as `--ax-texture-x` and
+  `--ax-texture-y`, which follow the parallax while paging (the offset the relief would have;
+  on paper that of the standing camera). Textured slides keep `data-ax-texture`, the text
+  colours of the two blocks and the HUD colours. Unstyled, a window shows `--ax-ramp-1` flat.
+  The edge does not bow during a travel; it moves straight with the slides.
+
+  ```css
+  :root { --ax-texture-params: "kind css"; }
+  .ax-texture-css {
+    background: radial-gradient(circle, var(--ax-ramp-2) 0 7px, transparent 8px)
+        var(--ax-texture-x) var(--ax-texture-y) / 36px 36px,
+      linear-gradient(160deg, var(--ax-ramp-1), var(--ax-ramp-0));
+  }
+  .ax-texture-css[data-ax-texture="neutral"] { /* rules of the neutral colour only */ }
+  ```
+
+  Put a repeating pattern at `var(--ax-texture-x) var(--ax-texture-y)` so it travels like the
+  relief; a layer without the variables stands still on its window. Pseudo-elements of
+  `.ax-texture-css` inherit the variables. Keep it calm and static: no animation.
+
+  Composed per slide (a calm zone behind the title, a disc in a corner, a drawing centred on
+  the sheet): each `.ax-texture-css` also has `--ax-texture-period`, the distance from one
+  slide's left edge to the next one's in world px (slide, `gap` and bleed included), and
+  `--ax-texture-slide-x`, the left edge of the first slide of its window inside the element.
+  So `calc(var(--ax-texture-slide-x) + n * var(--ax-texture-period))` is the left edge of
+  the n-th slide of the window, and a layer of size `var(--ax-texture-period) 100%` at
+  `var(--ax-texture-slide-x) 0`, `repeat-x`, repeats with the slides; such a layer stands still
+  on its slides, it does not follow the parallax. On paper and in the `?edit` cells each page
+  is a window of its own: `--ax-texture-slide-x` is `0px` there, `--ax-texture-period` the same
+  as on screen. For one element per slide, add `window slide` to the params
+  (`"kind css, window slide"`): then each `.ax-texture-css` covers one slide plus half the
+  space to its neighbours in the run (the bleed at the ends of a run), and a pseudo-element
+  can sit on the slide directly (`left: calc(var(--ax-texture-slide-x) + 860px)`). The
+  pattern at `--ax-texture-x` stays continuous across the windows of a run.
+
+  ```css
+  :root { --ax-texture-params: "kind css"; }
+  /* a disc at the left of every slide of a run */
+  .ax-texture-css {
+    background: radial-gradient(circle 60px at 60px 540px, var(--ax-ramp-3) 59px, transparent 60px)
+        var(--ax-texture-slide-x) 0 / var(--ax-texture-period) 100% repeat-x,
+      var(--ax-ramp-1);
+  }
+  ```
+
+  The ramp `--ax-ramp-0` to `--ax-ramp-3` is also set on every `accent` and `neutral` slide
+  itself and on the HUD while such a slide is current (with every `kind`), so decoration on
+  the slide or on the HUD uses the same colours without repeating them.
+- **The bleed.** On a screen that is not 16:9 the slide keeps 16:9 and strips are left beside
+  it (wider screens) or above and below it (narrower ones). The stage carries their size in
+  slide px: `--ax-bleed-x`, `--ax-bleed-y`, and `--ax-bleed`, the larger of the two (always
+  one of them is `0px`); all three are `0px` on paper and in `?edit`. Neighbouring slides lie
+  `gap` plus twice the bleed apart, so a slide's bleed ends where the next one's begins. A
+  plain `var(--ax-bleed)` works where `calc()` and `max()` do not (`overflow-clip-margin` in
+  Chrome). A decoration that reaches to the window edge also needs the slide to let it out:
+  set `--ax-slide-clip: window` (`:root` or per theme; default `slide`) and on screen every
+  slide clips at the window edge instead of its own, on each axis by that axis's bleed
+  (`clip-path: inset(...)`, so nothing paints over a neighbour at 4:3 either); on paper and
+  in `?edit` it clips at its edge as always. The slide then is a stacking context, so a child
+  at `z-index: -1` lies above the slide's own background.
+
+  ```css
+  :root { --ax-slide-clip: window; }
+  slide:not([data-ax-texture])::before {   /* a frame 30 px inside the window edge */
+    content: ""; position: absolute; pointer-events: none;
+    inset: calc(30px - var(--ax-bleed-y)) calc(30px - var(--ax-bleed-x));
+    border: 2px solid var(--ax-line);
+  }
+  ```
+- **Morph stand-ins.** During a morph the engine draws stand-ins, copies of the paired
+  elements, as direct children of `.ax-morph`, outside the slides: a rule for `slide > h2`
+  also needs `.ax-morph > h2` (as in `:is(slide, .ax-morph) > h2`). What a rule can no longer
+  see through the slide is on the stand-in itself:
+
+  | On the stand-in | Value |
+  |---|---|
+  | `data-ax-layout` | the `layout` of its slide (absent without one) |
+  | `data-ax-bare` | present when its slide is `bare` |
+  | `data-ax-texture` | `accent`, `neutral` or `picture` when its slide has a texture (as on the slide) |
+  | `data-ax-at` | the original's `at=` (the stand-in itself has none) |
+  | `data-ax-first` | present when the original was the slide's first child (matched `slide > :first-child`) |
+  | `--ax-fg`, `--ax-muted`, `--ax-line`, `--ax-faint`, `--ax-accent`, `--ax-accent-2` | as they are on its slide (differ on textured slides) |
+
+  So `slide:not([layout]) > h2:first-child::after` becomes
+  `.ax-morph > h2[data-ax-first]:not([data-ax-layout])::after` for the stand-in, and children
+  or pseudo-elements coloured with the variables keep the slide's colours. Of a pair with
+  different content the outgoing stand-in carries the old slide's marks and colours, the
+  incoming one the new slide's; a single stand-in (same content) carries the old slide's
+  until the middle of the morph, then the new one's (its own text, background and border
+  colours blend smoothly). The stand-in also keeps the original's computed box and text
+  styles (`display`, flex and `align-content`, font, `text-indent`, `font-variant-caps`,
+  `font-feature-settings`, text decoration, padding, borders, background images, shadows),
+  not `isolation` or `z-index`: set those for `.ax-morph > …` yourself. Boxes and arrow
+  labels of a `<diagram>` morph get the same marks.
+- **The current slide on the HUD.** The HUD (`.ax-stage > .ax-hud`, footer and progress bar)
+  is fixed to the window, outside the slides. For a frame drawn on it (`.ax-hud::before`)
+  that skips some slides, it carries the current slide's essentials: `data-ax-layout` (its
+  `layout`, absent without), `data-ax-bare`, `data-ax-demo-only` (a slide that holds just one
+  `<demo>`), `data-ax-picture` (a full picture: `layout="full"` or a picture texture), next to
+  `data-ax-texture` and, on textured slides, the ramp. They change together with the text
+  colours of the HUD: halfway through a travel, at once on a stay, a cut or a jump.
+  `.ax-stage > .ax-hud:not([data-ax-demo-only], [data-ax-picture])::before` skips both. On
+  paper and in `?edit` there is no window HUD; each page has its own copy
+  (`.ax-print-hud`, absent on bare slides) inside its slide, so use the slide itself there:
+  `slide[data-ax-demo-only]`, `slide[layout]`, `slide[bare]`. Every slide that holds just one
+  `<demo>` carries `data-ax-demo-only` on screen, on paper and in `?edit` (the engine's
+  own elements in the slide do not count); the engine's own CSS gives such slides no padding.
+- The variables are explained in more detail at the top of `alexplain.css` ("Themes and
+  skins"). The comment at the top of `red.css` lists its own contrast values as an example.
+
+**An effect during the slide change.** While a slide change runs, the engine marks it, so a
+skin can animate it with plain CSS keyframes (no JS):
+
+| Where | Mark | When |
+|---|---|---|
+| `<html>` | `data-ax-turn="cut forward"`: the kind (`travel`, `stay`, `cut`) and the direction (`forward`, `back`, `jump`), separated by a space; match with `~=` | from the start of the change to its end |
+| `<html>` | `--ax-turn-ms`: length of the whole mark, e.g. `270ms`; `--ax-turn-seed`: a random number from 0 to 1, new for every change | as long as `data-ax-turn` |
+| the outgoing `<slide>` | `data-ax-turn="out"`, its own `--ax-turn-ms` | while its picture is up: a travel or stay, the whole change; a cut, the wait (`--ax-turn-out`) |
+| the incoming `<slide>` | `data-ax-turn="in"`, its own `--ax-turn-ms` | from the cut (a travel or stay: from the start) for the change's own time, at least the hold |
+
+Jumps (Home, End, number + Enter, the address, the overview) are cuts, marked `cut jump`. The
+stage is `:root[data-ax-turn] .ax-stage`, the footer and progress bar `:root[data-ax-turn]
+.ax-hud`; mark the slides themselves for content effects. The skin sets two times, in `:root`
+or per theme:
+
+- `--ax-turn-hold: 220ms`: the mark stays at least this long. A cut takes no time of its own,
+  so without a hold it is not marked at all; with one the incoming slide carries
+  `data-ax-turn="in"` for that long, and a keyframe animation of that length runs on it. It
+  delays nothing: the new slide is there at once and the next key works at once. At most 1 s.
+- `--ax-turn-out: 50ms`: before a cut the old picture stays up this long, marked `out`, for
+  an effect such as the picture collapsing; then the camera cuts. This delays the change, so
+  keep it under 100 ms (the engine caps it at 300 ms). A change while the mark is still on cuts at
+  once, without a wait.
+
+Unset (the default): no wait, no hold; a travel or stay is marked for its own time and a cut
+not at all, so nothing looks or times differently from a skin without the hook. The engine
+never sets the mark with reduced motion (the system setting "reduce motion"), in print, in the
+export and in `?edit`, and not for a change that follows the one before within a third of a
+second (a held arrow key): such changes run plainly. A new change ends the mark of the last
+one at once, so nothing is left behind.
+
+Rules for the effect, which the engine cannot check:
+
+- **Short.** At most 300 ms in all (wait plus hold), and use `var(--ax-turn-ms)` as the
+  duration so it follows the engine. Never `infinite`, never loop.
+- **No large-area flashing** (photosensitivity). No full-screen luminance flips: do not
+  animate the background of the stage or of a whole slide between dark and light, and nothing
+  that repeats more often than three times per second. Brightening the slide's own content
+  (text, lines) a little is fine; a line or a narrow band is fine.
+- **Readable at the end.** When the effect ends, the slide looks exactly as without it: end
+  every keyframe on the resting state (`none`), use `both` or `backwards` fill so the first
+  frame does not jump.
+- **Only the marked things**, through the selectors above, not every slide.
+
+Example, a tube screen that redraws (dark) and paper that travels (light); this is
+`tests/fixtures/skins/own/turn.css`:
+
+```css
+:root[data-ax-theme="dark"] {
+  --ax-transition: cut;
+  --ax-turn-out: 50ms;
+  --ax-turn-hold: 220ms;
+}
+/* the old picture collapses to a line during the wait */
+:root[data-ax-turn~="cut"] slide[data-ax-turn="out"] {
+  animation: crt-out var(--ax-turn-ms) steps(2, jump-start) both;
+}
+@keyframes crt-out { from { transform: scaleY(1); } to { transform: scaleY(0.03); } }
+/* the new one is drawn from the top in steps, jitters, settles */
+:root[data-ax-turn~="cut"] slide[data-ax-turn="in"] {
+  --j: calc((var(--ax-turn-seed, 0.5) - 0.5) * 14px);
+  animation: crt-in var(--ax-turn-ms) steps(1, jump-end) both;
+}
+@keyframes crt-in {
+  0%   { clip-path: inset(0 0 75% 0); translate: 0 calc(var(--j) - 4px); filter: brightness(1.5); }
+  16%  { clip-path: inset(0 0 50% 0); translate: 0 3px; filter: brightness(1.4); }
+  32%  { clip-path: inset(0 0 25% 0); translate: 0 var(--j); filter: brightness(1.3); }
+  48%  { clip-path: inset(0 0 0 0); translate: 0 -2px; filter: brightness(1.15); }
+  84%  { clip-path: inset(0 0 0 0); translate: 0 0; filter: none; }
+  100% { clip-path: none; translate: none; filter: none; }
+}
+/* the tear: the blocks of the slide pushed sideways, odd and even ones opposite */
+:root[data-ax-turn~="cut"] slide[data-ax-turn="in"] > :not([class*="ax-"]) {
+  --x: calc(14px + var(--ax-turn-seed, 0.5) * 26px);
+  animation: crt-tear var(--ax-turn-ms) steps(1, jump-end) both;
+}
+:root[data-ax-turn~="cut"] slide[data-ax-turn="in"] > :not([class*="ax-"]):nth-child(even) {
+  --x: calc(-12px - (1 - var(--ax-turn-seed, 0.5)) * 24px);
+}
+@keyframes crt-tear {
+  0% { translate: var(--x) 0; } 16% { translate: calc(var(--x) * -0.6) 0; }
+  32% { translate: calc(var(--x) * 0.3) 0; } 48% { translate: 0 0; } 100% { translate: none; }
+}
+```
+
+The light block sets no `--ax-transition`, so on paper the slides travel; a paper skin could
+mark `:root[data-ax-turn~="travel"] .ax-hud` to feed its edge, say. What CSS alone cannot do:
+shift single scanlines of a slide by different amounts (that needs a copy of the picture or an
+SVG filter in the page); the tear above moves whole blocks.
+
+**At run time** (scripts, demos): `window.alexplain.setSkin('red')` swaps the skin
+(a shipped name, a path relative to the page, or `''`/`'slate'` for the default) and returns
+a Promise with the name in force once the stylesheet is in and everything is redrawn;
+`window.alexplain.skin` is the name in force, `window.alexplain.skins` the Shift+T cycle,
+`window.alexplain.nextSkin()` does what Shift+T does (a Promise as well). Afterwards
+`document` gets the event `alexplain:skin` (`detail.skin`), effects modules the hook `skin`
+(see Effects modules), for Shift+T as for `setSkin`. The skin set so is kept for a reload.
 
 ## Glass: text over photos
 
@@ -1400,17 +1835,18 @@ without grain and light edge.
 | `smoke` | smoked glass: dark tint and transparent, very strong blur, thin bright edge, small corners, hardly any shadow, no grain; white text | banner title over a photo, set bold (`<b>`) |
 | `milk` | milk glass: milky white, the photo shows through blurred, very blurred, larger corners, soft shadow; dark text | text block over a photo, even several paragraphs; an accent on it works |
 
-`smoke` and `milk` do **not** follow the theme; they look the same in grey, light and dark.
-Over a photo, the photo should set the colours. `glass` and `frost` change with T.
+`smoke` and `milk` do **not** follow the theme; they look the same in dark and light (a skin
+may still set their variables). Over a photo, the photo should set the colours. `glass` and
+`frost` change with T and with the skin.
 
 - On `layout="full"` all other children sit on top of the image, placed freely with `at` or
   centred without `at`. An `<h1>` remains the title at the top left; `<h1><span class="glass">…</span></h1>`
   puts it on glass.
-- With `glass` and `frost`, tint, text colours, edge and shadow come from the theme and
-  change with T. The tint is dense enough that text, including `class="muted"`, on the panel
-  has at least 4.5 : 1 contrast over light and dark parts of the image (measured on the
-  example slides in all three themes). In the grey theme `glass` is therefore darker than the
-  slide background.
+- With `glass` and `frost`, tint, text colours, edge and shadow come from the skin and
+  change with T. In `slate` the tint is dense enough that text, including `class="muted"`, on
+  the panel has at least 4.5 : 1 contrast over light and dark parts of the image (measured on
+  the example slides in both themes). In slate's dark theme `glass` is therefore darker than
+  the slide background.
 - `smoke` and `milk` are deliberately more transparent (tint 40 % black and 65 % white). They
   stay legible nonetheless: the strong blur removes the photo's structure, and the text
   colours are clear (white on `smoke`, almost black on `milk`). The opacity is set per panel,
@@ -1523,7 +1959,8 @@ engine repeats it endlessly across the whole talk.
 ```
 python export.py                 PDF and PPTX into export/ (the Run button works too)
 python export.py --pdf           PDF only
-python export.py --theme light   in another theme, say light for printing
+python export.py --theme light   in another theme (dark or light), say light for printing
+python export.py --skin red   in another shipped skin (default: the deck's own)
 python export.py --scale 2       PPTX images in 3840 × 2160 instead of 1920 × 1080
 python export.py --log --json    messages additionally to export/<talk>.log and .json
 ```
@@ -1565,7 +2002,7 @@ python serve.py                  in the talk folder, then open index.html?edit
 
 From the talk: press **E**, or rest the mouse in the top left corner of the screen until
 "Overview (E)" appears and click there. Both open the overview on the current slide and keep
-the other URL parameters (`?dev`, `?theme`). The corner is invisible, not on touch screens and
+the other URL parameters (`?dev`, `?theme`, `?skin`). The corner is invisible, not on touch screens and
 not on paper.
 
 - All slides as a grid of small cells, the order of `index.html`. Above every cell a badge:
@@ -1608,12 +2045,17 @@ not on paper.
 **The panel** on the right has four folds (open or closed is remembered per browser); the
 info icon at the end of a row explains it.
 
-- **Deck:** Themes as three checkboxes in the fixed order dark, grey, light; the first checked
-  one is the start theme ("start"), the T key cycles through the checked ones; at least one
-  stays. Written as `themes="dark light"`, an old `theme` attribute is removed. Footer,
-  Progress, Speed (empty = 1200 ms) and Font (Inter or serif), see `<deck>`: attributes.
+- **Deck:** Themes as two checkboxes in the fixed order dark, light; the first checked one is
+  the start theme ("start"), the T key cycles through the checked ones; at least one stays.
+  Written as `themes="dark light"`, an old `theme` attribute is removed. Skin: a select of the
+  shipped skins, applied at once (`slate` removes the attribute); a talk's own skin file shows
+  as an extra entry "own: path" (a name that is not shipped as "unknown: name") and stays
+  until something else is chosen. The select shows what the file says; Shift+T only
+  previews. The Shift+T cycle (`skins`) has no field here (fourteen checkboxes would bloat
+  the panel); write it in the source. Footer, Progress, Speed (empty = 1200 ms) and Font (Inter
+  or serif), see `<deck>`: attributes.
   Text fields are written on Enter or when you leave them; Esc puts the old value back.
-- **Slide:** Id, Transition (auto = no attribute), Layout, Texture (none, theme, red, black;
+- **Slide:** Id, Transition (auto = no attribute), Layout, Texture (none, theme, accent, neutral;
   an image path set in the source is shown as "custom"), Bare and Backup (the same as a drop
   at the rule). With a range selected, a row shows the common value (mixed: nothing marked)
   and a change applies to every slide of the range; Id is then off. Duplicate copies the
@@ -1688,6 +2130,7 @@ the deck is skipped in the same way and shown dimmed where it is, left of the ru
 | + / - | one column fewer / more: the cells always fill the width (also the slider in the panel; 2 to 10 columns, remembered per browser) |
 | 0 | five columns |
 | T | switch theme (as in the talk, without the sweep) |
+| Shift+T | next skin of the cycle, without the sweep; a preview, `<deck skin>` is not written |
 | Esc | leave a field of the panel; cancel a drag; otherwise leave the overview on the selected slide |
 | click | select the slide (dashed frame; the address follows, except for a backup slide) |
 | Shift+click, Shift+arrows | extend the selection to a range |
@@ -1736,6 +2179,7 @@ python pptx_import.py SOURCE.pptx --list           only list the slides
 | Home / End | first / last slide |
 | number, then Enter | jump to that slide |
 | T | switch theme |
+| Shift+T | next skin (`<deck skins>`, see Skins) |
 | E | slide overview (`?edit`) on this slide, also by clicking the top left corner |
 | F | fullscreen on/off (F11 works too) |
 | B or . | blank screen (empty canvas), again: back on |
@@ -1754,16 +2198,17 @@ the canvas.
 
 ## For scripts and demos: `window.alexplain`
 
-`alexplain.index`, `.total`, `.theme`, `.go(i)`, `.next()`, `.prev()`, `.setTheme(name)`,
-`.sounds` (list `{src, slide, paused, volume, muted}` of all sounds and players).
+`alexplain.index`, `.total`, `.theme`, `.skin`, `.go(i)`, `.next()`, `.prev()`,
+`.setTheme(name)`, `.setSkin(value)`, `.nextSkin()` (Promises, see Skins), `.skins`, `.sounds` (list `{src, slide, paused, volume, muted}` of all sounds and players).
 `.total` and `.index` count the live slides only: backup slides (`<slide hidden>`) are not
 part of the talk (in `?edit` both count every slide in file order; with `?backup=` they count
 the guest too, at its place).
 On every slide change `document` fires the event `alexplain:slide` with
-`detail = {index, slide}`. `alexplain.ready` is a promise that resolves when fonts, data and
+`detail = {index, slide}`, after a skin switch `alexplain:skin` with `detail = {skin}`. `alexplain.ready` is a promise that resolves when fonts, data and
 images are loaded.
 
-URL parameters: `?theme=light` starts in that theme, `?print` shows the print view (all slides
+URL parameters: `?theme=light` starts in that theme (`dark` or `light`), `?skin=red` in
+that skin (shipped names only; over the skin kept from the last visit; see Skins), `?print` shows the print view (all slides
 one below the other, as in the export), `?print=5` only slide 5. `?dev` shows the slide number
 and id small in the bottom right corner (`12 / 40  #intro`), also on `bare` slides and without
 a `footer`; never in print. `?edit` opens the slide overview (see
@@ -1845,7 +2290,7 @@ spaces. An unknown name gives a warning.
 | `duration="5000"` | (on `<spiderweb>`/`<graveyard>`/`<deadtree>` or the chart before it) duration of the morph in ms. Default: three times `speed` |
 | `<deck cobwebs>` | cobwebs fixed in the screen corners, above everything, swaying slightly; a small spider hangs in one of them. Without a value top right and bottom left, otherwise name the corners: `cobwebs="tl tr"` (`tl tr bl br`) |
 | `<slide ghost="2">` | arriving on the slide with a forward step, that many half-transparent ghosts fly across the screen in wavy paths (about 2 to 3 s, in front of everything else). Not backwards, not on jumps, not in print. Only on slides that have it, never at random. Sound with `sound` (own file) |
-| `<slide lightning>` | arriving on the slide with a forward step, lightning flashes: a jagged bolt with branches comes down from the top into the picture, plus two to three bursts of light over the whole screen in about 0.75 s, bright on `dark`/`grey`, dark and weaker on `light`. Like `ghost` not backwards, not on jumps, never in print; combinable with `ghost`. With `lightning-sound` thunder comes with it |
+| `<slide lightning>` | arriving on the slide with a forward step, lightning flashes: a jagged bolt with branches comes down from the top into the picture, plus two to three bursts of light over the whole screen in about 0.75 s, bright on `dark`, dark and weaker on `light`. Like `ghost` not backwards, not on jumps, never in print; combinable with `ghost`. With `lightning-sound` thunder comes with it |
 | `<deck ghost-key="g">`, `ghost-key="g 3"` | **secret key:** the key sends ghosts past at any time (two without a number), like `<slide ghost>` |
 | `<deck lightning-key="l">` | **secret key:** the key makes lightning flash at any time, like `<slide lightning>` |
 | `<deck lightning-sound="assets/thunder.mp3">` | sound for every flash (key and `<slide lightning>`), from the start; M mutes it too. If the file is missing there is a warning, the lightning comes anyway |

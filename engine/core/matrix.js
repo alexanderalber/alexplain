@@ -15,6 +15,7 @@ import { DEFAULT_LOCALE } from './locale.js';
 import { decimals } from './table.js';
 import { formatValue, mixRgb, textOn } from './chart.js';
 import { cmapStops, sampleColormap } from './colormaps.js';
+import { gridCeil, gridFloor, gridRound } from './snap.js';
 
 export const SEP = '\u0001';
 export const NORMS = ['none', 'row', 'col', 'all'];
@@ -67,7 +68,7 @@ const key = (a, b) => a + SEP + b;
 //   (null: default, '' none), highlight: [row names], values: 'auto' | null
 //   | digits, cmap: null | a cmap= string | { src, loaded } (loaded: the
 //   stops of a JSON file, engine/cmap.js) }.
-// box: { w, h }. opts: { fs, measure(text) -> px, locale }.
+// box: { w, h }. opts: { fs, measure(text) -> px, locale, snap (core/snap.js) }.
 export function layoutMatrix(table, spec, box, opts = {}) {
   const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
@@ -110,7 +111,21 @@ export function layoutMatrix(table, spec, box, opts = {}) {
     cell = fit((xTitle ? titleW : 0) + colH);
   }
   const top = (xTitle ? titleW : 0) + colH;
-  const gx = (box.w - (left + nc * cell)) / 2 + left, gy = (box.h - (top + nr * cell)) / 2 + top;
+  let gx = (box.w - (left + nc * cell)) / 2 + left, gy = (box.h - (top + nr * cell)) / 2 + top;
+  // On a grid (opts.snap, core/snap.js): cells of whole grid steps, the
+  // matrix's corner on a grid line, so the gaps between cells are centred
+  // on grid lines.
+  const snap = opts.snap;
+  if (snap && cell >= snap.step) {
+    const S = snap.step;
+    cell = Math.floor(cell / S + 1e-6) * S;
+    const place = (ideal, lo, room, o) => {
+      const a = gridCeil(lo, S, o), b = gridFloor(room, S, o);
+      return a <= b ? Math.min(b, Math.max(a, gridRound(ideal, S, o))) : ideal;
+    };
+    gx = place((box.w - (left + nc * cell)) / 2 + left, left, box.w - nc * cell, snap.x);
+    gy = place((box.h - (top + nr * cell)) / 2 + top, top, box.h - nr * cell, snap.y);
+  }
   const g = Math.max(2, cell * 0.04);
 
   const links = [];
@@ -145,7 +160,7 @@ export function layoutMatrix(table, spec, box, opts = {}) {
 }
 
 // Colours as concrete rgb. theme: { fg, bg, muted, faint, accent, series,
-// cmap (name from --ax-cmap) }. Cells take the colormap (data colours, the
+// cmap (--ax-cmap: a name or hex stops) }. Cells take the colormap (data colours, the
 // one exception to the theme variables; cmap="accent" is built from the
 // theme here, so it follows a theme switch); cells of rows that are not
 // highlighted sink towards the background.

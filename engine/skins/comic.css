@@ -1,0 +1,295 @@
+/* comic: pop-art comic page. Light: ink black on newsprint white, flat red,
+   blue and caption yellow, thick outlines, hard offset shadows, halftone dots
+   in two corners of the ground, panels as speech bubbles. Dark: the night
+   edition, cream ink on night blue, outlines cream, shadows black.
+
+   Contrast (WCAG): dark fg 11.5, muted 7.4, accent 4.0; light fg 18.1,
+   muted 8.7, accent 4.8; fg on the halftone dots 8.5 (dark) and 13.6
+   (light), muted 5.4 and 6.5; caption text 12.7/14.0. Section slides (a
+   halftone, see below), text against ground and both screens: accent fg
+   5.9-15.9, muted 4.6, accent 4.5; neutral fg 12.6-20.3, muted 7.7,
+   accent 8.7.
+
+   Structural CSS: halftone ground (deck pseudo-elements on screen, slide
+   backgrounds on paper), a halftone spotlight on bare title slides,
+   caption-box titles, bubble panels, outlined diagram boxes and tables with
+   hard shadows, a heavier footer and progress bar, section slides as a
+   graded two-screen halftone drawn in CSS inside an outlined panel with
+   focus lines. */
+
+/* --- dark: the night edition ------------------------------------------- */
+:root[data-ax-theme="dark"] {
+  --ax-bg: #263070;
+  --ax-fg: #fff9e8;
+  --ax-muted: #c6c9dc;
+  --ax-line: #fff9e8;
+  --ax-faint: #4a56a0;
+  --ax-accent: #ff5a6e;
+  --ax-accent-2: #5cc8ff;
+  --ax-cmap: #7b2fbf, #d0127a, #ff5a36, #ffb000, #ffe98a;
+  --ax-series: #ff5a6e, #5cc8ff, #ffd23a, #c6c9dc, #7d86b3;
+  --ax-grade: #fff9e8 1, #c6c9dc 2, #7d86b3 2, #4a56a0 2, #263070 3, #0b1026 2, #ff5a6e 1, #5cc8ff 1, #ffd23a 1;
+  --ax-texture: neutral;
+  --ax-shadow: none;
+  /* Bubbles: nearly opaque, flat, no blur. */
+  --ax-glass: 94%;
+  --ax-frost: 100%;
+  --ax-glass-blur: 0px;
+  --ax-glass-tint: #141b40;
+  --ax-glass-fg: #fff9e8;
+  --ax-glass-muted: #dfe1ee;
+  --ax-glass-sheen: transparent;
+  --ax-glass-edge: #fff9e8;
+  --ax-glass-hi: transparent;
+  --ax-glass-lo: transparent;
+  --ax-glass-shadow: #04060f;
+  --ax-ambient: 0.45;
+  --ax-ambient-spread: 280px;
+  --ax-ambient-blur: 60px;
+  --ax-ambient-saturate: 1.6;
+  --ax-ambient-lift: 0.1;
+  /* Skin-private. */
+  --ax-comic-edge: #fff9e8;      /* outlines */
+  --ax-comic-ink: #04060f;       /* hard shadows */
+  --ax-comic-dot: #36438f;       /* halftone dots on the ground */
+  --ax-comic-panel: #141b40;     /* inside of boxes and tables */
+  --ax-comic-caption: #ffd23a;   /* caption boxes, table heads */
+  --ax-comic-on-caption: #141414;
+  --ax-comic-caption-accent: #b5001b;
+  --ax-comic-pop: #ff5a6e;       /* offset shadow of section titles */
+  color-scheme: dark;
+}
+
+/* --- light: the day edition ------------------------------------------- */
+:root[data-ax-theme="light"] {
+  --ax-bg: #fffdf6;
+  --ax-fg: #141414;
+  --ax-muted: #4d4a45;
+  --ax-line: #141414;
+  --ax-faint: #d3ccbc;
+  --ax-accent: #e0102b;
+  --ax-accent-2: #1452d1;
+  --ax-cmap: #ffc21a, #ff7a00, #e0102b, #8f0a4a, #2b0b3d;
+  --ax-series: #e0102b, #1452d1, #ffc21a, #4d4a45, #a8a294;
+  --ax-grade: #fffdf6 4, #f2ecdc 2, #d3ccbc 2, #a8a294 2, #4d4a45 2, #141414 2, #e0102b 1, #1452d1 1, #ffc21a 1;
+  --ax-texture: accent;
+  --ax-shadow: none;
+  --ax-glass: 96%;
+  --ax-frost: 100%;
+  --ax-glass-blur: 0px;
+  --ax-glass-tint: #ffffff;
+  --ax-glass-fg: #141414;
+  --ax-glass-muted: #3a3833;
+  --ax-glass-sheen: transparent;
+  --ax-glass-edge: #141414;
+  --ax-glass-hi: transparent;
+  --ax-glass-lo: transparent;
+  --ax-glass-shadow: #141414;
+  --ax-ambient: 0.5;
+  --ax-ambient-spread: 280px;
+  --ax-ambient-blur: 60px;
+  --ax-ambient-saturate: 1.8;
+  --ax-ambient-lift: 0.6;
+  --ax-comic-edge: #141414;
+  --ax-comic-ink: #141414;
+  --ax-comic-dot: #bfe3f5;
+  --ax-comic-panel: #ffffff;
+  --ax-comic-caption: #ffe03a;
+  --ax-comic-on-caption: #141414;
+  --ax-comic-caption-accent: #b5001b;
+  --ax-comic-pop: #ff9db0;
+  color-scheme: light;
+}
+
+/* --- Texture ramps: printer's red and night ink -------------------------- */
+:root {
+  --ax-texture-accent: #4d0010, #a3001d, #c8102e, #ff6a7d;
+  --ax-texture-neutral: #04060d, #121a38, #26305e, #56629f;
+  --ax-stroke: 5px;
+  /* Outline width of caption boxes, bubbles and tables. */
+  --ax-comic-w: 5px;
+  /* One stage pixel in screen pixels, for decoration on the deck itself. */
+  --ax-comic-px: min(100vw / 1920, 100vh / 1080);
+  /* Focus lines on section slides. */
+  --ax-comic-ray: rgb(0 0 0 / .38);
+  /* Section slides: a printed halftone, drawn in CSS (below). */
+  --ax-texture-params: "kind css";
+  /* Two screens, offset by half a cell so their dots interlock. Each tile
+     is one column pair (48 x 2160, dots on a 45 degree grid); the dot radius
+     follows the height with a period of two slide heights, so it continues
+     into the bleed. The shadow screen swells toward the foot of the slide
+     until its dots run together, the highlight screen toward the head; both
+     stay small through the middle, where the title sits. Masks: only the
+     shape counts, the colour comes from the ramp. */
+  --ax-comic-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='2160'%3E%3Ccircle cx='0' cy='0' r='2.5'/%3E%3Ccircle cx='48' cy='0' r='2.5'/%3E%3Ccircle cx='24' cy='24' r='2.5'/%3E%3Ccircle cx='0' cy='48' r='2.5'/%3E%3Ccircle cx='48' cy='48' r='2.5'/%3E%3Ccircle cx='24' cy='72' r='2.5'/%3E%3Ccircle cx='0' cy='96' r='2.5'/%3E%3Ccircle cx='48' cy='96' r='2.5'/%3E%3Ccircle cx='24' cy='120' r='2.5'/%3E%3Ccircle cx='0' cy='144' r='2.5'/%3E%3Ccircle cx='48' cy='144' r='2.5'/%3E%3Ccircle cx='24' cy='168' r='2.5'/%3E%3Ccircle cx='0' cy='192' r='2.6'/%3E%3Ccircle cx='48' cy='192' r='2.6'/%3E%3Ccircle cx='24' cy='216' r='2.6'/%3E%3Ccircle cx='0' cy='240' r='2.7'/%3E%3Ccircle cx='48' cy='240' r='2.7'/%3E%3Ccircle cx='24' cy='264' r='2.7'/%3E%3Ccircle cx='0' cy='288' r='2.8'/%3E%3Ccircle cx='48' cy='288' r='2.8'/%3E%3Ccircle cx='24' cy='312' r='3'/%3E%3Ccircle cx='0' cy='336' r='3.1'/%3E%3Ccircle cx='48' cy='336' r='3.1'/%3E%3Ccircle cx='24' cy='360' r='3.3'/%3E%3Ccircle cx='0' cy='384' r='3.6'/%3E%3Ccircle cx='48' cy='384' r='3.6'/%3E%3Ccircle cx='24' cy='408' r='3.9'/%3E%3Ccircle cx='0' cy='432' r='4.2'/%3E%3Ccircle cx='48' cy='432' r='4.2'/%3E%3Ccircle cx='24' cy='456' r='4.6'/%3E%3Ccircle cx='0' cy='480' r='5'/%3E%3Ccircle cx='48' cy='480' r='5'/%3E%3Ccircle cx='24' cy='504' r='5.5'/%3E%3Ccircle cx='0' cy='528' r='6'/%3E%3Ccircle cx='48' cy='528' r='6'/%3E%3Ccircle cx='24' cy='552' r='6.6'/%3E%3Ccircle cx='0' cy='576' r='7.2'/%3E%3Ccircle cx='48' cy='576' r='7.2'/%3E%3Ccircle cx='24' cy='600' r='7.9'/%3E%3Ccircle cx='0' cy='624' r='8.6'/%3E%3Ccircle cx='48' cy='624' r='8.6'/%3E%3Ccircle cx='24' cy='648' r='9.4'/%3E%3Ccircle cx='0' cy='672' r='10.2'/%3E%3Ccircle cx='48' cy='672' r='10.2'/%3E%3Ccircle cx='24' cy='696' r='11'/%3E%3Ccircle cx='0' cy='720' r='11.8'/%3E%3Ccircle cx='48' cy='720' r='11.8'/%3E%3Ccircle cx='24' cy='744' r='12.6'/%3E%3Ccircle cx='0' cy='768' r='13.4'/%3E%3Ccircle cx='48' cy='768' r='13.4'/%3E%3Ccircle cx='24' cy='792' r='14.3'/%3E%3Ccircle cx='0' cy='816' r='15'/%3E%3Ccircle cx='48' cy='816' r='15'/%3E%3Ccircle cx='24' cy='840' r='15.8'/%3E%3Ccircle cx='0' cy='864' r='16.5'/%3E%3Ccircle cx='48' cy='864' r='16.5'/%3E%3Ccircle cx='24' cy='888' r='17.2'/%3E%3Ccircle cx='0' cy='912' r='17.8'/%3E%3Ccircle cx='48' cy='912' r='17.8'/%3E%3Ccircle cx='24' cy='936' r='18.4'/%3E%3Ccircle cx='0' cy='960' r='18.9'/%3E%3Ccircle cx='48' cy='960' r='18.9'/%3E%3Ccircle cx='24' cy='984' r='19.3'/%3E%3Ccircle cx='0' cy='1008' r='19.6'/%3E%3Ccircle cx='48' cy='1008' r='19.6'/%3E%3Ccircle cx='24' cy='1032' r='19.8'/%3E%3Ccircle cx='0' cy='1056' r='20'/%3E%3Ccircle cx='48' cy='1056' r='20'/%3E%3Ccircle cx='24' cy='1080' r='20'/%3E%3Ccircle cx='0' cy='1104' r='20'/%3E%3Ccircle cx='48' cy='1104' r='20'/%3E%3Ccircle cx='24' cy='1128' r='19.8'/%3E%3Ccircle cx='0' cy='1152' r='19.6'/%3E%3Ccircle cx='48' cy='1152' r='19.6'/%3E%3Ccircle cx='24' cy='1176' r='19.3'/%3E%3Ccircle cx='0' cy='1200' r='18.9'/%3E%3Ccircle cx='48' cy='1200' r='18.9'/%3E%3Ccircle cx='24' cy='1224' r='18.4'/%3E%3Ccircle cx='0' cy='1248' r='17.8'/%3E%3Ccircle cx='48' cy='1248' r='17.8'/%3E%3Ccircle cx='24' cy='1272' r='17.2'/%3E%3Ccircle cx='0' cy='1296' r='16.5'/%3E%3Ccircle cx='48' cy='1296' r='16.5'/%3E%3Ccircle cx='24' cy='1320' r='15.8'/%3E%3Ccircle cx='0' cy='1344' r='15'/%3E%3Ccircle cx='48' cy='1344' r='15'/%3E%3Ccircle cx='24' cy='1368' r='14.3'/%3E%3Ccircle cx='0' cy='1392' r='13.4'/%3E%3Ccircle cx='48' cy='1392' r='13.4'/%3E%3Ccircle cx='24' cy='1416' r='12.6'/%3E%3Ccircle cx='0' cy='1440' r='11.8'/%3E%3Ccircle cx='48' cy='1440' r='11.8'/%3E%3Ccircle cx='24' cy='1464' r='11'/%3E%3Ccircle cx='0' cy='1488' r='10.2'/%3E%3Ccircle cx='48' cy='1488' r='10.2'/%3E%3Ccircle cx='24' cy='1512' r='9.4'/%3E%3Ccircle cx='0' cy='1536' r='8.6'/%3E%3Ccircle cx='48' cy='1536' r='8.6'/%3E%3Ccircle cx='24' cy='1560' r='7.9'/%3E%3Ccircle cx='0' cy='1584' r='7.2'/%3E%3Ccircle cx='48' cy='1584' r='7.2'/%3E%3Ccircle cx='24' cy='1608' r='6.6'/%3E%3Ccircle cx='0' cy='1632' r='6'/%3E%3Ccircle cx='48' cy='1632' r='6'/%3E%3Ccircle cx='24' cy='1656' r='5.5'/%3E%3Ccircle cx='0' cy='1680' r='5'/%3E%3Ccircle cx='48' cy='1680' r='5'/%3E%3Ccircle cx='24' cy='1704' r='4.6'/%3E%3Ccircle cx='0' cy='1728' r='4.2'/%3E%3Ccircle cx='48' cy='1728' r='4.2'/%3E%3Ccircle cx='24' cy='1752' r='3.9'/%3E%3Ccircle cx='0' cy='1776' r='3.6'/%3E%3Ccircle cx='48' cy='1776' r='3.6'/%3E%3Ccircle cx='24' cy='1800' r='3.3'/%3E%3Ccircle cx='0' cy='1824' r='3.1'/%3E%3Ccircle cx='48' cy='1824' r='3.1'/%3E%3Ccircle cx='24' cy='1848' r='3'/%3E%3Ccircle cx='0' cy='1872' r='2.8'/%3E%3Ccircle cx='48' cy='1872' r='2.8'/%3E%3Ccircle cx='24' cy='1896' r='2.7'/%3E%3Ccircle cx='0' cy='1920' r='2.7'/%3E%3Ccircle cx='48' cy='1920' r='2.7'/%3E%3Ccircle cx='24' cy='1944' r='2.6'/%3E%3Ccircle cx='0' cy='1968' r='2.6'/%3E%3Ccircle cx='48' cy='1968' r='2.6'/%3E%3Ccircle cx='24' cy='1992' r='2.5'/%3E%3Ccircle cx='0' cy='2016' r='2.5'/%3E%3Ccircle cx='48' cy='2016' r='2.5'/%3E%3Ccircle cx='24' cy='2040' r='2.5'/%3E%3Ccircle cx='0' cy='2064' r='2.5'/%3E%3Ccircle cx='48' cy='2064' r='2.5'/%3E%3Ccircle cx='24' cy='2088' r='2.5'/%3E%3Ccircle cx='0' cy='2112' r='2.5'/%3E%3Ccircle cx='48' cy='2112' r='2.5'/%3E%3Ccircle cx='24' cy='2136' r='2.5'/%3E%3Ccircle cx='0' cy='2160' r='2.5'/%3E%3Ccircle cx='48' cy='2160' r='2.5'/%3E%3C/svg%3E");
+  --ax-comic-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='2160'%3E%3Ccircle cx='0' cy='0' r='15'/%3E%3Ccircle cx='48' cy='0' r='15'/%3E%3Ccircle cx='24' cy='24' r='15'/%3E%3Ccircle cx='0' cy='48' r='14.9'/%3E%3Ccircle cx='48' cy='48' r='14.9'/%3E%3Ccircle cx='24' cy='72' r='14.7'/%3E%3Ccircle cx='0' cy='96' r='14.5'/%3E%3Ccircle cx='48' cy='96' r='14.5'/%3E%3Ccircle cx='24' cy='120' r='14.2'/%3E%3Ccircle cx='0' cy='144' r='13.8'/%3E%3Ccircle cx='48' cy='144' r='13.8'/%3E%3Ccircle cx='24' cy='168' r='13.4'/%3E%3Ccircle cx='0' cy='192' r='13'/%3E%3Ccircle cx='48' cy='192' r='13'/%3E%3Ccircle cx='24' cy='216' r='12.5'/%3E%3Ccircle cx='0' cy='240' r='12'/%3E%3Ccircle cx='48' cy='240' r='12'/%3E%3Ccircle cx='24' cy='264' r='11.5'/%3E%3Ccircle cx='0' cy='288' r='10.9'/%3E%3Ccircle cx='48' cy='288' r='10.9'/%3E%3Ccircle cx='24' cy='312' r='10.3'/%3E%3Ccircle cx='0' cy='336' r='9.7'/%3E%3Ccircle cx='48' cy='336' r='9.7'/%3E%3Ccircle cx='24' cy='360' r='9.1'/%3E%3Ccircle cx='0' cy='384' r='8.6'/%3E%3Ccircle cx='48' cy='384' r='8.6'/%3E%3Ccircle cx='24' cy='408' r='8'/%3E%3Ccircle cx='0' cy='432' r='7.4'/%3E%3Ccircle cx='48' cy='432' r='7.4'/%3E%3Ccircle cx='24' cy='456' r='6.9'/%3E%3Ccircle cx='0' cy='480' r='6.4'/%3E%3Ccircle cx='48' cy='480' r='6.4'/%3E%3Ccircle cx='24' cy='504' r='5.9'/%3E%3Ccircle cx='0' cy='528' r='5.4'/%3E%3Ccircle cx='48' cy='528' r='5.4'/%3E%3Ccircle cx='24' cy='552' r='5'/%3E%3Ccircle cx='0' cy='576' r='4.6'/%3E%3Ccircle cx='48' cy='576' r='4.6'/%3E%3Ccircle cx='24' cy='600' r='4.3'/%3E%3Ccircle cx='0' cy='624' r='4'/%3E%3Ccircle cx='48' cy='624' r='4'/%3E%3Ccircle cx='24' cy='648' r='3.7'/%3E%3Ccircle cx='0' cy='672' r='3.5'/%3E%3Ccircle cx='48' cy='672' r='3.5'/%3E%3Ccircle cx='24' cy='696' r='3.3'/%3E%3Ccircle cx='0' cy='720' r='3.1'/%3E%3Ccircle cx='48' cy='720' r='3.1'/%3E%3Ccircle cx='24' cy='744' r='2.9'/%3E%3Ccircle cx='0' cy='768' r='2.8'/%3E%3Ccircle cx='48' cy='768' r='2.8'/%3E%3Ccircle cx='24' cy='792' r='2.7'/%3E%3Ccircle cx='0' cy='816' r='2.7'/%3E%3Ccircle cx='48' cy='816' r='2.7'/%3E%3Ccircle cx='24' cy='840' r='2.6'/%3E%3Ccircle cx='0' cy='864' r='2.6'/%3E%3Ccircle cx='48' cy='864' r='2.6'/%3E%3Ccircle cx='24' cy='888' r='2.5'/%3E%3Ccircle cx='0' cy='912' r='2.5'/%3E%3Ccircle cx='48' cy='912' r='2.5'/%3E%3Ccircle cx='24' cy='936' r='2.5'/%3E%3Ccircle cx='0' cy='960' r='2.5'/%3E%3Ccircle cx='48' cy='960' r='2.5'/%3E%3Ccircle cx='24' cy='984' r='2.5'/%3E%3Ccircle cx='0' cy='1008' r='2.5'/%3E%3Ccircle cx='48' cy='1008' r='2.5'/%3E%3Ccircle cx='24' cy='1032' r='2.5'/%3E%3Ccircle cx='0' cy='1056' r='2.5'/%3E%3Ccircle cx='48' cy='1056' r='2.5'/%3E%3Ccircle cx='24' cy='1080' r='2.5'/%3E%3Ccircle cx='0' cy='1104' r='2.5'/%3E%3Ccircle cx='48' cy='1104' r='2.5'/%3E%3Ccircle cx='24' cy='1128' r='2.5'/%3E%3Ccircle cx='0' cy='1152' r='2.5'/%3E%3Ccircle cx='48' cy='1152' r='2.5'/%3E%3Ccircle cx='24' cy='1176' r='2.5'/%3E%3Ccircle cx='0' cy='1200' r='2.5'/%3E%3Ccircle cx='48' cy='1200' r='2.5'/%3E%3Ccircle cx='24' cy='1224' r='2.5'/%3E%3Ccircle cx='0' cy='1248' r='2.5'/%3E%3Ccircle cx='48' cy='1248' r='2.5'/%3E%3Ccircle cx='24' cy='1272' r='2.5'/%3E%3Ccircle cx='0' cy='1296' r='2.6'/%3E%3Ccircle cx='48' cy='1296' r='2.6'/%3E%3Ccircle cx='24' cy='1320' r='2.6'/%3E%3Ccircle cx='0' cy='1344' r='2.7'/%3E%3Ccircle cx='48' cy='1344' r='2.7'/%3E%3Ccircle cx='24' cy='1368' r='2.7'/%3E%3Ccircle cx='0' cy='1392' r='2.8'/%3E%3Ccircle cx='48' cy='1392' r='2.8'/%3E%3Ccircle cx='24' cy='1416' r='2.9'/%3E%3Ccircle cx='0' cy='1440' r='3.1'/%3E%3Ccircle cx='48' cy='1440' r='3.1'/%3E%3Ccircle cx='24' cy='1464' r='3.3'/%3E%3Ccircle cx='0' cy='1488' r='3.5'/%3E%3Ccircle cx='48' cy='1488' r='3.5'/%3E%3Ccircle cx='24' cy='1512' r='3.7'/%3E%3Ccircle cx='0' cy='1536' r='4'/%3E%3Ccircle cx='48' cy='1536' r='4'/%3E%3Ccircle cx='24' cy='1560' r='4.3'/%3E%3Ccircle cx='0' cy='1584' r='4.6'/%3E%3Ccircle cx='48' cy='1584' r='4.6'/%3E%3Ccircle cx='24' cy='1608' r='5'/%3E%3Ccircle cx='0' cy='1632' r='5.4'/%3E%3Ccircle cx='48' cy='1632' r='5.4'/%3E%3Ccircle cx='24' cy='1656' r='5.9'/%3E%3Ccircle cx='0' cy='1680' r='6.4'/%3E%3Ccircle cx='48' cy='1680' r='6.4'/%3E%3Ccircle cx='24' cy='1704' r='6.9'/%3E%3Ccircle cx='0' cy='1728' r='7.4'/%3E%3Ccircle cx='48' cy='1728' r='7.4'/%3E%3Ccircle cx='24' cy='1752' r='8'/%3E%3Ccircle cx='0' cy='1776' r='8.6'/%3E%3Ccircle cx='48' cy='1776' r='8.6'/%3E%3Ccircle cx='24' cy='1800' r='9.1'/%3E%3Ccircle cx='0' cy='1824' r='9.7'/%3E%3Ccircle cx='48' cy='1824' r='9.7'/%3E%3Ccircle cx='24' cy='1848' r='10.3'/%3E%3Ccircle cx='0' cy='1872' r='10.9'/%3E%3Ccircle cx='48' cy='1872' r='10.9'/%3E%3Ccircle cx='24' cy='1896' r='11.5'/%3E%3Ccircle cx='0' cy='1920' r='12'/%3E%3Ccircle cx='48' cy='1920' r='12'/%3E%3Ccircle cx='24' cy='1944' r='12.5'/%3E%3Ccircle cx='0' cy='1968' r='13'/%3E%3Ccircle cx='48' cy='1968' r='13'/%3E%3Ccircle cx='24' cy='1992' r='13.4'/%3E%3Ccircle cx='0' cy='2016' r='13.8'/%3E%3Ccircle cx='48' cy='2016' r='13.8'/%3E%3Ccircle cx='24' cy='2040' r='14.2'/%3E%3Ccircle cx='0' cy='2064' r='14.5'/%3E%3Ccircle cx='48' cy='2064' r='14.5'/%3E%3Ccircle cx='24' cy='2088' r='14.7'/%3E%3Ccircle cx='0' cy='2112' r='14.9'/%3E%3Ccircle cx='48' cy='2112' r='14.9'/%3E%3Ccircle cx='24' cy='2136' r='15'/%3E%3Ccircle cx='0' cy='2160' r='15'/%3E%3Ccircle cx='48' cy='2160' r='15'/%3E%3C/svg%3E");
+}
+
+/* --- Text on textured slides ----------------------------------------------- */
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #ffdce1; --ax-line: #ffffff; --ax-faint: #ff6a7d;
+  --ax-accent: #ffe03a; --ax-accent-2: #141414; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #c6c9dc; --ax-line: #ffffff; --ax-faint: #56629f;
+  --ax-accent: #ffd23a; --ax-accent-2: #5cc8ff; color: var(--ax-fg);
+}
+/* The skin's own colours there, also on morph stand-ins from such a slide
+   (they carry its data-ax-texture), so outlines and the title's pop shadow
+   keep them mid-morph. */
+:is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="accent"] { --ax-comic-pop: #141414; --ax-comic-edge: #ffffff; }
+:is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="neutral"] { --ax-comic-pop: #e0102b; --ax-comic-edge: #ffffff; }
+
+/* --- Ground: halftone in two corners ---------------------------------------- */
+/* On screen on the deck (behind the stage and the texture canvas, so the
+   glow of <img ambient> stays visible), coarse dots in the corner, finer ones
+   fading toward the middle. The mask colour only counts for its alpha. */
+deck::before, deck::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(circle, var(--ax-comic-dot) 0 calc(5 * var(--ax-comic-px)), transparent calc(5.6 * var(--ax-comic-px)));
+  background-size: calc(20 * var(--ax-comic-px)) calc(20 * var(--ax-comic-px));
+  -webkit-mask-image: radial-gradient(ellipse 34% 52% at 100% 0%, var(--ax-fg), transparent),
+    radial-gradient(ellipse 30% 46% at 0% 100%, var(--ax-fg), transparent);
+  mask-image: radial-gradient(ellipse 34% 52% at 100% 0%, var(--ax-fg), transparent),
+    radial-gradient(ellipse 30% 46% at 0% 100%, var(--ax-fg), transparent);
+}
+deck::after {
+  background-image: radial-gradient(circle, var(--ax-comic-dot) 0 calc(8 * var(--ax-comic-px)), transparent calc(8.6 * var(--ax-comic-px)));
+  -webkit-mask-image: radial-gradient(ellipse 18% 30% at 100% 0%, var(--ax-fg) 30%, transparent),
+    radial-gradient(ellipse 15% 26% at 0% 100%, var(--ax-fg) 30%, transparent);
+  mask-image: radial-gradient(ellipse 18% 30% at 100% 0%, var(--ax-fg) 30%, transparent),
+    radial-gradient(ellipse 15% 26% at 0% 100%, var(--ax-fg) 30%, transparent);
+}
+html:is(.ax-print, .ax-edit, .ax-edit-loading) deck::before, html:is(.ax-print, .ax-edit, .ax-edit-loading) deck::after { display: none; }
+/* On paper each slide carries the dots itself (there it is isolated, so the
+   glow still lies above its background): dots under a fade to the ground. */
+html.ax-print slide:not([data-ax-texture]) {
+  background-image: radial-gradient(ellipse 34% 52% at 100% 0%, transparent, var(--ax-bg)),
+    radial-gradient(circle, var(--ax-comic-dot) 0 5px, transparent 5.6px);
+  background-size: auto, 20px 20px;
+}
+
+/* --- Section slides: a halftone print ---------------------------------------- */
+/* Flat ground in the ramp's colour, two screens on top: the shadow colour
+   and the next lighter one (still at least 4.5 under white text). Both
+   travel with the parallax and repeat into the bleed. */
+.ax-texture-css { overflow: hidden; background: var(--ax-ramp-1); }
+.ax-texture-css::before, .ax-texture-css::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: var(--ax-ramp-0);
+  -webkit-mask: var(--ax-comic-dark) var(--ax-texture-x) var(--ax-texture-y) / 48px 2160px repeat;
+  mask: var(--ax-comic-dark) var(--ax-texture-x) var(--ax-texture-y) / 48px 2160px repeat;
+}
+.ax-texture-css::after {
+  background: var(--ax-ramp-2);
+  -webkit-mask: var(--ax-comic-light) calc(var(--ax-texture-x) + 24px) var(--ax-texture-y) / 48px 2160px repeat;
+  mask: var(--ax-comic-light) calc(var(--ax-texture-x) + 24px) var(--ax-texture-y) / 48px 2160px repeat;
+}
+/* On the slide itself (so it stands with the text, on screen and on paper):
+   a panel outline with a hard shadow (the footer below it, in the gutter),
+   and focus lines that shoot in from the
+   panel edge toward the title and stop well short of it. Both darker than
+   the ground or outside the text, so the contrast stays. */
+/* The panel keeps its margins to the WINDOW edge when the window is not
+   16:9: it grows by each axis's bleed, and the slide lets it out (it clips
+   at the window edge, not at its own: --ax-bleed is the bleed of the one
+   axis that has one; no bleed on paper and in ?edit). Only section slides
+   clip so (--ax-slide-clip: window would let the glow of every picture
+   out too); the panel stays inside the slide on the axis without bleed,
+   so nothing reaches a neighbour at 4:3. */
+slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"]) {
+  overflow: clip; overflow-clip-margin: var(--ax-bleed, 0px);
+}
+slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::before,
+slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::after {
+  content: ""; position: absolute; pointer-events: none;
+  inset: calc(30px - var(--ax-bleed-y, 0px)) calc(30px - var(--ax-bleed-x, 0px)) calc(74px - var(--ax-bleed-y, 0px));
+}
+slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::before {
+  background: repeating-conic-gradient(from 0deg at 50% 46%, var(--ax-comic-ray) 0 0.9deg, transparent 0.9deg 4.5deg, var(--ax-comic-ray) 4.5deg 5deg, transparent 5deg 9deg);
+  -webkit-mask: radial-gradient(ellipse 58% 62% at 50% 46%, transparent 62%, var(--ax-fg) 100%);
+  mask: radial-gradient(ellipse 58% 62% at 50% 46%, transparent 62%, var(--ax-fg) 100%);
+}
+slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::after {
+  border: var(--ax-comic-w) solid var(--ax-comic-edge);
+  box-shadow: 10px 10px 0 var(--ax-comic-ink);
+}
+
+/* Bare slides with a section title (title page, chapters without texture):
+   a halftone spotlight behind the middle, dots fading out toward the edge.
+   Not on picture slides (layout) or slides with an ambient glow, whose glow
+   lies under the slide and would be covered by the fade. */
+slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2) {
+  background-image: radial-gradient(ellipse 760px 460px at 50% 50%, transparent 20%, var(--ax-bg) 100%),
+    radial-gradient(circle, var(--ax-comic-dot) 0 9px, transparent 9.6px);
+  background-size: auto, 26px 26px;
+  background-position: 0 0, 50% 50%;
+}
+
+/* --- Titles: caption boxes ---------------------------------------------------- */
+/* The text stays where the engine puts it; padding and border grow outward.
+   Also on a morph stand-in (.ax-morph > h1): the engine gives it the box,
+   padding and colours of the original, this rule the rest (the caption
+   accent for spans inside). */
+:is(slide, .ax-morph) > h1:not(:has(> :is(.glass, .frost, .smoke, .milk))) {
+  width: fit-content;
+  padding: 0.06em 0.4em 0.1em;
+  margin: calc(-0.06em - var(--ax-comic-w)) 0 0 calc(-0.4em - var(--ax-comic-w));
+  border: var(--ax-comic-w) solid var(--ax-comic-edge);
+  background: var(--ax-comic-caption);
+  color: var(--ax-comic-on-caption);
+  --ax-accent: var(--ax-comic-caption-accent);
+  box-shadow: 8px 8px 0 var(--ax-comic-ink);
+  font-weight: 800; letter-spacing: -0.01em;
+}
+/* Two titles of different text cross-fade as two stand-ins in one box, the
+   incoming one first, the outgoing one above it; the engine fades both, so
+   two half-transparent caption boxes showed a pale one mid-morph. When the
+   outgoing one has an opaque box, the incoming one stays opaque under it
+   and only the outgoing one fades: an exact cross-fade. */
+.ax-morph > h1:has(+ h1:not(:has(> :is(.glass, .frost, .smoke, .milk)))) { opacity: 1 !important; }
+/* :is() lifts the rule to the specificity of the engine's heading weight. */
+:is(slide, .ax-morph) > h2 { font-weight: 900; letter-spacing: -0.01em; text-shadow: 0.06em 0.06em 0 var(--ax-comic-pop); }
+:is(slide, .ax-morph) b { font-weight: 800; }
+:is(slide, .ax-morph) ul > li::marker { color: var(--ax-accent); }
+
+/* --- Bubbles: .glass and .frost ---------------------------------------------- */
+/* Same layer count as the engine's panels, so morphs between them still work. */
+:is(slide, .ax-morph) :is(.glass, .frost) {
+  background-image: var(--ax-glass-clear), var(--ax-glass-clear);
+  backdrop-filter: none;
+  border: var(--ax-comic-w) solid var(--ax-glass-edge);
+  border-radius: 0.9em;
+  box-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent,
+    10px 10px 0 0 var(--ax-glass-shadow), 0 0 0 0 transparent;
+}
+
+/* --- Diagrams: white panels with a hard shadow -------------------------------- */
+diagram > box { background: var(--ax-comic-panel); }
+diagram > box:not([shape="none"]) { box-shadow: 6px 6px 0 var(--ax-comic-ink); }
+diagram > box.muted { box-shadow: none; }
+/* The 5px outline eats into the label room, so labels inside boxes are set
+   a touch smaller and tighter (box geometry stays the engine's); a long word
+   such as "Measurement" then clears the outline. Also on the morph stand-ins,
+   so a diagram morph does not jump in size at its end. */
+:is(diagram, .ax-diagram-morph) > box { font-size: 0.92em; letter-spacing: -0.01em; }
+
+/* --- Tables: an outlined panel with a caption-yellow head ----------------------- */
+:is(slide, .ax-morph) table:not(datatable table) {
+  background: var(--ax-comic-panel);
+  border: var(--ax-comic-w) solid var(--ax-comic-edge);
+  box-shadow: 8px 8px 0 var(--ax-comic-ink);
+}
+:is(slide, .ax-morph) th {
+  background: var(--ax-comic-caption); color: var(--ax-comic-on-caption); font-weight: 800;
+  border-bottom: var(--ax-comic-w) solid var(--ax-comic-edge);
+}
+
+/* <datatable> sizes its columns with the engine's own head style, so its
+   head keeps the plain weight and case (else the labels get cut off). */
+:is(slide, .ax-morph) datatable th { font-weight: 400; font-family: inherit; text-transform: none; letter-spacing: 0; }
+
+/* --- HUD ----------------------------------------------------------------------- */
+.ax-footer { font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+.ax-progress { height: 12px; background: var(--ax-faint); border-top: var(--ax-comic-w) solid var(--ax-comic-edge); }
+.ax-progress > div { background: var(--ax-accent); }

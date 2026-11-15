@@ -1,0 +1,247 @@
+/* brutal: neo-brutalism. Flat loud colours, thick black borders, hard
+   unblurred shadows, square corners, nothing soft. Light: black on cream,
+   a lime title band across the full window width, hot magenta accent,
+   electric blue second accent. Dark: white on near-black, the same lime
+   band, cards with white borders and magenta shadows.
+
+   Contrast (WCAG): dark fg 17.0, muted 9.0, accent 6.0; light fg 17.3,
+   muted 8.2, accent 4.6; text on the lime band and stickers 14.4. Section
+   slides (a wall of blocks, see below), text on all three block colours:
+   accent fg 5.9-15.9, muted 4.5, accent 4.8; neutral fg 12.6-21.0, muted
+   7.0, accent 9.3.
+   Structural CSS: full-width title band, sticker section titles, white cards
+   for .glass/.frost, tables and diagram boxes with hard shadows, an inverted
+   table head, square list markers, a monospace footer with a page tag, a
+   heavy progress bar, section slides as a wall of flat blocks with hard
+   shadows drawn in CSS, laid on each slide, inside a lime frame. Slides
+   clip at the window edge, so band and frame reach it. The footer and table
+   head use a system monospace font where there is one (else the bundled
+   sans). */
+
+/* --- dark ---------------------------------------------------------------- */
+:root[data-ax-theme="dark"] {
+  --ax-bg: #151515;
+  --ax-fg: #f7f7f2;
+  --ax-muted: #b9b6ad;
+  --ax-line: #f7f7f2;
+  --ax-faint: #3d3d3d;
+  --ax-accent: #ff4fa3;
+  --ax-accent-2: #7d87ff;
+  --ax-cmap: #4b2a9a, #8f1fc4, #e4007a, #ff7a1a, #ffe14a;
+  --ax-series: #ff4fa3, #7d87ff, #b6f03c, #b9b6ad, #6e6b64;
+  --ax-grade: #f7f7f2 1, #b9b6ad 2, #6e6b64 2, #3d3d3d 2, #151515 4, #ff4fa3 1, #7d87ff 1, #b6f03c 1;
+  --ax-texture: neutral;
+  --ax-shadow: none;
+  --ax-glass: 94%;
+  --ax-frost: 100%;
+  --ax-glass-blur: 0px;
+  --ax-glass-tint: #232323;
+  --ax-glass-fg: #f7f7f2;
+  --ax-glass-muted: #dcd9d0;
+  --ax-glass-sheen: transparent;
+  --ax-glass-edge: #f7f7f2;
+  --ax-glass-hi: transparent;
+  --ax-glass-lo: transparent;
+  --ax-glass-shadow: #ff4fa3;
+  --ax-ambient: 0;
+  /* Skin-private. */
+  --ax-brutal-edge: #f7f7f2;       /* borders */
+  --ax-brutal-ink: #ff4fa3;        /* hard shadows */
+  --ax-brutal-panel: #232323;      /* cards, tables, diagram boxes */
+  --ax-brutal-head: #b6f03c;       /* title band, section stickers, page tag */
+  --ax-brutal-on-head: #0d0d0d;
+  --ax-brutal-head-accent: #a8005a;
+  --ax-brutal-th: #b6f03c;         /* table head */
+  --ax-brutal-on-th: #0d0d0d;
+  color-scheme: dark;
+}
+
+/* --- light --------------------------------------------------------------- */
+:root[data-ax-theme="light"] {
+  --ax-bg: #f6f1e7;
+  --ax-fg: #0d0d0d;
+  --ax-muted: #4a4740;
+  --ax-line: #0d0d0d;
+  --ax-faint: #d6cfbf;
+  --ax-accent: #d4006f;
+  --ax-accent-2: #2a36f0;
+  --ax-cmap: #ffc93b, #ff7a1a, #d4006f, #7a12c4, #1d0a5c;
+  --ax-series: #d4006f, #2a36f0, #ff8a1f, #0d0d0d, #9a9384;
+  --ax-grade: #f6f1e7 4, #d6cfbf 2, #9a9384 2, #4a4740 2, #0d0d0d 2, #d4006f 1, #2a36f0 1, #b6f03c 1;
+  --ax-texture: accent;
+  --ax-shadow: none;
+  --ax-glass: 94%;
+  --ax-frost: 100%;
+  --ax-glass-blur: 0px;
+  --ax-glass-tint: #ffffff;
+  --ax-glass-fg: #0d0d0d;
+  --ax-glass-muted: #36332d;
+  --ax-glass-sheen: transparent;
+  --ax-glass-edge: #0d0d0d;
+  --ax-glass-hi: transparent;
+  --ax-glass-lo: transparent;
+  --ax-glass-shadow: #0d0d0d;
+  --ax-ambient: 0;
+  --ax-brutal-edge: #0d0d0d;
+  --ax-brutal-ink: #0d0d0d;
+  --ax-brutal-panel: #ffffff;
+  --ax-brutal-head: #b6f03c;
+  --ax-brutal-on-head: #0d0d0d;
+  --ax-brutal-head-accent: #a8005a;
+  --ax-brutal-th: #0d0d0d;
+  --ax-brutal-on-th: #f6f1e7;
+  color-scheme: light;
+}
+
+/* --- Texture ramps: hot magenta and plain black --------------------------- */
+:root {
+  --ax-texture-accent: #4a0027, #a3005a, #c4006e, #ff6fb5;
+  --ax-texture-neutral: #000000, #1a1a1a, #333333, #6b6b6b;
+  --ax-stroke: 6px;
+  --ax-brutal-w: 6px;       /* border width */
+  --ax-brutal-off: 12px;    /* shadow offset */
+  --ax-brutal-mono: ui-monospace, 'Cascadia Mono', Consolas, var(--ax-sans);
+  /* Section slides: drawn in CSS, a wall of blocks (see below). Tile pitch,
+     block size, shadow offset. */
+  --ax-texture-params: "kind css, window slide";
+  --ax-brutal-tile: 400px;
+  --ax-brutal-block: 300px;
+  --ax-brutal-drop: 22px;
+}
+
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #ffd6ea; --ax-line: #ffffff; --ax-faint: #ff6fb5;
+  --ax-accent: #d2f77a; --ax-accent-2: #0d0d0d; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #c4c1b8; --ax-line: #ffffff; --ax-faint: #4d4d4d;
+  --ax-accent: #b6f03c; --ax-accent-2: #ff4fa3; color: var(--ax-fg);
+}
+/* The skin's own colours there, also on morph stand-ins from such a slide
+   (they carry its data-ax-texture), so a sticker keeps its edge mid-morph. */
+:is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="accent"] { --ax-brutal-edge: #0d0d0d; --ax-brutal-ink: #0d0d0d; }
+:is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="neutral"] { --ax-brutal-edge: #0d0d0d; --ax-brutal-ink: #ff4fa3; }
+
+/* --- Into the window edge ------------------------------------------------- */
+/* Slides clip at the window edge instead of their own (the engine's
+   --ax-slide-clip: window, each axis by its own bleed), so the title band
+   and the frame of section slides run on into the bleed when the window is
+   not 16:9, and nothing reaches a neighbour. On paper and in ?edit the
+   slide edge as always. */
+:root { --ax-slide-clip: window; }
+
+/* --- Titles ---------------------------------------------------------------- */
+/* A band across the full width of the window. Padding and negative margins
+   cancel, so the text stays exactly where the engine puts it. On a morph
+   stand-in (.ax-morph > h1) the engine sets the box and padding itself,
+   from the original's, so the band keeps its size while it travels. */
+:is(slide, .ax-morph) > h1:not(:has(> :is(.glass, .frost, .smoke, .milk))) {
+  margin: calc(-0.28em - var(--ax-brutal-w)) calc(-1 * var(--ax-pad-x) - var(--ax-bleed-x, 0px)) 0;
+  padding: 0.28em calc(var(--ax-pad-x) + var(--ax-bleed-x, 0px)) 0.3em;
+  background: var(--ax-brutal-head);
+  color: var(--ax-brutal-on-head);
+  --ax-accent: var(--ax-brutal-head-accent);
+  border-block: var(--ax-brutal-w) solid var(--ax-brutal-edge);
+  font-weight: 800; letter-spacing: -0.02em;
+}
+/* Section titles: a sticker with a hard shadow; negative margins keep the
+   centred column where it was. */
+:is(slide, .ax-morph) > h2 {
+  padding: 0.12em 0.45em 0.16em;
+  margin: calc(-0.12em - var(--ax-brutal-w)) calc(-0.45em - var(--ax-brutal-w)) calc(-0.16em - var(--ax-brutal-w));
+  background: var(--ax-brutal-head);
+  color: var(--ax-brutal-on-head);
+  --ax-accent: var(--ax-brutal-head-accent);
+  border: var(--ax-brutal-w) solid var(--ax-brutal-edge);
+  box-shadow: var(--ax-brutal-off) var(--ax-brutal-off) 0 var(--ax-brutal-ink);
+  font-weight: 800; letter-spacing: -0.02em;
+}
+/* Two titles of different text cross-fade as two stand-ins in one box, the
+   incoming one first, the outgoing one above it; the engine fades both, so
+   their two half-transparent bands showed a paler band mid-morph. When the
+   outgoing one has an opaque band, the incoming one stays opaque under it
+   and only the outgoing one fades: an exact cross-fade, the band stays
+   solid. */
+.ax-morph > h1:has(+ h1:not(:has(> :is(.glass, .frost, .smoke, .milk)))),
+.ax-morph > h2:has(+ h2) { opacity: 1 !important; }
+:is(slide, .ax-morph) b { font-weight: 800; }
+:is(slide, .ax-morph) ul { list-style-type: square; }
+:is(slide, .ax-morph) ul > li::marker { color: var(--ax-accent); }
+
+/* --- Cards: .glass and .frost ------------------------------------------------ */
+:is(slide, .ax-morph) :is(.glass, .frost) {
+  background-image: var(--ax-glass-clear), var(--ax-glass-clear);
+  backdrop-filter: none;
+  border: var(--ax-brutal-w) solid var(--ax-glass-edge);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent,
+    var(--ax-brutal-off) var(--ax-brutal-off) 0 0 var(--ax-glass-shadow), 0 0 0 0 transparent;
+}
+
+/* --- Diagrams ---------------------------------------------------------------- */
+diagram > box { background: var(--ax-brutal-panel); }
+diagram > box:not([shape="none"], .muted) { box-shadow: 8px 8px 0 var(--ax-brutal-ink); }
+diagram > box[shape="round"] { border-radius: 0.2em; }
+
+/* --- Tables ------------------------------------------------------------------- */
+:is(slide, .ax-morph) table:not(datatable table) {
+  background: var(--ax-brutal-panel);
+  border: var(--ax-brutal-w) solid var(--ax-brutal-edge);
+  box-shadow: var(--ax-brutal-off) var(--ax-brutal-off) 0 var(--ax-brutal-ink);
+}
+:is(slide, .ax-morph) th {
+  background: var(--ax-brutal-th); color: var(--ax-brutal-on-th);
+  font-family: var(--ax-brutal-mono); font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em;
+}
+:is(slide, .ax-morph) td { border-bottom-width: 3px; }
+
+/* <datatable> sizes its columns with the engine's own head style, so its
+   head keeps the plain weight and case (else the labels get cut off). */
+:is(slide, .ax-morph) datatable th { font-weight: 400; font-family: inherit; text-transform: none; letter-spacing: 0; }
+
+/* --- HUD --------------------------------------------------------------------- */
+.ax-footer { font-family: var(--ax-brutal-mono); font-weight: 700; text-transform: uppercase; align-items: center; }
+.ax-footer > span:last-child:not(:empty) {
+  padding: 0.05em 0.5em; background: var(--ax-brutal-head); color: var(--ax-brutal-on-head);
+  border: 3px solid var(--ax-brutal-edge);
+}
+.ax-progress { height: 14px; background: var(--ax-faint); border-top: 4px solid var(--ax-brutal-edge); }
+.ax-progress > div { background: var(--ax-accent); }
+
+/* --- Section slides: a wall of blocks ----------------------------------------- */
+/* Drawn in CSS (--ax-texture-params: kind css, window slide): flat square
+   blocks on a square grid, each with a hard unblurred shadow, three flat
+   colours of the ramp and nothing in between. Each block is the top left
+   quadrant of a conic gradient in a tile; the shadow is the same quadrant,
+   shifted. One texture window per slide, and the grid is laid on the
+   slide: symmetric about its middle, with one block right behind the
+   centred title, the same on every section slide and standing still with
+   it (no drift while paging); it repeats into the bleed. White text has at
+   least 4.5 on all three colours. */
+.ax-texture-css {
+  --t: var(--ax-brutal-tile); --b: var(--ax-brutal-block); --w: var(--ax-brutal-w); --d: var(--ax-brutal-drop);
+  --face: conic-gradient(from 270deg at var(--b) var(--b), var(--ax-ramp-2) 0 90deg, transparent 0);
+  --edge: conic-gradient(from 270deg at calc(var(--b) + 2 * var(--w)) calc(var(--b) + 2 * var(--w)), var(--ax-ramp-0) 0 90deg, transparent 0);
+  /* Grid origin relative to the slide's top left corner, for the tile and
+     block above: a block (312 px with its outline) of the second course is
+     centred on 960, 540. */
+  --x: calc(var(--ax-texture-slide-x) - 196px);
+  --y: calc(var(--ax-bleed-y, 0px) - 16px);
+  /* Two blocks per tile of one by two cells, the second half a cell over:
+     courses like a brick wall. Per block: face, outline, shadow. */
+  background:
+    var(--face) calc(var(--x) + var(--w)) calc(var(--y) + var(--w)) / var(--t) calc(2 * var(--t)),
+    var(--face) calc(var(--x) + var(--w) + var(--t) / 2) calc(var(--y) + var(--w) + var(--t)) / var(--t) calc(2 * var(--t)),
+    var(--edge) var(--x) var(--y) / var(--t) calc(2 * var(--t)),
+    var(--edge) calc(var(--x) + var(--t) / 2) calc(var(--y) + var(--t)) / var(--t) calc(2 * var(--t)),
+    var(--edge) calc(var(--x) + var(--d)) calc(var(--y) + var(--d)) / var(--t) calc(2 * var(--t)),
+    var(--edge) calc(var(--x) + var(--d) + var(--t) / 2) calc(var(--y) + var(--d) + var(--t)) / var(--t) calc(2 * var(--t)),
+    var(--ax-ramp-1);
+}
+/* A lime frame inside the window edge (the slide edge on paper and in
+   ?edit), riding with the slide. */
+slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::after {
+  content: ""; position: absolute; pointer-events: none;
+  inset: calc(-1 * var(--ax-bleed-y, 0px)) calc(-1 * var(--ax-bleed-x, 0px));
+  box-shadow: inset 0 0 0 18px var(--ax-brutal-head);
+}
