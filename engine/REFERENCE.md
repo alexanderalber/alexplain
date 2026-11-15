@@ -362,7 +362,7 @@ Three classes on a `<div>`, as the blocks of LaTeX beamer:
 
 - **Skins** restyle the blocks through variables (see Colours and themes, `--ax-block-rule` and
   the following); every shipped skin shows them in its own colours, `brutal` as cards, `sketch`
-  with a pen stroke, `blueprint` on its grid, `scholar` with the title line in Computer Modern.
+  with a pen stroke, `blueprint` on its grid, `scholar` with a semibold title line in the deck's sans.
 - Works in `?print`, the export and `?edit` (there is no slide template for it).
 - Example: `examples/tour/` in the framework repo, slides `#blocks` and `#blocks-proof`.
 
@@ -1545,7 +1545,7 @@ take up to a second on a deck with many graded pictures.
 | `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii. Section slides: three sheets of glass from the top edge and three from the bottom, edges offset and lit, streaks of light drifting behind them with the parallax, the title kept clear |
 | `paper` | editorial: warm paper, serif titles, fine rules, one restrained accent |
 | `riso` | risograph print: blue ink and fluorescent pink on paper, grain, headings slightly out of register |
-| `scholar` | for talks with formulas, automata, definitions and theorems, before an audience used to LaTeX beamer. Light: near-black ink on warm white, deep blue accent. Dark: off-white on charcoal, pale blue. Text in the deck's sans, titles and the title lines of blocks in Computer Modern, booktabs tables, thin ink. Section slides: a flat navy sheet (`neutral` in light: pale paper) with a long rule above the title. Cuts between slides |
+| `scholar` | for talks with formulas, automata, definitions and theorems, before an audience used to LaTeX beamer. Light: near-black ink on warm white, a saturated deep blue accent kept clearly apart from the lighter grey of `muted`. Dark: off-white on charcoal, pale blue. One type family: all text, titles and the title lines of blocks included, in the deck's sans, hierarchy by weight (semibold titles with a hairline), the serif only inside formulas; booktabs tables with tabular figures, thin ink. Section slides: a flat navy sheet (`neutral` in light: pale paper) with a long rule above the title. Cuts between slides |
 | `sketch` | hand-drawn: all text in handwriting, marker swipes behind titles, trembling outlines. Light: ink on paper. Dark: chalk on a board |
 | `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent. Section slides: two long channels pressed in above and below the title, mirror-symmetric, one pair per slide (no parallax) |
 | `terminal` | monospace throughout, the slides in a column (`--ax-flow: column`). Dark: green phosphor with scanlines; the text scrolls up in steps, the progress bar is a scrollbar on the right. Light: a printout on green-bar fan-fold paper, pulled upward, perforated between the pages |

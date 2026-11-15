@@ -4162,14 +4162,9 @@ test('blocks: the tour has a theorem that stays (morph) while the proof appears'
   assert.ok(a.includes('class="definition"') && thm(a) && thm(a) === thm(b) && b.includes('class="proof"'));
 });
 
-test('skins: scholar points its symbol font at the vendored KaTeX files', () => {
-  const css = readFileSync(new URL('skins/scholar.css', ENGINE), 'utf8');
-  const urls = [...css.matchAll(/url\('([^']+\.woff2)'\)/g)].map(m => m[1]);
-  assert.equal(urls.length, 2);
-  for (const u of urls) {
-    assert.ok(u.startsWith('../vendor/katex/fonts/'), u);
-    assert.ok(existsSync(new URL(u, new URL('skins/', ENGINE))), u);
-  }
+test("skins: scholar sets its text in one family, the deck's sans (no serif, no font file)", () => {
+  const css = readFileSync(new URL('skins/scholar.css', ENGINE), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/@font-face|url\(|--ax-serif|font-family|--ax-tex-scale/.test(css), 'scholar leaves type to the deck');
 });
 
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }

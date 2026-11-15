@@ -5,67 +5,63 @@
    the calm variant for dimmed rooms: off-white on charcoal, a pale blue
    accent. Designed for 1080p and up.
 
-   Type: running text, lists, tables, chart labels and the footer in the
-   deck's sans (Inter, or the font of <deck sans>/<deck sans-src>), with
-   formulas at the engine's 1.15 next to it. Titles (h1, h2, h3), the title
-   lines of the blocks and the text of section slides in Computer Modern,
-   the engine's own "AX Modern Serif" and the design of KaTeX's fonts, so a
-   formula in a heading is set at 1 (--ax-tex-scale) and matches the
-   letters around it. The few math symbols the serif subset lacks (<= >= !=
-   infinity, some arrows) fall back to the vendored KaTeX_Main through an
-   @font-face of this skin that points at engine/vendor/katex/fonts/ (no
-   font file of its own).
+   Type: one family. Everything that is text (titles, section titles, the
+   title lines of the blocks, lists, tables, chart labels, the footer) is in
+   the deck's sans (Inter, or the font of <deck sans>/<deck sans-src>); the
+   only serif is inside formulas, set by KaTeX at the engine's 1.15 next to
+   the sans (--ax-tex-scale, also in titles). Hierarchy comes from weight,
+   not from a second face: titles and the title lines of definition and
+   theorem at 600 with a slight negative tracking, running text at 400, the
+   table head at 500, figures tabular. No font file of its own.
 
    Blocks (definition, theorem, proof; alexplain.css, REFERENCE "Blocks"):
    a thin rule at the left, grey for a definition, the accent for a theorem,
-   none for a proof; the title line in the serif, a theorem's statement in
-   Inter italic. The other variant, the statement in serif italic as in a
-   LaTeX article, is one rule; put it into the deck's <style>:
-     :is(slide, .ax-morph) .theorem > :is(p, ul, ol, div) { font-family: var(--ax-serif); --ax-tex-scale: 1; }
+   none for a proof; a theorem's statement in (slanted) Inter italic.
+
+   Accent and muted are kept apart in lightness, not only in hue: a blue
+   against a grey of the same lightness differs mostly on the blue-yellow
+   axis, which the eye loses first on thin lines and small text. So muted
+   is a lighter grey and the accent a darker, more saturated blue in light
+   mode, the other way round in dark mode (OKLab: light dL 0.10, dE 0.22;
+   dark dL 0.13, dE 0.18).
 
    Contrast (WCAG ratio, checked by tests/_selftest.mjs):
-     light: fg 16.66, muted 6.68, accent 7.90 on #fbfaf6
-     dark:  fg 13.62, muted 6.84, accent 7.83 on #1c1d21
+     light: fg 16.66, muted 4.79, accent 7.76 on #fbfaf6
+     dark:  fg 13.62, muted 5.02, accent 8.14 on #1c1d21
      section slides, text on the two middle ramp colours (a flat sheet of
      ramp colour 2, nothing else behind the text):
-       accent (navy, both modes)   fg 12.81 / 11.77, muted 8.15 / 7.49, accent 8.27 / 7.60
-       neutral light (pale paper)  fg 14.86 / 15.14, muted 6.74 / 6.86, accent 7.05 / 7.18
-       neutral dark (charcoal)     fg 14.90 / 14.61, muted 7.46 / 7.31, accent 8.33 / 8.17
+       accent (navy, both modes)   fg 12.81 / 11.77, muted 5.98 / 5.49, accent 8.10 / 7.45
+       neutral light (pale paper)  fg 14.86 / 15.14, muted 4.89 / 4.98, accent 6.92 / 7.06
+       neutral dark (charcoal)     fg 14.90 / 14.61, muted 5.34 / 5.24, accent 8.66 / 8.50
      the rule of a definition: 2.35 (light) and 3.07 (dark) on the ground.
    Colormap: one hue (blue), seven stops evenly spaced in OKLab lightness,
-   so it is perceptually even and reads in greyscale. Series: five colours
-   whose OKLab lightness differs by at least 0.13, so bars and curves stay
-   apart when printed in greyscale.
+   so it is perceptually even and reads in greyscale. Series, light: five
+   colours whose OKLab lightness differs by at least 0.13, so bars and
+   curves stay apart when printed in greyscale; dark: the same roles, the
+   two blues kept apart from the greys by hue.
 
-   Structural CSS: serif titles with a hairline under them, booktabs tables
-   (rules above, below the head and at the bottom only), thin ink diagrams
-   with a wide gap in the double outline, section slides as a flat sheet
-   with a long rule above a serif title (the accent sheet is navy in both
+   Structural CSS: semibold titles with a hairline under them, booktabs
+   tables (rules above, below the head and at the bottom only), thin ink
+   diagrams with a wide gap in the double outline, section slides as a flat
+   sheet with a long rule above the title (the accent sheet is navy in both
    modes, so a chapter break reads from the back of a room), a small footer
    and a 2 px progress bar, plain paper-like panels, cuts between slides with
    a 160 ms fade of the incoming content. */
-
-@font-face { font-family: 'AX Scholar Symbols'; font-style: normal; font-weight: 400; font-display: block;
-  src: url('../vendor/katex/fonts/KaTeX_Main-Regular.woff2') format('woff2');
-  unicode-range: U+2190-21FF, U+2200-22FF, U+2300-23FF, U+25A0-25FF; }
-@font-face { font-family: 'AX Scholar Symbols'; font-style: normal; font-weight: 700; font-display: block;
-  src: url('../vendor/katex/fonts/KaTeX_Main-Bold.woff2') format('woff2');
-  unicode-range: U+2190-21FF, U+2200-22FF, U+2300-23FF, U+25A0-25FF; }
 
 /* --- light: ink on warm white, deep blue -------------------------------- */
 :root[data-ax-theme="light"] {
   --ax-bg: #fbfaf6;
   --ax-fg: #1b1a17;
-  --ax-muted: #5d5950;
+  --ax-muted: #736f66;         /* lighter than the accent, see the head comment */
   --ax-line: #1b1a17;          /* diagram outlines, axes, table rules */
   --ax-faint: #dbd9d3;         /* grid lines, the title hairline */
-  --ax-accent: #1f4e8f;        /* deep blue */
+  --ax-accent: #1748b0;        /* deep blue, saturated */
   --ax-accent-2: #b4401f;      /* vermilion: highlights inside formulas */
   /* Mid blue to near-navy, even steps in OKLab lightness. */
   --ax-cmap: #98c3e8, #7ca7cf, #628bb6, #49709e, #315585, #1b3b6e, #082256;
   /* accent, light blue, dark grey, mid grey, pale grey (greyscale-safe). */
-  --ax-series: #1f4e8f, #85a7d3, #2d2b28, #797773, #cfcdc9;
-  --ax-grade: #fbfaf6 4, #efede7 2, #dbd9d3 2, #b9b6ae 2, #797773 2, #4a4843 2, #1b1a17 2, #1f4e8f 1;
+  --ax-series: #1748b0, #85a7d3, #2d2b28, #797773, #cfcdc9;
+  --ax-grade: #fbfaf6 4, #efede7 2, #dbd9d3 2, #b9b6ae 2, #797773 2, #4a4843 2, #1b1a17 2, #1748b0 1;
   --ax-texture: accent;
   --ax-shadow: none;
   /* Blocks: the rule of a definition in a grey that still shows on a projector. */
@@ -96,15 +92,15 @@
 :root[data-ax-theme="dark"] {
   --ax-bg: #1c1d21;
   --ax-fg: #e9e7e1;
-  --ax-muted: #a8a59d;
+  --ax-muted: #8f8c85;         /* darker than the accent */
   --ax-line: #e9e7e1;
   --ax-faint: #3e3d3a;
-  --ax-accent: #8fb3e6;
+  --ax-accent: #86b6ff;
   --ax-accent-2: #e89a78;
   /* Navy to pale ice, even steps in OKLab lightness. */
   --ax-cmap: #1d3666, #33537f, #4d7099, #698fb4, #87aece, #a7cee9, #c9eeff;
-  --ax-series: #8fb3e6, #456a9f, #e0deda, #94928e, #575552;
-  --ax-grade: #e9e7e1 1, #a8a59d 2, #757370 2, #4a4946 2, #2b2c30 3, #1c1d21 3, #8fb3e6 1;
+  --ax-series: #86b6ff, #456a9f, #e0deda, #94928e, #575552;
+  --ax-grade: #e9e7e1 1, #a8a59d 2, #757370 2, #4a4946 2, #2b2c30 3, #1c1d21 3, #86b6ff 1;
   --ax-texture: accent;
   --ax-shadow: none;
   --ax-definition-rule: #6b6963;
@@ -134,8 +130,6 @@
   --ax-texture-neutral: #101114, #16171a, #18191c, #27282c;
   /* No relief: section slides are a flat sheet (below). */
   --ax-texture-params: "kind css";
-  /* The serif with the symbol fallback; the deck's text face stays the sans. */
-  --ax-serif: 'AX Modern Serif', 'AX Scholar Symbols', 'Latin Modern Roman', Georgia, serif;
   /* Thin ink. */
   --ax-stroke: 2.5px;
   --ax-block-rule: 3px;
@@ -147,24 +141,23 @@
 /* --- Text on section slides ------------------------------------------------- */
 /* Accent: light text on the navy sheet, in both modes. */
 :is(slide, .ax-hud)[data-ax-texture="accent"] {
-  --ax-fg: #f3f1ea; --ax-muted: #b9c3d4; --ax-line: #f3f1ea; --ax-faint: #3a4d70;
-  --ax-accent: #a9c6ee; --ax-accent-2: #f0a988; color: var(--ax-fg);
+  --ax-fg: #f3f1ea; --ax-muted: #9ea7b8; --ax-line: #f3f1ea; --ax-faint: #3a4d70;
+  --ax-accent: #9cc4ff; --ax-accent-2: #f0a988; color: var(--ax-fg);
 }
 /* Neutral, dark: light text on charcoal. */
 :is(slide, .ax-hud)[data-ax-texture="neutral"] {
-  --ax-fg: #eceae4; --ax-muted: #aaa79f; --ax-line: #eceae4; --ax-faint: #3e3d3a;
-  --ax-accent: #8fb3e6; --ax-accent-2: #e89a78; color: var(--ax-fg);
+  --ax-fg: #eceae4; --ax-muted: #8f8c85; --ax-line: #eceae4; --ax-faint: #3e3d3a;
+  --ax-accent: #86b6ff; --ax-accent-2: #e89a78; color: var(--ax-fg);
 }
 /* Neutral, light: dark ink on the pale sheet. */
 :root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="neutral"] {
-  --ax-fg: #1b1a17; --ax-muted: #55514a; --ax-line: #1b1a17; --ax-faint: #d3d0c8;
-  --ax-accent: #1f4e8f; --ax-accent-2: #a6391b; color: var(--ax-fg);
+  --ax-fg: #1b1a17; --ax-muted: #6a665d; --ax-line: #1b1a17; --ax-faint: #d3d0c8;
+  --ax-accent: #1748b0; --ax-accent-2: #a6391b; color: var(--ax-fg);
 }
 
 /* --- Section slides: a flat sheet and a long rule ------------------------------ */
 /* kind css: the sheet is the ramp's second colour, flat, nothing else (no
-   pattern, no scrim). A 240 px rule above a section title is the only mark;
-   the title is set in the serif. */
+   pattern, no scrim). A 240 px rule above a section title is the only mark. */
 .ax-texture-css { background: var(--ax-ramp-1); }
 slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"]) > h2::before,
 .ax-morph > h2:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::before {
@@ -172,8 +165,10 @@ slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"]) > h2::before,
 }
 
 /* --- Type --------------------------------------------------------------------- */
-/* Titles in the serif; a formula in them at the size of its letters. */
-:is(slide, .ax-morph) :is(h1, h2, h3) { font-family: var(--ax-serif); --ax-tex-scale: 1; }
+/* One family; weight makes the hierarchy. Titles semibold, tracked in a
+   little as display sizes of Inter want; running text a hair tighter too. */
+slide, .ax-morph { letter-spacing: -0.006em; }
+:is(slide, .ax-morph) :is(h1, h2, h3) { font-weight: 600; letter-spacing: -0.018em; }
 /* A hairline under the title, like the rule under a running head; not over a
    full picture, not when the title sits on a panel. */
 :is(slide, .ax-morph) > h1:where(:not(:has(> :is(.glass, .frost, .smoke, .milk))))::after {
@@ -182,21 +177,19 @@ slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"]) > h2::before,
 }
 :is(slide[layout="full"] > h1, .ax-morph > h1[data-ax-layout="full"])::after { display: none; }
 :is(slide, .ax-morph) li::marker { color: var(--ax-accent); }
-:is(slide, .ax-morph) b { font-weight: 700; }
+:is(slide, .ax-morph) b { font-weight: 600; }
 
-/* --- Blocks: serif title line, sans body ------------------------------------------ */
-/* The block is set in the serif (its title line, a note after the <b>, a
-   run-in statement), its body (paragraphs, lists) in the deck's text face. */
-:is(slide, .ax-morph) :is(.definition, .theorem, .proof) { font-family: var(--ax-serif); --ax-tex-scale: 1; }
-:is(slide, .ax-morph) :is(.definition, .theorem, .proof) > :is(p, ul, ol, div, table) { font-family: var(--ax-font); --ax-tex-scale: 1.15; }
-deck[font="serif"] :is(.definition, .theorem, .proof) > :is(p, ul, ol, div, table) { --ax-tex-scale: 1; }
+/* --- Blocks: a semibold title line ------------------------------------------------ */
+/* "Definition 1", "Theorem 2" at the weight of the titles; a note after it
+   ("(Emptiness)") stays regular. The proof keeps the engine's italic title. */
+:is(slide, .ax-morph) :is(.definition, .theorem) > b:first-child { font-weight: 600; letter-spacing: -0.01em; }
 
 /* --- Tables: booktabs ---------------------------------------------------------- */
 /* \toprule and \bottomrule heavier, \midrule under the head, no rules
-   between rows; the head in ink, not toned down. Numerals in the sans,
-   tabular. */
+   between rows; the head in ink at 500, not toned down. Figures tabular
+   (the engine sets tabular-nums on tables). */
 :is(slide, .ax-morph) table:not(datatable table) { border-top: 2.5px solid var(--ax-line); border-bottom: 2.5px solid var(--ax-line); }
-:is(slide, .ax-morph) th { color: var(--ax-fg); border-bottom: 1.25px solid var(--ax-line); padding-top: 0.45em; }
+:is(slide, .ax-morph) th { color: var(--ax-fg); font-weight: 500; border-bottom: 1.25px solid var(--ax-line); padding-top: 0.45em; }
 :is(slide, .ax-morph) td { border-bottom-color: transparent; }
 :is(slide, .ax-morph) tbody tr:last-child td { padding-bottom: 0.45em; }
 /* <datatable>: separate borders and a sticky head, so the top rule sits on

@@ -428,8 +428,12 @@ Engine version: `engine/VERSION`.
   morph while the proof appears), 164 slides now. New browser check section `blocks` (quick set, fixture
   `tests/fixtures/blocks/`).
   New skin `scholar` for formal-methods talks: warm white and near-black ink with a deep blue accent (dark:
-  off-white on charcoal, pale blue), running text in the deck's sans, titles and block title lines in the
-  engine's Computer Modern with formulas at 1 there, booktabs tables (also `<datatable>`, the bottom rule on its
-  scroll box), thin ink, a wide gap in double outlines, section slides as a flat navy sheet (both modes) or a
-  pale paper sheet (`neutral`, light) with a long rule above a serif title, cuts with a short fade of the content.
-  Symbols the serif lacks fall back to the vendored `KaTeX_Main` (no font file of its own).
+  off-white on charcoal, pale blue), one type family: all text, titles, section titles and block title lines
+  included, in the deck's sans with formulas at the engine's 1.15 everywhere, hierarchy by weight (titles and
+  block title lines semibold, slightly tracked in, a hairline under the title, table head at 500, tabular
+  figures), booktabs tables (also `<datatable>`, the bottom rule on its scroll box), thin ink, a wide gap in
+  double outlines, section slides as a flat navy sheet (both modes) or a pale paper sheet (`neutral`, light) with
+  a long rule above the title, cuts with a short fade of the content. No font file and no `@font-face` of its
+  own. Accent and `muted` are set apart in lightness, not only in hue (a blue and a grey of equal lightness
+  merge on thin lines and small text): light muted `#736f66` (4.79) with accent `#1748b0` (7.76), dark muted
+  `#8f8c85` (5.02) with accent `#86b6ff` (8.14), the same on the section sheets.
