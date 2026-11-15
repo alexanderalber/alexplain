@@ -3899,23 +3899,12 @@ function themeVars(rules, theme) {
   return out;
 }
 const SLATE_RULES = cssRules(readFileSync(new URL('alexplain.css', ENGINE), 'utf8'));
-// A skin's text with its @import of another file in engine/skins/ inlined
-// (terminal-cut imports terminal), as the browser applies it: imported first.
-function skinText(name, depth = 0) {
-  const css = readFileSync(new URL(`skins/${name}.css`, ENGINE), 'utf8');
-  return css.replace(/@import\s+url\(\s*["']?([\w-]+)\.css["']?\s*\)\s*;/g, (_, n) => {
-    assert.ok(depth < 4, `skin ${name}: @import too deep`);
-    return skinText(n, depth + 1);
-  });
-}
+const skinText = name => readFileSync(new URL(`skins/${name}.css`, ENGINE), 'utf8');
 const skinRules = name => (name === 'slate' ? [] : cssRules(skinText(name)));
 
-test('skins: an @import of a skin is inlined first (terminal-cut is terminal plus a row and the cut)', () => {
-  const cut = skinText('terminal-cut');
-  assert.ok(cut.startsWith('/*') && cut.indexOf(readFileSync(new URL('skins/terminal.css', ENGINE), 'utf8')) > 0);
+test('skins: terminal lies in a column, cuts in dark and travels in light', () => {
   assert.equal(themeVars(skinRules('terminal'), 'dark')['--ax-flow'], 'column');
-  assert.equal(themeVars(skinRules('terminal-cut'), 'dark')['--ax-flow'], 'row');
-  assert.equal(themeVars(skinRules('terminal-cut'), 'light')['--ax-transition'], 'cut');
+  assert.equal(themeVars(skinRules('terminal'), 'dark')['--ax-transition'], 'cut');
   assert.equal(themeVars(skinRules('terminal'), 'light')['--ax-transition'], undefined, 'terminal light travels');
 });
 

@@ -125,6 +125,8 @@ async function start() {
     '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
     // Several tabs run at once: none of them may be throttled as a background tab.
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+    // The checks read the player's state, not the speakers: no sound from the tour's players.
+    '--mute-audio',
     'about:blank'],
     { stdio: 'ignore' });
   let version;
@@ -706,22 +708,25 @@ section('morph', async () => {
   const boxLeft = `document.querySelector('.ax-morph div') ? document.querySelector('.ax-morph div').getBoundingClientRect().left : null`;
   await js(`window.alexplain.go(${await idx('morph-a')})`); await settle(); await sleep(100);
   const mainA = await tx('.ax-main');
-  await key('ArrowRight'); await sleep(300);
+  // Read mid-change with the clock held (midway): a wall-clock sleep landed
+  // near the end of the glide under load (box at 1110.9).
+  const halfMs = Math.round((await deckSpeed()) * 0.5);
+  await midway(() => key('ArrowRight'), halfMs);
   const midStay = { cam: await tx('.ax-main'), box: await js(boxLeft), n: await js(`document.querySelector('.ax-morph').children.length`), moving: await js('window.alexplain.moving') };
   check('morph stay: camera cuts at once', midStay.cam !== mainA && midStay.moving, JSON.stringify(midStay));
   check('morph stay: box glides', midStay.box > 210 && midStay.box < 1110 && midStay.n >= 3, JSON.stringify(midStay));
   await shot('morph-stay-mid');
-  await settle();
+  await thaw();
   check('morph stay: cleaned up afterwards', (await js(clean)) === '0 0 0', await js(clean));
   const endBox = await js(`document.querySelector('slide#morph-b [morph=box]').getBoundingClientRect().left`);
   check('morph stay: box at its target', Math.abs(endBox - 1120) < 1, String(endBox));
 
   // Morph, travel: camera moves, the stand-in rides along.
-  await key('ArrowRight'); await sleep(300);
+  await midway(() => key('ArrowRight'), halfMs);
   const midTravel = { moving: await js('window.alexplain.moving'), n: await js(`document.querySelector('.ax-morph').children.length`), box: await js(boxLeft) };
   check('morph travel: ride with stand-in', midTravel.moving && midTravel.n === 1 && midTravel.box > 170 && midTravel.box < 1110, JSON.stringify(midTravel));
   await shot('morph-travel-mid');
-  await settle();
+  await thaw();
   check('morph travel: cleaned up afterwards', (await js(clean)) === '0 0 0', await js(clean));
 
   // Hammering the keys through morphs must leave nothing behind.
@@ -1388,7 +1393,9 @@ section('diagrams', async () => {
   await shot('diagram-turnstile');
   // Morph: the straight arrow bends, the loops are routed afresh and fade in.
   await key('ArrowLeft'); await settle(); await sleep(100);
-  await key('ArrowRight'); await sleep(Math.round((await deckSpeed()) * 0.45));
+  // Read with the clock held (midway): the ring's opacity is --ax-ring,
+  // which the morph's tween sets per frame, so it holds with the clock.
+  await midway(() => key('ArrowRight'), Math.round((await deckSpeed()) * 0.45));
   const bendMid = await js(`(() => { const m = document.querySelector('.ax-diagram-morph'); if (!m) return null;
     const g = [...m.querySelectorAll('.ax-arrow')], R = ${rectOf};
     return { n: g.length, pts: g.map(x => x.querySelector('.ax-arrow-line').getAttribute('d').split('L').length), op: g.map(x => Number(x.getAttribute('opacity'))),
@@ -1397,7 +1404,7 @@ section('diagrams', async () => {
   check('diagram bend morph: straight line half bent, new curves and the double outline fading in', bendMid && bendMid.n === 5 && bendMid.pts[1] > 20 && bendMid.h[1] > 8 && bendMid.h[1] < coin.b - coin.t - 4
     && bendMid.op[1] === 1 && bendMid.op[2] > 0 && bendMid.op[2] < 1 && bendMid.op[3] > 0 && bendMid.op[3] < 1 && bendMid.boxes === 2 && bendMid.ring > 0 && bendMid.ring < 1, JSON.stringify([bendMid, coin.b - coin.t]));
   await shot('diagram-bend-morph-mid');
-  await settle();
+  await thaw();
   check('diagram bend morph: cleaned up afterwards', (await js(diaClean)) === '0 0', await js(diaClean));
   await js(`window.alexplain.go(${await diaIdx('curved')})`); await settle(); await sleep(150);
   const curved = await js(`(() => { const d = document.querySelector('slide#curved diagram'), R = ${rectOf};
@@ -2317,8 +2324,11 @@ section('player', async () => {
       return p.querySelector('.ax-player-label').textContent === 'Quieter on leaving' && p.querySelector('.ax-volume').value === '80'
         && p.querySelector('.ax-player-time').textContent === '0:00 / 0:20'; })()`)));
     await click(...await center('slide#duck .ax-play'));
-    check('player: click plays, button without focus', await until(async () => !(await pl(0)).paused)
-      && await js(`document.querySelector('slide#duck player').classList.contains('ax-playing') && !document.activeElement.closest('player')`), JSON.stringify(await pl(0)));
+    // audio.paused turns false at once on play(), the player's class follows
+    // the 'play' event a task later: wait for both, then read the focus.
+    const playing = `document.querySelector('slide#duck player').classList.contains('ax-playing')`;
+    check('player: click plays, button without focus', await until(async () => !(await pl(0)).paused && await js(playing))
+      && await js(`!document.activeElement.closest('player')`), JSON.stringify([await pl(0), await js(playing), await js('document.activeElement.tagName')]));
     check('player: volume="0.8"', (await pl(0)).volume === 0.8, JSON.stringify(await pl(0)));
     await shot('player-playing');
     await key('ArrowRight'); await settle();
@@ -3135,7 +3145,8 @@ section('skin-textures', async () => {
   // streaks (::before) drift by a transform with --ax-texture-x, the sheets
   // (::after) stand still on a layer of their own, the title zone is free of
   // both. soft: one window per slide (window slide), its two channels
-  // mirror-symmetric about the slide's centre, 90 px inside the window edge.
+  // mirror-symmetric about the slide's centre, 90 px inside the window edge,
+  // a raised line along each. deco: the sun disc on bare title slides only.
   const hidePseudo = on => js(`(() => { let s = document.getElementById('ax-check-nopseudo');
     if (!s) { s = document.createElement('style'); s.id = 'ax-check-nopseudo'; document.head.append(s); }
     s.textContent = 'slide > :is(h1, h2, p) { color: transparent !important; }'
@@ -3171,6 +3182,25 @@ section('skin-textures', async () => {
   check('soft texture: one window per textured slide, both channels centred on their slide, 90 px in from the edge, 170 px high',
     s.n >= 2 && s.mid.flat().every(v => Math.abs(v) <= 1) && s.inset === 90 && s.h === 170, JSON.stringify(s));
   await shot('skin-tex-soft-chapter');
+  // soft: a fine raised line along the middle of each channel, 80 px short of both ends (the pixel in
+  // the middle of the channel differs from the floor 20 px above it; 40 px in from the end it does not).
+  const bead = await js(`(() => { const n = document.querySelector('.ax-texture-windows > .ax-texture-css');
+    return ['::before', '::after'].map(p => { const c = getComputedStyle(n, p); return [c.backgroundImage.split('linear-gradient').length - 1, c.backgroundSize.split(',')[0].trim()]; }); })()`);
+  const at = await js(`(() => { const r = document.getElementById('chapter').getBoundingClientRect(); return [r.left, r.top]; })()`);
+  const bp = [await pixelAt(at[0] + 960, at[1] + 205), await pixelAt(at[0] + 960, at[1] + 185), await pixelAt(at[0] + 960, at[1] + 875), await pixelAt(at[0] + 960, at[1] + 855)];
+  check('soft texture: a raised line in both channels (one more gradient layer, 160 px shorter, it shows mid-channel)',
+    bead.every(([n, s]) => n === 1 && s === 'calc(100% - 160px) 100%') && bp[0].join() !== bp[1].join() && bp[2].join() !== bp[3].join(), JSON.stringify([bead, bp]));
+  // deco: the sun disc only on bare title slides (::after with the --ax-deco-fan mask), none on a plain slide;
+  // on paper it joins the frame's mask of that page.
+  const disc = id => js(`(() => { const c = getComputedStyle(document.getElementById('${id}'), '::after');
+    return c.content !== 'none' && /viewBox='0 0 260 80'/.test(c.maskImage || c.webkitMaskImage); })()`);
+  await openUrl(`${base}/examples/tour/index.html?skin=deco&theme=dark#title`); await settle(); await sleep(200);
+  check('deco: the sun disc on the bare title slide, not on a plain or a section slide',
+    (await disc('title')) && !(await disc('texture')) && !(await disc('chapter')));
+  await shot('skin-deco-title');
+  await openUrl(`${base}/examples/tour/index.html?skin=deco&theme=light&print`); await sleep(300);
+  check('deco ?print: the title page has frame and disc in one mask, a plain page the frame only',
+    (await disc('title')) && !(await disc('texture')) && (await js(`getComputedStyle(document.getElementById('texture'), '::after').content`)) !== 'none');
 });
 
 section('turn', async () => {
@@ -3179,8 +3209,17 @@ section('turn', async () => {
   // own/turn.css, cut by default in dark with a 50 ms wait and a 220 ms hold,
   // travel in light. A sampler in the page logs every frame for ms after
   // the action: [t, <html data-ax-turn>, marked slides id:phase:ms, root
-  // --ax-turn-ms, --ax-turn-seed, camera x, moving].
-  const record = (action, ms) => js(`new Promise(done => {
+  // --ax-turn-ms, --ax-turn-seed, camera x, moving]. ride: for a travel or
+  // stay, whose mark ends with the camera (a tween on performance.now): the
+  // clock is held (CLOCK) and moved on by exactly 16 ms per frame, so the
+  // times are those of the ride, however late frames come under load (a
+  // hitch near the end made a wall-clock ride look 150 ms long). Not for
+  // cuts: their wait and hold are timers, which keep wall-clock time.
+  const record = async (action, ms, ride = false) => {
+    if (ride) await js(CLOCK);
+    return js(`new Promise(done => {
+    const ride = ${ride};
+    if (ride) __axFreeze();
     const log = [], t0 = performance.now(), r = document.documentElement;
     const main = document.querySelector('.ax-main');
     const f = () => {
@@ -3188,19 +3227,20 @@ section('turn', async () => {
         [...document.querySelectorAll('slide[data-ax-turn]')].map(s => s.id + ':' + s.dataset.axTurn + ':' + s.style.getPropertyValue('--ax-turn-ms')).join(' '),
         r.style.getPropertyValue('--ax-turn-ms'), r.style.getPropertyValue('--ax-turn-seed'),
         Math.round(new DOMMatrix(getComputedStyle(main).transform).e), window.alexplain.moving]);
-      if (performance.now() - t0 < ${ms}) requestAnimationFrame(f); else done(log);
+      if (performance.now() - t0 < ${ms}) { if (ride) __axStep(16); requestAnimationFrame(f); } else { if (ride) __axThaw(); done(log); }
     };
     f();
     ${action};
     f();
   })`);
+  };
   const marks = log => [...new Set(log.map(e => e[1] + ' | ' + e[2]).filter(s => s !== ' | '))];
   const lastMarked = log => Math.max(-1, ...log.filter(e => e[1] || e[2]).map(e => e[0]));
   const bare = () => js(`!document.documentElement.dataset.axTurn && !document.querySelector('slide[data-ax-turn]')
     && !document.documentElement.style.getPropertyValue('--ax-turn-ms') && ![...document.querySelectorAll('slide')].some(s => s.style.getPropertyValue('--ax-turn-ms'))`);
   const hooks = () => js('window.__skinHooks.filter(e => e.startsWith("slide")).slice(-1)[0] || ""');
   const fixture = (q = '?theme=dark', hash = '#one') => openUrl(`${base}/tests/fixtures/skins/turn.html${q}${hash}`);
-  const step = async (to, ms = 600) => { await sleep(400); return record(`window.alexplain.go(${await idx(to)})`, ms); };
+  const step = async (to, ms = 600, ride = false) => { await sleep(400); return record(`window.alexplain.go(${await idx(to)})`, ms, ride); };
 
   await fixture();
   // A cut by default: first the old picture (out, 50 ms, the camera still on
@@ -3223,6 +3263,8 @@ section('turn', async () => {
   check('turn: the skin\'s keyframe animations are gone with the mark', ani === 0, String(ani));
 
   // The slide attribute wins over the skin; morph pairs stay; a title pair alone follows the skin.
+  // Wall clock here: the fixture's 220 ms hold is a timer, the mark ends only
+  // when it has run too (with the held clock frames may come faster than that).
   const c2 = await step('travel', 1700);
   check('turn: transition="travel" on the slide wins: the camera travels, marked "travel forward" for the whole ride',
     marks(c2)[0] === 'travel forward | two:out:1200ms travel:in:1200ms' && (await hooks()) === 'slide 2 travel'
@@ -3280,7 +3322,7 @@ section('turn', async () => {
   // mark lasts exactly the ride. Read anew on T.
   await js(`window.alexplain.setTheme('light')`); await sleep(300);
   await js(`window.alexplain.go(0)`); await settle();
-  const c12 = await step('two', 1700);
+  const c12 = await step('two', 1700, true);
   check('turn: after T the light block applies: travel, marked for the ride only', (await hooks()) === 'slide 1 travel'
     && marks(c12)[0] === 'travel forward | one:out:1200ms two:in:1200ms' && Math.abs(lastMarked(c12) - 1200) < 150 && await bare(),
     JSON.stringify([marks(c12), lastMarked(c12)]));
@@ -3314,7 +3356,7 @@ section('turn', async () => {
   // engine's own CSS has no rule for the mark.
   await open('tour');
   await js(`window.alexplain.go(1)`); await settle(); await sleep(400);
-  const t1 = await record(`window.alexplain.next()`, 1600);
+  const t1 = await record(`window.alexplain.next()`, 1600, true);
   // The camera settles in the frame the mark goes: moving is not held up by it.
   const markEnd = t1.findIndex((e, k) => k > 1 && !e[1] && !e[2]), movEnd = t1.findIndex((e, k) => k > 1 && !e[6]);
   check('tour: a travel is marked for the ride only, the mark goes in the frame the camera settles (no extra time)',
@@ -4491,9 +4533,8 @@ section('flow', async () => {
   for (let i = errors.length - 1; i >= editErrFrom; i--) if (/_alexplain\/edit|status of 404/.test(errors[i])) errors.splice(i, 1);
   check('flow: ?edit shows every slide as a cell', (await js(`document.querySelectorAll('.ax-main > slide').length`)) === 9 && (await flowMark()) === 'column');
 
-  // The shipped terminal skin in a column, and the provisional terminal-cut
-  // (the row and the cut of before). A sampler logs every frame: [ms, mark,
-  // translate of .ax-main and .ax-texture-windows, --ax-progress on the HUD].
+  // The shipped terminal skin in a column. A sampler logs every frame: [ms,
+  // mark, translate of .ax-main and .ax-texture-windows, --ax-progress on the HUD].
   const turnLog = (action, ms) => js(`new Promise(done => {
     const log = [], t0 = performance.now(), r = document.documentElement, hud = document.querySelector('.ax-stage > .ax-hud');
     const f = () => {
@@ -4524,6 +4565,42 @@ section('flow', async () => {
   await sleep(400);
   const s3 = await turnLog(`location.hash = '#last'`, 400);
   check('flow: terminal dark, a jump is a plain cut (no scroll)', s3.every(e => e[2] === 'none') && (await js('window.alexplain.index')) === 8, JSON.stringify(s3.map(e => [e[1], e[2]])));
+  // The tear on entering a section slide (dark only): a filter animation on
+  // the stage, read with the CSS clock held (every animation of the document
+  // paused in the same task as the change and set to fixed eighths of it, so
+  // no wall clock and no end of the mark can come in between): per eighth
+  // [filter is a tear, translate of .ax-main, the stage's animation names].
+  const tearAt = to => js(`(() => {
+    window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === '${to}'));
+    const st = document.querySelector('.ax-stage'), main = document.querySelector('.ax-main');
+    const anims = document.getAnimations(); anims.forEach(a => a.pause());
+    const t0 = new Map(anims.map(a => [a, a.currentTime])), ms = parseFloat(document.documentElement.style.getPropertyValue('--ax-turn-ms')) || 0;
+    const names = st.getAnimations().map(a => a.animationName).join();
+    const out = [];
+    for (let k = 0; k < 8; k++) {
+      anims.forEach(a => { a.currentTime = t0.get(a) + k * ms / 8 + 1; });
+      out.push([getComputedStyle(st).filter.startsWith('url('), getComputedStyle(main).translate]);
+    }
+    anims.forEach(a => a.play());
+    return { names, out, mark: document.documentElement.dataset.axTurn || '' };
+  })()`);
+  const tears = r => r.out.map(e => (e[0] ? 'T' : '.')).join('');
+  await js(`window.alexplain.go(1)`); await settle(); await sleep(400);
+  const b1 = await tearAt('chapter');
+  check('flow: terminal dark, entering a section slide tears the picture from the third eighth to the seventh, whole at the last step',
+    b1.mark === 'cut forward' && b1.names === 'ax-terminal-tear' && tears(b1) === '..TTTTT.', JSON.stringify(b1));
+  check('flow: terminal dark, the scroll still steps under the tear (1080 / 8 per eighth, from below)',
+    b1.out.every((e, k) => Math.abs(ty(e[1]) - (k === 7 ? 0 : 1080 * (7 - k) / 8)) < 0.5), JSON.stringify(b1.out.map(e => e[1])));
+  await settle(); await sleep(400);
+  const b5 = await tearAt('chapter-2');
+  check('flow: terminal dark, from one section slide to the next tears again', b5.mark === 'cut forward' && tears(b5) === '..TTTTT.', JSON.stringify(b5));
+  await settle(); await sleep(400);
+  const b2 = await tearAt('placed');
+  check('flow: terminal dark, entering a plain slide does not tear', b2.mark === 'cut forward' && b2.names === '' && tears(b2) === '........', JSON.stringify(b2));
+  await settle(); await sleep(400);
+  const b3 = await tearAt('chapter-2');
+  check('flow: terminal dark, a step back onto a section slide tears too', b3.mark === 'cut back' && tears(b3) === '..TTTTT.', JSON.stringify(b3));
+  await settle(); await js(`location.hash = '#last'`); await settle();
   const tube = await js(`getComputedStyle(document.querySelector('.ax-stage'), '::before').backgroundImage.includes('radial-gradient')`);
   const bar = await js(`(() => { const r = document.querySelector('.ax-stage > .ax-hud .ax-progress > div').getBoundingClientRect(); return [Math.round(r.right), Math.round(r.bottom), Math.round(r.height)]; })()`);
   check('flow: terminal dark, the tube on the stage, the thumb at the right edge, at the bottom on the last slide', tube && bar.join() === '1920,1080,82', JSON.stringify(bar));
@@ -4532,6 +4609,9 @@ section('flow', async () => {
   const s4 = await turnLog(`window.alexplain.go(1)`, 300);
   check('flow: terminal light travels (paper pulled up), no stepped offset', (await flowMark()) === 'column' && s4.some(e => e[1] === 'travel forward') && s4.every(e => e[2] === 'none'),
     JSON.stringify([...new Set(s4.map(e => e[1]))]));
+  await settle(); await sleep(400);
+  const b4 = await tearAt('chapter');
+  check('flow: terminal light, entering a section slide does not tear', b4.mark === 'travel forward' && b4.names === '' && tears(b4) === '........', JSON.stringify(b4));
   await settle();
   // 4:3: the sheet (1440) holds whole bars, holes and dashes, so they run on across sheets.
   await size(1440, 1080);
@@ -4539,19 +4619,6 @@ section('flow', async () => {
   const hole = parseFloat(pitch[0].split(',')[0].split(' ')[1]);
   check('flow: terminal light 4:3, the hole pitch divides the sheet (1440 / 27)', Math.abs(hole - 1440 / 27) < 0.01, JSON.stringify(pitch));
   await size(1920, 1080);
-  // Shift+T to terminal-cut: a row again, laid out anew, the cut of before.
-  await js(`window.alexplain.go(1)`); await settle();
-  await js(`window.alexplain.setSkin('terminal-cut')`); await settle();
-  check('flow: setSkin terminal-cut, a row again on the same slide, no tube on the stage', (await flowMark()) === 'row'
-    && (await lay()) === Array.from({ length: 9 }, (_, i) => `${i * 1920}px,0px`).join(' ') && same(await cam(), [-1920, 0])
-    && (await js(`getComputedStyle(document.querySelector('.ax-stage'), '::before').content`)) === 'none');
-  await sleep(400);
-  const s5 = await turnLog(`window.alexplain.go(2)`, 400);
-  check('flow: terminal-cut light, a cut with the paper feed wait (out, then in), no scroll offset',
-    s5.some(e => e[1] === 'cut forward') && s5.every(e => e[2] === 'none') && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--ax-turn-out').trim()`)) === '60ms',
-    JSON.stringify([...new Set(s5.map(e => e[1]))]));
-  await js(`window.alexplain.setSkin('terminal')`); await settle();
-  check('flow: and back to terminal, a column again on the same slide', (await flowMark()) === 'column' && same(await cam(), [0, -2160]));
 
   // A deck gap (gap.html, 40 px): terminal scrolls by the pitch (1120 / 8 per
   // step) and its sheets are as long as the pitch, so they meet mid-gap.
@@ -4620,8 +4687,9 @@ async function runSection(s) {
       failed++;
       console.log(`FAIL [${s.name}] section aborted:`, e.message);
     }
-    check('no console errors', c.errors.length === 0, '\n  ' + c.errors.join('\n  '));
-    check('no engine warnings', c.warnings.length === 0, '\n  ' + [...new Set(c.warnings)].join('\n  '));
+    // On the FAIL line itself, so a filter on FAIL lines keeps them.
+    check('no console errors', c.errors.length === 0, c.errors.join(' / '));
+    check('no engine warnings', c.warnings.length === 0, [...new Set(c.warnings)].join(' / '));
   });
   bySession.delete(sessionId);
   await cdp('Target.disposeBrowserContext', { browserContextId }, null).catch(() => {});

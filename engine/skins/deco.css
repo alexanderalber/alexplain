@@ -2,7 +2,8 @@
    line work and jade. Light: black on ivory with bronze-gold lines. Every
    slide sits in a gold frame of a heavy and a fine rule; in each corner the
    fine rule steps across in three even steps around a quarter fan. On bare
-   title slides a rising sun of thin rays stands at the foot; titles are
+   title slides a rising sun stands at the foot: a gold half disc (arc, hub,
+   fan of rays) amid thin rays; titles are
    wide-tracked capitals in the bundled sans.
 
    Structural CSS: the frame (one gold layer shaped by a mask: heavy and
@@ -106,15 +107,23 @@
      Corner piece (116 x 116): the fine rule steps down to the other edge
      in three even steps; in the pocket between the steps and the heavy
      rule sits a quarter fan (hub, five rays, an arc). One per corner,
-     because masks cannot be rotated. */
+     because masks cannot be rotated. Sun disc (--ax-deco-fan, 260 x 80,
+     bare title slides only): a half fan of nine rays with hub and arc,
+     the corners' pitch, ray width and line weights; it stands on the fine
+     rule: its centre is the rule's centre line (10 px above the box's
+     foot), so the arc's ends and the hub's flat side lie in the rule and
+     nothing crosses it. Generated (corners and disc). */
   --ax-deco-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 116 116' fill='none' stroke='black'%3E%3Cpath d='M118 10L88 10L88 36L62 36L62 62L36 62L36 88L10 88L10 118' stroke-width='2' stroke-linejoin='miter'/%3E%3Cpath d='M56.24 4A52.24 52.24 0 0 1 4 56.24' stroke-width='2'/%3E%3Cpath d='M4 4H15A11 11 0 0 1 4 15ZM19.97 4.98L49.16 6.76A45.24 45.24 0 0 1 47.8 15.33L19.49 8.01A16 16 0 0 0 19.97 4.98ZM18.89 9.86L46.09 20.58A45.24 45.24 0 0 1 42.16 28.31L17.49 12.6A16 16 0 0 0 18.89 9.86ZM16.35 14.18L38.91 32.78A45.24 45.24 0 0 1 32.78 38.91L14.18 16.35A16 16 0 0 0 16.35 14.18ZM12.6 17.49L28.31 42.16A45.24 45.24 0 0 1 20.58 46.09L9.86 18.89A16 16 0 0 0 12.6 17.49ZM8.01 19.49L15.33 47.8A45.24 45.24 0 0 1 6.76 49.16L4.98 19.97A16 16 0 0 0 8.01 19.49Z' fill='black' stroke='none'/%3E%3C/svg%3E");
   --ax-deco-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 116 116' fill='none' stroke='black'%3E%3Cg transform='matrix(-1 0 0 1 116 0)'%3E%3Cpath d='M118 10L88 10L88 36L62 36L62 62L36 62L36 88L10 88L10 118' stroke-width='2' stroke-linejoin='miter'/%3E%3Cpath d='M56.24 4A52.24 52.24 0 0 1 4 56.24' stroke-width='2'/%3E%3Cpath d='M4 4H15A11 11 0 0 1 4 15ZM19.97 4.98L49.16 6.76A45.24 45.24 0 0 1 47.8 15.33L19.49 8.01A16 16 0 0 0 19.97 4.98ZM18.89 9.86L46.09 20.58A45.24 45.24 0 0 1 42.16 28.31L17.49 12.6A16 16 0 0 0 18.89 9.86ZM16.35 14.18L38.91 32.78A45.24 45.24 0 0 1 32.78 38.91L14.18 16.35A16 16 0 0 0 16.35 14.18ZM12.6 17.49L28.31 42.16A45.24 45.24 0 0 1 20.58 46.09L9.86 18.89A16 16 0 0 0 12.6 17.49ZM8.01 19.49L15.33 47.8A45.24 45.24 0 0 1 6.76 49.16L4.98 19.97A16 16 0 0 0 8.01 19.49Z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
   --ax-deco-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 116 116' fill='none' stroke='black'%3E%3Cg transform='matrix(1 0 0 -1 0 116)'%3E%3Cpath d='M118 10L88 10L88 36L62 36L62 62L36 62L36 88L10 88L10 118' stroke-width='2' stroke-linejoin='miter'/%3E%3Cpath d='M56.24 4A52.24 52.24 0 0 1 4 56.24' stroke-width='2'/%3E%3Cpath d='M4 4H15A11 11 0 0 1 4 15ZM19.97 4.98L49.16 6.76A45.24 45.24 0 0 1 47.8 15.33L19.49 8.01A16 16 0 0 0 19.97 4.98ZM18.89 9.86L46.09 20.58A45.24 45.24 0 0 1 42.16 28.31L17.49 12.6A16 16 0 0 0 18.89 9.86ZM16.35 14.18L38.91 32.78A45.24 45.24 0 0 1 32.78 38.91L14.18 16.35A16 16 0 0 0 16.35 14.18ZM12.6 17.49L28.31 42.16A45.24 45.24 0 0 1 20.58 46.09L9.86 18.89A16 16 0 0 0 12.6 17.49ZM8.01 19.49L15.33 47.8A45.24 45.24 0 0 1 6.76 49.16L4.98 19.97A16 16 0 0 0 8.01 19.49Z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
   --ax-deco-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 116 116' fill='none' stroke='black'%3E%3Cg transform='matrix(-1 0 0 -1 116 116)'%3E%3Cpath d='M118 10L88 10L88 36L62 36L62 62L36 62L36 88L10 88L10 118' stroke-width='2' stroke-linejoin='miter'/%3E%3Cpath d='M56.24 4A52.24 52.24 0 0 1 4 56.24' stroke-width='2'/%3E%3Cpath d='M4 4H15A11 11 0 0 1 4 15ZM19.97 4.98L49.16 6.76A45.24 45.24 0 0 1 47.8 15.33L19.49 8.01A16 16 0 0 0 19.97 4.98ZM18.89 9.86L46.09 20.58A45.24 45.24 0 0 1 42.16 28.31L17.49 12.6A16 16 0 0 0 18.89 9.86ZM16.35 14.18L38.91 32.78A45.24 45.24 0 0 1 32.78 38.91L14.18 16.35A16 16 0 0 0 16.35 14.18ZM12.6 17.49L28.31 42.16A45.24 45.24 0 0 1 20.58 46.09L9.86 18.89A16 16 0 0 0 12.6 17.49ZM8.01 19.49L15.33 47.8A45.24 45.24 0 0 1 6.76 49.16L4.98 19.97A16 16 0 0 0 8.01 19.49Z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  --ax-deco-fan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 80' fill='none' stroke='black'%3E%3Cpath d='M79 70A51 51 0 0 1 181 70' stroke-width='2'/%3E%3Cpath d='M117 70A13 13 0 0 1 143 70ZM147.57 66.1L172.96 60.48A44 44 0 0 0 170.35 52.46L146.51 62.82A18 18 0 0 1 147.57 66.1ZM145.51 60.86L167.91 47.67A44 44 0 0 0 162.95 40.84L143.48 58.07A18 18 0 0 1 145.51 60.86ZM141.93 56.52L159.16 37.05A44 44 0 0 0 152.33 32.09L139.14 54.49A18 18 0 0 1 141.93 56.52ZM137.18 53.49L147.54 29.65A44 44 0 0 0 139.52 27.04L133.9 52.43A18 18 0 0 1 137.18 53.49ZM131.73 52.08L134.22 26.2A44 44 0 0 0 125.78 26.2L128.27 52.08A18 18 0 0 1 131.73 52.08ZM126.1 52.43L120.48 27.04A44 44 0 0 0 112.46 29.65L122.82 53.49A18 18 0 0 1 126.1 52.43ZM120.86 54.49L107.67 32.09A44 44 0 0 0 100.84 37.05L118.07 56.52A18 18 0 0 1 120.86 54.49ZM116.52 58.07L97.05 40.84A44 44 0 0 0 92.09 47.67L114.49 60.86A18 18 0 0 1 116.52 58.07ZM113.49 62.82L89.65 52.46A44 44 0 0 0 87.04 60.48L112.43 66.1A18 18 0 0 1 113.49 62.82Z' fill='black' stroke='none'/%3E%3C/svg%3E");
   --ax-deco-diamond: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L10 5 5 10 0 5Z'/%3E%3C/svg%3E");
-  /* Frame geometry: inset of the frame, corner piece. */
+  /* Frame geometry: inset of the frame, corner piece, sun disc. */
   --ax-deco-in: 16px;
   --ax-deco-c: 116px;
+  --ax-deco-fw: 260px;
+  --ax-deco-fh: 80px;
   /* Section slides: a lacquer panel of overlapping fans, drawn in CSS
      (below). One tile (144 x 72): rows of half discs on a staggered grid,
      each lower row covering the one above like scales; every fan has the
@@ -202,15 +211,19 @@ html:is(.ax-print, .ax-edit, .ax-edit-loading) slide:not([data-ax-demo-only])::a
 }
 
 /* --- Rising sun on bare title slides ------------------------------------------- */
-/* Rays and two rings share one centre at the foot, 20px above the window
-   edge, centred on the window (where the foot ornament stood until
-   0.48.0); the rays start 105px out from it, so the hub stays open, and
-   nothing of it shows below the frame. It
+/* Rays, two rings and the sun disc share one centre at the foot: on the
+   centre line of the frame's fine rule (26px above the window edge),
+   centred on the window; everything below that line is covered, so rays
+   and rings end in the rule and nothing crosses it. The rays start 105px
+   out from the centre, so the hub stays open for the disc. It
    rides with the slide but reaches into the bleed (this slide clips at
    the window edge instead of its own: --ax-bleed is the bleed of the one
    axis that has one; the rays are sized by each axis's own bleed, so
    nothing reaches past the slide on the other axis, at 4:3 neither), so
-   it stays centred at the foot at any aspect ratio. Only these slides
+   it stays centred at the foot at any aspect ratio. In the open hub
+   stands the sun disc in gold (::after, the --ax-deco-fan mask at the
+   foot of the frame's box; on paper and in ?edit, where ::after is the
+   frame, it joins the frame's mask). Only these slides
    clip so, not all (--ax-slide-clip: window would let every slide's
    content and glow out). Behind the slide's content (the slide is its own
    layer). Not on picture slides, textured slides or slides with an
@@ -221,12 +234,23 @@ slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2
 slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2)::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   inset: calc(-1 * var(--ax-bleed-y, 0px)) calc(-1 * var(--ax-bleed-x, 0px));
-  --o: 50% calc(100% - 20px);
+  --o: 50% calc(100% - 26px);
   background-image:
-    linear-gradient(transparent calc(100% - var(--ax-deco-in)), var(--ax-bg) 0),
+    linear-gradient(transparent calc(100% - 26px), var(--ax-bg) 0),
     radial-gradient(circle at var(--o), transparent 299px, var(--ax-deco-ring) 300px 302px, transparent 303px 315px, var(--ax-deco-ring) 316px 317px, transparent 318px),
     radial-gradient(circle at var(--o), var(--ax-bg) 104px, transparent 105px 330px, var(--ax-bg) 980px),
     repeating-conic-gradient(from -90.8deg at var(--o), var(--ax-deco-ray) 0deg 1.6deg, transparent 1.6deg 9deg);
+}
+html:not(.ax-print, .ax-edit, .ax-edit-loading) slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2)::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: calc(var(--ax-deco-in) - var(--ax-bleed-y, 0px)) calc(var(--ax-deco-in) - var(--ax-bleed-x, 0px));
+  background: var(--ax-deco-gold);
+  -webkit-mask: var(--ax-deco-fan) center bottom / var(--ax-deco-fw) var(--ax-deco-fh) no-repeat;
+  mask: var(--ax-deco-fan) center bottom / var(--ax-deco-fw) var(--ax-deco-fh) no-repeat;
+}
+html:is(.ax-print, .ax-edit, .ax-edit-loading) slide[bare]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient)):has(> h2)::after {
+  -webkit-mask: var(--ax-deco-frame), var(--ax-deco-fan) center bottom / var(--ax-deco-fw) var(--ax-deco-fh) no-repeat;
+  mask: var(--ax-deco-frame), var(--ax-deco-fan) center bottom / var(--ax-deco-fw) var(--ax-deco-fh) no-repeat;
 }
 
 /* --- Titles: tracked capitals ---------------------------------------------------- */

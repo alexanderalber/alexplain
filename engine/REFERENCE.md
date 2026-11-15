@@ -1539,7 +1539,7 @@ take up to a second on a deck with many graded pictures.
 | `blueprint` | technical drawing. Dark: white line work on blueprint blue. Light: blue ink on drafting paper. A 24 px grid that charts, diagrams and panels snap to (`--ax-snap`), dimension lines under titles |
 | `brutal` | neo-brutalism: a lime title band, hot magenta, square corners, thick borders, hard shadows |
 | `comic` | comic page: titles in yellow caption boxes with thick outlines and hard offset shadows, halftone dots, speech-bubble panels. Dark: the night edition |
-| `deco` | Art Deco: a double frame with stepped corners and quarter fans around every slide, a sunburst on title slides, wide-tracked capitals. Dark: gold on black. Light: bronze on ivory |
+| `deco` | Art Deco: a double frame with stepped corners and quarter fans around every slide, on bare title slides a rising sun at the foot (thin rays, two rings, a gold half disc with a fan and hub), wide-tracked capitals. Dark: gold on black. Light: bronze on ivory |
 | `fjord` | colours only: cool blue-grey with an icy accent |
 | `forest` | colours only: conifer green with sand in dark, pale sage with ochre in light |
 | `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii. Section slides: three sheets of glass from the top edge and three from the bottom, edges offset and lit, streaks of light drifting behind them with the parallax, the title kept clear |
@@ -1547,9 +1547,8 @@ take up to a second on a deck with many graded pictures.
 | `riso` | risograph print: blue ink and fluorescent pink on paper, grain, headings slightly out of register |
 | `scholar` | for talks with formulas, automata, definitions and theorems, before an audience used to LaTeX beamer. Light: near-black ink on warm white, a saturated deep blue accent kept clearly apart from the lighter grey of `muted`. Dark: off-white on charcoal, pale blue. One type family: all text, titles and the title lines of blocks included, in the deck's sans, hierarchy by weight (semibold titles with a hairline), the serif only inside formulas; booktabs tables with tabular figures, thin ink. Section slides: a flat navy sheet (`neutral` in light: pale paper) with a long rule above the title. Cuts between slides |
 | `sketch` | hand-drawn: all text in handwriting, marker swipes behind titles, trembling outlines. Light: ink on paper. Dark: chalk on a board |
-| `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent. Section slides: two long channels pressed in above and below the title, mirror-symmetric, one pair per slide (no parallax) |
-| `terminal` | monospace throughout, the slides in a column (`--ax-flow: column`). Dark: green phosphor with scanlines; the text scrolls up in steps, the progress bar is a scrollbar on the right. Light: a printout on green-bar fan-fold paper, pulled upward, perforated between the pages |
-| `terminal-cut` | provisional, for comparison: `terminal` in a row. Dark: slides cut, the tube redraws with a short tear. Light: slides cut with a paper feed |
+| `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent. Section slides: two long channels pressed in above and below the title, a fine raised line along each, mirror-symmetric, one pair per slide (no parallax) |
+| `terminal` | monospace throughout, the slides in a column (`--ax-flow: column`). Dark: green phosphor with scanlines; the text scrolls up in steps, and when a section slide scrolls in, the picture tears for a moment; the progress bar is a scrollbar on the right. Light: a printout on green-bar fan-fold paper, pulled upward, perforated between the pages |
 
 **A skin of the talk's own.** A value with `/` or ending in `.css` is a path relative to
 `index.html` (the same convention as `<deck fx>`): `<deck skin="skin/skin.css">` with the file
@@ -1620,7 +1619,7 @@ Rules:
   own folder (`engine/skins/<name>/`), with the licence text beside it, listed in
   `engine/fonts/FONTS.txt` (`sketch` does, with Architects Daughter). Otherwise fonts are the
   deck's business (`<deck font>`, `sans`, `sans-src`). Two shipped skins use a monospace font
-  installed on the system: `terminal` (and `terminal-cut`) sets all slide text
+  installed on the system: `terminal` sets all slide text
   in Consolas, Cascadia Mono, SF Mono, Menlo, DejaVu Sans Mono or Liberation Mono, the first one
   installed; `brutal` only the table head and the footer, in ui-monospace, Cascadia Mono or
   Consolas. Where none of them exists, both fall back to the deck's sans (Inter, or the font
@@ -1929,9 +1928,12 @@ Example, a tube screen that redraws (dark) and paper that travels (light); this 
 ```
 
 The light block sets no `--ax-transition`, so on paper the slides travel; a paper skin could
-mark `:root[data-ax-turn~="travel"] .ax-hud` to feed its edge, say. What CSS alone cannot do:
-shift single scanlines of a slide by different amounts (that needs a copy of the picture or an
-SVG filter in the page); the tear above moves whole blocks.
+mark `:root[data-ax-turn~="travel"] .ax-hud` to feed its edge, say. Single scanlines shifted by
+different amounts need an SVG filter: a `filter: url("data:image/svg+xml,...#id")` from a data
+URI works in a skin (a displacement map over row noise, as `terminal` does); the tear above
+moves whole blocks. An effect only for some changes: the incoming slide's attributes are there
+to match, so `:root[data-ax-turn~="cut"]:has(slide[data-ax-turn="in"][data-ax-texture]) .ax-stage`
+plays only when the change enters a section slide (`terminal`, dark, tears the picture so).
 
 **At run time** (scripts, demos): `window.alexplain.setSkin('red')` swaps the skin
 (a shipped name, a path relative to the page, or `''`/`'slate'` for the default) and returns

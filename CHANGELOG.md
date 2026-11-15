@@ -359,11 +359,15 @@ Engine version: `engine/VERSION`.
   hold, no wait), scanlines and tube glow stand still on `.ax-stage::before`, and the progress bar is a scrollbar
   at the right edge whose thumb steps with the scroll (`@property --ax-progress`). Section fields count per sheet
   (`--ax-texture-slide-y`, `--ax-texture-period`), on paper too. All column rules are scoped to
-  `html[data-ax-flow="column"]`. **Provisional, remove after the user's choice:** `terminal-cut`
-  (`engine/skins/terminal-cut.css`, in `SKINS` right after `terminal`), the previous `terminal`: `@import` of
-  `terminal.css`, `--ax-flow: row` and the cut with tear (dark) and paper feed (light), moved there unchanged.
-  To drop it: delete the file, the `SKINS` entry, its REFERENCE row and the `terminal-cut` checks in the tests;
-  to keep it instead, fold it back into `terminal.css`. The selftest inlines a skin's `@import` of a sibling.
+  `html[data-ax-flow="column"]`. Dark, and only when a change enters a section slide (step, step back or jump;
+  `:root[data-ax-turn~="cut"]:has(slide[data-ax-turn="in"][data-ax-texture])`, no engine change), the tube
+  loses its line sync for a moment: the whole stage tears in horizontal bands from the third to the seventh of
+  the eight scroll steps (eight SVG displacement filters over row noise from data URIs, one of four sequences
+  picked by `--ax-turn-seed`, a little brighter, the horizontal hold lost for one frame, a faint sync band
+  rolling down), whole again with the last step; the scroll itself is unchanged. Light never tears. Generated
+  (filters and keyframes, outside the repo). Browser checks in `flow` read it with the CSS clock held (all
+  animations paused in the same task as the change): tears on entering a section slide forward and back, the
+  scroll still in steps of 1080 / 8 under it, no tear on a plain slide nor in light.
   `sketch`: the table rules moved from `th/td::after` to `::before`, so the sort arrow of `<datatable>` shows.
   New skin hook `--ax-slide-period` on the stage: the slide pitch along the flow (slide, `gap` and both bleeds,
   rounded like the spacing with `--ax-slide-spacing: grid`; the same value as `--ax-texture-period`), kept current
@@ -389,16 +393,22 @@ Engine version: `engine/VERSION`.
   `--ax-glass-tex-teal`.
   `soft` section slides: two long recessed channels above and below the title instead of the studded relief,
   mirror-symmetric (90 px in from the window edge on both sides, round ends), one pair per slide
-  (`"kind css, window slide"`), so they ride with their slide and have no parallax.
+  (`"kind css, window slide"`), so they ride with their slide and have no parallax. Along the middle of each
+  channel runs a fine raised line (3 px: lit above, shaded below), 80 px short of both round ends.
   `deco`: the ornament at the foot of the frame (stepped pediment with a half fan) is gone, it got in the way of
-  content; the fine bottom rule runs straight through. Corners, all other lines and the sunburst on bare title
-  slides are unchanged.
+  content; the fine bottom rule runs straight through. On bare title slides, and only there, the half fan comes
+  back alone as the sun's disc (arc, hub and nine rays, without the steps, `--ax-deco-fan`, on the slide's
+  `::after`; on paper and in `?edit` it joins the frame's mask of that page). It stands on the frame's fine
+  rule (its centre is the rule's centre line, arc and rule of one weight), and the rays and rings share that
+  centre and end in the rule (moved up 6 px, covered below it), so no line crosses another. Corners and all
+  other lines are unchanged.
   New browser check section `skin-textures` (full run): `glass` window, streaks and sheets, title zone free;
-  `soft` one window per slide, channels centred.
+  `soft` one window per slide, channels centred, the raised line in both; `deco` the sun disc on the bare title
+  slide only, on screen and on paper.
   `terminal` in a column uses `--ax-slide-period`: the dark scroll moves by the pitch and the light sheets are as
   long as the pitch (the slide lets them out with its clip), so a deck with `gap` scrolls without a jump and the
   sheets meet mid-gap; where a run of section sheets ends, the half gap beyond its field is plain paper or tube.
-  Unchanged without a gap; `terminal-cut` unchanged.
+  Unchanged without a gap.
   The tour is in `riso` (`<deck skin="riso">`); its skins slide says so. Browser checks that are about the default
   skin load it with `?skin=slate` (`glass`, `ambient`, `setSkin` at run time, the `?print` pages with point
   shadows and relief pictures) or switch to slate (`?edit` T and the relief pictures); the others now expect
@@ -413,7 +423,14 @@ Engine version: `engine/VERSION`.
   reads like a lowercase l, noted in the header.
   A skin sheet that failed to load (`<deck skin="own/missing.css">`) is no longer fetched again by the idle
   preload of the Shift+T cycle: one 404 in the console instead of two (the late second one broke the browser check's
-  error count under load). Browser checks read mid-morph states at frozen time (`midway()`) instead of by wall clock.
+  error count under load). Browser checks read mid-morph states at frozen time (`midway()`) instead of by wall clock;
+  so do now `morph` (stay and travel), the bend morph in `diagrams` (its ring fades by `--ax-ring`, set by the
+  tween, so it holds with the clock) and the travels in `turn` whose mark ends with the camera (the clock moved
+  on 16 ms per frame; a hitch near the end made the wall-clock ride look 150 ms longer). `player: click plays`
+  waited for `audio.paused` to turn false, which happens at once on `play()`, and then read the player's class,
+  which follows the `play` event a task later (seen failing in 8 of 10 runs alone, the focus was never the
+  cause); it now waits for both. The runner prints console errors and warnings on the FAIL line itself, and
+  starts Chrome with `--mute-audio` (the checks read the player's state, not the speakers).
   Blocks as in beamer: `<div class="definition">`, `"theorem"`, `"proof"`, a leading `<b>` as the title line,
   the body in `<p>`, lists or `<tex block>`. Three looks only, the title is the author's (lemma, corollary,
   proposition take the theorem look, example and remark the definition look): definition upright with a rule
