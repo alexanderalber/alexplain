@@ -4141,5 +4141,36 @@ test('snap: bars, lines, histogram, scatter and diagram layouts on a grid', () =
   }
 });
 
+// --- Blocks (alexplain.css, "Blocks"): definition, theorem, proof ------------------
+test('blocks: every --ax-block variable in alexplain.css is documented there and in REFERENCE', () => {
+  const css = readFileSync(new URL('alexplain.css', ENGINE), 'utf8'), ref = readFileSync(new URL('REFERENCE.md', ENGINE), 'utf8');
+  const head = css.slice(0, css.indexOf('/* slate, dark'));
+  const used = [...new Set([...css.matchAll(/var\((--ax-(?:block|definition|theorem|proof|qed)[\w-]*)/g)].map(m => m[1]))].sort();
+  assert.deepEqual(used, ['--ax-block-bg', '--ax-block-rule', '--ax-definition-rule', '--ax-proof-rule', '--ax-qed', '--ax-theorem-rule', '--ax-theorem-style']);
+  for (const v of used) {
+    assert.ok(head.includes(v), `${v} in the comment at the top of alexplain.css`);
+    assert.ok(ref.includes('`' + v + '`'), `${v} in REFERENCE`);
+  }
+  assert.ok(ref.includes('## Blocks: definition, theorem, proof') && ref.includes('(#blocks-definition-theorem-proof)'));
+});
+
+test('blocks: the tour has a theorem that stays (morph) while the proof appears', () => {
+  const tour = readFileSync(new URL('../examples/tour/index.html', import.meta.url), 'utf8');
+  const slide = id => (new RegExp(`<slide id="${id}">([\\s\\S]*?)</slide>`).exec(tour) || [])[1] || '';
+  const a = slide('blocks'), b = slide('blocks-proof');
+  const thm = s => (/<div class="theorem" morph="theorem">[\s\S]*?<\/div>/.exec(s) || [''])[0];
+  assert.ok(a.includes('class="definition"') && thm(a) && thm(a) === thm(b) && b.includes('class="proof"'));
+});
+
+test('skins: scholar points its symbol font at the vendored KaTeX files', () => {
+  const css = readFileSync(new URL('skins/scholar.css', ENGINE), 'utf8');
+  const urls = [...css.matchAll(/url\('([^']+\.woff2)'\)/g)].map(m => m[1]);
+  assert.equal(urls.length, 2);
+  for (const u of urls) {
+    assert.ok(u.startsWith('../vendor/katex/fonts/'), u);
+    assert.ok(existsSync(new URL(u, new URL('skins/', ENGINE))), u);
+  }
+});
+
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }
 console.log('\nall tests ok');

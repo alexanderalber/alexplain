@@ -61,6 +61,10 @@
      --ax-glass-edge    the thin border; --ax-glass-hi, --ax-glass-lo the
                         light edge at the top and the darker one at the bottom
      --ax-glass-shadow  the soft drop shadow under the floating panel
+   --ax-block-rule, --ax-definition-rule, --ax-theorem-rule, --ax-proof-rule,
+   --ax-block-bg, --ax-theorem-style, --ax-qed   the look of the blocks
+                 definition, theorem and proof (see "Blocks" below); unset,
+                 they follow the colours of the slide.
    --ax-ambient  opacity of the glow of <img ambient> right at the picture's
                  edge (engine/ambient.js); --ax-ambient-spread how far it
                  reaches into the background, --ax-ambient-blur how much its
@@ -482,6 +486,44 @@ deck[font="serif"], :is(slide, .ax-morph) .serif { --ax-tex-scale: 1; }
 /* A formula KaTeX cannot typeset shows its source instead (and the engine warns). */
 tex.ax-tex-error { font-family: ui-monospace, Consolas, monospace; font-size: 0.7em; white-space: pre-wrap;
   color: var(--ax-accent); text-decoration: underline wavy; text-underline-offset: 0.2em; }
+
+/* --- Blocks: definition, theorem, proof ------------------------------ */
+/* <div class="definition">, "theorem", "proof", as in beamer. A leading <b>
+   is the title line ("Theorem 2", a note may follow it: "(Emptiness)"), the
+   body is the <p>, list or <tex block> after it. Three looks, any title:
+   definition (also example, remark) upright with a quiet rule, theorem (also
+   lemma, corollary, proposition) with the rule in the accent and the body
+   in italic, proof without a rule, its title in italic, an end mark drawn
+   in CSS after the last line (a filled box, the tombstone). The block is
+   1500 px wide (at most the space it has), its text left-aligned, so
+   stacked blocks line up. Unset, the variables follow the colours of the
+   slide (the fallbacks below); a skin may set them per theme:
+     --ax-block-rule      width of the rule at the left (--ax-stroke)
+     --ax-definition-rule, --ax-theorem-rule, --ax-proof-rule   its colour
+                          (--ax-muted, --ax-accent, transparent)
+     --ax-block-bg        background of the three (transparent)
+     --ax-theorem-style   font-style of a theorem's body (italic)
+     --ax-qed             fill of the end mark (currentColor; transparent
+                          with its outline gives an open box) */
+:is(slide, .ax-morph) :is(.definition, .theorem, .proof) {
+  display: flow-root; box-sizing: border-box; width: min(100%, 1500px); text-align: left;
+  padding: 0.15em 0 0.15em 0.75em; background: var(--ax-block-bg, transparent);
+  border-left: var(--ax-block-rule, var(--ax-stroke)) solid var(--ax-definition-rule, var(--ax-muted));
+}
+slide[layout="split"] > :is(.definition, .theorem, .proof) { justify-self: stretch; width: auto; }
+:is(slide, .ax-morph) .theorem { border-left-color: var(--ax-theorem-rule, var(--ax-accent)); }
+:is(slide, .ax-morph) .proof { border-left-color: var(--ax-proof-rule, transparent); }
+:is(slide, .ax-morph) :is(.definition, .theorem, .proof) > :is(p, ul, ol, div, table, tex[block]):not(:first-child) { margin-top: 0.3em; }
+:is(slide, .ax-morph) .theorem > :is(p, ul, ol, div) { font-style: var(--ax-theorem-style, italic); }
+:is(slide, .ax-morph) .proof > b:first-child { font-weight: 400; font-style: italic; }
+/* The end mark: floated to the right end of the last line, or onto a line
+   of its own when that line is full or the proof ends in a display formula. */
+:is(slide, .ax-morph) .proof > p:last-child::after,
+:is(slide, .ax-morph) .proof > :is(ul, ol):last-child > li:last-child::after,
+:is(slide, .ax-morph) .proof:not(:has(> :is(p, ul, ol):last-child))::after {
+  content: ""; float: right; width: 0.4em; height: 0.52em; margin: 0.47em 0 0 0.8em; box-sizing: border-box;
+  background: var(--ax-qed, currentColor); border: 0.06em solid currentColor; font-style: normal;
+}
 
 /* --- Demos --------------------------------------------------------- */
 demo { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; }

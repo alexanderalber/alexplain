@@ -414,3 +414,22 @@ Engine version: `engine/VERSION`.
   A skin sheet that failed to load (`<deck skin="own/missing.css">`) is no longer fetched again by the idle
   preload of the Shift+T cycle: one 404 in the console instead of two (the late second one broke the browser check's
   error count under load). Browser checks read mid-morph states at frozen time (`midway()`) instead of by wall clock.
+  Blocks as in beamer: `<div class="definition">`, `"theorem"`, `"proof"`, a leading `<b>` as the title line,
+  the body in `<p>`, lists or `<tex block>`. Three looks only, the title is the author's (lemma, corollary,
+  proposition take the theorem look, example and remark the definition look): definition upright with a rule
+  in `--ax-muted`, theorem with the rule in the accent and the body in italic, proof without a rule, its title
+  in italic and a filled end mark drawn in CSS at the right of the last line (after a list, a display formula or
+  run-in text too). 1500 px wide, left-aligned, so stacked blocks line up; full column in `layout="split"`. CSS
+  only (`alexplain.css`), skin variables `--ax-block-rule`, `--ax-definition-rule`, `--ax-theorem-rule`,
+  `--ax-proof-rule`, `--ax-block-bg`, `--ax-theorem-style`, `--ax-qed`. Every skin shows them from its own colours;
+  `brutal` sets definition and theorem as cards with its hard border and shadow, `sketch` draws the rule as a
+  trembling pen stroke, `blueprint` keeps them 62 cells wide (its flow rule would shrink each to its text). No linting (the linter knows no classes) and no `?edit` template (ten templates keep
+  their keys 1 to 0). Tour: two slides after the formulas (`#blocks`, `#blocks-proof`, the theorem stays by
+  morph while the proof appears), 164 slides now. New browser check section `blocks` (quick set, fixture
+  `tests/fixtures/blocks/`).
+  New skin `scholar` for formal-methods talks: warm white and near-black ink with a deep blue accent (dark:
+  off-white on charcoal, pale blue), running text in the deck's sans, titles and block title lines in the
+  engine's Computer Modern with formulas at 1 there, booktabs tables (also `<datatable>`, the bottom rule on its
+  scroll box), thin ink, a wide gap in double outlines, section slides as a flat navy sheet (both modes) or a
+  pale paper sheet (`neutral`, light) with a long rule above a serif title, cuts with a short fade of the content.
+  Symbols the serif lacks fall back to the vendored `KaTeX_Main` (no font file of its own).

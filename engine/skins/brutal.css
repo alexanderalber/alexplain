@@ -247,3 +247,13 @@ slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::after {
   inset: calc(-1 * var(--ax-bleed-y, 0px)) calc(-1 * var(--ax-bleed-x, 0px));
   box-shadow: inset 0 0 0 18px var(--ax-brutal-head);
 }
+
+/* --- Blocks: definition and theorem as cards ---------------------------------- */
+/* A card with the hard border and shadow of the tables; a theorem's left
+   edge is a thick bar in the accent. The proof stays plain text. */
+:is(slide, .ax-morph) :is(.definition, .theorem) {
+  padding: 0.35em 0.6em 0.4em 0.75em; background: var(--ax-brutal-panel);
+  border: var(--ax-brutal-w) solid var(--ax-brutal-edge);
+  box-shadow: var(--ax-brutal-off) var(--ax-brutal-off) 0 var(--ax-brutal-ink);
+}
+:is(slide, .ax-morph) .theorem { border-left: calc(3 * var(--ax-brutal-w)) solid var(--ax-accent); }

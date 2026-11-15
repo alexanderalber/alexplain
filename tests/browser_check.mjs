@@ -395,7 +395,7 @@ async function mockPlay() {
 }
 
 // ?edit helpers.
-const TOUR = 162;   // slides of examples/tour
+const TOUR = 164;   // slides of examples/tour
 // The overview is up (after a load or reload; cond: this is the new page).
 const waitEdit = async (cond = 'true') => {
   await waitFor(`(${cond}) && window.alexplain && window.alexplain.edit`, `the overview (${cond})`);
@@ -1625,6 +1625,111 @@ section('tex', async () => {
   check('?edit: a duplicated formula slide is the source twice, both typeset', f2.split(quad).length === 3 && f2.split('<tex>ax^2 + bx = -c</tex>').length === 3 && !typesetHtml.test(f2)
     && (await js(`document.querySelectorAll('.ax-main > slide').length`)) === TOUR + 1 && (await cellOf(fi + 1)) === (await cellOf(fi)), await cellOf(fi + 1));
   await shot('tex-edit');
+});
+
+section('blocks', async () => {
+  // <div class="definition|theorem|proof"> (alexplain.css, "Blocks"), on tests/fixtures/blocks.
+  const url = `${base}/tests/fixtures/blocks/index.html`;
+  const probeColor = `(v => { const d = document.createElement('i'); d.style.color = v; document.querySelector('slide').append(d); const c = getComputedStyle(d).color; d.remove(); return c; })`;
+  await openUrl(url + '?theme=light'); await settle(); await sleep(150);
+  const look = await js(`(() => { const R = e => e.getBoundingClientRect(), cs = e => getComputedStyle(e), col = ${probeColor};
+    const def = document.querySelector('#def'), thm = document.querySelector('#thm'), prf = document.querySelector('#prf');
+    const tb = thm.querySelector('b'), tp = thm.querySelector('p');
+    return { title: Number(cs(tb).fontWeight) >= 600 && R(tb).bottom <= R(tp).top + 2 && cs(tb).fontStyle === 'normal',
+      body: [cs(def.querySelector('p')).fontStyle, cs(tp).fontStyle, cs(prf.querySelector('p')).fontStyle].join(),
+      proofTitle: cs(prf.querySelector('b')).fontStyle + ' ' + cs(prf.querySelector('b')).fontWeight,
+      rules: [cs(def).borderLeftColor === col('var(--ax-muted)'), cs(thm).borderLeftColor === col('var(--ax-accent)'), cs(prf).borderLeftColor === 'rgba(0, 0, 0, 0)'].join(),
+      width: [def, thm, prf].map(e => Math.round(R(e).width)).join(), left: [def, thm, prf].map(e => Math.round(R(e).left)).join(),
+      align: cs(tp).textAlign }; })()`);
+  check('blocks: the leading <b> is a bold title line above the body', look.title, JSON.stringify(look));
+  check('blocks: definition and proof upright, the theorem body in italic, the proof title in italic', look.body === 'normal,italic,normal'
+    && look.proofTitle === 'italic 400', JSON.stringify(look));
+  check('blocks: rule in muted (definition), accent (theorem), none (proof)', look.rules === 'true,true,true', JSON.stringify(look));
+  check('blocks: 1500 px wide, left-aligned, stacked blocks line up', look.width === '1500,1500,1500' && look.left === '210,210,210' && look.align === 'left', JSON.stringify(look));
+  // The end mark: a filled box at the right end of the last line (pixel in the text colour).
+  const markAt = async sel => {
+    const m = await js(`(() => { const e = document.querySelector('${sel}'), r = e.getBoundingClientRect(), em = parseFloat(getComputedStyle(e).fontSize);
+      const last = e.lastElementChild, lr = last.getBoundingClientRect(), pad = parseFloat(getComputedStyle(e).paddingBottom);
+      const y = last.localName === 'p' ? lr.bottom - 1.25 * em + 0.7 * em : last.localName === 'ul' ? lr.bottom - 1.25 * em + 0.7 * em : r.bottom - pad - 1.25 * em + 0.7 * em;
+      return { x: Math.round(r.right - 0.2 * em), y: Math.round(y), fg: getComputedStyle(e).color }; })()`);
+    const px = await pixelAt(m.x, m.y), fg = m.fg.match(/\d+/g).map(Number);
+    return { ok: px.every((v, i) => Math.abs(v - fg[i]) < 40), px, fg, at: [m.x, m.y] };
+  };
+  const m1 = await markAt('#prf');
+  check('blocks: a proof ends with the end mark at the right of its last line', m1.ok, JSON.stringify(m1));
+  const none = await js(`['#def', '#thm'].map(s => [...document.querySelectorAll(s + ', ' + s + ' *')].filter(e => getComputedStyle(e, '::after').content !== 'none').length).join()`);
+  check('blocks: no end mark on definition and theorem', none === '0,0', none);
+  await shot('blocks-three');
+  await toggleTheme(); await sleep(100);
+  const dark = await js(`(() => { const col = ${probeColor}; return getComputedStyle(document.querySelector('#thm')).borderLeftColor === col('var(--ax-accent)') && document.documentElement.dataset.axTheme === 'dark'; })()`);
+  check('blocks: T recolours the rule', dark === true);
+  await shot('blocks-three-dark');
+  await themeTo('light');
+
+  await goId('ends'); await settle(); await sleep(150);
+  const ends = { list: await markAt('#end-list'), runin: await markAt('#end-runin') };
+  const texEnd = await js(`(() => { const e = document.querySelector('#end-tex'), a = getComputedStyle(e, '::after');
+    return [a.float, a.content, getComputedStyle(document.querySelector('#end-list > ul > li:last-child'), '::after').float,
+      getComputedStyle(document.querySelector('#end-list > ul > li:first-child'), '::after').content].join(); })()`);
+  check('blocks: the end mark after a list, after run-in text and after a display formula', ends.list.ok && ends.runin.ok && texEnd === 'right,"",right,none',
+    JSON.stringify([ends, texEnd]));
+  await shot('blocks-ends');
+
+  await goId('split'); await settle(); await sleep(150);
+  const split = await js(`(() => { const R = e => e.getBoundingClientRect(), a = R(document.querySelector('#lemma')), b = R(document.querySelector('#example'));
+    return [Math.round(a.width) === Math.round(b.width), a.width > 700 && a.width < 900, a.right < b.left, getComputedStyle(document.querySelector('#lemma p')).fontStyle].join(); })()`);
+  check('blocks: in layout="split" each fills its column; class="lemma theorem" looks like a theorem', split === 'true,true,true,italic', split);
+  await goId('placed'); await settle(); await sleep(150);
+  const placed = await js(`(() => { const r = document.querySelector('#placed-thm').getBoundingClientRect(), s = document.querySelector('slide#placed').getBoundingClientRect();
+    return [r.left - s.left, r.top - s.top, r.width].map(Math.round).join(); })()`);
+  check('blocks: at= places a block like any element', placed === '200,400,900', placed);
+  await shot('blocks-placed');
+
+  // Morph: the theorem stays (one stand-in that glides up, opaque), the proof fades in.
+  await goId('stay-a'); await settle(); await sleep(150);
+  const top0 = await js(`document.querySelector('#stay-thm-a').getBoundingClientRect().top`);
+  await midway(() => key('ArrowRight'), Math.round((await deckSpeed()) * 0.5));
+  const mid = await js(`(() => { const o = [...document.querySelector('.ax-morph').children].filter(c => c.classList.contains('theorem')), col = ${probeColor};
+    const b = document.querySelector('slide#stay-b'), t1 = document.querySelector('#stay-thm-b').getBoundingClientRect().top;
+    return { n: o.length, op: o.map(c => Number(c.style.opacity || 1)), top: o.length ? o[0].getBoundingClientRect().top : null, t1,
+      italic: o.length ? getComputedStyle(o[0].querySelector('p')).fontStyle : '', rule: o.length ? getComputedStyle(o[0]).borderLeftColor === col('var(--ax-accent)') : false,
+      proof: Number(getComputedStyle(b).opacity) }; })()`);
+  check('blocks morph: the theorem is one opaque stand-in between its two places, rule and italic kept', mid.n === 1 && mid.op[0] === 1
+    && mid.top < top0 - 10 && mid.top > mid.t1 + 10 && mid.italic === 'italic' && mid.rule, JSON.stringify([top0, mid]));
+  check('blocks morph: the proof fades in with its slide', mid.proof > 0.05 && mid.proof < 0.95, JSON.stringify(mid));
+  await shot('blocks-morph-mid');
+  await thaw(); await sleep(100);
+  check('blocks morph: cleaned up afterwards', (await js(clean)) === '0 0 0', await js(clean));
+
+  // Print: every block on its page, the end mark kept.
+  await openUrl(url + '?print&theme=light');
+  const pr = await js(`(() => { const s = [...document.querySelectorAll('slide')]; return [s.length, document.querySelectorAll('.theorem').length,
+    getComputedStyle(document.querySelector('#prf p'), '::after').float, getComputedStyle(document.querySelector('#stay-thm-b p')).fontStyle].join(); })()`);
+  check('?print: blocks on their pages, italic and end mark kept', pr === '6,5,right,italic', pr);
+  await js(`window.alexplain.printOnly(0)`); await sleep(100);
+  await shot('blocks-print');
+
+  // ?edit (read-only on the test server): the cells show the blocks.
+  const drop = (list, from, re) => { for (let i = list.length - 1; i >= from; i--) if (re.test(list[i])) list.splice(i, 1); };
+  const editErrFrom = errors.length;
+  await openUrl(url + '?edit&theme=light');
+  await waitEdit(); await sleep(200);
+  drop(errors, editErrFrom, /_alexplain\/edit|status of 404/);
+  const ed = await js(`(() => { const col = ${probeColor}, t = document.querySelector('.ax-main > slide #thm');
+    return [!!t, getComputedStyle(t).borderLeftColor === col('var(--ax-accent)'), getComputedStyle(document.querySelector('.ax-main > slide #prf p'), '::after').float].join(); })()`);
+  check('?edit: the cells show the blocks', ed === 'true,true,right', ed);
+  await shot('blocks-edit');
+
+  // The tour: definition and theorem, then the theorem stays while the proof appears.
+  await openUrl(`${base}/examples/tour/index.html#blocks`); await settle(); await sleep(200);
+  const tour = await js(`[...document.querySelectorAll('slide#blocks > div, slide#blocks-proof > div')].map(d => d.className + (d.getAttribute('morph') ? ':' + d.getAttribute('morph') : '')).join()`);
+  check('tour: the block slides', tour === 'definition,theorem:theorem,theorem:theorem,proof', tour);
+  await shot('blocks-tour');
+  await midway(() => key('ArrowRight'), Math.round((await deckSpeed()) * 0.5));
+  const tmid = await js(`[...document.querySelector('.ax-morph').children].map(c => c.localName + '.' + c.className + ' ' + Number(c.style.opacity || 1).toFixed(1)).join()`);
+  check('tour: the theorem glides as one stand-in while the proof appears', tmid.split(',').filter(s => s.startsWith('div.theorem 1.0')).length === 1, tmid);
+  await shot('blocks-tour-morph-mid');
+  await thaw();
 });
 
 section('tables', async () => {
@@ -4468,7 +4573,7 @@ section('flow', async () => {
 // --- run ---------------------------------------------------------------------
 // The quick set (the default): navigation, the walk with ?speed, theme, morph,
 // bands, hash, print, every fixture section and the overview. --full runs all.
-const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'tex', 'demo-import', 'skins', 'turn', 'flow', 'edit', 'edit-writable']);
+const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'tex', 'blocks', 'demo-import', 'skins', 'turn', 'flow', 'edit', 'edit-writable']);
 // Sections run alone at the end, after the parallel ones (none so far).
 const SERIAL = new Set([]);
 // Rough seconds per section (one job): the queue starts with the long ones,

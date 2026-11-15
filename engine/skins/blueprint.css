@@ -362,3 +362,10 @@ datatable > .ax-table-scroll { align-self: stretch; }
     var(--ax-blueprint-sheet-holes) var(--ax-blueprint-at) / var(--ax-blueprint-tile) repeat-x;
   mask-composite: intersect, add, intersect;
 }
+
+/* --- Blocks: definition, theorem, proof on the grid ------------------------------ */
+/* The flow rule above would shrink each block to its text, so stacked blocks
+   would not line up: 62 cells wide instead (1488 px), centred, so the rule
+   sits on a line (x 216); in a split column the whole column. */
+slide:not([layout]) > :is(.definition, .theorem, .proof):not([at]) { width: min(100%, 1488px); }
+slide[layout="split"] > :is(.definition, .theorem, .proof):not([at]) { width: auto; }

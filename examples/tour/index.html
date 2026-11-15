@@ -944,6 +944,33 @@ South,64,61
     <tex block morph="value" at="740 438 440 200">= \frac{n(n+1)}{2}</tex>
   </slide>
 
+  <!-- Blocks: <div class="definition">, "theorem", "proof"; the theorem stays
+       (morph) while the proof appears -->
+
+  <slide id="blocks">
+    <h1 morph="title">Definition, theorem, proof</h1>
+    <div class="definition">
+      <b>Definition 1</b>
+      <p>A <i>finite automaton</i> is a tuple <tex>\mathcal{A} = (Q, \Sigma, \delta, q_0, F)</tex>.</p>
+    </div>
+    <div class="theorem" morph="theorem">
+      <b>Theorem 2</b> (Emptiness)
+      <p>Whether <tex>L(\mathcal{A}) = \emptyset</tex> is decidable in linear time.</p>
+    </div>
+  </slide>
+
+  <slide id="blocks-proof">
+    <h1 morph="title">Definition, theorem, proof</h1>
+    <div class="theorem" morph="theorem">
+      <b>Theorem 2</b> (Emptiness)
+      <p>Whether <tex>L(\mathcal{A}) = \emptyset</tex> is decidable in linear time.</p>
+    </div>
+    <div class="proof">
+      <b>Proof sketch.</b>
+      <p><tex>L(\mathcal{A}) \neq \emptyset</tex> if and only if a state in <tex>F</tex> is reachable from <tex>q_0</tex>: one graph search.</p>
+    </div>
+  </slide>
+
   <!-- Tables -->
 
   <slide id="tables" bare>

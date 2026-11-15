@@ -20,7 +20,7 @@ python serve.py                      in the talk folder: starts the server and o
 ## Contents
 
 - **Start:** [What alexplain does not do](#what-alexplain-does-not-do) · [Not yet available (do not use)](#not-yet-available-do-not-use)
-- **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Formulas: `<tex>`](#formulas-tex) · [Free placement: `at`](#free-placement-at) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
+- **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Formulas: `<tex>`](#formulas-tex) · [Blocks: definition, theorem, proof](#blocks-definition-theorem-proof) · [Free placement: `at`](#free-placement-at) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
 - **Live demos:** [Live demos: `<demo>`](#live-demos-demo) · [Importing a web page as a demo](#importing-a-web-page-as-a-demo)
 - **Charts:** [Scatter plots: `<data>` and `<scatter>`](#scatter-plots-data-and-scatter) · [Bars and pies: `<bars>` and `<pie>`](#bars-and-pies-bars-and-pie) · [Curves: `<lines>`](#curves-lines) · [Diagrams: `<diagram>`, `<box>`, `<arrow>`](#diagrams-diagram-box-arrow) · [Tables: `<table>` and `<datatable>`](#tables-table-and-datatable) · [Joining tables: `<join>`](#joining-tables-join) · [Confusion matrix and Sankey: `<matrix>` and `<sankey>`](#confusion-matrix-and-sankey-matrix-and-sankey) · [Sets: `<venn>` and `<upset>`](#sets-venn-and-upset) · [Radar and histogram: `<radar>` and `<histogram>`](#radar-and-histogram-radar-and-histogram) · [Dendrogram: `<dendrogram>`](#dendrogram-dendrogram)
 - **Look:** [Colours and themes](#colours-and-themes) · [Skins](#skins) · [Glass: text over photos](#glass-text-over-photos) · [Parallax: `<backdrop>`](#parallax-backdrop)
@@ -174,6 +174,7 @@ themes.
   with `<b>`. `<small>` or `.small` for sources and footnotes.
 - Classes: `.muted` (toned down), `.accent` (accent colour), `.accent-2` (second accent colour),
   `.serif` (Computer Modern), `.sans` (Inter or the font from `<deck sans>`/`<deck sans-src>`).
+- Definitions, theorems and proofs: `<div class="definition">`, `"theorem"`, `"proof"` (see Blocks).
 - Formulas: `<tex>\frac{a}{b}</tex>` typesets TeX (see Formulas). For a single symbol or a
   short expression, Unicode in Computer Modern is enough and stays the simpler choice
   (`<p class="serif"><i>x</i>² + α → ∞</p>`); included are Latin and Greek letters, arrows and
@@ -308,6 +309,62 @@ element. It always needs its closing tag.
   loaded only by a talk with a formula. Licences: `engine/vendor/katex/LICENSE` (MIT) and
   `engine/fonts/FONTS.txt` (the fonts, SIL Open Font License).
 - Example: `examples/tour/` in the framework repo, section "Formulas".
+
+## Blocks: definition, theorem, proof
+
+Three classes on a `<div>`, as the blocks of LaTeX beamer:
+
+```html
+<div class="theorem">
+  <b>Theorem 2</b> (Emptiness)
+  <p>Whether <tex>L(\mathcal{A}) = \emptyset</tex> is decidable in linear time.</p>
+</div>
+<div class="proof">
+  <b>Proof.</b>
+  <p>A state in <tex>F</tex> is reachable from <tex>q_0</tex>: one graph search.</p>
+</div>
+```
+
+| Class | Look |
+|---|---|
+| `definition` | a quiet rule at the left (`--ax-muted`), body upright |
+| `theorem` | the rule in the accent colour, body in italic |
+| `proof` | no rule, title in italic, an end mark (a filled box) at the right of the last line |
+
+- **Title line:** a leading `<b>`, plus whatever text follows it before the body (a note such as
+  "(Emptiness)", upright). The body goes into `<p>`, `<ul>`/`<ol>` or `<tex block>`; several of
+  them are fine. Without a `<b>` the block has no title line.
+- **Any title, three looks.** The title is yours: `<b>Lemma 3</b>`, `<b>Corollary</b>`,
+  `<b>Proposition 4</b>` go into a `theorem`; `<b>Example</b>`, `<b>Remark</b>`,
+  `<b>Notation</b>` into a `definition`; `<b>Proof sketch.</b>` into a `proof`. There are no
+  further classes (`class="lemma"` alone does nothing).
+- **The end mark** is drawn by the engine, do not type ∎. It sits at the end of the last line
+  of the last paragraph or list item, or on a line of its own when that line is full or the
+  proof ends in a display formula. Text right after the `<b>` without a `<p>` (a run-in proof,
+  `<b>Proof.</b> By induction on <tex>n</tex>.`) works too.
+- **Size and place:** the text size of the slide (one size, as everywhere), 1500 px wide (less
+  if the slide has less room), text left-aligned, so stacked blocks line up. In
+  `layout="split"` a block fills its column; `at="x y w h"` places it like any element.
+- **Morph:** a block with `morph` stays or glides like any element. The classic use, a theorem
+  that stays while its proof appears below it:
+
+  ```html
+  <slide>
+    <h1 morph="title">Emptiness</h1>
+    <div class="theorem" morph="thm">…</div>
+  </slide>
+  <slide>
+    <h1 morph="title">Emptiness</h1>
+    <div class="theorem" morph="thm">…</div>
+    <div class="proof">…</div>
+  </slide>
+  ```
+
+- **Skins** restyle the blocks through variables (see Colours and themes, `--ax-block-rule` and
+  the following); every shipped skin shows them in its own colours, `brutal` as cards, `sketch`
+  with a pen stroke, `blueprint` on its grid, `scholar` with the title line in Computer Modern.
+- Works in `?print`, the export and `?edit` (there is no slide template for it).
+- Example: `examples/tour/` in the framework repo, slides `#blocks` and `#blocks-proof`.
 
 ## Free placement: `at`
 
@@ -1311,6 +1368,7 @@ Use only these variables:
 | `--ax-texture-x`, `--ax-texture-y`, `--ax-texture-period`, `--ax-texture-slide-x`, `--ax-texture-slide-y` | set by the engine on `.ax-texture-css` (`kind css`): pattern origin following the parallax, slide spacing, the first slide's left and top edge in the element (see Skins, "A texture drawn in CSS"). Do not set yourself |
 | `--ax-flow` | `row` (default) or `column`: the slides left to right or top to bottom, paging moves the camera sideways or down (see Skins, "Which way the slides lie"). Set by the skin, in `:root` or per theme; read by the engine, which marks `<html data-ax-flow>` |
 | `--ax-progress` | set by the engine on the HUD (`.ax-stage > .ax-hud`, and each page's `.ax-print-hud`): the share of the talk done, `0` on the first slide to `1` on the last, the width of the progress bar. For a skin that draws the bar itself. Do not set yourself |
+| `--ax-block-rule`, `--ax-definition-rule`, `--ax-theorem-rule`, `--ax-proof-rule`, `--ax-block-bg`, `--ax-theorem-style`, `--ax-qed` | look of the blocks (see Blocks): width of the rule at the left (default `--ax-stroke`), its colour per kind (`--ax-muted`, `--ax-accent`, `transparent`), background (`transparent`), font style of a theorem's body (`italic`), fill of the end mark (`currentColor`; `transparent` gives an open box). Unset, they follow the colours of the slide. Set by the skin, in `:root` or per theme |
 | `--ax-transition`, `--ax-turn-out`, `--ax-turn-hold` | the skin's default kind of slide change (`travel`, `stay`, `cut`), the wait before a cut and the hold for its own effect (see Skins, "An effect during the slide change"). Set by the skin, in `:root` or per theme; read by the engine |
 | `--ax-turn-ms`, `--ax-turn-seed` | set by the engine while a slide change is marked, for the skin's effect: length of the mark in ms, a random number 0 to 1 per change. Do not set yourself |
 | `--ax-ambient`, `--ax-ambient-spread`, `--ax-ambient-blur`, `--ax-ambient-saturate`, `--ax-ambient-lift` | glow of `<img ambient>`: opacity right at the picture, reach into the background, smoothing of its colours along the edge, colour boost, share by which its colours move toward the lightness of the background (in `slate`: dark 0.55, 320px, 120px, 1.2, 0.2; light 0.5, 320px, 120px, 1.4, 0.7, pastel on white). Set by the skin per theme; a talk may override them, see below |
@@ -1487,6 +1545,7 @@ take up to a second on a deck with many graded pictures.
 | `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii. Section slides: three sheets of glass from the top edge and three from the bottom, edges offset and lit, streaks of light drifting behind them with the parallax, the title kept clear |
 | `paper` | editorial: warm paper, serif titles, fine rules, one restrained accent |
 | `riso` | risograph print: blue ink and fluorescent pink on paper, grain, headings slightly out of register |
+| `scholar` | for talks with formulas, automata, definitions and theorems, before an audience used to LaTeX beamer. Light: near-black ink on warm white, deep blue accent. Dark: off-white on charcoal, pale blue. Text in the deck's sans, titles and the title lines of blocks in Computer Modern, booktabs tables, thin ink. Section slides: a flat navy sheet (`neutral` in light: pale paper) with a long rule above the title. Cuts between slides |
 | `sketch` | hand-drawn: all text in handwriting, marker swipes behind titles, trembling outlines. Light: ink on paper. Dark: chalk on a board |
 | `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent. Section slides: two long channels pressed in above and below the title, mirror-symmetric, one pair per slide (no parallax) |
 | `terminal` | monospace throughout, the slides in a column (`--ax-flow: column`). Dark: green phosphor with scanlines; the text scrolls up in steps, the progress bar is a scrollbar on the right. Light: a printout on green-bar fan-fold paper, pulled upward, perforated between the pages |

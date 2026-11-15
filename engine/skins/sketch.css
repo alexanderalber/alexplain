@@ -421,3 +421,13 @@ diagram > box[shape="circle"][fill] { box-shadow: none; }
     var(--ax-sketch-tex-chalk) var(--ax-sketch-at) / 480px 240px;
   mask-composite: intersect, add;
 }
+
+/* --- Blocks: a pen stroke at the left ------------------------------------------- */
+/* The rule of definition and theorem is drawn again on a trembling
+   pseudo-element (the text stays crisp), in the colour of the block's rule. */
+:is(slide, .ax-morph) :is(.definition, .theorem) { position: relative; border-left-style: hidden; }
+:is(slide, .ax-morph) :is(.definition, .theorem)::before {
+  content: ""; position: absolute; left: 0; top: -0.1em; bottom: -0.1em; pointer-events: none;
+  border-left: var(--ax-stroke) solid; border-color: inherit; filter: var(--ax-sketch-rough-2);
+}
+:is(slide, .ax-morph) .theorem::before { filter: var(--ax-sketch-rough-3); }

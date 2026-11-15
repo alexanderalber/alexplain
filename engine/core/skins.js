@@ -17,7 +17,7 @@ export const DEFAULT_SKIN = 'slate';
 // engine/skins/<name>.css. terminal-cut is provisional (terminal in a row,
 // with a cut), next to terminal so Shift+T compares the two.
 export const SKINS = ['slate', 'red', 'aurora', 'blueprint', 'brutal', 'comic', 'deco', 'fjord', 'forest', 'glass',
-  'paper', 'riso', 'sketch', 'soft', 'terminal', 'terminal-cut'];
+  'paper', 'riso', 'scholar', 'sketch', 'soft', 'terminal', 'terminal-cut'];
 
 // A value names a file of the deck's own (not a shipped skin).
 export const isSkinPath = value => {

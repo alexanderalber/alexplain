@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>blocks</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for the blocks definition, theorem and proof (alexplain.css,
+     "Blocks"). Driven by tests/browser_check.mjs, section "blocks": title
+     line, italic statement, rule colours, the end mark of a proof after a
+     paragraph, a list, a display formula and run-in text, the blocks in a
+     split layout and placed with at, a theorem that stays while its proof
+     appears (morph), and print. Made-up content. -->
+<deck themes="light dark" footer="blocks | {n} / {total}">
+  <slide id="three">
+    <h1>Three blocks</h1>
+    <div class="definition" id="def">
+      <b>Definition 1</b>
+      <p>A <i>run</i> of <tex>\mathcal{A}</tex> on <tex>w \in \Sigma^\omega</tex> is a sequence of states.</p>
+    </div>
+    <div class="theorem" id="thm">
+      <b>Theorem 2</b> (Emptiness)
+      <p>Emptiness of <tex>\mathcal{A}</tex> is decidable in time <tex>O(n + m)</tex>.</p>
+    </div>
+    <div class="proof" id="prf">
+      <b>Proof.</b>
+      <p>A nested search finds an accepting cycle.</p>
+    </div>
+  </slide>
+
+  <slide id="ends">
+    <h1>Where the end mark goes</h1>
+    <div class="proof" id="end-list">
+      <b>Proof.</b>
+      <ul>
+        <li>first case</li>
+        <li>second case</li>
+      </ul>
+    </div>
+    <div class="proof" id="end-tex">
+      <b>Proof.</b>
+      <tex block>\sum_{k=1}^{n} k = \frac{n(n+1)}{2}</tex>
+    </div>
+    <div class="proof" id="end-runin"><b>Proof.</b> By induction on <tex>n</tex>.</div>
+  </slide>
+
+  <slide id="split" layout="split">
+    <h1>Side by side</h1>
+    <div class="lemma theorem" id="lemma">
+      <b>Lemma 3</b>
+      <p>Every finite word has a run.</p>
+    </div>
+    <div class="definition" id="example">
+      <b>Example</b>
+      <p>The automaton for <tex>a^\omega</tex> has one state.</p>
+    </div>
+  </slide>
+
+  <slide id="placed">
+    <h1>Placed</h1>
+    <div class="theorem" id="placed-thm" at="200 400 900 300">
+      <b>Corollary 4</b>
+      <p>Universality is decidable.</p>
+    </div>
+  </slide>
+
+  <slide id="stay-a">
+    <h1 morph="title">Emptiness</h1>
+    <div class="theorem" morph="thm" id="stay-thm-a">
+      <b>Theorem 2</b> (Emptiness)
+      <p>Emptiness of <tex>\mathcal{A}</tex> is decidable in time <tex>O(n + m)</tex>.</p>
+    </div>
+  </slide>
+
+  <slide id="stay-b">
+    <h1 morph="title">Emptiness</h1>
+    <div class="theorem" morph="thm" id="stay-thm-b">
+      <b>Theorem 2</b> (Emptiness)
+      <p>Emptiness of <tex>\mathcal{A}</tex> is decidable in time <tex>O(n + m)</tex>.</p>
+    </div>
+    <div class="proof" id="stay-prf">
+      <b>Proof.</b>
+      <p>A nested depth-first search finds an accepting cycle.</p>
+    </div>
+  </slide>
+</deck>
+</body>
+</html>
