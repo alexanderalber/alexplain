@@ -365,3 +365,22 @@ Engine version: `engine/VERSION`.
   To drop it: delete the file, the `SKINS` entry, its REFERENCE row and the `terminal-cut` checks in the tests;
   to keep it instead, fold it back into `terminal.css`. The selftest inlines a skin's `@import` of a sibling.
   `sketch`: the table rules moved from `th/td::after` to `::before`, so the sort arrow of `<datatable>` shows.
+  New skin hook `--ax-slide-period` on the stage: the slide pitch along the flow (slide, `gap` and both bleeds,
+  rounded like the spacing with `--ax-slide-spacing: grid`; the same value as `--ax-texture-period`), kept current
+  on resize and on theme, skin and flow switches; on paper and in `?edit` the slide's own length (1920 px, 1080 px
+  in a column). Browser checks in `skins` and `flow` (new fixture `tests/fixtures/flow/gap.html`, gap 40).
+  Reference: Skins ("A texture drawn in CSS": a pattern that travels by a transform, the title kept free by
+  placement), variables table.
+  `glass` and `aurora`: the section texture has its parallax back, the title stays clear by placement, nothing
+  covers or fades the pattern. The shapes sit in a band above and a band below the title zone (text at y 412 to
+  668 for up to three lines) and drift sideways with the parallax, endless and without a seam: a strip one tile
+  wider than the window moved by a transform with `--ax-texture-x`, so paging only composites. `glass`: two rows
+  of glass panes in a fixed rhythm of widths, alternately cool and warm (the colour fields, the second pane layer
+  and their backdrop blur are gone). `aurora`: two endless ribbons of soft light, green below the title, faint
+  violet above, hem, glow and brightness harmonics of the tile, with the fine rays. In a column the bands repeat
+  per slide pitch and ride with their slide. Before, both drew one composition per slide without parallax, with
+  a visible seam between two section slides mid-change.
+  `terminal` in a column uses `--ax-slide-period`: the dark scroll moves by the pitch and the light sheets are as
+  long as the pitch (the slide lets them out with its clip), so a deck with `gap` scrolls without a jump and the
+  sheets meet mid-gap; where a run of section sheets ends, the half gap beyond its field is plain paper or tube.
+  Unchanged without a gap; `terminal-cut` unchanged.

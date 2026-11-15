@@ -357,16 +357,21 @@ diagram > box[shape="round"] { border-radius: 0.25em; }
    top here too) apply there as well. */
 :root { --ax-flow: column; }
 
-/* A sheet is a slide plus the strips above and below it (the bleed), as
-   long as the slide spacing (no deck gap assumed), so two sheets meet at
-   the window edge. Each sheet holds a whole number of green bars, of holes
-   and of margin dashes, so they run on across the perforation at every
+/* A sheet is as long as the slide pitch (--ax-slide-period: the slide, the
+   strips above and below it and a deck gap), centred on its slide, so two
+   sheets meet mid-gap (at the window edge without a gap). Where a run of
+   section sheets ends, the half gap beyond its field shows the plain paper
+   or tube, with the sheet's holes and perforation over it. Each sheet
+   holds a whole number of green bars, of holes and of margin dashes, so
+   they run on across the perforation at every
    aspect ratio: the pitch is the one nearest to 216 px (bars) and 54 px
    (holes; dashes a third of it) that divides the sheet: exactly 216 and 54
-   at 16:9 and wider, 205.7 and 53.3 at 4:3 (sheet 1440). tan(atan2(a, b))
-   is a / b as a number. */
+   at 16:9 and wider without a gap, 205.7 and 53.3 at 4:3 (sheet 1440).
+   tan(atan2(a, b)) is a / b as a number. On paper and in ?edit the pitch is
+   the page (1080 px). */
 html[data-ax-flow="column"] :is(slide, .ax-texture-css) {
-  --ax-terminal-sheet: calc(1080px + 2 * var(--ax-bleed-y));
+  --ax-terminal-sheet: var(--ax-slide-period);
+  --ax-terminal-reach: calc((var(--ax-slide-period) - 1080px) / 2);   /* from the slide's edge to the sheet's */
   --ax-terminal-bars: calc(var(--ax-terminal-sheet) / round(tan(atan2(var(--ax-terminal-sheet), 216px))));
   --ax-terminal-holes: calc(var(--ax-terminal-sheet) / round(tan(atan2(var(--ax-terminal-sheet), 54px))));
   --ax-terminal-dash: calc(var(--ax-terminal-holes) / 3);
@@ -374,10 +379,16 @@ html[data-ax-flow="column"] :is(slide, .ax-texture-css) {
     transparent calc(var(--ax-terminal-dash) / 2) var(--ax-terminal-dash));
   --ax-terminal-tearline: repeating-linear-gradient(to right, var(--ax-terminal-perf) 0 10px, transparent 10px 16px);
 }
+/* The slide lets its sheet out to the sheet's edge (with a gap beyond the
+   window edge; a neighbour's sheet still ends at the window edge at rest). */
+html[data-ax-flow="column"]:not(.ax-print, .ax-edit, .ax-edit-loading) .ax-stage[data-ax-slide-clip="window"] slide {
+  clip-path: inset(calc(-1 * var(--ax-terminal-reach)) calc(-1 * var(--ax-bleed-x)));
+}
 /* The plain sheet, top first: holes, margin perforation, the perforation
    across the sheet at its top and bottom edge (1 px each, 2 px where two
    sheets meet), green bars starting at the sheet's top. */
 html[data-ax-flow="column"]:not(.ax-print, .ax-edit, .ax-edit-loading) slide:not([data-ax-texture])::before {
+  inset: calc(-1 * var(--ax-terminal-reach)) calc(-1 * var(--ax-bleed-x));
   background-image:
     radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
     radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
@@ -403,6 +414,9 @@ html[data-ax-flow="column"]:not(.ax-print, .ax-edit, .ax-edit-loading) .ax-stage
 }
 /* Light section sheets: the same holes, margin and perforation as the plain
    sheets, over the strips and the fold of the carbon copy. */
+html[data-ax-flow="column"]:not(.ax-print, .ax-edit, .ax-edit-loading) slide[data-ax-texture]:not([data-ax-texture="picture"])::after {
+  inset: calc(-1 * var(--ax-terminal-reach)) calc(-1 * var(--ax-bleed-x)); --by: var(--ax-terminal-reach);
+}
 html[data-ax-flow="column"][data-ax-theme="light"]:not(.ax-print, .ax-edit, .ax-edit-loading) slide[data-ax-texture]:not([data-ax-texture="picture"])::after {
   background-image:
     radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
@@ -426,7 +440,7 @@ html[data-ax-flow="column"][data-ax-theme="light"]:not(.ax-print, .ax-edit, .ax-
 html[data-ax-flow="column"][data-ax-theme="light"] .ax-texture-css[data-ax-texture="accent"] {
   background-image: repeating-linear-gradient(to bottom, var(--ax-ramp-2) 0 calc(var(--ax-terminal-bars) / 2),
     transparent calc(var(--ax-terminal-bars) / 2) var(--ax-terminal-bars));
-  background-position: 0 calc(var(--ax-texture-slide-y) - var(--ax-bleed-y));
+  background-position: 0 calc(var(--ax-texture-slide-y) - var(--ax-terminal-reach));
 }
 html[data-ax-flow="column"][data-ax-theme="light"] .ax-texture-css[data-ax-texture="neutral"] {
   background-image: linear-gradient(to bottom, transparent 0 432px, var(--ax-ramp-2) 885.6px, var(--ax-ramp-3) 887.76px 896.4px, transparent 898.56px);
@@ -474,8 +488,8 @@ html[data-ax-flow="column"][data-ax-theme="dark"] .ax-progress > div {
    --ax-turn-ms; see Skins in engine/REFERENCE.md) the column scrolls from the
    old slide to the new one in eight even steps of about 34 ms, no glide:
    right after the cut the slides and the section fields are put back by
-   one slide spacing (down for a step forward, up for a step back) with
-   translate, which the camera's inline transform leaves alone, and step
+   one slide pitch (--ax-slide-period; down for a step forward, up for a
+   step back) with translate, which the camera's inline transform leaves alone, and step
    into place; at rest after 236 ms, the mark lasts 270 ms. The scrollbar's
    thumb takes the same eight steps (--ax-progress registered as a number,
    so it can step). Jumps (Home, End, a number, the overview) are plain
@@ -490,11 +504,11 @@ html[data-ax-flow="column"][data-ax-theme="dark"] .ax-progress > div {
 }
 html[data-ax-flow="column"][data-ax-theme="dark"][data-ax-turn~="cut"]:is([data-ax-turn~="forward"], [data-ax-turn~="back"])
     .ax-world > :is(.ax-main, .ax-texture-windows) {
-  --ax-terminal-run: calc(1080px + 2 * var(--ax-bleed-y));
+  --ax-terminal-run: var(--ax-slide-period);
   animation: ax-terminal-scroll var(--ax-turn-ms) steps(8, jump-start) both;
 }
 html[data-ax-flow="column"][data-ax-theme="dark"][data-ax-turn~="cut"][data-ax-turn~="back"] .ax-world > :is(.ax-main, .ax-texture-windows) {
-  --ax-terminal-run: calc(-1080px - 2 * var(--ax-bleed-y));
+  --ax-terminal-run: calc(-1 * var(--ax-slide-period));
 }
 @keyframes ax-terminal-scroll {
   from { translate: 0 var(--ax-terminal-run); }

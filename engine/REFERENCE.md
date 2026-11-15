@@ -1306,6 +1306,7 @@ Use only these variables:
 | `--ax-slide-spacing` | `grid`: the slide spacing is rounded up to whole steps of `--ax-snap` (see Skins, "A drawing grid"); unset: off. Set by the skin in `:root`; read by the engine |
 | `--ax-slide-clip` | `slide` (default) or `window`: where slides clip on screen, at their own edge or at the window edge (see Skins, "The bleed"). Set by the skin, in `:root` or per theme; read by the engine |
 | `--ax-bleed-x`, `--ax-bleed-y`, `--ax-bleed` | set by the engine on the stage: the width of the strips beside the slide (x) or above and below it (y) when the screen is not 16:9, in slide px, and the larger of the two; `0px` on paper and in `?edit`. For a skin's decoration that reaches to the window edge. Do not set yourself |
+| `--ax-slide-period` | set by the engine on the stage: the slide pitch along the flow in slide px (the slide, `gap` and the bleed on both sides; along y in a column), the same as `--ax-texture-period`; kept current on resize and on theme, skin and flow switches; on paper and in `?edit` the slide's own length (`1920px`, `1080px` in a column). For a skin whose decoration repeats per slide (see Skins). Do not set yourself |
 | `--ax-ramp-0` to `--ax-ramp-3` | set by the engine on `accent` and `neutral` textured slides, on the HUD while such a slide is current, and on `.ax-texture-css`: the slide's texture ramp, shadow to highlight. Read by skins, do not set yourself |
 | `--ax-texture-x`, `--ax-texture-y`, `--ax-texture-period`, `--ax-texture-slide-x`, `--ax-texture-slide-y` | set by the engine on `.ax-texture-css` (`kind css`): pattern origin following the parallax, slide spacing, the first slide's left and top edge in the element (see Skins, "A texture drawn in CSS"). Do not set yourself |
 | `--ax-flow` | `row` (default) or `column`: the slides left to right or top to bottom, paging moves the camera sideways or down (see Skins, "Which way the slides lie"). Set by the skin, in `:root` or per theme; read by the engine, which marks `<html data-ax-flow>` |
@@ -1476,14 +1477,14 @@ take up to a second on a deck with many graded pictures.
 |---|---|
 | `slate` | default. Dark: white on mid slate grey, turquoise accent. Light: slate text on white, dark teal accent |
 | `red` | vermilion red. Dark: off-white on warm near-black. Light: near-black on white, warm greys |
-| `aurora` | Dark: night blue with wide dim fields of light, mint accent with a faint glow. Light: the pastel counterpart |
+| `aurora` | Dark: night blue with wide dim fields of light, mint accent with a faint glow. Light: the pastel counterpart. Section slides: curtains of light drifting with the parallax, the title kept clear |
 | `blueprint` | technical drawing. Dark: white line work on blueprint blue. Light: blue ink on drafting paper. A 24 px grid that charts, diagrams and panels snap to (`--ax-snap`), dimension lines under titles |
 | `brutal` | neo-brutalism: a lime title band, hot magenta, square corners, thick borders, hard shadows |
 | `comic` | comic page: titles in yellow caption boxes with thick outlines and hard offset shadows, halftone dots, speech-bubble panels. Dark: the night edition |
 | `deco` | Art Deco: a double frame with stepped corners and fans around every slide, a sunburst on title slides, wide-tracked capitals. Dark: gold on black. Light: bronze on ivory |
 | `fjord` | colours only: cool blue-grey with an icy accent |
 | `forest` | colours only: conifer green with sand in dark, pale sage with ochre in light |
-| `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii |
+| `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii. Section slides: colour fields drifting with the parallax behind frosted panes, the title kept clear |
 | `paper` | editorial: warm paper, serif titles, fine rules, one restrained accent |
 | `riso` | risograph print: blue ink and fluorescent pink on paper, grain, headings slightly out of register |
 | `sketch` | hand-drawn: all text in handwriting, marker swipes behind titles, trembling outlines. Light: ink on paper. Dark: chalk on a board |
@@ -1580,7 +1581,10 @@ Rules:
   a column:
   - Neighbours lie `gap` plus twice `--ax-bleed-y` apart (the strips above and below), so on
     a 4:3 screen the next slide starts where the strip ends; on a wide screen, with no strips
-    above and below, they touch. `--ax-slide-spacing: grid` rounds the vertical spacing.
+    above and below, they touch. `--ax-slide-spacing: grid` rounds the vertical spacing. The
+    stage carries the pitch as `--ax-slide-period` (slide, gap and both strips), in a row as
+    in a column: a sheet drawn per slide that should meet its neighbour is that long, a
+    scroll by one slide moves that far (`terminal` does both).
   - `<backdrop>` bands and their layers stand still: parallax exists only in a row.
   - The relief of textured slides sticks to the slides (no parallax offset), and its edge
     stays straight while paging (no arc, no edge shadow). Runs of textured slides are runs
@@ -1689,6 +1693,26 @@ Rules:
       var(--ax-ramp-1);
   }
   ```
+
+  **A pattern that travels without repainting.** A layer at
+  `background-position: var(--ax-texture-x) …` is drawn anew on every frame of a travel. For a
+  rich pattern, put it on a pseudo-element one tile wider than the window and move that by a
+  transform; then paging only composites:
+
+  ```css
+  .ax-texture-css { overflow: hidden; background: var(--ax-ramp-1); }
+  .ax-texture-css::before {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% + 400px);
+    transform: translateX(calc(mod(var(--ax-texture-x), 400px) - 400px)); will-change: transform;
+    background: radial-gradient(circle 40px, var(--ax-ramp-3) 39px, transparent 40px)
+      0 var(--ax-texture-y) / 400px 200px repeat-x;
+  }
+  ```
+
+  The title stays readable by placement, not by covering: section slides centre their text
+  (y from about 410 to 670 slide px for up to three lines), so a pattern that travels
+  sideways in a band above and a band below that zone never crosses it, at rest or while
+  paging. `glass` and `aurora` work this way.
 
   The ramp `--ax-ramp-0` to `--ax-ramp-3` is also set on every `accent` and `neutral` slide
   itself and on the HUD while such a slide is current (with every `kind`), so decoration on

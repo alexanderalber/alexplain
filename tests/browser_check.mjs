@@ -2798,6 +2798,9 @@ section('skins', async () => {
   check('kind css, a window per run: --ax-texture-period (slide, gap 40) and --ax-texture-slide-x give the left edge of each slide of the run',
     run.length === 1 && run[0].P === 1960 && run[0].sx === 0 && run[0].starts.join() === run[0].slides.join() && run[0].ramp === slideRamp && /^rgb/.test(slideRamp),
     JSON.stringify(run));
+  // The slide pitch on the stage, for the skin.
+  check('--ax-slide-period on the stage: the slide pitch with the deck gap (1960px)', (await cssVar('--ax-slide-period', '.ax-stage')) === '1960px',
+    await cssVar('--ax-slide-period', '.ax-stage'));
   await js(`window.alexplain.setSkin('own/window.css')`); await sleep(200);
   const per = await texWins();
   const disc = (await pixelAt(960, 180)).join(), discWant = await js(`getComputedStyle(document.querySelector('.ax-texture-css')).getPropertyValue('--ax-ramp-3').trim()`);
@@ -2816,6 +2819,7 @@ section('skins', async () => {
   await openUrl(`${base}/tests/fixtures/skins/hooks.html?print&theme=dark`);
   const onPaper = await pageTex();
   check('kind css on paper: every page a window of its own, slide-x 0, the period as on screen', onPaper === '0px/1960px,0px/1960px', onPaper);
+  check('--ax-slide-period on paper: the own length of the slide', (await cssVar('--ax-slide-period', '.ax-stage')) === '1920px', await cssVar('--ax-slide-period', '.ax-stage'));
   const hooksEditErr = errors.length;
   await openUrl(`${base}/tests/fixtures/skins/hooks.html?edit&theme=dark`);
   await waitEdit(); await sleep(200);
@@ -4090,6 +4094,8 @@ section('flow', async () => {
 
   check('flow: the skin\'s --ax-flow: column marks <html data-ax-flow="column">', (await flowMark()) === 'column');
   check('flow: slides top to bottom, 1080 apart at 16:9', (await lay()) === column(1080), await lay());
+  const period = () => cssVar('--ax-slide-period', '.ax-stage');
+  check('flow: --ax-slide-period is the pitch along the column (1080px)', (await period()) === '1080px', await period());
   await goTo('two');
   check('flow: paging moves the camera down, not sideways', same(await cam(), [0, -1080]), JSON.stringify(await cam()));
   // Mid-travel: x stays 0, y between the two slides; the band stands still.
@@ -4122,6 +4128,7 @@ section('flow', async () => {
   await size(1440, 1080);
   check('flow: 4:3 lays out anew, slide height plus twice --ax-bleed-y apart', (await lay()) === column(1440)
     && same(await cam(), [0, -6 * 1440]), JSON.stringify([await lay(), await cam()]));
+  check('flow: 4:3, --ax-slide-period follows the resize (1440px)', (await period()) === '1440px', await period());
   await goTo('placed');
   check('flow: 4:3, the neighbour\'s texture ends at the window edge', same(await pixelAt(720, 2), bg) && same(await pixelAt(720, 1077), bg),
     JSON.stringify([await pixelAt(720, 2), await pixelAt(720, 1077)]));
@@ -4143,6 +4150,7 @@ section('flow', async () => {
   const rowLay = await lay();
   check('flow: light of the same skin is a row: laid out anew, the camera on the same slide', (await flowMark()) === 'row'
     && rowLay === Array.from({ length: 9 }, (_, i) => `${i * 1920}px,0px`).join(' ') && same(await cam(), [-3840, 0]), JSON.stringify([rowLay, await cam()]));
+  check('flow: T to a row, --ax-slide-period along x (1920px)', (await period()) === '1920px', await period());
   check('flow: in a row the band has its parallax again', Math.abs((await band())[0] - 0.15 * -3840) < 1, JSON.stringify(await band()));
   await shot('flow-light-row');
   await js(`window.alexplain.setTheme('dark')`); await settle();
@@ -4153,6 +4161,7 @@ section('flow', async () => {
   check('flow: 1920 x 1100 without a grid, 1100 apart', (await lay()) === column(1100), await lay());
   await js(`window.alexplain.setSkin('skin/grid.css')`);
   check('flow: --ax-slide-spacing: grid rounds the vertical spacing up to whole steps (1104)', (await lay()) === column(1104), await lay());
+  check('flow: setSkin to a grid skin, --ax-slide-period the rounded pitch (1104px)', (await period()) === '1104px', await period());
   await size(1920, 1080);
 
   // kind css: one window per run, along y, the pattern stuck to the slides.
@@ -4249,6 +4258,21 @@ section('flow', async () => {
     JSON.stringify([...new Set(s5.map(e => e[1]))]));
   await js(`window.alexplain.setSkin('terminal')`); await settle();
   check('flow: and back to terminal, a column again on the same slide', (await flowMark()) === 'column' && same(await cam(), [0, -2160]));
+
+  // A deck gap (gap.html, 40 px): terminal scrolls by the pitch (1120 / 8 per
+  // step) and its sheets are as long as the pitch, so they meet mid-gap.
+  await openUrl(`${base}/tests/fixtures/flow/gap.html?skin=terminal&theme=dark#one`); await settle(); await sleep(400);
+  check('flow, gap 40: --ax-slide-period 1120px, the slides 1120 apart', (await period()) === '1120px' && (await lay()) === column(1120), await lay());
+  const g1 = await turnLog(`window.alexplain.go(1)`, 500);
+  const gys = [...new Set(g1.filter(e => e[1]).map(e => ty(e[2])))];
+  check('flow, gap 40: terminal dark scrolls in steps of 1120 / 8, from the full pitch below', gys.length >= 4
+    && gys.every(v => Math.abs(v / 140 - Math.round(v / 140)) < 0.01 && v >= 0 && v < 1120) && Math.max(...gys) === 980 && g1.at(-1)[2] === 'none',
+    JSON.stringify(gys));
+  await js(`window.alexplain.setTheme('light')`); await settle();
+  const sheet = await js(`(() => { const c = getComputedStyle(document.querySelector('slide#two'), '::before'), t = getComputedStyle(document.querySelector('slide#chapter'), '::after');
+    return [c.top, c.bottom, t.top, t.bottom].join(' '); })()`);
+  check('flow, gap 40: terminal light sheets reach half the gap beyond the slide (plain and section)', sheet === '-20px -20px -20px -20px', sheet);
+  await settle();
 });
 
 

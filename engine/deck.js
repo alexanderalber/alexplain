@@ -383,6 +383,9 @@ function build(deck, effects) {
     poses = layoutSlides(slides.length, space, flow);   // ?edit may add or remove slides
     placeSlides();
     bands.forEach(fillBand);
+    // The slide pitch along the flow (slide, gap and both bleeds), for the
+    // skin's CSS; on paper alexplain.css sets the slide's own length.
+    stage.style.setProperty('--ax-slide-period', (a.length + space) + 'px');
     texture.layout(poses, a.bleed, a.length + space, flow);
   }
   // After a skin or theme switch: a new flow or drawing grid may change the

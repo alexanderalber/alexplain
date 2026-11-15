@@ -48,7 +48,9 @@
                  their edge or at the window edge (see slide.ax-far below).
    --ax-flow     row (unset) or column: the slides left to right or top to
                  bottom; the engine marks <html data-ax-flow> (deck.js). The
-                 HUD carries the deck's progress as --ax-progress, 0 to 1.
+                 HUD carries the deck's progress as --ax-progress, 0 to 1;
+                 the stage the slide pitch along the flow (slide, gap and
+                 both bleeds) as --ax-slide-period (on paper the slide's length).
    --ax-glass, --ax-frost   share of --ax-glass-tint in the background of
                  .glass and .frost panels; --ax-glass-blur their blur (.frost
                  blurs more). The rest of the glass look, per theme:
@@ -191,6 +193,7 @@ deck > slide[hidden] { display: none; }
   position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
   transform-origin: 0 0; overflow: visible;   /* <deck> clips at the screen edge */
   --ax-bleed-x: 0px; --ax-bleed-y: 0px; --ax-bleed: 0px;   /* set by the engine, see fit(); --ax-bleed the larger */
+  --ax-slide-period: 1920px;   /* set by the engine (layoutAll): slide pitch along the flow, gap and bleed included */
   font-family: var(--ax-font); font-size: var(--ax-fs); line-height: 1.25;
 }
 .ax-world, .ax-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
@@ -669,7 +672,9 @@ html.ax-muted .ax-stage > .ax-hud::after { content: ""; position: absolute; righ
 html.ax-print, html.ax-print body { height: auto; overflow: visible; }
 html.ax-print deck { position: static; overflow: visible; }
 html.ax-print .ax-stage { position: static; transform: none !important; height: auto;
-  --ax-bleed-x: 0px !important; --ax-bleed-y: 0px !important; --ax-bleed: 0px !important; }
+  --ax-bleed-x: 0px !important; --ax-bleed-y: 0px !important; --ax-bleed: 0px !important;
+  --ax-slide-period: 1920px !important; }   /* pages have no spacing: the slide's own length */
+html.ax-print[data-ax-flow="column"] .ax-stage { --ax-slide-period: 1080px !important; }
 html.ax-print :is(.ax-world, .ax-main) { position: static; transform: none !important; }
 html.ax-print :is(.ax-layer:not(.ax-main), .ax-morph, .ax-stage > .ax-hud, .ax-scatter-tip, .ax-texture, .ax-texture-windows) { display: none !important; }
 html.ax-print slide { position: relative; left: 0 !important; top: 0 !important; isolation: isolate;
@@ -921,7 +926,9 @@ details[open] > .ax-edit-sec-h { margin-bottom: 12px; }
 .ax-edit-tpl.ax-edit-tpl-active { border-color: var(--ax-edit-marker); background: var(--ax-edit-active-bg); }
 .ax-edit-tpl-view { position: relative; width: calc(var(--ax-edit-tpl-w) - 10px); aspect-ratio: 16 / 9; overflow: hidden;
   background: var(--ax-bg); outline: 1px solid var(--ax-edit-border); font-family: var(--ax-font); font-size: var(--ax-fs);
-  line-height: 1.25; color: var(--ax-fg); text-align: center; --ax-bleed-x: 0px; --ax-bleed-y: 0px; --ax-bleed: 0px; }
+  line-height: 1.25; color: var(--ax-fg); text-align: center; --ax-bleed-x: 0px; --ax-bleed-y: 0px; --ax-bleed: 0px;
+  --ax-slide-period: 1920px; }
+html[data-ax-flow="column"] .ax-edit-tpl-view { --ax-slide-period: 1080px; }
 html.ax-edit .ax-edit-tpl-view > slide { position: absolute; left: 0 !important; top: 0 !important;
   zoom: var(--ax-edit-tpl-scale); clip-path: none; outline: none; cursor: inherit; pointer-events: none; }
 /* Demos are not loaded in the overview: the miniature shows where the page goes. */
