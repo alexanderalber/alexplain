@@ -1486,7 +1486,7 @@ take up to a second on a deck with many graded pictures.
 | `riso` | risograph print: blue ink and fluorescent pink on paper, grain, headings slightly out of register |
 | `sketch` | hand-drawn: all text in handwriting, marker swipes behind titles, trembling outlines. Light: ink on paper. Dark: chalk on a board |
 | `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent |
-| `terminal` | monospace throughout. Dark: green phosphor with scanlines. Light: a printout on green-bar paper |
+| `terminal` | monospace throughout. Dark: green phosphor with scanlines; slides cut, the tube redraws with a short tear. Light: a printout on green-bar paper; slides cut with a paper feed |
 
 **A skin of the talk's own.** A value with `/` or ending in `.css` is a path relative to
 `index.html` (the same convention as `<deck fx>`): `<deck skin="skin/skin.css">` with the file

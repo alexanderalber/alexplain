@@ -160,22 +160,25 @@
 /* Paper-white on the red marker (light accent) and on the wiped board (dark
    neutral); ink on the pencil hatching (light neutral); board-coloured
    letters on the yellow chalk fill (dark accent), as if written into it. */
-:is(slide, .ax-hud)[data-ax-texture="accent"] {
+/* .ax-morph > [data-ax-texture]: a morph stand-in from a textured slide. The
+   engine gives it the slide's text colours; the marker and highlight
+   colours, the skin's own, follow here. */
+:is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="accent"] {
   --ax-fg: #ffffff; --ax-muted: #fff0ea; --ax-line: #ffffff; --ax-faint: #f08a6e;
   --ax-accent: #ffe58a; --ax-accent-2: #1c1b22; color: var(--ax-fg);
   --ax-sketch-marker: rgb(255 214 120 / .28); --ax-sketch-hl: rgb(255 255 255 / .16);
 }
-:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+:is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="neutral"] {
   --ax-fg: #ffffff; --ax-muted: #cfccd6; --ax-line: #ffffff; --ax-faint: #57545e;
   --ax-accent: #f7c600; --ax-accent-2: #93bdf0; color: var(--ax-fg);
   --ax-sketch-marker: rgb(247 198 0 / .3); --ax-sketch-hl: rgb(247 198 0 / .2);
 }
-:root[data-ax-theme="light"] slide[data-ax-texture="neutral"] {
+:root[data-ax-theme="light"] :is(slide, .ax-morph > *)[data-ax-texture="neutral"] {
   --ax-fg: #1c1b22; --ax-muted: #403d47; --ax-line: #1c1b22; --ax-faint: #8a8790;
   --ax-accent: #a8291a; --ax-accent-2: #2a64ad;
   --ax-sketch-marker: rgb(247 198 0 / .55); --ax-sketch-hl: rgb(247 198 0 / .45);
 }
-:root[data-ax-theme="dark"] slide[data-ax-texture="accent"] {
+:root[data-ax-theme="dark"] :is(slide, .ax-morph > *)[data-ax-texture="accent"] {
   --ax-fg: #1f2724; --ax-muted: #3d3a26; --ax-line: #1f2724; --ax-faint: #9a8740;
   --ax-accent: #6e1a0a; --ax-accent-2: #1d4f8f;
   --ax-sketch-marker: rgb(31 39 36 / .16); --ax-sketch-hl: rgb(31 39 36 / .14);
@@ -274,16 +277,16 @@ slide > h1:not(:has(> :is(.glass, .frost, .smoke, .milk))) { width: fit-content;
 
 /* --- Panels: a sheet of paper taped over the picture ---------------------------- */
 /* The outline is a pseudo-element with the trembling filter, so the text on
-   the panel stays crisp. In a morph the stand-in (a clone, a direct child of
-   .ax-morph, without at=) keeps outline and tape; the tape goes on every
-   travelling panel, as panels that morph are the placed ones. */
+   the panel stays crisp. The tape holds placed panels (at=). In a morph the
+   stand-in (a copy, a direct child of .ax-morph) keeps outline and tape; the
+   engine marks it with the original's at= as data-ax-at. */
 :is(slide, .ax-morph) :where(.glass, .frost) { position: relative; }
 :is(slide, .ax-morph) :is(.glass, .frost) { border-radius: 4px; }
 :is(slide, .ax-morph) :is(.glass, .frost)::before {
   content: ""; position: absolute; inset: 2px; pointer-events: none; border-radius: 4px;
   border: var(--ax-stroke) solid var(--ax-glass-fg); filter: var(--ax-sketch-rough-2);
 }
-slide :is(.glass, .frost)[at]::after, .ax-morph > :is(.glass, .frost)::after {
+slide :is(.glass, .frost)[at]::after, .ax-morph > :is(.glass, .frost)[data-ax-at]::after {
   content: ""; position: absolute; left: 50%; top: -0.32em; width: 3.2em; height: 0.62em; pointer-events: none;
   background: var(--ax-sketch-tape); transform: translateX(-50%) rotate(-3deg);
 }
@@ -345,10 +348,12 @@ diagram > box[shape="circle"][fill] { box-shadow: none; }
    accent, red); pencil hatching, crossed toward the edges and open behind
    the title (light neutral); the same swipes in yellow chalk, broken by the
    board's grain (dark accent); eraser wipes of chalk dust (dark neutral).
-   parallax 1: the field belongs to its slide and moves with it, tiled with
-   the slides' spacing (1920 px plus twice the bleed). Every field stays
-   inside the slide's 1920 px (the wipes are drawn narrower for that), as
-   a tile ends at the slide's left edge. The wobble of the
+   The field belongs to its slide and moves with it: a tile of the slide
+   spacing (--ax-texture-period: slide, gap and bleed) from the slide's
+   left edge in its window (--ax-texture-slide-x); parallax 1 keeps the
+   grain and the chalk (patterns at --ax-texture-x) on the slides too.
+   Every field stays inside the slide's 1920 px (the wipes are drawn
+   narrower for that), as a tile ends at the slide's left edge. The wobble of the
    hand is in the drawn geometry, no displacement filter (a page turn stays
    cheap). Masks generated, alpha only. */
 :root {
@@ -359,12 +364,13 @@ diagram > box[shape="circle"][fill] { box-shadow: none; }
   --ax-sketch-tex-chalk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='240'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .42' numOctaves='3' stitchTiles='stitch' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4 0 0 0 -.78'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .ax-texture-css {
-  --ax-sketch-tile: calc(1920px + 2 * var(--ax-bleed-x, 0px)) 1080px;
+  --ax-sketch-tile: var(--ax-texture-period, 1920px) 1080px;
+  --ax-sketch-slide: var(--ax-texture-slide-x, 0px) var(--ax-texture-y);
   --ax-sketch-at: var(--ax-texture-x) var(--ax-texture-y);
   --ax-sketch-sheet: var(--ax-sketch-tex-strokes);
   --ax-sketch-sheet-alpha: 1;
   background:
-    radial-gradient(ellipse 75% 75% at 50% 50%, transparent 55%, var(--ax-sketch-vignette)) var(--ax-sketch-at) / var(--ax-sketch-tile) repeat-x,
+    radial-gradient(ellipse 75% 75% at 50% 50%, transparent 55%, var(--ax-sketch-vignette)) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x,
     var(--ax-bg);
 }
 /* On screen the window draws only the field: the ground (paper or board,
@@ -380,19 +386,19 @@ diagram > box[shape="circle"][fill] { box-shadow: none; }
 }
 .ax-texture-css::before {
   background: var(--ax-ramp-1); opacity: var(--ax-sketch-sheet-alpha);
-  -webkit-mask: var(--ax-sketch-sheet) var(--ax-sketch-at) / var(--ax-sketch-tile) repeat-x;
-  mask: var(--ax-sketch-sheet) var(--ax-sketch-at) / var(--ax-sketch-tile) repeat-x;
+  -webkit-mask: var(--ax-sketch-sheet) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x;
+  mask: var(--ax-sketch-sheet) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x;
 }
 /* The grain over everything, the field included. */
 .ax-texture-css::after {
   background: var(--ax-sketch-grain);
-  -webkit-mask: var(--ax-sketch-grain-mask) var(--ax-sketch-at) / 300px 300px, var(--ax-sketch-cloud-mask) var(--ax-sketch-at) / var(--ax-sketch-tile) repeat-x;
-  mask: var(--ax-sketch-grain-mask) var(--ax-sketch-at) / 300px 300px, var(--ax-sketch-cloud-mask) var(--ax-sketch-at) / var(--ax-sketch-tile) repeat-x;
+  -webkit-mask: var(--ax-sketch-grain-mask) var(--ax-sketch-at) / 300px 300px, var(--ax-sketch-cloud-mask) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x;
+  mask: var(--ax-sketch-grain-mask) var(--ax-sketch-at) / 300px 300px, var(--ax-sketch-cloud-mask) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x;
 }
 .ax-texture-windows > .ax-texture-css::after {
-  -webkit-mask: var(--ax-sketch-grain-mask) var(--ax-sketch-at) / 300px 300px, var(--ax-sketch-sheet) var(--ax-sketch-at) / var(--ax-sketch-tile) repeat-x;
+  -webkit-mask: var(--ax-sketch-grain-mask) var(--ax-sketch-at) / 300px 300px, var(--ax-sketch-sheet) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x;
   -webkit-mask-composite: source-in;
-  mask: var(--ax-sketch-grain-mask) var(--ax-sketch-at) / 300px 300px, var(--ax-sketch-sheet) var(--ax-sketch-at) / var(--ax-sketch-tile) repeat-x;
+  mask: var(--ax-sketch-grain-mask) var(--ax-sketch-at) / 300px 300px, var(--ax-sketch-sheet) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x;
   mask-composite: intersect;
 }
 :root[data-ax-theme="light"] .ax-texture-css[data-ax-texture="neutral"] { --ax-sketch-sheet: var(--ax-sketch-tex-hatch); }
@@ -404,12 +410,12 @@ diagram > box[shape="circle"][fill] { box-shadow: none; }
   --ax-sketch-dense: radial-gradient(ellipse 820px 190px at 960px 545px, rgb(0 0 0 / .96) 60%, transparent 100%);
 }
 :root[data-ax-theme="dark"] .ax-texture-css[data-ax-texture="accent"]::before {
-  -webkit-mask: var(--ax-sketch-sheet) var(--ax-sketch-at) / var(--ax-sketch-tile) repeat-x,
-    var(--ax-sketch-dense) var(--ax-sketch-at) / var(--ax-sketch-tile) repeat-x,
+  -webkit-mask: var(--ax-sketch-sheet) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x,
+    var(--ax-sketch-dense) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x,
     var(--ax-sketch-tex-chalk) var(--ax-sketch-at) / 480px 240px;
   -webkit-mask-composite: source-in, source-over;
-  mask: var(--ax-sketch-sheet) var(--ax-sketch-at) / var(--ax-sketch-tile) repeat-x,
-    var(--ax-sketch-dense) var(--ax-sketch-at) / var(--ax-sketch-tile) repeat-x,
+  mask: var(--ax-sketch-sheet) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x,
+    var(--ax-sketch-dense) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x,
     var(--ax-sketch-tex-chalk) var(--ax-sketch-at) / 480px 240px;
   mask-composite: intersect, add;
 }

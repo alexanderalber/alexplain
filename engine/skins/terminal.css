@@ -382,7 +382,7 @@ diagram > box[shape="round"] { border-radius: 0.25em; }
 }
 @keyframes ax-terminal-tear-out {
   0% { filter: var(--ax-terminal-tear-4) brightness(1.15); }
-  50%, 100% { filter: var(--ax-terminal-tear-2) brightness(0.7); }
+  50%, 100% { filter: var(--ax-terminal-tear-2) brightness(0.8); }
 }
 :root[data-ax-theme="dark"][data-ax-turn~="cut"] slide[data-ax-turn="in"] {
   --ax-terminal-hold: calc(8px + mod(var(--ax-turn-seed, 0.5) * 7, 1) * 12px);

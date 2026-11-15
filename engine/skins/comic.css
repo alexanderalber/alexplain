@@ -244,10 +244,12 @@ slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2
 }
 /* Two titles of different text cross-fade as two stand-ins in one box, the
    incoming one first, the outgoing one above it; the engine fades both, so
-   two half-transparent caption boxes showed a pale one mid-morph. When the
-   outgoing one has an opaque box, the incoming one stays opaque under it
-   and only the outgoing one fades: an exact cross-fade. */
-.ax-morph > h1:has(+ h1:not(:has(> :is(.glass, .frost, .smoke, .milk)))) { opacity: 1 !important; }
+   two half-transparent caption boxes showed a pale one mid-morph. Here
+   the incoming one stays opaque under the outgoing one's opaque box and
+   only the outgoing one fades: an exact cross-fade. (A title in a glass
+   panel has no opaque box; :has() cannot look into the outgoing one to
+   exempt it, so there the new text shows a little early through it.) */
+.ax-morph > h1:has(+ h1) { opacity: 1 !important; }
 /* :is() lifts the rule to the specificity of the engine's heading weight. */
 :is(slide, .ax-morph) > h2 { font-weight: 900; letter-spacing: -0.01em; text-shadow: 0.06em 0.06em 0 var(--ax-comic-pop); }
 :is(slide, .ax-morph) b { font-weight: 800; }

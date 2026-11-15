@@ -612,7 +612,7 @@ section('ultrawide', async () => {
   const snapped = { sp: await spacing(), left: await onPlace(), clip: await clipOf('plain'), edge: (await pixelAt(10, 540)).join(), bg: await rgbOf(await cssVar('--ax-bg')) };
   check('--ax-snap: 24px: the slide spacing rounded up to whole steps (2616), the camera on the slide again; slate clip at the slide edge',
     snapped.sp === 2616 && snapped.left === 320 && snapped.clip === 'hidden none' && `rgb(${snapped.edge})` === snapped.bg, JSON.stringify(snapped));
-  // --ax-snap without --ax-slide-spacing: grid (blueprint as shipped): the spacing stays.
+  // --ax-snap without --ax-slide-spacing: grid: the spacing stays (blueprint sets both).
   await js(`(document.documentElement.style.setProperty('--ax-slide-spacing', 'free'), window.alexplain.setTheme('dark'), true)`); await sleep(200);
   const free = { sp: await spacing(), left: await onPlace() };
   await js(`(document.documentElement.style.removeProperty('--ax-slide-spacing'), true)`);
