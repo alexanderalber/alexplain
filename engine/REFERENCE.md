@@ -2234,7 +2234,7 @@ info icon at the end of a row explains it.
   file: riso"; a name that is not shipped as "name (unknown)"). Back to the file's skin
   without writing: choose it in the select (a new tab starts from the file anyway).
   Ctrl+Z undoes a write and shows the old skin again. Read-only the select still previews,
-  Write to deck stays off. The Shift+T cycle (`skins`) has no field here (fourteen checkboxes
+  Write to deck stays off. The Shift+T cycle (`skins`) has no field here (sixteen checkboxes
   would bloat the panel); write it in the source. Footer, Progress, Speed (empty = 1200 ms) and Font (Inter
   or serif), see `<deck>`: attributes.
   Text fields are written on Enter or when you leave them; Esc puts the old value back.

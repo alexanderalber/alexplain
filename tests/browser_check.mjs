@@ -818,12 +818,17 @@ section('morph', async () => {
   const varsOf = id => js(`(() => { const s = getComputedStyle(document.querySelector('slide#${id}'));
     return { fg: s.getPropertyValue('--ax-fg').trim(), muted: s.getPropertyValue('--ax-muted').trim(), accent: s.getPropertyValue('--ax-accent').trim() }; })()`);
   const vPlain = await varsOf('plain'), vTex = await varsOf('tex');
+  // Read with the clock held (midway), at 400 and 1600 of the 2000 ms: by
+  // wall clock a read held up for some 400 ms under load found the morph over
+  // (no stand-ins left, moving false; a 500 ms long task before the second
+  // read reproduces it).
+  const later = ms => js(`(__axStep(${ms}), ${frames2})`);
   await goId('plain'); await settle();
-  await goId('tex'); await sleep(400);
+  await midway(() => goId('tex'), 400);
   const m1 = await standIns();
-  await sleep(1200);
+  await later(1200);
   const m2 = await standIns();
-  await settle();
+  await thaw();
   const by = (list, text) => list.find(c => c.text === text) || {};
   const [hOut, hIn, p1, p2] = [by(m1, 'Plain title'), by(m1, 'Textured title'), by(m1, 'a muted line'), by(m2, 'a muted line')];
   check('stand-ins: the outgoing title has the old slide\'s marks and colours, the incoming one the new slide\'s',
@@ -837,11 +842,11 @@ section('morph', async () => {
     m1.length === 3 && m2.length === 3 && !p1.tex && !p1.at && !p1.first && p1.muted === vPlain.muted && p1.align === 'center'
     && p2.tex === 'accent' && p2.at === '400 640 1120 120' && p2.muted === vTex.muted && p2.align === 'center', JSON.stringify([p1, p2]));
   await goId('tex2'); await settle();
-  await goId('split'); await sleep(400);
+  await midway(() => goId('split'), 400);
   const s1 = await standIns();
-  await sleep(1200);
+  await later(1200);
   const s2 = await standIns();
-  await settle();
+  await thaw();
   check('stand-ins: data-ax-layout and data-ax-texture from the slide of the moment (textured run -> split)',
     s1.length === 1 && s1[0].tex === 'accent' && !s1[0].layout && s1[0].first && s2.length === 1 && s2[0].layout === 'split' && !s2[0].tex && s2[0].first,
     JSON.stringify([s1, s2]));
