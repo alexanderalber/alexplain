@@ -23,7 +23,10 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
   `engine/vendor/katex/` for `<tex>` formulas, an unchanged local copy (see `SOURCE.txt` there
   for version, origin and hashes, which the selftest checks; `.gitattributes` keeps the files
   byte for byte). No CDN, no npm at run time, loaded only by decks with a formula
-  (`engine/tex.js`). No other third-party code. Fonts are not code and follow their own rule:
+  (`engine/tex.js`). No other third-party code. The one documented exception to "no build
+  step": `engine/standalone.py` bundles a finished talk once into a single HTML file for
+  `file://` (stdlib, no engine bundle checked in, the engine source never rewritten, only its
+  mark `<html data-ax-standalone>` read; keep dynamic imports literal). Fonts are not code and follow their own rule:
   OFL only, bundled with the licence text, listed in `engine/fonts/FONTS.txt` (see skins below).
 - **Every colour is a CSS variable** (`--ax-*`). Nothing that has colour may bypass this.
   Only exception: data colours from colormaps (`engine/core/colormaps.js`).
@@ -64,6 +67,10 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
   `tests/fixtures/demo-import/site/`, local and over http; also checks that `examples/tour/demos/widget/` is current.
 - `python tests/deckedit_selftest.py`: slide reordering (`engine/deckedit.py`) and the `/_alexplain/edit`
   endpoint of `template/serve.py`, on temporary copies of the tour.
+- `python tests/standalone_selftest.py`: single-file build (`engine/standalone.py`): builds the tour and
+  the player fixture into a temporary folder, checks them statically and in headless Chrome over `file://`
+  (walk, keys that are off, formula, demo theme bridge, data, player), and ten slides pixel for pixel
+  against the served tour in both themes (about 2 min; `--edge`, `--keep DIR`).
 - `node tests/browser_check.mjs`: starts its own static server and headless Chrome/Edge via the
   DevTools protocol, checks navigation, theme, demo focus, parallax, morph, path morph, scatter plots, bars and pies, diagrams, formulas (`--only tex`, on `tests/fixtures/tex/`), tables, matrix and Sankey, Venn and UpSet, player and sound, print view, slide overview, console errors; screenshots go to
   `tests/_shots/` (gitignored). Look at the screenshots after layout changes.

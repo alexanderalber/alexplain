@@ -65,13 +65,18 @@ const brokenSkins = new Set();  // URLs of skin sheets that failed to load (not 
 // The skin in force is kept per page for this tab, as the theme is, under
 // alexplain-skin:<path> as [<deck skin> at the time, skin] (core/skins.js).
 const skinKeyOf = () => 'alexplain-skin:' + location.pathname;
+// The single file of engine/standalone.py marks <html data-ax-standalone>:
+// one skin, fixed at build time (no Shift+T, no ?skin=), no ?edit and no E.
+// T, the other keys and everything else behave as in any deck.
+const standalone = () => document.documentElement.hasAttribute('data-ax-standalone');
 // The cycle of Shift+T, from the deck's attributes as they are now (?edit
-// changes skin live).
-const skinsOf = deck => skinCycle(deck.getAttribute('skins'), deck.getAttribute('skin'));
+// changes skin live). Standalone: the deck's skin alone.
+const skinsOf = deck => skinCycle(standalone() ? deck.getAttribute('skin') || DEFAULT_SKIN : deck.getAttribute('skins'), deck.getAttribute('skin'));
 
 // The skin to start with: ?skin= (shipped names only) over the skin of the
 // last visit in this tab (while <deck skin> is unchanged) over <deck skin>.
 function startSkin(deck) {
+  if (standalone()) return deck.getAttribute('skin') || '';
   let param = new URLSearchParams(location.search).get('skin');
   if (param !== null) {
     param = param.trim();
@@ -157,7 +162,7 @@ function build(deck, effects) {
   // speed (charts, morphs, fx) follows. Ignored in print.
   const params = new URLSearchParams(location.search);
   const printParam = params.get('print');
-  const editParam = printParam === null && params.has('edit');
+  const editParam = printParam === null && params.has('edit') && !standalone();
   const speedParam = Number(params.get('speed'));
   if (printParam === null && params.has('speed') && Number.isFinite(speedParam) && speedParam > 0) {
     deck.setAttribute('speed', String(Math.max(1, speedParam)));
@@ -245,7 +250,7 @@ function build(deck, effects) {
   // Keys an effect module adds with api.key: one letter each, listed in the
   // H help. RESERVED mirrors the switch in the keydown handler below.
   const moduleKeys = new Map();
-  const helpRows = [...HELP];
+  const helpRows = HELP.filter(([k]) => !standalone() || (k !== 'E' && k !== 'Shift+T'));
   const RESERVED = new Set(['t', 'e', 'f', 'b', '.', 'h', '?', 'p', 'm', ' ', 'enter', 'escape', 'backspace', 'home', 'end', 'f5']);
   const api = {
     version: VERSION, deck, slides, hud, overlay,
@@ -461,7 +466,7 @@ function build(deck, effects) {
     const q = location.search.replace(/^\?/, '').split('&').filter(p => p && p.split('=')[0] !== 'backup').join('&');
     location.href = location.pathname + '?' + (q ? q + '&' : '') + 'edit' + hashOf(current);
   }
-  if (printParam === null && !editParam) {
+  if (printParam === null && !editParam && !standalone()) {
     const corner = el('div', 'ax-edit-corner');
     const label = el('span');
     label.textContent = 'Overview (E)';
@@ -1131,10 +1136,10 @@ function build(deck, effects) {
       case 'End': go(guest ? live.at(-1) ?? 0 : total - 1); break;
       case 't': case 'T':
         // Shift decides, not the case: caps lock gives "T" without Shift.
-        if (e.shiftKey) cycleSkin();
+        if (e.shiftKey) { if (!standalone()) cycleSkin(); }
         else setTheme(themes[(themes.indexOf(theme) + 1) % themes.length], { sweep: true });
         break;
-      case 'e': case 'E': if (!printed) openEdit(); break;
+      case 'e': case 'E': if (!printed && !standalone()) openEdit(); break;
       case 'f': case 'F': toggleFullscreen(); break;
       case 'b': case 'B': case '.': blank.classList.toggle('ax-on'); break;
       case 'h': case 'H': case '?': help.classList.toggle('ax-on'); break;

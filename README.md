@@ -138,6 +138,7 @@ Then, in the deck folder:
 python serve.py           present: F for full screen, T dark/light, Shift+T next skin, E slide overview
 python export.py          export/my-talk.pdf and export/my-talk.pptx
 python export.py --pptx   every slide as a picture in export/png/, plus a list of mistakes
+python standalone.py      export/my-talk.html, one file that runs from a double click, for handing in
 ```
 
 Edit `index.html`, press F5 in the browser, and it shows the change on the same slide. All tags

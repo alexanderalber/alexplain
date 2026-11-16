@@ -20,12 +20,21 @@ export function setupDemos(slides, { onNav, onKey = () => false }) {
   // Last message of each type, replayed to a demo when it (re)loads, so a
   // demo that loads late still learns the current theme.
   const sticky = new Map();
-  // Messages go only to the origin of the demo's src, never '*': a demo that
-  // navigated elsewhere does not get them. Opaque origins (file:, data:) get none.
+  // Messages go only to the origin of the demo's src: a demo that navigated
+  // elsewhere does not get them. Opaque origins (file:, data:) have no name to
+  // address, so they get none, with one exception: a deck opened from file://
+  // (the single file of engine/standalone.py, whose demos are srcdoc frames of
+  // the deck's own origin) posts to a frame whose document it can read right
+  // now. '*' is the only target there; it tells the frame nothing the deck
+  // could not write into it directly, and the message holds the theme name,
+  // colours and font faces. A frame it cannot read gets nothing, as before.
   const origins = new WeakMap();
+  const readable = iframe => { try { return !!iframe.contentDocument; } catch { return false; } };
   const post = (iframe, message) => {
     const origin = origins.get(iframe);
-    if (origin && origin !== 'null') iframe.contentWindow?.postMessage({ alexplain: true, ...message }, origin);
+    const target = location.protocol === 'file:' ? (readable(iframe) ? '*' : null)
+      : origin && origin !== 'null' ? origin : null;
+    if (target) iframe.contentWindow?.postMessage({ alexplain: true, ...message }, target);
   };
 
   for (const demos of perSlide) {

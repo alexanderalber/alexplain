@@ -465,3 +465,14 @@ Engine version: `engine/VERSION`.
   `tests/browser_check.mjs --full` run about 2100 new TIME_WAIT before, about 400 after). The occasional
   `net::ERR_NO_BUFFER_SPACE` of that run named files of its `?edit` sections, which use this Handler. Answers
   that leave a request body unread close the connection.
+  Single file for conferences that take a file, not a laptop: `engine/standalone.py` (template wrapper
+  `standalone.py`, added to older decks by `update_deck.py`) bundles a deck into one HTML file that runs from a
+  double click (`file://`) in Chrome and Edge: the engine's modules as one classic script (own stdlib bundler),
+  CSS, skin, KaTeX, fonts, pictures, data, sounds and demos inside, demos as `srcdoc` frames, HTML comments
+  (speaker notes) removed unless `--keep-comments`, `--max-inline-mb` (default 100) stops an oversized build.
+  The engine is not rewritten by it; three small changes make that possible: `<html data-ax-standalone>`
+  switches off `?edit`, E, Shift+T and `?skin=` (one skin, no overview corner, help without the two keys),
+  `engine/tex.js` imports KaTeX by a literal path, and a deck opened from `file://` posts its theme messages to
+  demo frames it can read (target `*`; before, under `file://` no demo got them). REFERENCE section "Single file".
+  New `tests/standalone_selftest.py` (static checks, walk and keys over `file://`, ten slides pixel for pixel
+  against the served tour in both themes).

@@ -72,12 +72,13 @@ demos/         live demos as separate HTML pages; imported web pages in demos/NA
 engine/        copy of the engine, do not edit
 serve.py       start the server: python serve.py (opens the browser)
 export.py      PDF and PPTX into export/ (see Export)
+standalone.py  the talk as one HTML file for a double click (see Single file)
 pptx_import.py PowerPoint slides as a rough draft (see Importing PowerPoint)
 demo_import.py a web page as a live demo (see Importing a web page as a demo)
 ```
 
 The talk needs a local server (ES modules, demos). Double-clicking `index.html` is not
-enough. A reload (F5) always shows the current state and stays on the same slide (the address
+enough (`standalone.py` makes one file that is, see Single file). A reload (F5) always shows the current state and stays on the same slide (the address
 contains `#number` or `#id`). The server sends `Cache-Control: no-store` for that.
 
 ## Skeleton
@@ -2128,6 +2129,45 @@ python export.py --log --json    messages additionally to export/<talk>.log and 
 - Ctrl+P in the browser prints the same view. There, however, demos that have never been
   loaded are missing; `export.py` waits for everything.
 - `export/` does not belong in the talk's repo (the template ships a `.gitignore`).
+
+## Single file: a talk that runs from a double click
+
+```
+python standalone.py                       export/<folder name>.html (the Run button works too)
+python standalone.py --out D:/stick --name my-talk   another folder and file name
+python standalone.py --max-inline-mb 200   allow a larger file (default: stop above 100 MB)
+python standalone.py --keep-comments       keep the HTML comments (default: removed)
+```
+
+For a conference that takes a file instead of your laptop: one HTML file, opened with a double
+click (`file://`) in Chrome or Edge, without a server and without a network. It is the one build
+step alexplain has, run once per talk when it is finished; the talk folder stays as it is.
+
+- **In the file:** the engine, the skin, KaTeX for formulas, all fonts, every picture, data
+  file, colormap, sound and demo the slides name (demos with their stylesheets, scripts, data
+  and workers). Backup slides stay in and work with `?backup=`.
+- **What it can do:** everything a talk does on the screen: navigation with the keyboard and a
+  clicker (arrows, PgDn/PgUp, Space, B and `.` for black), **T** for dark/light, F, H, P, M,
+  morph, charts, formulas, demos with keyboard and theme, sounds and players. `?theme=light`
+  and `#12` in the address work as usual.
+- **Fixed at build time:** the skin. **Shift+T**, `?skin=`, **E** and `?edit` do nothing in the
+  file, and the overview corner is gone. Change the skin in `index.html` and build again.
+- **HTML comments are removed**, so speaker notes do not reach the organisers. `--keep-comments`
+  keeps them (for a file only you use).
+- **Size:** keep the file under about 100 MB. Up to there it opens in about a second; larger
+  files load slowly and need a lot of memory. Above `--max-inline-mb` (default 100) the build
+  stops and names the largest files. A video does not belong in the file: hand it in
+  separately (the build warns about one).
+- **Tested** in Chrome and Edge on Windows. Firefox and Safari are untested.
+- **Does not work in the file:** anything that loads from the internet (a demo or a picture
+  with an `http` address, a web font) needs a network in the hall; links to other local files
+  (`<a href="notes.html">`; the build warns); a deck's own effects module that loads more
+  files at run time; `?edit` and its saving.
+- Why not just copy the folder: a browser loads neither the engine's modules nor data files,
+  formulas and demo themes from a folder opened with a double click. The file carries all of
+  that inside.
+- Built from an older engine copy, the build stops: update the talk first with
+  `update_deck.py` from the alexplain repo.
 
 ## Slide overview and reordering: `?edit`
 

@@ -19,7 +19,7 @@ REPO = pathlib.Path(__file__).resolve().parent
 ENGINE = REPO / "engine"
 TEMPLATE = REPO / "template"
 IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.bak")   # local leftovers, not part of a deck
-SCRIPTS = ["export.py", "pptx_import.py", "demo_import.py"]   # template start scripts that older decks may not have yet
+SCRIPTS = ["export.py", "pptx_import.py", "demo_import.py", "standalone.py"]   # template start scripts that older decks may not have yet
 
 
 def ask_folder():
