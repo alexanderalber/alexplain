@@ -11,8 +11,8 @@
 <!-- Test deck for the title cross-fade of brutal and comic: "one" and "two"
      share a title pair of different text (two stand-ins, the incoming one
      first, the outgoing one above it) and a box pair, so the camera stays.
-     Both skins keep the incoming stand-in opaque with a rule that depends on
-     that insertion order. Driven by tests/browser_check.mjs, section morph. -->
+     Both skins keep the incoming stand-in (data-ax-side="in") opaque.
+     Driven by tests/browser_check.mjs, section morph. -->
 <deck themes="dark light" speed="1000" footer="morph title | {n} / {total}">
   <slide id="one">
     <h1 morph="t">The first title</h1>

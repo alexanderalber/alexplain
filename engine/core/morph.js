@@ -24,6 +24,14 @@ export function cameraPairs(pairs) {
   return pairs.filter(([a, b]) => !(isTitle(a) && isTitle(b)));
 }
 
+// Which side of the change each stand-in of a pair shows, as its
+// data-ax-side mark, in the order the engine makes them: different content
+// gets two, the incoming one (the new element, first) and the outgoing one
+// (the old element, above it); the same content one that is both.
+export function standInSides(same) {
+  return same ? ['both'] : ['in', 'out'];
+}
+
 // Lists of {name, item}; returns [[fromItem, toItem], ...] for every name that
 // occurs on both sides. The first element with a name wins.
 export function matchPairs(fromList, toList) {

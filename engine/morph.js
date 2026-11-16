@@ -7,7 +7,7 @@
 // the old box to the new one, blending colours and opacity. The arithmetic
 // lives in core/morph.js.
 import { animate, lerp, easeInOutCubic } from './core/tween.js';
-import { matchPairs, mixColor, mixLayers, lerpRect, progressAlong } from './core/morph.js';
+import { matchPairs, mixColor, mixLayers, lerpRect, progressAlong, standInSides } from './core/morph.js';
 import { prepareScatterMorph } from './scatter.js';
 import { prepareDiagramMorph } from './diagram.js';
 import { prepareChartMorph, prepareDotsMorph, prepareFallMorph, CHART_TAGS } from './chart.js';
@@ -151,8 +151,8 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
   // the marks and text colours of its slide (ghost.js); a single one those of
   // the old slide until the middle, then the new one's.
   const same = a.tagName === b.tagName && a.innerHTML === b.innerHTML;
-  const ca = slideContext(a), cb = slideContext(b);
-  const clones = same ? [makeClone(b, sb, ca)] : [makeClone(b, sb, cb), makeClone(a, sa, ca)];
+  const ca = slideContext(a), cb = slideContext(b), side = standInSides(same);
+  const clones = same ? [makeClone(b, sb, ca, side[0])] : [makeClone(b, sb, cb, side[0]), makeClone(a, sa, ca, side[1])];
   const context = same ? contextSwitch(clones[0], ca, cb) : () => {};
   overlay.append(...clones);
   // An inline <svg> is hidden with opacity: its clones lose their ids, so

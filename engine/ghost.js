@@ -61,8 +61,9 @@ export function applyContext(c, ctx) {
   }
 }
 
-// ctx: the slide context the stand-in starts with, el's own by default.
-export function makeClone(el, styles, ctx = slideContext(el)) {
+// ctx: the slide context the stand-in starts with, el's own by default;
+// side: its data-ax-side mark (in, out or both, core/morph.js standInSides).
+export function makeClone(el, styles, ctx = slideContext(el), side = null) {
   const c = el.cloneNode(true);
   for (const n of [c, ...c.querySelectorAll('[id]')]) n.removeAttribute('id');
   for (const f of c.querySelectorAll('iframe')) f.remove();   // would reload the demo
@@ -78,6 +79,7 @@ export function makeClone(el, styles, ctx = slideContext(el)) {
     maxWidth: 'none', maxHeight: 'none', minWidth: '0', minHeight: '0', flex: 'none', pointerEvents: 'none',
   });
   applyContext(c, ctx);
+  if (side) c.setAttribute('data-ax-side', side);
   return c;
 }
 

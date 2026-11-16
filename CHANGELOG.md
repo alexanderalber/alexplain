@@ -304,3 +304,22 @@ Engine version: `engine/VERSION`.
   Known limit: exporting a deck in a texture-rich skin (`riso`, `sketch`, `aurora`) makes a very large PDF or fails;
   export in the default look with `python export.py --skin slate` (in the browser: `?skin=slate`, then
   Ctrl+P).
+- 0.49.0 in progress: morph stand-ins carry `data-ax-side` (`in`, `out`, or `both` for the single stand-in of a
+  pair with the same content; `core/morph.js` `standInSides`, also on `<diagram>` boxes); `brutal` and `comic` keep
+  the incoming title solid by that mark instead of by the engine's insertion order (`:has(+ h1)`), with the same
+  pixels; the `!important` stays, it overrides the opacity the engine writes inline.
+  Textures drawn in CSS: `--ax-texture-x` is written only when a stylesheet of the page names it, only on the
+  windows on screen and only when it changed (measured during travels in the tour: `soft` from 5 writes and 0.7 ms
+  style recalculation per frame to none and 0.07 ms, `glass` from 4 writes and 0.8 ms to 1 and 0.3 ms).
+  Lint for blocks: warnings for a `theorem` whose statement is bare text, text after the first `<p>` of a `proof`
+  or `theorem` (after the end mark, or upright), a title as `<strong>` in a proof, as a heading or as a `<b>` inside
+  a `<p>`, a block on a `<p>`, and look-alike classes (`lemma`, `remark`, typos such as `theorm`) without one of
+  the three (`core/check.js` `checkBlock`).
+  `standalone.py` bundles the inline module scripts of a demo from their text and writes nothing into the deck
+  (it wrote and deleted `__inline_module_N.js` there: two builds at once collided, an aborted one left the file).
+  Chrome profiles of the test scripts and of `export.py` are `alexplain-cdp-*` (export: `alexplain-cdp-export-*`,
+  before `alexplain-export-*`) and each has a watchdog (`tests/cdp_profile.mjs`, `export.py` `guard_profile`)
+  that ends the browser and deletes the profile when the run ends in any way, `timeout` and a killed process
+  included; at the start, leftovers older than a day that no browser uses go. `export.py` starts Chrome with
+  `--mute-audio`.
+  Reference: `fjord` and `forest` have a relief pattern of their own (not "colours only").

@@ -44,6 +44,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { inflateSync } from 'node:zlib';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { profilePath, guardProfile, sweepProfiles } from './cdp_profile.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = join(REPO, 'tests', '_shots');
@@ -116,7 +117,10 @@ async function start() {
   base = `http://127.0.0.1:${server.address().port}`;
   const exe = BROWSERS.find(p => existsSync(p));
   if (!exe) { console.log('No Chrome/Edge found.'); process.exit(2); }
-  profile = join(tmpdir(), 'alexplain-cdp-' + process.pid);
+  // Leftovers of aborted runs go first; a watchdog (cdp_profile.mjs) ends this
+  // run's browser and deletes its profile even if the run is killed.
+  sweepProfiles();
+  profile = profilePath();
   const port = 9300 + (process.pid % 500);
   browser = spawn(exe, [`--headless=new`, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     '--window-size=1920,1080', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
@@ -129,6 +133,7 @@ async function start() {
     '--mute-audio',
     'about:blank'],
     { stdio: 'ignore' });
+  guardProfile(profile);
   let version;
   for (let i = 0; i < 50 && !version; i++) {
     try { version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { await sleep(200); }
@@ -772,10 +777,10 @@ section('morph', async () => {
     skins.length > 2 && bad.length === 0 && errors.length === morphErrFrom, JSON.stringify([bad, errors.slice(morphErrFrom)]));
 
   // brutal and comic keep the incoming title stand-in opaque mid-morph
-  // (.ax-morph > h1:has(+ h1) { opacity: 1 !important }), so the band or
-  // caption box stays solid while the outgoing one fades above it. The rule
-  // relies on the engine inserting the incoming stand-in first; this catches
-  // a change of that order. Time is frozen at the middle of the morph
+  // (.ax-morph > h1[data-ax-side="in"] { opacity: 1 !important }), so the band
+  // or caption box stays solid while the outgoing one fades above it. The
+  // stand-ins carry data-ax-side (in, out); the incoming one comes first, so
+  // the outgoing one is drawn above it. Time is frozen at the middle of the morph
   // (performance.now held, which the tween reads); slate is the control, where
   // both stand-ins fade.
   await openUrl(`${base}/tests/fixtures/skins/morph-title.html?theme=dark`);
@@ -786,7 +791,7 @@ section('morph', async () => {
     await js('__axFreeze()'); await goId('two');
     await js('__axStep(500)'); await sleep(250);
     const r = await js(`[...document.querySelector('.ax-morph').children].filter(c => c.localName === 'h1')
-      .map(c => ({ text: c.textContent.trim(), op: Number(getComputedStyle(c).opacity), inline: Number(c.style.opacity || 1) }))`);
+      .map(c => ({ text: c.textContent.trim(), side: c.getAttribute('data-ax-side'), op: Number(getComputedStyle(c).opacity), inline: Number(c.style.opacity || 1) }))`);
     if (skin === 'brutal' || skin === 'comic') await shot(`morph-title-mid-${skin}`);
     await js('__axStep(5000)'); await js('__axThaw()'); await settle(); await sleep(50);
     return r;
@@ -796,12 +801,12 @@ section('morph', async () => {
   const inOut = l => [l.find(c => c.text.startsWith('A second')) || {}, l.find(c => c.text.startsWith('The first')) || {}];
   const half = v => v > 0.2 && v < 0.8;
   const [sIn, sOut] = inOut(tm.slate);
-  check('morph title, slate (control): frozen mid-morph, two title stand-ins, the incoming one first, both half faded',
-    realNow && tm.slate.length === 2 && tm.slate[0] === sIn && half(sIn.op) && half(sOut.op), JSON.stringify(tm.slate));
+  check('morph title, slate (control): frozen mid-morph, two title stand-ins, the incoming one first, marked in and out, both half faded',
+    realNow && tm.slate.length === 2 && tm.slate[0] === sIn && sIn.side === 'in' && sOut.side === 'out' && half(sIn.op) && half(sOut.op), JSON.stringify(tm.slate));
   for (const s of ['brutal', 'comic']) {
     const [i, o] = inOut(tm[s]);
-    check(`morph title, ${s}: frozen mid-morph, the incoming title stand-in is opaque under the fading outgoing one (depends on the engine's insertion order)`,
-      tm[s].length === 2 && tm[s][0] === i && i.op === 1 && half(i.inline) && half(o.op), JSON.stringify(tm[s]));
+    check(`morph title, ${s}: frozen mid-morph, the incoming title stand-in (data-ax-side in) is opaque under the fading outgoing one`,
+      tm[s].length === 2 && tm[s][0] === i && i.side === 'in' && i.op === 1 && half(i.inline) && half(o.op), JSON.stringify(tm[s]));
   }
 
   // Stand-ins know their slide (tests/fixtures/skins/hooks.html, own/hooks.css):
@@ -3070,12 +3075,29 @@ section('skins', async () => {
   // The slide pitch on the stage, for the skin.
   check('--ax-slide-period on the stage: the slide pitch with the deck gap (1960px)', (await cssVar('--ax-slide-period', '.ax-stage')) === '1960px',
     await cssVar('--ax-slide-period', '.ax-stage'));
+  // own/window.css does not name --ax-texture-x: the engine leaves it unset
+  // (each write restyles a window). With a sheet that names it (a rule
+  // added here), it is written, continuous across the windows of a run.
+  await js(`window.alexplain.setSkin('own/window.css')`); await sleep(200);
+  const bare = await texWins();
+  check('window slide, no stylesheet names --ax-texture-x: the engine does not write it on the windows',
+    bare.length === 2 && bare.every(w => w.x === null || Number.isNaN(w.x)), JSON.stringify(bare.map(w => w.x)));
+  await js(`(document.head.insertAdjacentHTML('beforeend', '<style id="names-x">.ax-texture-css { --names-x: var(--ax-texture-x); }</style>'), true)`);
+  await js(`window.alexplain.setSkin('own/hooks.css')`); await sleep(150);
   await js(`window.alexplain.setSkin('own/window.css')`); await sleep(200);
   const per = await texWins();
+  // Written on the windows on screen: both, halfway to the next slide.
+  await midway(() => goId('tex2'), (await deckSpeed()) / 2);
+  const both = await texWins();
+  await thaw();
+  await goId('tex'); await settle(); await sleep(150);
+  await js(`(document.getElementById('names-x').remove(), true)`);
   const disc = (await pixelAt(960, 180)).join(), discWant = await js(`getComputedStyle(document.querySelector('.ax-texture-css')).getPropertyValue('--ax-ramp-3').trim()`);
   check('window slide: one .ax-texture-css per slide of the run, meeting mid-gap, slide-x the half gap inside the run',
     per.length === 2 && per[0].sx === 0 && per[1].sx === 20 && per[0].right === per[1].left && per[0].starts[0] === per[0].slides[0] && per[1].starts[0] === per[1].slides[1]
-    && per[0].P === 1960 && Math.abs((per[0].x - per[1].x) - (per[1].x0 - per[0].x0)) < 0.02, JSON.stringify(per));
+    && per[0].P === 1960, JSON.stringify(per));
+  check('window slide: --ax-texture-x continuous across the windows of the run (read halfway between the slides, both on screen)',
+    both.length === 2 && both.every(w => Number.isFinite(w.x)) && Math.abs((both[0].x - both[1].x) - (both[1].x0 - both[0].x0)) < 0.02, JSON.stringify(both.map(w => [w.x, w.x0])));
   check('window slide: a pseudo-element sits on its slide (a disc at the top centre)', `rgb(${disc})` === (await rgbOf(discWant)), `${disc} ${discWant}`);
   await shot('skins-hooks-window-slide');
   await js(`window.alexplain.setSkin('own/grid.css')`); await sleep(200);

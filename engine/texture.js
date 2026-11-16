@@ -448,7 +448,8 @@ export function setupTexture(deck, slides, { world = null } = {}) {
   let cam = { x: 0, y: 0, s: 1 }, par = cam;
   let canvas = null, gl = null, paused = false, queued = false;
   let css = false;                      // kind css: the skin draws, no relief
-  let windows = [];                     // kind css: [element, x0] per window
+  let followX = true;                   // a stylesheet reads --ax-texture-x (usesVar)
+  let windows = [];                     // kind css: [element, x0, x1, last --ax-texture-x written] per window
 
   function rgb(value) {
     const probe = document.createElement('span');
@@ -510,6 +511,19 @@ export function setupTexture(deck, slides, { world = null } = {}) {
   }
 
   // --- kind css -----------------------------------------------------------
+  // Whether a rule of the page's stylesheets names the variable (comments do
+  // not count). A sheet that cannot be read (file://) counts as yes.
+  function usesVar(name) {
+    const has = sheet => {
+      let rules;
+      try { rules = sheet.cssRules; } catch { return true; }
+      for (const r of rules) {
+        if (r.styleSheet ? has(r.styleSheet) : r.cssText.includes(name)) return true;
+      }
+      return false;
+    };
+    return [...document.styleSheets, ...(document.adoptedStyleSheets || [])].some(sh => !sh.disabled && has(sh));
+  }
   // The ramp of colour r as CSS colours, shadow to highlight (--ax-ramp-0..3).
   const rampOf = r => (ramps ? [0, 1, 2, 3].map(k => `rgb(${ramps[r * 4 + k].join(' ')})`) : null);
   // One .ax-texture-css per window (a run, or a slide with window slide), in
@@ -542,7 +556,7 @@ export function setupTexture(deck, slides, { world = null } = {}) {
         for (const n of ['--ax-texture-slide-y', '--ax-texture-y']) node.style.removeProperty(n);
       }
       setRamp(node, rampOf(r));
-      return [node, x0];
+      return [node, x0, x1, null];
     });
     cssBox.replaceChildren(...windows.map(w => w[0]));
     cssBox.classList.toggle('ax-on', windows.length > 0);
@@ -554,11 +568,21 @@ export function setupTexture(deck, slides, { world = null } = {}) {
   // at world x0 the pattern's origin lies at camera x - parallax * pose x - x0.
   // One transform and one variable per window, no layout. In a column the
   // pattern does not move on its window (buildWindows set the origin).
+  // The variable is written only on windows that reach into the screen
+  // (the slide and the bleed beside it) and only when it changed:
+  // each write restyles the window, a millisecond a frame with a few of
+  // them. A window off screen keeps a stale origin until it comes in; with
+  // no stylesheet that reads the variable (soft) it is not written at all.
   function moveWindows() {
     if (!windows.length) return;
     cssBox.style.transform = `scale(${cam.s}) translate(${-cam.x}px, ${-cam.y}px)`;
-    if (column) return;
-    for (const [node, x0] of windows) node.style.setProperty('--ax-texture-x', (cam.x - par.x * PARAMS.parallax - x0).toFixed(2) + 'px');
+    if (column || !followX) return;
+    const k = cam.s || 1, left = cam.x - (bleed + 2) / k, right = cam.x + (1920 + bleed + 2) / k;
+    for (const w of windows) {
+      if (w[2] < left || w[1] > right) continue;
+      const v = (cam.x - par.x * PARAMS.parallax - w[1]).toFixed(2) + 'px';
+      if (v !== w[3]) { w[0].style.setProperty('--ax-texture-x', v); w[3] = v; }
+    }
   }
 
   // Without WebGL (or ramps) a textured slide gets the second colour of its
@@ -582,6 +606,7 @@ export function setupTexture(deck, slides, { world = null } = {}) {
     }
     Object.assign(PARAMS, resolveScene(skinParams, { ...own.params, ...tuned }));
     css = PARAMS.kind === 'css';
+    followX = css && usesVar('--ax-texture-x');
   }
 
   // Call after every theme or skin switch: the default colour, the ramps and

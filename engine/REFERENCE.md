@@ -338,7 +338,7 @@ Three classes on a `<div>`, as the blocks of LaTeX beamer:
 - **Any title, three looks.** The title is yours: `<b>Lemma 3</b>`, `<b>Corollary</b>`,
   `<b>Proposition 4</b>` go into a `theorem`; `<b>Example</b>`, `<b>Remark</b>`,
   `<b>Notation</b>` into a `definition`; `<b>Proof sketch.</b>` into a `proof`. There are no
-  further classes (`class="lemma"` alone does nothing).
+  further classes (`class="lemma"` alone does nothing, and warns).
 - **The end mark** is drawn by the engine, do not type ∎. It sits at the end of the last line
   of the last paragraph or list item, or on a line of its own when that line is full or the
   proof ends in a display formula. Text right after the `<b>` without a `<p>` (a run-in proof,
@@ -364,6 +364,20 @@ Three classes on a `<div>`, as the blocks of LaTeX beamer:
 - **Skins** restyle the blocks through variables (see Colours and themes, `--ax-block-rule` and
   the following); every shipped skin shows them in its own colours, `brutal` as cards, `sketch`
   with a pen stroke, `blueprint` on its grid, `scholar` with a semibold title line in the deck's sans.
+- **Warnings** (in the console and in the export's list) for the mistakes that look wrong
+  without breaking anything:
+  - a `theorem` whose statement is bare text, not in a `<p>` (it stays upright);
+  - text after the first `<p>` or list of a `proof` or `theorem` outside any `<p>` (in a
+    proof it comes after the end mark, in a theorem it stays upright);
+  - the title as `<strong>` in a `proof` (stays bold and upright), as a heading `<h1>` to
+    `<h6>` (loses the title look), or as a `<b>` inside a `<p>` in a `proof` or `theorem`
+    (bold and upright, or italic);
+  - a block on a `<p>` (`<p class="theorem">`): a `<p>` cannot hold the `<p>` of its body,
+    the browser ends the block there;
+  - a class that looks like a block but is none: `lemma`, `corollary`, `proposition`,
+    `claim`, `conjecture` (use `theorem`), `example`, `remark`, `notation` (use
+    `definition`), and typos such as `theorm`. Together with one of the three classes they
+    are fine (`class="lemma theorem"`).
 - Works in `?print`, the export and `?edit` (there is no slide template for it).
 - Example: `examples/tour/` in the framework repo, slides `#blocks` and `#blocks-proof`.
 
@@ -1543,8 +1557,8 @@ take up to a second on a deck with many graded pictures.
 | `brutal` | neo-brutalism: a lime title band, hot magenta, square corners, thick borders, hard shadows |
 | `comic` | comic page: titles in yellow caption boxes with thick outlines and hard offset shadows, halftone dots, speech-bubble panels. Dark: the night edition |
 | `deco` | Art Deco: a double frame with stepped corners and quarter fans around every slide, on bare title slides a rising sun at the foot (thin rays, two rings, a gold half disc with a fan and hub), wide-tracked capitals. Dark: gold on black. Light: bronze on ivory |
-| `fjord` | colours only: cool blue-grey with an icy accent |
-| `forest` | colours only: conifer green with sand in dark, pale sage with ochre in light |
+| `fjord` | cool blue-grey with an icy accent. Colours and, on section slides, a relief pattern of its own (`kind rings`, ripples); no other CSS |
+| `forest` | conifer green with sand in dark, pale sage with ochre in light. Colours and, on section slides, a relief pattern of its own (`kind contours`, terraced hills); no other CSS |
 | `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii. Section slides: three sheets of glass from the top edge and three from the bottom, edges offset and lit, streaks of light drifting behind them with the parallax, the title kept clear |
 | `paper` | editorial: warm paper, serif titles, fine rules, one restrained accent |
 | `riso` | risograph print: blue ink and fluorescent pink on paper, grain, headings slightly out of register |
@@ -1717,7 +1731,9 @@ Rules:
   page. Each has `data-ax-texture="accent|neutral"`, the ramp of its colour as `--ax-ramp-0`
   to `--ax-ramp-3` (shadow to highlight), and the pattern origin as `--ax-texture-x` and
   `--ax-texture-y`, which follow the parallax while paging (the offset the relief would have;
-  on paper that of the standing camera). Textured slides keep `data-ax-texture`, the text
+  on paper that of the standing camera; on screen `--ax-texture-x` is written only if a
+  stylesheet of the page names it, and only on the windows on screen, so a pattern without
+  it, as in `soft`, costs nothing while paging). Textured slides keep `data-ax-texture`, the text
   colours of the two blocks and the HUD colours. Unstyled, a window shows `--ax-ramp-1` flat.
   The edge does not bow during a travel; it moves straight with the slides.
 
@@ -1816,6 +1832,7 @@ Rules:
   | `data-ax-texture` | `accent`, `neutral` or `picture` when its slide has a texture (as on the slide) |
   | `data-ax-at` | the original's `at=` (the stand-in itself has none) |
   | `data-ax-first` | present when the original was the slide's first child (matched `slide > :first-child`) |
+  | `data-ax-side` | `in` for the incoming stand-in of a pair with different content, `out` for the outgoing one (drawn above it), `both` for the single stand-in of a pair with the same content |
   | `--ax-fg`, `--ax-muted`, `--ax-line`, `--ax-faint`, `--ax-accent`, `--ax-accent-2` | as they are on its slide (differ on textured slides) |
 
   So `slide:not([layout]) > h2:first-child::after` becomes
@@ -1828,7 +1845,11 @@ Rules:
   styles (`display`, flex and `align-content`, font, `text-indent`, `font-variant-caps`,
   `font-feature-settings`, text decoration, padding, borders, background images, shadows),
   not `isolation` or `z-index`: set those for `.ax-morph > …` yourself. Boxes and arrow
-  labels of a `<diagram>` morph get the same marks.
+  labels of a `<diagram>` morph get the same marks (a box on one side only: `in` or `out`).
+  The engine fades the two stand-ins of a pair through their inline `opacity`; a skin that
+  wants an exact cross-fade of two opaque bands keeps the incoming one solid under the
+  fading outgoing one, which takes `!important` against the inline value:
+  `.ax-morph > h1[data-ax-side="in"] { opacity: 1 !important; }` (`brutal`, `comic`).
 - **The current slide on the HUD.** The HUD (`.ax-stage > .ax-hud`, footer and progress bar)
   is fixed to the window, outside the slides. For a frame drawn on it (`.ax-hud::before`)
   that skips some slides, it carries the current slide's essentials: `data-ax-layout` (its
@@ -2141,7 +2162,8 @@ python standalone.py --keep-comments       keep the HTML comments (default: remo
 
 For a conference that takes a file instead of your laptop: one HTML file, opened with a double
 click (`file://`) in Chrome or Edge, without a server and without a network. It is the one build
-step alexplain has, run once per talk when it is finished; the talk folder stays as it is.
+step alexplain has, run once per talk when it is finished; the talk folder stays as it is (the
+build writes nothing into it, not even for a moment, except the output file in `export/`).
 
 - **In the file:** the engine, the skin, KaTeX for formulas, all fonts, every picture, data
   file, colormap, sound and demo the slides name (demos with their stylesheets, scripts, data

@@ -157,15 +157,16 @@
   font-weight: 800; letter-spacing: -0.02em;
 }
 /* Two titles of different text (or a sticker and a band, both opaque)
-   cross-fade as two stand-ins in one box, the
-   incoming one first, the outgoing one above it; the engine fades both, so
+   cross-fade as two stand-ins in one box, the incoming one
+   (data-ax-side="in") under the outgoing one; the engine fades both, so
    their two half-transparent bands showed a paler band mid-morph. Here
    the incoming one stays opaque under the outgoing one's opaque band and
    only the outgoing one fades: an exact cross-fade, the band stays solid.
-   (A title in a glass panel has no opaque band; :has() cannot look into
+   !important against the opacity the engine writes inline per frame.
+   (A title in a glass panel has no opaque band; the rule cannot see into
    the outgoing one to exempt it, so there the new text shows a little
    early through the panel.) */
-.ax-morph > :is(h1, h2):has(+ :is(h1, h2)) { opacity: 1 !important; }
+.ax-morph > :is(h1, h2)[data-ax-side="in"] { opacity: 1 !important; }
 :is(slide, .ax-morph) b { font-weight: 800; }
 :is(slide, .ax-morph) ul { list-style-type: square; }
 :is(slide, .ax-morph) ul > li::marker { color: var(--ax-accent); }

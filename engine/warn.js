@@ -2,7 +2,7 @@
 // starts with "alexplain:", so the text has to stand on its own; the node goes
 // along as a second argument for the browser's developer tools.
 
-import { TAGS, checkAttrs, closest, duplicateIds, placeholderKind, placeholderWarning } from './core/check.js';
+import { TAGS, checkAttrs, checkBlock, closest, duplicateIds, placeholderKind, placeholderWarning } from './core/check.js';
 
 export function warn(msg, node) {
   if (node) console.warn(`alexplain: ${slideOf(node)}${msg}`, node);
@@ -27,6 +27,14 @@ export function checkDeck(deck) {
       continue;
     }
     for (const msg of checkAttrs(tag, [...node.attributes].map(a => [a.name, a.value]))) warn(msg, node);
+  }
+  // Blocks (definition, theorem, proof) and look-alikes, as core/check.js reads them.
+  for (const node of deck.querySelectorAll('slide [class]')) {
+    const kids = [...node.childNodes].map(n => n.nodeType === 3 ? { text: n.data }
+      : n.nodeType === 1 ? { tag: n.localName, block: n.hasAttribute('block'),
+        lead: n.firstElementChild && ![...n.childNodes].slice(0, [...n.childNodes].indexOf(n.firstElementChild)).some(t => t.nodeType === 3 && t.data.trim()) ? n.firstElementChild.localName : null }
+      : null).filter(Boolean);
+    for (const msg of checkBlock({ tag: node.localName, classes: [...node.classList], kids })) warn(msg, node);
   }
   // Placeholders of the ?edit templates that were never replaced.
   for (const node of deck.querySelectorAll('slide :is(img, demo)[src]')) {

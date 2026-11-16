@@ -25,6 +25,7 @@ import { join, extname, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { SKINS } from '../engine/core/skins.js';
+import { profilePath, guardProfile, sweepProfiles } from './cdp_profile.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WORK = join(tmpdir(), 'alexplain-readme-' + process.pid);
@@ -87,13 +88,15 @@ const base = `http://127.0.0.1:${server.address().port}`;
 // --- browser ----------------------------------------------------------------
 const exe = BROWSERS.find(p => existsSync(p));
 if (!exe) { console.log('No Chrome/Edge found.'); process.exit(2); }
-const profile = join(tmpdir(), 'alexplain-cdp-gif-' + process.pid);
+sweepProfiles();
+const profile = profilePath('gif');
 const port = 9300 + (process.pid % 500);
 const browser = spawn(exe, [`--headless=new`, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
   '--window-size=1920,1080', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--mute-audio',
   // As in browser_check.mjs: a hovering fine pointer, so the overview looks as on a desktop.
   '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
   'about:blank'], { stdio: 'ignore' });
+guardProfile(profile);
 
 let targets;
 for (let i = 0; i < 50 && !targets; i++) {

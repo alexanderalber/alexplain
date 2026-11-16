@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, widenRange,
          parseParallax, parseLayer, tileSpan, demoOnly, parseFlow, flowAxis, nearestSlide } from '../engine/core/nav.js';
 import { Camera, animate, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
-import { transitionKind, cameraPairs, matchPairs, parseColor, mixColor, mixNumbers, mixLayers, mixPaint, lerpRect, progressAlong } from '../engine/core/morph.js';
+import { transitionKind, cameraPairs, matchPairs, parseColor, mixColor, mixNumbers, mixLayers, mixPaint, lerpRect, progressAlong, standInSides } from '../engine/core/morph.js';
 import { parsePath, arcCurves, ellipseShape, rectShape, polyShape, transformShape, pathData, refine, alignShapes,
          makeShapeBlend, curveCount, curvesFor } from '../engine/core/path.js';
 import { COLORMAPS, colormap, sampleColormap, colormapFromHex } from '../engine/core/colormaps.js';
@@ -16,7 +16,7 @@ import { parseGrid, parseCells, parseEnd, parseVia, parseBend, extent, layoutDia
 import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
 import { DEFAULT_LOCALE, pickLocale } from '../engine/core/locale.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
-import { checkAttrs, closest, extendTags, TAGS, duplicateIds, placeholderKind } from '../engine/core/check.js';
+import { checkAttrs, checkBlock, closest, extendTags, TAGS, duplicateIds, placeholderKind } from '../engine/core/check.js';
 import { TEMPLATES, templateById, withEngine, indentSource, slideIndent } from '../engine/core/templates.js';
 import { existsSync } from 'node:fs';
 import { parseAmbient, pictureRect, blurPlanes, ambientField } from '../engine/core/ambient.js';
@@ -1296,6 +1296,52 @@ test('checkAttrs: typos and bad values warn, known and global attributes do not'
   assert.deepEqual(checkAttrs('deck', [['texture', 'folds']]), ['<deck>: texture no longer exists, the texture is now set per slide: <slide texture>']);
   assert.equal(closest('slied', ['slide', 'deck']), 'slide');
   assert.equal(closest('banana', ['slide', 'deck']), null);
+});
+
+// Blocks: each case was seen wrong in the browser (slate, dark): the
+// statement upright, the end mark before the last words, the title bold or
+// italic where it should not be, the block split by the parser, no block look.
+const bT = s => ({ text: s }), bE = (tag, extra = {}) => ({ tag, ...extra });
+const block = (kind, kids, tag = 'div') => checkBlock({ tag, classes: kind.split(' '), kids });
+test('checkBlock: the correct forms stay quiet (title, note, body; run-in proof; list; display formula; lemma theorem)', () => {
+  assert.deepEqual(block('theorem', [bT('\n  '), bE('b'), bT(' (Emptiness)\n  '), bE('p'), bT('\n')]), []);
+  assert.deepEqual(block('proof', [bE('b'), bT(' By induction on '), bE('tex'), bT('.')]), []);
+  assert.deepEqual(block('proof', [bE('b'), bE('ul')]), []);
+  assert.deepEqual(block('proof', [bE('b'), bE('tex', { block: true })]), []);
+  assert.deepEqual(block('lemma theorem', [bE('b'), bE('p')]), []);
+  assert.deepEqual(block('definition', [bE('b'), bT(' Example: a word.')]), []);
+  assert.deepEqual(checkBlock({ tag: 'p', classes: ['muted'], kids: [bT('x')] }), []);
+});
+test('checkBlock: a theorem whose statement is bare text (not set in italic)', () => {
+  assert.match(block('theorem', [bE('b'), bT(' (Name) Every automaton has a minimal one.')]).join(), /bare text, so it is not set in italic/);
+  assert.match(block('theorem', [bT('Every automaton has a minimal one.')]).join(), /bare text/);
+  assert.deepEqual(block('definition', [bE('b'), bT(' A word.')]), [], 'a definition is upright anyway');
+});
+test('checkBlock: text after the last <p> of a proof lands after the end mark; in a theorem it is upright', () => {
+  assert.match(block('proof', [bE('b'), bE('p'), bT(' Done.')]).join(), /after the end mark/);
+  assert.match(block('theorem', [bE('b'), bE('p'), bT(' And more.')]).join(), /not set in italic/);
+});
+test('checkBlock: a proof title in <strong> stays bold and upright', () => {
+  assert.match(block('proof', [bE('strong'), bE('p')]).join(), /<strong>; only a leading <b>/);
+  assert.deepEqual(block('theorem', [bE('strong'), bE('p')]), [], 'bold either way in a theorem');
+});
+test('checkBlock: a title <b> inside a <p> (proof: bold, theorem: italic)', () => {
+  assert.match(block('proof', [bE('p', { lead: 'b' })]).join(), /stays bold and upright/);
+  assert.match(block('theorem', [bE('p', { lead: 'b' }), bE('p')]).join(), /inside a <p>, so it turns italic/);
+  assert.deepEqual(block('proof', [bE('p', { lead: 'i' })]), []);
+});
+test('checkBlock: a heading as the title loses the title look', () => {
+  assert.match(block('theorem', [bE('h3'), bE('p')]).join(), /the title is an <h3>/);
+});
+test('checkBlock: <p class="theorem"> is split by the parser', () => {
+  assert.match(block('theorem', [bE('b')], 'p').join(), /a block must be a <div>/);
+});
+test('checkBlock: look-alike classes and typos are no block', () => {
+  assert.match(block('lemma', [bE('b'), bE('p')]).join(), /class="lemma">: no such block.*use class="theorem"/);
+  assert.match(block('remark', [bE('b'), bE('p')]).join(), /use class="definition"/);
+  assert.match(block('theorm', [bE('b'), bE('p')]).join(), /use class="theorem"/);
+  assert.deepEqual(block('muted', [bT('x')]), []);
+  assert.deepEqual(block('glass', [bE('p')]), []);
 });
 
 test('checkAttrs: <slide texture> takes accent, neutral, none, no value or a picture path', () => {
@@ -3104,6 +3150,13 @@ test('cameraPairs: a title pair alone does not force stay', () => {
   assert.equal(transitionKind(null, cameraPairs([[h1, h1b], [p, p]]).length > 0), 'stay');
   assert.equal(cameraPairs([[nested, h1]]).length, 1, 'an <h1> inside a box is no title');
   assert.equal(cameraPairs([[h1, p]]).length, 1, 'a title into body text counts');
+});
+
+test('standInSides: data-ax-side of the stand-ins, in the order the engine makes them', () => {
+  // Different content: the incoming stand-in first (under), the outgoing one above it.
+  assert.deepEqual(standInSides(false), ['in', 'out']);
+  // Same content: one stand-in that is both.
+  assert.deepEqual(standInSides(true), ['both']);
 });
 
 test('duplicateIds: identical copies pass, different elements are reported', () => {
