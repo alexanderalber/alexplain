@@ -346,3 +346,6 @@ Engine version: `engine/VERSION`.
   moves. Reference: the spread, and how to dock a single arrow by hand (`via`, a grid-point end, `route`). Tests:
   selftests for the seven fan-out cases (no crossings), a cycle and single arrows unchanged, explicit arrows left
   alone, the morph; browser section `diagrams` on the new fixture `tests/fixtures/diagram-spread/`.
+- 0.50.1 done: `template/serve.py` no longer prints `Request timed out` when it closes a keep-alive connection the
+  browser left idle (since 0.48.0); real errors still print. `update_deck.py` does not replace `serve.py`: copy it
+  into older decks by hand.

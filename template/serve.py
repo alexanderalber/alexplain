@@ -101,6 +101,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not str(args[1] if len(args) > 1 else "").startswith(("2", "3")):
             sys.stderr.write("%s\n" % (fmt % args))
 
+    def log_error(self, fmt, *args):
+        # An idle keep-alive connection that the browser leaves open is closed after `timeout`;
+        # http.server reports that as an error, but nothing went wrong.
+        if fmt.startswith("Request timed out"):
+            return
+        super().log_error(fmt, *args)
+
 
 _deckedit = []
 
