@@ -17,7 +17,9 @@ repo) and checks:
     tour (http).
 --keep DIR keeps the built files and the screenshots of differing slides.
 Standard library only (the DevTools client of engine/export.py), exits
-non-zero on failure.
+non-zero on failure. A step that cannot go on (a script error in the page,
+a condition that does not come true in time) aborts the run with the whole
+story: the test line, the expression, the exception text and the page state.
 """
 import functools
 import http.server
@@ -33,6 +35,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -51,11 +54,13 @@ sa = load("standalone")
 ex = load("export")
 failed = 0
 count = 0
+last_check = None
 
 
 def check(name, ok, extra=""):
-    global failed, count
+    global failed, count, last_check
     count += 1
+    last_check = name
     print(("ok   " if ok else "FAIL ") + name + (f"  ({extra})" if extra and not ok else ""), flush=True)
     failed += not ok
 
@@ -108,7 +113,7 @@ def launch(exe, profile):
                 port = port_file.read_text().split()[0]
                 targets = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5))
                 cdp = ex.CDP(next(t for t in targets if t["type"] == "page")["webSocketDebuggerUrl"])
-                for d in ("Runtime", "Log", "Page"):
+                for d in ("Runtime", "Log", "Page", "Inspector"):
                     cdp.call(d + ".enable")
                 cdp.call("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
                 return proc, cdp
@@ -119,35 +124,99 @@ def launch(exe, profile):
     raise SystemExit("Browser does not start (no DevTools connection).")
 
 
+class Abort(Exception):
+    """A step that cannot go on; the message tells the whole story."""
+
+
+def short(expr, n=400):
+    expr = " ".join(expr.split())
+    return expr if len(expr) <= n else expr[:n] + f" ... ({len(expr)} chars)"
+
+
 class Page:
     def __init__(self, cdp):
         self.cdp = cdp
+        # Main-frame navigations and renderer crashes, for the abort report:
+        # a page that went away under the test explains a missing alexplain.
+        self.events = []
+        handle = cdp._event
+
+        def event(msg):
+            m, p = msg.get("method"), msg.get("params", {})
+            if m == "Page.frameNavigated" and not p.get("frame", {}).get("parentId"):
+                self.events.append(f"{time.strftime('%H:%M:%S')} navigated to {p['frame'].get('url', '')[:120]}")
+            elif m == "Inspector.targetCrashed":
+                self.events.append(f"{time.strftime('%H:%M:%S')} RENDERER CRASHED")
+            elif m == "Inspector.detached":
+                self.events.append(f"{time.strftime('%H:%M:%S')} DevTools detached: {p.get('reason')}")
+            handle(msg)
+        cdp._event = event
 
     def js(self, expr):
-        return self.cdp.js(expr)
+        """The value of expr (promises awaited); a script error raises Abort
+        with the expression and the full exception (text and stack)."""
+        r = self.cdp.call("Runtime.evaluate", expression=expr, awaitPromise=True, returnByValue=True)
+        if "exceptionDetails" in r:
+            d = r["exceptionDetails"]
+            exc = d.get("exception", {})
+            desc = str(exc.get("description") or exc.get("value") or "")
+            raise Abort(f"script error in the page\n  expression: {short(expr)}\n  text: {d.get('text')}"
+                        f" (line {d.get('lineNumber', 0) + 1}, column {d.get('columnNumber', 0) + 1})\n"
+                        f"  exception: " + desc.replace("\n", "\n    "))
+        return r["result"].get("value")
+
+    def poll(self, expr, timeout):
+        """(True, value) once expr is truthy, else (False, last value or error)."""
+        end, last = time.time() + timeout, None
+        while True:
+            try:
+                last = self.js(expr)
+                if last:
+                    return True, last
+            except Abort as e:
+                last = str(e)
+            if time.time() >= end:
+                return False, last
+            time.sleep(0.05)   # poll interval, not a wait for the page
 
     def wait(self, expr, timeout=10.0):
-        end = time.time() + timeout
-        while time.time() < end:
-            try:
-                if self.js(expr):
-                    return True
-            except RuntimeError:
-                pass
-            time.sleep(0.05)
-        return False
+        return self.poll(expr, timeout)[0]
 
-    def open(self, url):
+    def need(self, expr, timeout, what):
+        """Waits until expr is truthy; Abort after timeout seconds."""
+        ok, last = self.poll(expr, timeout)
+        if not ok:
+            raise Abort(f"{what}: not within {timeout} s\n  condition: {short(expr)}\n  last result: {short(str(last), 800)}")
+        return last
+
+    def navigate(self, url):
+        """Page.navigate, then wait until the new document is there (the old
+        one carries a mark that a new document does not have)."""
         self.cdp.errors.clear()
         self.cdp.warnings.clear()
-        self.cdp.call("Page.navigate", url=url)
-        time.sleep(0.2)
-        ok = self.wait("document.readyState === 'complete' && !!window.alexplain", 30)
-        return ok and self.js("window.alexplain.ready.then(() => true)")
+        try:
+            self.js("window.__axOldDocument = true")
+        except Abort:
+            pass
+        r = self.cdp.call("Page.navigate", url=url)
+        if r.get("errorText"):
+            raise Abort(f"navigation to {url} failed: {r['errorText']}")
+        self.need("!window.__axOldDocument", 30, f"new document for {url}")
 
-    def settle(self):
-        time.sleep(0.05)
-        self.wait("!window.alexplain.moving", 6)
+    def open(self, url):
+        """Navigates to a deck and waits until alexplain.ready; Abort if not."""
+        self.navigate(url)
+        self.need("document.readyState === 'complete' && !!window.alexplain", 30, f"deck {url} (window.alexplain)")
+        ready = self.js("Promise.race([window.alexplain.ready.then(() => true), new Promise(r => setTimeout(() => r(false), 30000))])")
+        if not ready:
+            raise Abort(f"deck {url}: alexplain.ready not resolved within 30 s")
+        return True
+
+    def settle(self, index=None):
+        """After go(i) or a key: until slide index is current (if given) and
+        nothing moves. go() and the key handler start a move synchronously."""
+        cond = "!window.alexplain.moving" if index is None else f"window.alexplain.index === {index} && !window.alexplain.moving"
+        self.need(cond, 10, "deck to settle")
 
     def key(self, key, code=None, vk=0, shift=False, text=None):
         p = {"key": key, "code": code or key, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk, "modifiers": 8 if shift else 0}
@@ -161,6 +230,20 @@ class Page:
 
     def errors(self):
         return "; ".join(e[:200] for e in self.cdp.errors[:4])
+
+    def state(self):
+        """The page as far as it can be read, for the abort report."""
+        try:
+            st = self.cdp.call("Runtime.evaluate", returnByValue=True, expression=(
+                "({ href: location.href, readyState: document.readyState, alexplain: typeof window.alexplain,"
+                " index: window.alexplain ? window.alexplain.index : null, moving: window.alexplain ? window.alexplain.moving : null })"))
+            st = st.get("result", {}).get("value")
+        except Exception as e:
+            st = f"cannot be read ({e})"
+        lines = [f"  page: {st}"]
+        lines += [f"  console error: {e[:300]}" for e in self.cdp.errors[-6:]]
+        lines += [f"  event: {e}" for e in self.events[-6:]]
+        return "\n".join(lines)
 
 
 def index_of(page, sel):
@@ -186,13 +269,14 @@ def tour_checks(page, url, served_total):
     # Formula, <data src> chart, demo with theme bridge.
     check("tour: a formula typeset by KaTeX", p.wait("document.querySelectorAll('tex .katex').length > 0"))
     i = index_of(p, ":has(scatter[data=hikes])")
-    p.js(f"alexplain.go({i})"); p.settle()
+    p.js(f"alexplain.go({i})"); p.settle(i)
     chart = p.js(f"""(() => {{ const s = document.querySelector('slide[data-ax-index="{i}"] scatter'), c = s.querySelector('canvas');
       const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;
       for (let k = 3; k < px.length; k += 4) if (px[k]) n++;
       return {{ error: s.dataset.axError || '', painted: n }}; }})()""")
     check("tour: <data src> scatter has its data (painted, canvas not tainted)", not chart["error"] and chart["painted"] > 500, json.dumps(chart))
-    p.js(f"alexplain.go({index_of(p, '#demo-import')})"); p.settle()
+    demo = index_of(p, '#demo-import')
+    p.js(f"alexplain.go({demo})"); p.settle(demo)
     p.wait(f"(() => {{ const s = {WIDGET_STATE}; return s && s.parts.split(', ').length >= 7; }})()", 10)
     s = p.js(WIDGET_STATE) or {}
     check("tour: imported demo loads every part from the file (srcdoc)", s.get("srcdoc") and s.get("parts") == WIDGET_ALL, json.dumps(s))
@@ -204,13 +288,14 @@ def tour_checks(page, url, served_total):
     check("tour: T switches the theme", p.js("alexplain.theme") == "dark")
     check("tour: the theme message reaches the demo (one themechange, skin grey)", s.get("changes") == 1 and s.get("skin") == "grey", json.dumps(s))
     counter = index_of(p, "#demo")
-    p.js(f"alexplain.go({counter})"); p.settle()
+    p.js(f"alexplain.go({counter})"); p.settle(counter)
     p.wait(f"!!document.querySelector('slide#demo iframe').contentDocument?.getElementById('n')", 5)
     p.wait("document.querySelector('slide#demo iframe').contentDocument.documentElement.dataset.theme === 'dark'", 3)
     check("tour: a demo listening to messages gets the theme (counter.html)",
           p.js("document.querySelector('slide#demo iframe').contentDocument.documentElement.dataset.theme") == "dark")
 
-    # Switches that are off.
+    # Switches that are off. Proof of absence needs a fixed wait: the time a
+    # wrong reaction (skin sweep, navigation to ?edit) would take to show.
     p.key("T", "KeyT", 84, shift=True, text="T"); time.sleep(0.8)
     check("tour: Shift+T keeps the skin", p.js("alexplain.skin") == "riso" and p.js("alexplain.skins.join()") == "riso",
           p.js("alexplain.skins.join()"))
@@ -233,9 +318,9 @@ def tour_checks(page, url, served_total):
         if not p.wait(f"alexplain.index === {k}", 5):
             stuck = k
             break
-        p.settle()
+        p.settle(k)
     check(f"tour: every slide walked with the arrow key ({total})", stuck is None, f"stuck before slide {stuck}: index {p.js('alexplain.index')}")
-    time.sleep(0.5)
+    time.sleep(0.5)   # grace for late (async) errors of the last slides: absence again
     check("tour: no console error on the walk", not p.cdp.errors, p.errors())
 
 
@@ -247,8 +332,8 @@ def player_checks(page, url):
                      "return a && !a.paused && a.currentTime > 0.3; })()", 6)
     check("player: P plays the player (sound from the file)", playing, json.dumps(p.js("alexplain.sounds")))
     tone = index_of(p, "#tone")
-    p.js(f"alexplain.go({tone - 1})"); p.settle()
-    p.key("ArrowRight", vk=39); p.settle()
+    p.js(f"alexplain.go({tone - 1})"); p.settle(tone - 1)
+    p.key("ArrowRight", vk=39); p.settle(tone)
     ok = p.wait(f"alexplain.sounds.some(s => s.slide === {tone} && !s.paused)", 6)
     check("player: <slide sound> plays on stepping onto its slide", ok, json.dumps(p.js("alexplain.sounds")))
     check("player: no console error", not p.cdp.errors, p.errors())
@@ -273,9 +358,15 @@ def shoot(page, url, indices, demo_index):
     out = {}
     for i in indices:
         page.js(f"alexplain.go({i})")
-        page.settle()
+        page.settle(i)
         page.js("document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))")
-        time.sleep(1.8 if i == demo_index else 0.7)
+        if i == demo_index:
+            # Served and built alike (window.__axDemo exists only in the built one).
+            page.need(f"[...({WIDGET}?.contentDocument?.querySelectorAll('#status li') || [])].length >= 7", 15,
+                      "imported demo to list every part")
+        # Arrival effects and picture decoding have no done signal in the
+        # engine; served and built get the same settle time.
+        time.sleep(0.7)
         if i == demo_index:
             # The widget lists its parts in the order they finish loading, which
             # differs between runs (async); sorted, the two pictures compare.
@@ -299,8 +390,7 @@ def pixel_checks(page, http_url, file_url, keep):
         served, e1 = shoot(page, f"{http_url}?theme={theme}&speed=100", indices, demo)
         built, e2 = shoot(page, f"{file_url}?theme={theme}&speed=100", indices, demo)
         check(f"pixels {theme}: no console error, served and built", not e1 and not e2, "; ".join((e1 + e2)[:3]))
-        page.cdp.call("Page.navigate", url="about:blank")
-        time.sleep(0.2)
+        page.navigate("about:blank")
         for label, i in picks:
             d = page.js(f"{DIFF}({json.dumps(served[i])}, {json.dumps(built[i])})")
             same = d["mean"] < 0.3 and d["changed"] < 0.002
@@ -344,7 +434,8 @@ def main():
         exe = next((os.path.expandvars(b) for b in ex.BROWSERS if "msedge" in b and os.path.exists(os.path.expandvars(b))), exe)
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="alexplain-standalone-"))
     engine_before = {p: p.read_bytes() for p in (REPO / "engine").rglob("*.js")}
-    proc = server = None
+    global failed
+    proc = server = page = None
     try:
         # Build: the tour from the repo, the player fixture from a copy that has long.wav.
         tour_out = tmp / "tour" / "tour.html"
@@ -388,6 +479,30 @@ def main():
         if keep:
             for f in (tour_out, player_out):
                 shutil.copy2(f, keep / f.name)
+    except Exception as e:
+        # Anything that stops the run: one report with all there is to know,
+        # then the same orderly end (browser closed, temp folder gone).
+        failed += 1
+        here = pathlib.Path(__file__).name
+        frames = [f for f in traceback.extract_tb(e.__traceback__) if pathlib.Path(f.filename).name == here]
+        where = "\n  at ".join(f"line {f.lineno} in {f.name}: {f.line}" for f in frames) or "?"
+        print(f"FAIL aborted after check {count} ({last_check or 'none yet'})\n  at {where}", flush=True)
+        print(f"  {type(e).__name__}: " + str(e).replace("\n", "\n  "), flush=True)
+        if not isinstance(e, Abort):
+            traceback.print_exc(file=sys.stdout)
+        if page:
+            print(page.state(), flush=True)
+        if keep:
+            keep.mkdir(parents=True, exist_ok=True)
+            for f in (tmp / "tour" / "tour.html", tmp / "player" / "player.html"):
+                if f.exists():
+                    shutil.copy2(f, keep / f.name)
+            if page:
+                try:
+                    import base64
+                    (keep / "abort.png").write_bytes(base64.b64decode(page.shot()))
+                except Exception:
+                    pass
     finally:
         if proc:
             try:
