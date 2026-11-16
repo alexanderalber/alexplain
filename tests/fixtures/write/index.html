@@ -39,6 +39,27 @@
     <h2 class="serif">3Blue1Brown</h2>
     <h2 write>3Blue1Brown</h2>
   </slide>
+
+  <!-- The same line with and without write lies on top of itself, also with
+       letter-spacing and the bold cut. -->
+  <slide id="match">
+    <h2 id="m-write" at="120 200 1680 180" style="font-size: 2.4em; font-weight: 600; letter-spacing: -0.018em" write>Written by hand, office</h2>
+    <h2 id="m-plain" at="120 200 1680 180" style="font-size: 2.4em; font-weight: 600; letter-spacing: -0.018em" class="serif">Written by hand, office</h2>
+    <p id="n-write" at="120 600 1680 120" write>Written by hand, office</p>
+    <p id="n-plain" at="120 600 1680 120" class="serif">Written by hand, office</p>
+  </slide>
+
+  <!-- A written line stays on the next slide: the partner with the same text is not written again. -->
+  <slide id="keep-a">
+    <h2 morph="line" at="120 400 1680 180" write>Written by hand</h2>
+  </slide>
+  <slide id="keep-b">
+    <h2 morph="line" at="120 400 1680 180" write>Written by hand</h2>
+    <p morph="other" at="120 700 1680 120" write>and something new</p>
+  </slide>
+  <slide id="keep-c">
+    <h2 morph="line" at="120 400 1680 180" write>Written again</h2>
+  </slide>
 </deck>
 </body>
 </html>

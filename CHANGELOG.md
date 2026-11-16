@@ -363,3 +363,12 @@ Engine version: `engine/VERSION`.
   browser section `write` on the new fixture `tests/fixtures/write/`.
   `serve.py` (template and the two examples) no longer prints a traceback when the browser drops a connection in
   the middle of an answer (`ConnectionAbortedError` on a reload); real errors still print.
+- 0.52.0 done: `write` in use. A line that stays: a `write` element whose morph partner on the slide before is a
+  `write` with the same text stands written after the step forward instead of being written again (new `write`
+  elements beside it are written). Fixes: the written line follows the element's `letter-spacing` (a skin's on
+  headings; no ligatures then, as in the browser) and sits on the line exactly where the same text in `.serif` does
+  (the element itself is now set in Computer Modern, so its line box has the metrics of the outlines; before, a
+  heading in Inter put it about 0.05 em lower). Shift+T sets every line again for the new skin's cut and spacing.
+  `export.py` no longer prints `ConnectionResetError` tracebacks when Chrome closes its connections (the export
+  was complete anyway). Reference: `write` with `morph`. Tests: selftests for spacing and carry-over; browser
+  section `write` compares the line with and without `write` pixel for pixel (bold, letter-spacing, 2.4em and plain).

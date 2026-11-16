@@ -69,6 +69,17 @@ def find_browser():
 
 # --- Server -------------------------------------------------------------------
 
+class QuietServer(http.server.ThreadingHTTPServer):
+    request_queue_size = 128   # a burst of module requests (see template/serve.py)
+
+    def handle_error(self, request, client_address):
+        # The browser closes its keep-alive connections when it ends, and drops a
+        # transfer when a page is left: nothing went wrong, the export is complete.
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def start_server(deck, page="index.html"):
     """Server as in the deck's serve.py (ROOT, MIME types), on a free port."""
     root, handler = deck, http.server.SimpleHTTPRequestHandler
@@ -83,7 +94,7 @@ def start_server(deck, page="index.html"):
         def log_message(self, *args):
             pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(root)))
+    server = QuietServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(root)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     rel = (deck / page).resolve().relative_to(root.resolve()).as_posix()
     return server, f"http://127.0.0.1:{server.server_address[1]}/{rel}"

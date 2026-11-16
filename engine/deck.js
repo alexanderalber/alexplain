@@ -23,7 +23,7 @@ import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinCycle, nextSkin, startSkin
 import { parseSnap, snapAt, slideSpace, parseSlideSpacing } from './core/snap.js';
 import { readTurnLook, turnPlan, turnDirection, MIN_GAP } from './core/turn.js';
 
-export const VERSION = '0.51.0';
+export const VERSION = '0.52.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -609,6 +609,8 @@ function build(deck, effects) {
       const name = await setSkinSheet(value);
       placeAt();
       relook();
+      // [write] in the cut and letter-spacing of the new skin.
+      await writing.then(w => w?.refresh());
       await graded;
       return name;
     };
@@ -882,7 +884,7 @@ function build(deck, effects) {
     writing.then(w => {
       if (!w || printed || i !== current) return;
       if ((from !== null && (jump || i < from)) || reducedMotion.matches) w.finish();
-      else w.play(slides[i], { delay: arrive, speed: duration });
+      else w.play(slides[i], { delay: arrive, speed: duration, before: from === i - 1 ? slides[from] : null });
     });
   }
 

@@ -483,6 +483,10 @@ tex.ax-tex-error { font-family: ui-monospace, Consolas, monospace; font-size: 0.
    is a dash as long as each contour (pathLength 1); at rest it is hidden and
    the glyph filled, the animation runs from the other end. */
 [write]:not([data-ax-write]) { visibility: hidden; }
+/* The element itself in Computer Modern too: its line box (strut) then has
+   the metrics of the outlines, so the line sits where the same text in
+   .serif would, to the pixel. */
+:is(slide, .ax-morph) [write] { font-family: var(--ax-serif); }
 svg.ax-write { display: inline; overflow: visible; }
 .ax-write-fill { fill: currentColor; stroke: none; }
 .ax-write-stroke { fill: none; stroke: currentColor; stroke-opacity: 0; stroke-dasharray: 1 2;
