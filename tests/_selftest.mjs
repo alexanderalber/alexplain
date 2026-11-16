@@ -1363,7 +1363,7 @@ test('checkPanel: the old inline variables are no longer read', () => {
   assert.match(panel({ style: '--ax-panel-smoke-density: 40%', full: true }).join(), /--ax-panel-smoke-density belongs to the skin, not to one panel/);
 });
 test('checkPanel: glass on a slide without a picture is flagged, over a picture it is not', () => {
-  assert.deepEqual(panel({ classes: ['glass'] }), ['<div class="glass">: glass is an effect over a picture; text belongs on smoke or milk']);
+  assert.deepEqual(panel({ classes: ['glass'] }), [`<div class="glass">: glass is an effect over a picture; without one it takes the slide's text colours and no halo; text belongs on smoke or milk`]);
   assert.deepEqual(panel({ classes: ['glass'], full: true }), [], 'layout="full": the picture is the slide');
   assert.deepEqual(panel({ classes: ['glass'], picture: true }), [], 'an <img>, <video>, <demo> or texture on the slide');
   assert.deepEqual(panel({ classes: ['smoke'] }), [], 'smoke and milk may stand anywhere');

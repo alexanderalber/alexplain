@@ -2016,7 +2016,13 @@ in `sketch`), the engine decides how dense it is.
   halo (a soft shadow) but no contrast promise, and over a light or busy picture it may not
   read well. Text that must be read goes on `smoke` or `milk`. The engine warns about a
   `glass` on a slide without a picture (no `layout="full"`, no `<img>`, `<video>`, `<demo>`
-  or texture on it): `glass is an effect over a picture; text belongs on smoke or milk`.
+  or texture on it): `glass is an effect over a picture; without one it takes the slide's
+  text colours and no halo; text belongs on smoke or milk`.
+- **Without a picture** (the same slides the warning names) a `glass` keeps its panel but
+  its text takes the slide's own colours (`--ax-fg`, `--ax-muted`, `--ax-accent`, so it
+  follows T) and loses the halo. Where a skin sets the lines on bands (`brutal`, `riso`),
+  the bands stay and keep their light text. In `soft`, all three panels on a slide without
+  `layout="full"` become raised slabs in the theme's colours, without a halo.
 - **No density control.** There is no variable for authors: a panel that is too dense is the
   other role or a different picture. The panel variables `--ax-panel-*` belong to the skin
   (see Skins); set on one panel they warn.

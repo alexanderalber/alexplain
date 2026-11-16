@@ -264,5 +264,12 @@ slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::after {
   --ax-panel-glass-halo: none;
 }
 :is(slide, .ax-morph) .glass > * { width: fit-content; margin-inline: auto; background: var(--ax-panel-glass-tint); padding: 0 0.25em; }
+/* The tape is black in both themes, so its text keeps the glass colours also
+   where the engine gives a glass without a picture the slide's colours (the
+   same values as over a picture). */
+:is(slide, .ax-morph) .glass > * {
+  color: var(--ax-panel-glass-fg); --ax-muted: var(--ax-panel-glass-muted);
+  --ax-panel-accent: oklch(from var(--ax-accent) max(l, .88) c h);
+}
 /* A glass panel with bare text (no child elements to carry the tape): a hard black outline instead. */
 :is(slide, .ax-morph) .glass:not(:has(> *)) { text-shadow: 3px 3px 0 #0d0d0d, -1px -1px 0 #0d0d0d, 1px -1px 0 #0d0d0d, -1px 1px 0 #0d0d0d; }

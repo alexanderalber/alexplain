@@ -260,5 +260,12 @@ diagram > box.muted { background: transparent; }
   --ax-panel-glass-halo: 2px 2px 0 rgb(255 92 180 / .7);
 }
 :is(slide, .ax-morph) .glass > * { width: fit-content; margin-inline: auto; background: var(--ax-panel-glass-tint); padding: 0 0.25em; }
+/* The band is navy in both themes, so its text keeps the glass colours also
+   where the engine gives a glass without a picture the slide's colours (the
+   same values as over a picture; only the halo goes there). */
+:is(slide, .ax-morph) .glass > * {
+  color: var(--ax-panel-glass-fg); --ax-muted: var(--ax-panel-glass-muted);
+  --ax-panel-accent: oklch(from var(--ax-accent) max(l, .88) c h);
+}
 /* A glass panel with bare text (no child elements to carry a band): a navy halo instead. */
 :is(slide, .ax-morph) .glass:not(:has(> *)) { text-shadow: 2px 2px 0 rgb(255 92 180 / .7), 0 0 1px #1d2452, 0 0 6px rgb(29 36 82 / .8), 0 2px 16px rgb(29 36 82 / .6); }

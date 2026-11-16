@@ -287,7 +287,8 @@ diagram > box.muted:not([shape="none"], [fill]) {
 }
 
 /* Panels inside the field: no picture behind them to blur, so they become
-   solid raised slabs in the text colours of the theme. Over a full picture
+   solid raised slabs in the text colours of the theme, without the halo
+   of .glass (on a slab it only blurs the letters). Over a full picture
    (layout="full") they stay glass. In a morph the stand-in tells its
    slide's layout by data-ax-layout and carries that slide's text colours,
    so its .muted and .accent lines keep them (without these rules they
@@ -295,7 +296,7 @@ diagram > box.muted:not([shape="none"], [fill]) {
    and colour are copied from the panel. */
 :is(slide:not([layout="full"]), .ax-morph > :not([data-ax-layout="full"])) :is(.smoke, .milk, .glass) {
   color: var(--ax-fg); background-color: var(--ax-soft-face); background-image: none; backdrop-filter: none;
-  border-color: transparent;
+  border-color: transparent; text-shadow: none;
   box-shadow: -10px -10px 22px var(--ax-soft-hi), 12px 12px 26px var(--ax-soft-lo), inset 2px 2px 2px var(--ax-soft-hi-edge);
 }
 :is(slide:not([layout="full"]), .ax-morph > :not([data-ax-layout="full"])) :is(.smoke, .milk, .glass) .muted,

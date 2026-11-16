@@ -423,6 +423,18 @@ slide[layout="full"] > :not(img, video, [class*="ax-print"]) { z-index: 1; }
 :is(slide, .ax-morph) .milk .muted, :is(slide, .ax-morph) .muted.milk { color: var(--ax-panel-milk-muted); }
 :is(slide, .ax-morph) .glass .muted, :is(slide, .ax-morph) .muted.glass { color: var(--ax-panel-glass-muted); }
 :is(slide, .ax-morph) :is(.smoke, .milk, .glass) .accent, :is(slide, .ax-morph) .accent:is(.smoke, .milk, .glass) { color: var(--ax-panel-accent); }
+/* .glass on a slide without a picture (no layout="full", no <img>, <video>,
+   <demo> or texture: the test of the lint, core/check.js checkPanel). There
+   is nothing to be clear over, so the text takes the slide's own colours
+   (they follow T) and no halo; the panel itself stays. A skin that puts the
+   lines on bands of the glass tint (brutal, riso) keeps the light text on
+   its bands. Not on morph stand-ins: they do not know whether their slide
+   holds a picture (colour and shadow of the panel itself are copied). */
+slide:not([layout="full"], :has(img, video, demo), [texture]:not([texture="none"])) .glass {
+  --ax-panel-accent: var(--ax-accent); color: var(--ax-fg); text-shadow: none;
+}
+slide:not([layout="full"], :has(img, video, demo), [texture]:not([texture="none"])) :is(.glass .muted, .muted.glass) { color: var(--ax-muted); }
+slide:not([layout="full"], :has(img, video, demo), [texture]:not([texture="none"])) .accent.glass { color: var(--ax-accent); }
 
 /* layout="split": two columns side by side, the title above both. */
 slide[layout="split"] {

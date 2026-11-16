@@ -315,7 +315,7 @@ export function checkPanel({ tag, classes = [], style = '', full = false, pictur
     out.push(`<${tag} class="frost">: frost is gone (0.49.0); text over a picture goes on class="smoke" (darkens, light text) or class="milk" (lightens, dark text); class="glass" is the clear effect`);
   }
   if (classes.includes('glass') && !full && !picture) {
-    out.push(`<${tag} class="glass">: glass is an effect over a picture; text belongs on smoke or milk`);
+    out.push(`<${tag} class="glass">: glass is an effect over a picture; without one it takes the slide's text colours and no halo; text belongs on smoke or milk`);
   }
   for (const name of new Set(String(style).match(OLD_PANEL_VARS) || [])) {
     const now = { '--ax-glass-grain': '--ax-grain', '--ax-glass-clear': '--ax-clear' }[name]

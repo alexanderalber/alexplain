@@ -12,8 +12,10 @@
      "Panels over pictures"). Driven by tests/browser_check.mjs, section "panels":
      the contrast of smoke and milk measured from pixels over a light picture and
      over a hard edge (the text straddles it), in several skins and both themes.
-     The slide "lint" warns on purpose: a frost, an old variable and a glass
-     without a picture; the glass over a texture and over a picture stay quiet. -->
+     The slides "lint" and "lint-none" warn on purpose: a frost, an old variable
+     and a glass without a picture; the glass over a texture, over a picture and
+     on layout="full" stay quiet. The same slides check that a glass without a
+     picture takes the slide's text colours and no halo, the others not. -->
 <deck themes="dark light">
   <slide id="bright" layout="full" bare>
     <img src="bright.svg" alt="a light sky">
@@ -51,6 +53,12 @@
   <slide id="lint-picture" layout="split">
     <img src="bright.svg" alt="a light sky">
     <p class="glass" at="200 400 600 200">glass over a picture</p>
+  </slide>
+  <slide id="lint-none" texture="none">
+    <div class="glass"><p>glass, texture="none"</p><p class="muted">quieter</p></div>
+  </slide>
+  <slide id="lint-full" layout="full">
+    <p class="glass">glass on a full slide without an image</p>
   </slide>
 </deck>
 </body>

@@ -320,6 +320,10 @@ Engine version: `engine/VERSION`.
   "Picture with a panel" (`panel`, on `smoke`). Selftests check per skin the tint at its density over white and
   black, and that no panel variable sits in a theme block; the browser section `panels` measures the contrast from
   pixels over a light picture and a hard edge in five skins and both themes (`tests/fixtures/panels/`).
+  A `glass` on a slide without a picture (the slides the lint names, matched in CSS) keeps its panel but takes the
+  slide's text colours, following T, without the halo; the bands of `brutal` and `riso` stay with their light text.
+  `soft` draws no halo on its theme-coloured slabs. The browser section `panel-contrast` checks that CSS and lint
+  pick the same slides.
   Morph stand-ins carry `data-ax-side` (`in`, `out`, or `both` for the single stand-in of a
   pair with the same content; `core/morph.js` `standInSides`, also on `<diagram>` boxes); `brutal` and `comic` keep
   the incoming title solid by that mark instead of by the engine's insertion order (`:has(+ h1)`), with the same

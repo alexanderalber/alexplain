@@ -988,13 +988,29 @@ section('panel-contrast', async () => {
     await waitFor(`[...document.images].every(i => i.complete) && document.fonts.status === 'loaded' && window.alexplain.skin === '${skin}'`, `panels ${skin} ${theme} ${id}`);
     await js(frames2);
     // The lint slides of the fixture warn on purpose, the same on every load:
-    // frost, an old variable and a glass on a plain slide; not the glass over
-    // the texture or over the picture of a split slide.
+    // frost, an old variable and a glass on a plain slide and on texture="none";
+    // not the glass over the texture, over the picture of a split slide or on
+    // layout="full".
     if (skin === 'slate' && theme === 'dark' && id === 'bright') {
       const w = [...new Set(warnings)];
-      check('panel lint: frost, --ax-smoke inline and glass without a picture warn; glass over a texture or a picture does not',
-        w.length === 3 && w.some(m => /<p class="frost">: frost is gone/.test(m)) && w.some(m => /<p style>: --ax-smoke is no longer read/.test(m))
-        && w.some(m => /Slide 3: <p class="glass">: glass is an effect over a picture; text belongs on smoke or milk/.test(m)), w.join(' / '));
+      check('panel lint: frost, --ax-smoke inline and glass without a picture warn; glass over a texture, a picture or on layout="full" does not',
+        w.length === 4 && w.some(m => /<p class="frost">: frost is gone/.test(m)) && w.some(m => /<p style>: --ax-smoke is no longer read/.test(m))
+        && w.some(m => /Slide 3: <p class="glass">: glass is an effect over a picture/.test(m))
+        && w.some(m => /Slide 6: <div class="glass">: glass is an effect over a picture/.test(m)), w.join(' / '));
+    }
+    // The CSS for a glass without a picture picks the same slides as the lint:
+    // there the slide's text colours (also .muted) and no halo, elsewhere the
+    // light glass text with the halo.
+    if (skin === 'slate' && id === 'bright') {
+      const g = await js(`[...document.querySelectorAll('slide .glass')].map(e => {
+        const s = e.closest('slide'), ss = getComputedStyle(s), cs = getComputedStyle(e), m = e.querySelector('.muted');
+        const col = v => { const d = document.createElement('i'); d.style.color = v; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+        const plain = cs.color === col(ss.getPropertyValue('--ax-fg')) && cs.textShadow === 'none' && (!m || getComputedStyle(m).color === col(ss.getPropertyValue('--ax-muted')));
+        const lit = cs.color === 'rgb(255, 255, 255)' && cs.textShadow !== 'none';
+        return s.id + ':' + (plain ? 'theme' : lit ? 'glass' : 'other ' + cs.color + ' ' + cs.textShadow);
+      }).join(' ')`);
+      check(`panels ${theme}: glass without a picture takes the slide's colours and no halo, exactly where the lint warns`,
+        g === 'lint:theme lint-texture:glass lint-picture:glass lint-none:theme lint-full:glass', g);
     }
     warnings.length = 0;
     const panels = await probe(id);
