@@ -25,7 +25,7 @@
      paints the rim, so on paper and in the overview the slide carries both
    - raised: list bullets (studs with a dot in the item's colour), hand-written
      tables and datatables (slabs), diagram boxes (tiles), panels inside the
-     field (.glass, .frost, .smoke, .milk become solid slabs there; over a
+     field (.smoke, .milk, .glass become solid slabs there; over a
      full picture they stay glass), the play button of <player>, the filled
      part of the progress bar
    - pressed: .muted diagram boxes, the datatable filter field, the progress
@@ -59,17 +59,6 @@
   --ax-grade: #eef1f6 1, #b4bbc9 2, #7f8798 2, #575e6c 2, #383d48 3, #22262d 3, #16191e 2, #8fb2ff 1;
   --ax-texture: neutral;
   --ax-shadow: rgb(0 0 0 / .55);
-  --ax-glass: 68%;
-  --ax-frost: 84%;
-  --ax-glass-blur: 14px;
-  --ax-glass-tint: #2a2e36;
-  --ax-glass-fg: #ffffff;
-  --ax-glass-muted: #e3e7ee;
-  --ax-glass-sheen: rgb(255 255 255 / .08);
-  --ax-glass-edge: rgb(255 255 255 / .12);
-  --ax-glass-hi: rgb(255 255 255 / .22);
-  --ax-glass-lo: rgb(0 0 0 / .45);
-  --ax-glass-shadow: rgb(0 0 0 / .55);
   --ax-ambient: 0.45;
   --ax-ambient-spread: 320px;
   --ax-ambient-blur: 120px;
@@ -104,17 +93,6 @@
   --ax-grade: #ffffff 3, #eaedf3 3, #d6dbe4 2, #aeb6c4 2, #7d8698 2, #555d6e 2, #2a3142 1, #1b2030 2, #2a58c8 1, #1d3f91 1;
   --ax-texture: accent;
   --ax-shadow: rgb(70 82 112 / .4);
-  --ax-glass: 62%;
-  --ax-frost: 80%;
-  --ax-glass-blur: 14px;
-  --ax-glass-tint: #e3e7ee;
-  --ax-glass-fg: #1b2030;
-  --ax-glass-muted: #283040;
-  --ax-glass-sheen: rgb(255 255 255 / .5);
-  --ax-glass-edge: rgb(255 255 255 / .7);
-  --ax-glass-hi: rgb(255 255 255 / .95);
-  --ax-glass-lo: rgb(60 70 100 / .18);
-  --ax-glass-shadow: rgb(60 70 100 / .3);
   --ax-ambient: 0.5;
   --ax-ambient-spread: 320px;
   --ax-ambient-blur: 120px;
@@ -309,21 +287,22 @@ diagram > box.muted:not([shape="none"], [fill]) {
 }
 
 /* Panels inside the field: no picture behind them to blur, so they become
-   solid raised slabs in the text colours of the theme. Over a full picture
+   solid raised slabs in the text colours of the theme, without the halo
+   of .glass (on a slab it only blurs the letters). Over a full picture
    (layout="full") they stay glass. In a morph the stand-in tells its
    slide's layout by data-ax-layout and carries that slide's text colours,
    so its .muted and .accent lines keep them (without these rules they
    would fall back to the glass colours); the stand-in's own face, shadow
    and colour are copied from the panel. */
-:is(slide:not([layout="full"]), .ax-morph > :not([data-ax-layout="full"])) :is(.glass, .frost, .smoke, .milk) {
+:is(slide:not([layout="full"]), .ax-morph > :not([data-ax-layout="full"])) :is(.smoke, .milk, .glass) {
   color: var(--ax-fg); background-color: var(--ax-soft-face); background-image: none; backdrop-filter: none;
-  border-color: transparent;
+  border-color: transparent; text-shadow: none;
   box-shadow: -10px -10px 22px var(--ax-soft-hi), 12px 12px 26px var(--ax-soft-lo), inset 2px 2px 2px var(--ax-soft-hi-edge);
 }
-:is(slide:not([layout="full"]), .ax-morph > :not([data-ax-layout="full"])) :is(.glass, .frost, .smoke, .milk) .muted,
-.ax-morph > :is(.glass, .frost, .smoke, .milk):not([data-ax-layout="full"]) .muted { color: var(--ax-muted); }
-:is(slide:not([layout="full"]), .ax-morph > :not([data-ax-layout="full"])) :is(.glass, .frost, .smoke, .milk) .accent,
-.ax-morph > :is(.glass, .frost, .smoke, .milk):not([data-ax-layout="full"]) .accent { color: var(--ax-accent); }
+:is(slide:not([layout="full"]), .ax-morph > :not([data-ax-layout="full"])) :is(.smoke, .milk, .glass) .muted,
+.ax-morph > :is(.smoke, .milk, .glass):not([data-ax-layout="full"]) .muted { color: var(--ax-muted); }
+:is(slide:not([layout="full"]), .ax-morph > :not([data-ax-layout="full"])) :is(.smoke, .milk, .glass) .accent,
+.ax-morph > :is(.smoke, .milk, .glass):not([data-ax-layout="full"]) .accent { color: var(--ax-accent); }
 
 /* The play button of <player>: a raised accent knob. */
 slide .ax-play { box-shadow: -4px -4px 9px var(--ax-soft-hi), 5px 5px 11px var(--ax-soft-lo), inset 2px 2px 2px var(--ax-soft-hi-edge); }
@@ -337,3 +316,35 @@ slide .ax-play { box-shadow: -4px -4px 9px var(--ax-soft-hi), 5px 5px 11px var(-
   background: var(--ax-bg); box-shadow: inset 3px 3px 5px var(--ax-soft-lo), inset -2px -2px 4px var(--ax-soft-hi); }
 .ax-progress > div { background: var(--ax-accent); border-radius: 6px;
   box-shadow: 2px 2px 4px var(--ax-soft-lo), inset 1px 1px 1px var(--ax-soft-hi-edge); }
+
+/* --- Panels over pictures: .smoke, .milk, .glass ------------------------
+   Soft glass: large corners, a pressed light edge inside (top left light,
+   bottom right dark) and a wide soft shadow below; no light shadow over the
+   picture (it turns to fog there). */
+:root {
+  --ax-panel-smoke-density: 82%;
+  --ax-panel-smoke-tint: #2a2e36;
+  --ax-panel-smoke-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-smoke-filter: blur(30px) saturate(1.2);
+  --ax-panel-smoke-border: 1px solid rgb(255 255 255 / .08);
+  --ax-panel-smoke-radius: 30px;
+  --ax-panel-smoke-shadow: inset 3px 3px 3px rgb(255 255 255 / .14), inset -3px -3px 4px rgb(0 0 0 / .35),
+    0 4px 10px -4px rgb(0 0 0 / .35), 14px 18px 40px rgb(0 0 0 / .4);
+  --ax-panel-milk-tint: #eef1f6;
+  --ax-panel-milk-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-milk-filter: blur(30px) saturate(1.2);
+  --ax-panel-milk-border: 1px solid rgb(255 255 255 / .5);
+  --ax-panel-milk-radius: 30px;
+  --ax-panel-milk-fg: #161b2a;
+  --ax-panel-milk-muted: #283040;
+  --ax-panel-milk-shadow: inset 3px 3px 3px #ffffff, inset -3px -3px 4px rgb(60 70 100 / .22),
+    0 4px 10px -4px rgb(60 70 100 / .3), 14px 18px 40px rgb(30 40 70 / .35);
+  --ax-panel-glass-tint: #2a2e36;
+  --ax-panel-glass-density: 10%;
+  --ax-panel-glass-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-glass-filter: blur(6px) saturate(1.2);
+  --ax-panel-glass-border: 1px solid rgb(255 255 255 / .25);
+  --ax-panel-glass-radius: 30px;
+  --ax-panel-glass-shadow: inset 3px 3px 3px rgb(255 255 255 / .35), inset -3px -3px 4px rgb(0 0 0 / .3),
+    0 4px 10px -4px rgb(0 0 0 / .25), 14px 18px 40px rgb(0 0 0 / .3);
+}

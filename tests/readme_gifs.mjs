@@ -7,15 +7,16 @@
 //   formulas.png          #formula-places
 //   edit.png              the slide overview (?edit) on a temp copy of the tour,
 //                         served by template/serve.py's Handler (writable, as in a talk)
-//   skins.png             #stacked in every skin of engine/core/skins.js, tiled
-//   pie-to-bars.gif, scatter-to-pie.gif, sunburst-regroup.gif
-//                         the step forward from a slide, one screenshot per
-//                         frame while the deck moves, 960 px wide
+//   skins.png             #diagram in every skin of engine/core/skins.js, 4 x 4
+//   morph.gif             #distance -> #color -> #region -> #violins: three
+//                         steps forward, one screenshot per frame while the
+//                         deck moves, a short hold on every slide, 960 px wide
 //
-// Run: node tests/readme_gifs.mjs                 all eight into docs/readme/
+// Run: node tests/readme_gifs.mjs                 all six into docs/readme/
 //      node tests/readme_gifs.mjs hero skins      only these (names without extension)
-//      node tests/readme_gifs.mjs skins --cols 4 --out some/dir
-//                                                 skins.png with 4 columns elsewhere
+//      node tests/readme_gifs.mjs skins --cols 3 --slide chain --out some/dir
+//                                                 skins.png with 3 columns, of
+//                                                 another slide, elsewhere
 // No npm packages; ffmpeg and python in PATH (python only for edit.png).
 import { spawn, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -25,13 +26,13 @@ import { join, extname, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { SKINS } from '../engine/core/skins.js';
+import { profilePath, guardProfile, sweepProfiles } from './cdp_profile.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WORK = join(tmpdir(), 'alexplain-readme-' + process.pid);
 const LOOK = 'skin=riso&theme=dark';
 const FPS = 12;            // frames per second in the GIF
-const HOLD_START = 0.5;    // seconds on the first picture
-const HOLD_END = 1.0;      // seconds on the last picture
+const HOLD = 1.0;          // seconds on every slide of the GIF
 const GIF_WIDTH = 960;     // 1920 x 1080 scaled by 0.5
 const SLOW = 4;            // GIFs: the deck runs this many times slower while
                            // frames are taken (a screenshot of a grainy skin
@@ -41,14 +42,13 @@ const STILL_WIDTH = 1280;  // single slides and the overview
 const argv = process.argv.slice(2);
 const argOf = name => { const i = argv.indexOf(name); return i < 0 ? null : argv[i + 1]; };
 const OUT = resolve(argOf('--out') || join(REPO, 'docs', 'readme'));
-const COLS = Number(argOf('--cols')) || 3;
-const named = argv.filter((a, i) => !a.startsWith('--') && !['--out', '--cols'].includes(argv[i - 1]));
+const COLS = Number(argOf('--cols')) || 4;
+const SKIN_SLIDE = argOf('--slide') || 'diagram';
+const named = argv.filter((a, i) => !a.startsWith('--') && !['--out', '--cols', '--slide'].includes(argv[i - 1]));
 
-// GIFs: deck slide before the morph, file name.
+// GIFs: first slide, number of steps forward, file name.
 const CLIPS = [
-  { from: 'unroll-ring', name: 'pie-to-bars' },
-  { from: 'dots', name: 'scatter-to-pie' },
-  { from: 'by-region', name: 'sunburst-regroup' },
+  { from: 'distance', steps: 3, name: 'morph' },
 ];
 const JOBS = {
   hero: () => hero(),
@@ -87,13 +87,15 @@ const base = `http://127.0.0.1:${server.address().port}`;
 // --- browser ----------------------------------------------------------------
 const exe = BROWSERS.find(p => existsSync(p));
 if (!exe) { console.log('No Chrome/Edge found.'); process.exit(2); }
-const profile = join(tmpdir(), 'alexplain-cdp-gif-' + process.pid);
+sweepProfiles();
+const profile = profilePath('gif');
 const port = 9300 + (process.pid % 500);
 const browser = spawn(exe, [`--headless=new`, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
   '--window-size=1920,1080', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--mute-audio',
   // As in browser_check.mjs: a hovering fine pointer, so the overview looks as on a desktop.
   '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
   'about:blank'], { stdio: 'ignore' });
+guardProfile(profile);
 
 let targets;
 for (let i = 0; i < 50 && !targets; i++) {
@@ -198,7 +200,7 @@ async function hero() {
 async function skins() {
   const srcs = [];
   for (const skin of SKINS) {
-    await open('stacked', { url: `${base}/examples/tour/index.html?skin=${skin}&theme=dark` });
+    await open(SKIN_SLIDE, { url: `${base}/examples/tour/index.html?skin=${skin}&theme=dark` });
     // The name, small in the top right corner of the tile (the footer is at the bottom).
     await js(`(() => { const d = document.createElement('div'); d.textContent = ${JSON.stringify(skin)};
       Object.assign(d.style, { position: 'fixed', right: '0', top: '0', zIndex: 99999, padding: '10px 26px 12px',
@@ -255,40 +257,42 @@ async function editShot() {
 }
 
 // --- GIFs ---------------------------------------------------------------------
-// Captures the step forward from slide `from`: frames with time stamps while
-// the deck is moving (at SLOW times its speed), then resampled to FPS so the
-// GIF runs at the deck's own speed.
-async function record({ from, name }) {
+// Captures `steps` steps forward from slide `from`: per step frames with time
+// stamps while the deck is moving (at SLOW times its speed), resampled to FPS
+// so the GIF runs at the deck's own speed, and HOLD seconds on every slide.
+// The loop jumps from the last slide back to the first without a morph.
+async function record({ from, steps, name }) {
   const deck = (await readFile(join(REPO, 'examples', 'tour', 'index.html'), 'utf8')).match(/<deck\b[^>]*>/)[0];
   const speed = Number(deck.match(/\bspeed="(\d+)"/)?.[1] || 1200);
   await open(from, { url: `${base}/examples/tour/index.html?${LOOK}&speed=${speed * SLOW}` });
-  const first = await frame(GIF_WIDTH);
-  const t0 = performance.now();
-  await js('window.alexplain.next()');
-  const shots = [];
-  let moving = true;
-  while (moving || performance.now() - t0 < 600 * SLOW) {
-    const t = (performance.now() - t0) / 1000 / SLOW;
-    shots.push({ t, png: await frame(GIF_WIDTH) });
-    moving = await js('window.alexplain.moving');
+  const frames = [];
+  const hold = png => { for (let i = 0; i < Math.round(HOLD * FPS); i++) frames.push(png); };
+  hold(await frame(GIF_WIDTH));
+  for (let step = 1; step <= steps; step++) {
+    const t0 = performance.now();
+    await js('window.alexplain.next()');
+    const shots = [];
+    let moving = true;
+    while (moving || performance.now() - t0 < 600 * SLOW) {
+      const t = (performance.now() - t0) / 1000 / SLOW;
+      shots.push({ t, png: await frame(GIF_WIDTH) });
+      moving = await js('window.alexplain.moving');
+    }
+    await sleep(150 * SLOW);
+    const end = shots[shots.length - 1].t;
+    console.log(`${name}, step ${step}: ${shots.length} frames in ${end.toFixed(2)} s (${(shots.length / end).toFixed(1)} fps captured at ${SLOW} x slower)`);
+    // Resample: for every GIF frame the latest shot at or before its time.
+    let k = 0;
+    for (let t = 0; t < end; t += 1 / FPS) {
+      while (k + 1 < shots.length && shots[k + 1].t <= t) k++;
+      frames.push(shots[k].png);
+    }
+    hold(await frame(GIF_WIDTH));
   }
-  await sleep(150);
-  const last = await frame(GIF_WIDTH);
-  const end = shots[shots.length - 1].t;
-  console.log(`${name}: ${shots.length} frames in ${end.toFixed(2)} s (${(shots.length / end).toFixed(1)} fps captured at ${SLOW} x slower)`);
 
-  // Resample: for every GIF frame the latest shot at or before its time.
   const dir = join(WORK, name);
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
-  const frames = [];
-  for (let i = 0; i < Math.round(HOLD_START * FPS); i++) frames.push(first);
-  let k = 0;
-  for (let t = 0; t < end; t += 1 / FPS) {
-    while (k + 1 < shots.length && shots[k + 1].t <= t) k++;
-    frames.push(shots[k].png);
-  }
-  for (let i = 0; i < Math.round(HOLD_END * FPS); i++) frames.push(last);
   await Promise.all(frames.map((png, i) => writeFile(join(dir, String(i).padStart(4, '0') + '.png'), png)));
 
   // ffmpeg, two passes in one filter graph: palette from the whole clip, then

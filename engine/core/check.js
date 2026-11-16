@@ -249,3 +249,83 @@ export function duplicateIds(items) {
   }
   return out;
 }
+
+// Blocks (<div class="definition|theorem|proof">, alexplain.css): mistakes
+// that look silently wrong on the slide rather than broken. block: { tag,
+// classes, kids } with kids the child nodes in order, { text } for a text
+// node, { tag, block, lead } for an element (block: it has the attribute
+// block, as <tex block>; lead: the tag of its first child when no text comes
+// before that). Returns warnings (strings).
+export const BLOCKS = ['definition', 'theorem', 'proof'];
+// Class names that look like a block but are none: what they belong to.
+const BLOCK_LIKE = {
+  lemma: 'theorem', corollary: 'theorem', proposition: 'theorem', claim: 'theorem', conjecture: 'theorem',
+  example: 'definition', remark: 'definition', notation: 'definition',
+};
+const isBody = k => ['p', 'ul', 'ol', 'div', 'table'].includes(k.tag) || (k.tag === 'tex' && k.block);
+export function checkBlock({ tag, classes, kids = [] }) {
+  const kind = BLOCKS.find(b => classes.includes(b));
+  const out = [];
+  if (!kind) {
+    // class="lemma" alone, or a typo (class="theorm"): plain text, no block.
+    for (const c of classes) {
+      const near = BLOCK_LIKE[c] || (c.length > 3 && closest(c, BLOCKS));
+      if (near) { out.push(`<${tag} class="${c}">: no such block, the text shows plain; use class="${near}" (blocks: ${BLOCKS.join(', ')}; the title is yours)`); break; }
+    }
+    return out;
+  }
+  const name = `<${tag} class="${kind}">`;
+  // A <p> cannot hold the <p> of its body: the parser ends the block there.
+  if (tag === 'p') out.push(`${name}: a block must be a <div>; a <p> ends at the first <p> of its body, which then falls out of the block`);
+  const els = kids.filter(k => k.tag);
+  const first = els[0];
+  const textBefore = first ? kids.slice(0, kids.indexOf(first)).some(k => k.text?.trim()) : false;
+  if (first && !textBefore) {
+    if (/^h[1-6]$/.test(first.tag)) out.push(`${name}: the title is an <${first.tag}>; write it as a leading <b> (<b>${kind === 'proof' ? 'Proof.' : 'Theorem 1'}</b>), a heading loses the title look`);
+    else if (first.tag === 'strong' && kind === 'proof') out.push(`${name}: the title is a <strong>; only a leading <b> becomes the italic title of a proof`);
+    else if (first.tag === 'p' && first.lead === 'b' && kind !== 'definition') out.push(`${name}: the title <b> sits inside a <p>, so it ${kind === 'proof' ? 'stays bold and upright' : 'turns italic'}; put the <b> first in the block and the body after it in <p>`);
+  }
+  if (kind === 'definition') return out;
+  const bodyAt = kids.findIndex(isBody);
+  if (bodyAt < 0 && kind === 'theorem' && kids.some(k => k.text?.trim())) {
+    out.push(`${name}: the statement is bare text, so it is not set in italic; put it in a <p> after the title <b>`);
+  }
+  if (bodyAt >= 0 && kids.slice(bodyAt).some(k => k.text?.trim())) {
+    out.push(kind === 'proof'
+      ? `${name}: text after its first <p> or list is outside them, so it lands after the end mark; put it in a <p>`
+      : `${name}: text after its first <p> or list is outside them, so it is not set in italic; put it in a <p>`);
+  }
+  return out;
+}
+
+// Panels over pictures (alexplain.css, "Panels over pictures"; 0.49.0):
+// .smoke and .milk carry text, .glass is a clear effect. panel: { tag,
+// classes, style, full, picture } with style the style attribute, full: its
+// slide has layout="full", picture: the slide holds a picture of its own (an
+// <img>, <video>, <demo> or a texture), something a glass can lie over.
+// Returns warnings (strings).
+export const PANELS = ['smoke', 'milk', 'glass'];
+// Variables of the panels before 0.49.0; none of them is read any more.
+// --ax-glass-* is now the private namespace of the skin glass, so only the
+// old names count, not every --ax-glass-*.
+const OLD_PANEL_VARS = /--ax-(?:frost|smoke|milk)(?:-[\w-]*)?(?![\w-])|--ax-glass(?:-(?:blur|tint|fg|muted|sheen|edge|hi|lo|shadow|grain|clear|accent))?(?![\w-])/g;
+export function checkPanel({ tag, classes = [], style = '', full = false, picture = false }) {
+  const out = [];
+  if (classes.includes('frost')) {
+    out.push(`<${tag} class="frost">: frost is gone (0.49.0); text over a picture goes on class="smoke" (darkens, light text) or class="milk" (lightens, dark text); class="glass" is the clear effect`);
+  }
+  if (classes.includes('glass') && !full && !picture) {
+    out.push(`<${tag} class="glass">: glass is an effect over a picture; without one it takes the slide's text colours and no halo; text belongs on smoke or milk`);
+  }
+  for (const name of new Set(String(style).match(OLD_PANEL_VARS) || [])) {
+    const now = { '--ax-glass-grain': '--ax-grain', '--ax-glass-clear': '--ax-clear' }[name]
+      || (name.endsWith('-accent') ? '--ax-panel-accent' : null);
+    out.push(now ? `<${tag} style>: ${name} is gone (0.49.0); use ${now}`
+      : `<${tag} style>: ${name} is no longer read (0.49.0): the panels take their look from the skin and have no density of their own; remove it`);
+  }
+  // Reading them (var(--ax-panel-milk-tint)) is fine; setting one on an element is not.
+  for (const name of new Set([...String(style).matchAll(/(--ax-panel-(?:smoke|milk|glass)-[\w-]+)\s*:/g)].map(m => m[1]))) {
+    out.push(`<${tag} style>: ${name} belongs to the skin, not to one panel (it would break the 7:1 of smoke and milk); remove it`);
+  }
+  return out;
+}

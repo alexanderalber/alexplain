@@ -210,15 +210,17 @@ class Bundler:
             return (from_dir / spec).resolve()
         raise BuildError(f'bare module specifier {spec!r} without an import map entry')
 
-    def add(self, path, stack=()):
+    def add(self, path, stack=(), source=None):
+        """Adds the module at path; with source, that text stands for it (an
+        inline module: path only names it, nothing is read or written)."""
         path = Path(path).resolve()
         key = rel(path, self.root)
         if key in self.mods:
             return key
-        if not path.is_file():
+        if source is None and not path.is_file():
             raise BuildError(f'module {key} is missing')
         self.mods[key] = None   # against re-entry (cycles are fine: the registry caches)
-        src = path.read_text('utf-8')
+        src = path.read_text('utf-8') if source is None else source
 
         def req(spec):
             return f'__req({json.dumps(self.add(self.resolve(spec, path.parent), stack + (key,)))})'
@@ -609,12 +611,9 @@ def build_demo(path, root, table, stats, keep_comments, warn):
             if isinstance(m, Path):
                 keys.append(b.add(m))
                 continue
-            fake = d / f'__inline_module_{i}.js'
-            fake.write_text(m[0], 'utf-8')
-            try:
-                keys.append(b.add(fake))
-            finally:
-                fake.unlink()
+            # A name beside the page, so its imports resolve from there; the
+            # file itself never exists.
+            keys.append(b.add(d / f'__inline_module_{i}.js', source=m[0]))
         stats.add('demos', sum(len(s or '') for s in b.mods.values()))
         tail = (f'<script>{script_safe(DEMO_MODULES)}</script>'
                 f'<script>{b.output("window.__axDemoModules", run=keys)}</script>')

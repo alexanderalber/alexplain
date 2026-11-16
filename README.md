@@ -178,7 +178,7 @@ Every item links to its section of the reference. The tour has slides for each.
 - **Pictures and look:** dark and light mode, switched with T
   ([colours and themes](engine/REFERENCE.md#colours-and-themes)); photos matched to the
   palette (`<img grade>`) and a background that takes up a photo's colours (`<img ambient>`);
-  text on frosted glass over photos ([glass](engine/REFERENCE.md#glass-text-over-photos));
+  text over photos on panels that hold their contrast over any picture ([panels](engine/REFERENCE.md#panels-over-pictures-smoke-milk-glass));
   *texture*, a static pattern behind section title slides; your own font from the talk folder
   ([custom font](engine/REFERENCE.md#custom-font-eg-a-corporate-typeface)).
 - **Sound:** a sound on arriving at a slide, a player with play, pause and volume
@@ -195,14 +195,9 @@ Every item links to its section of the reference. The tour has slides for each.
   and a radar chart that morphs into a web, shown in [examples/halloween](examples/halloween/)
   ([effect modules](engine/REFERENCE.md#effects-modules-deck-fx)).
 
-Morphs between chart kinds, from the tour. The first is the two-slide example from
-[the top](#a-slide-in-source):
+Morphs between chart kinds, from the tour:
 
-![A donut chart of one survey row unrolls into stacked bars for all rows](docs/readme/pie-to-bars.gif)
-
-![Every point of a scatter plot flies into its wedge of a pie chart](docs/readme/scatter-to-pie.gif)
-
-![A sunburst chart swaps its inner and outer ring; every wedge moves to its new place](docs/readme/sunburst-regroup.gif)
+![A scatter plot of hikes takes on a colour scale for duration, regroups its points into one column per region, and turns into violins, each step a morph](docs/readme/morph.gif)
 
 A formula slide, and the slide overview of the tour:
 
@@ -219,7 +214,7 @@ shipped skins:
 
 `slate` (default) · `red` · `aurora` · `blueprint` · `brutal` · `comic` · `deco` · `fjord` · `forest` · `glass` · `paper` · `riso` · [`scholar`](engine/REFERENCE.md#skins) (formulas and theorems for an audience used to LaTeX beamer) · `sketch` · `soft` · `terminal`
 
-![The same chart slide in every shipped skin, one tile per skin](docs/readme/skins.png)
+![The same diagram slide, boxes joined by labelled arrows, in every shipped skin, one tile per skin](docs/readme/skins.png)
 
 A skin of your own is a CSS file in the talk folder (`<deck skin="skin/mine.css">`); start from
 a copy of [engine/skins/red.css](engine/skins/red.css), which is commented as the reference.

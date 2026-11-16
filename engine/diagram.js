@@ -3,7 +3,7 @@
 // arrow lines go into an SVG underneath, arrow labels are the <arrow>
 // elements themselves. The geometry lives in core/diagram.js.
 import { parseGrid, parseCells, parseEnd, parseVia, parseBend, layoutDiagram, arrowPaths, makeDiagramBlend, boxKeys, arrowKeys } from './core/diagram.js';
-import { mixColor } from './core/morph.js';
+import { mixColor, standInSides } from './core/morph.js';
 import { lerp } from './core/tween.js';
 import { MIX, snapshot, makeClone, slideContext, contextSwitch } from './ghost.js';
 import { warn } from './warn.js';
@@ -178,9 +178,9 @@ export function prepareDiagramMorph(a, b, A, B, overlay) {
       // (ghost.js); a single one of a pair those of the old slide until the
       // middle, then the new one's.
       const ca = ea && slideContext(ea), cb = eb && slideContext(eb);
-      const list = [];
-      if (eb) list.push({ el: makeClone(eb, sb, same ? ca : cb), side: 'b' });
-      if (ea && !same) list.push({ el: makeClone(ea, sa, ca), side: 'a' });
+      const list = [], [sideB, sideA] = standInSides(same);
+      if (eb) list.push({ el: makeClone(eb, sb, same ? ca : cb, sideB), side: 'b' });
+      if (ea && !same) list.push({ el: makeClone(ea, sa, ca, sideA), side: 'a' });
       for (const g of list) {
         g.el.style.visibility = 'visible';
         // Labels are centred on their point, like the originals.

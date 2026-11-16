@@ -30,17 +30,6 @@
   --ax-grade: #efe6d4 1, #b2a691 2, #7e7464 2, #524a3f 2, #2e2821 3, #1f1b16 3, #e0886a 1;
   --ax-texture: neutral;
   --ax-shadow: none;
-  --ax-glass: 82%;
-  --ax-frost: 93%;
-  --ax-glass-blur: 12px;
-  --ax-glass-tint: #1f1b16;
-  --ax-glass-fg: #efe6d4;
-  --ax-glass-muted: #d6ccb8;
-  --ax-glass-sheen: transparent;
-  --ax-glass-edge: rgb(239 230 212 / .22);
-  --ax-glass-hi: transparent;
-  --ax-glass-lo: transparent;
-  --ax-glass-shadow: rgb(0 0 0 / .5);
   --ax-ambient: 0.4;
   --ax-ambient-spread: 300px;
   --ax-ambient-blur: 120px;
@@ -63,17 +52,6 @@
   --ax-grade: #f6f1e6 4, #ece3d2 2, #ddd3c2 2, #cbbda7 2, #8f8273 2, #5a5046 2, #231d16 2, #9b2c1c 1;
   --ax-texture: accent;
   --ax-shadow: none;
-  --ax-glass: 84%;
-  --ax-frost: 94%;
-  --ax-glass-blur: 12px;
-  --ax-glass-tint: #f6f1e6;
-  --ax-glass-fg: #231d16;
-  --ax-glass-muted: #4a4136;
-  --ax-glass-sheen: transparent;
-  --ax-glass-edge: rgb(35 29 22 / .18);
-  --ax-glass-hi: transparent;
-  --ax-glass-lo: transparent;
-  --ax-glass-shadow: rgb(35 29 22 / .35);
   --ax-ambient: 0.45;
   --ax-ambient-spread: 300px;
   --ax-ambient-blur: 120px;
@@ -118,14 +96,14 @@
 }
 
 /* --- Ground: paper grain --------------------------------------------------- */
-deck { background-image: var(--ax-glass-grain); background-size: 180px 180px; }
+deck { background-image: var(--ax-grain); background-size: 180px 180px; }
 
 /* --- Section slides: an engraving ------------------------------------------- */
 /* Drawn in CSS (--ax-texture-params: kind css): the sheet in the ramp's
    ground colour, the guilloche hairlines over it in a slightly lighter (dark)
    or darker (light) tone of the same ink, low contrast, then the grain. The
    lines travel with the parallax. */
-.ax-texture-css { overflow: hidden; background: var(--ax-glass-grain) 0 0 / 180px 180px, var(--ax-ramp-1); }
+.ax-texture-css { overflow: hidden; background: var(--ax-grain) 0 0 / 180px 180px, var(--ax-ramp-1); }
 .ax-texture-css::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: var(--ax-paper-hair);
@@ -140,7 +118,7 @@ deck { background-image: var(--ax-glass-grain); background-size: 180px 180px; }
 :is(slide, .ax-morph) > h2 { font-style: italic; }
 /* A hairline under the title, like the rule under a running head; also
    under a morphing title's stand-in. */
-:is(slide, .ax-morph) > h1:where(:not(:has(> :is(.glass, .frost, .smoke, .milk))))::after {
+:is(slide, .ax-morph) > h1:where(:not(:has(> :is(.smoke, .milk, .glass))))::after {
   content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 16px); height: 2px;
   background: var(--ax-faint);
 }
@@ -151,12 +129,6 @@ deck { background-image: var(--ax-glass-grain); background-size: 180px 180px; }
 :is(slide, .ax-morph) li.accent::marker { color: var(--ax-accent); }
 
 /* --- Panels: a paper card ------------------------------------------------------ */
-:is(slide, .ax-morph) :is(.glass, .frost) {
-  background-image: var(--ax-glass-grain), var(--ax-glass-clear);
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent,
-    0 2px 4px -2px var(--ax-glass-shadow), 0 24px 50px -24px var(--ax-glass-shadow);
-}
 
 /* --- Tables: book rules --------------------------------------------------------- */
 :is(slide, .ax-morph) table:not(datatable table) { border-top: 3px solid var(--ax-line); border-bottom: 3px solid var(--ax-line); }
@@ -167,3 +139,39 @@ deck { background-image: var(--ax-glass-grain); background-size: 180px 180px; }
 .ax-footer { font-family: var(--ax-serif); font-style: italic; font-size: 0.45em; }
 .ax-progress { height: 3px; }
 .ax-progress > div { background: var(--ax-accent); }
+
+/* --- Panels over pictures: .smoke, .milk, .glass ------------------------
+   Paper, not glass: cards with grain and a soft paper shadow, small corners.
+   smoke  a card of the dark-paper edition, cream ink.
+   milk   a card of book paper.
+   glass  a clear sheet with a hairline edge, barely tinted. */
+:root {
+  --ax-panel-smoke-tint: #1f1b16;
+  --ax-panel-smoke-density: 94%;
+  --ax-panel-smoke-image: var(--ax-grain), var(--ax-clear);
+  --ax-panel-smoke-filter: none;
+  --ax-panel-smoke-border: 1px solid rgb(239 230 212 / .14);
+  --ax-panel-smoke-radius: 4px;
+  --ax-panel-smoke-fg: #f3ebda;
+  --ax-panel-smoke-muted: #d9cfbb;
+  --ax-panel-smoke-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 2px 4px -2px rgb(0 0 0 / .5), 0 24px 50px -24px rgb(0 0 0 / .55);
+  --ax-panel-milk-tint: #f6f1e6;
+  --ax-panel-milk-density: 94%;
+  --ax-panel-milk-image: var(--ax-grain), var(--ax-clear);
+  --ax-panel-milk-filter: none;
+  --ax-panel-milk-border: 1px solid rgb(35 29 22 / .14);
+  --ax-panel-milk-radius: 4px;
+  --ax-panel-milk-fg: #231d16;
+  --ax-panel-milk-muted: #463d32;
+  --ax-panel-milk-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 2px 4px -2px rgb(35 29 22 / .35), 0 24px 50px -24px rgb(35 29 22 / .45);
+  --ax-panel-glass-tint: #1f1b16;
+  --ax-panel-glass-density: 12%;
+  --ax-panel-glass-image: var(--ax-grain), var(--ax-clear);
+  --ax-panel-glass-filter: blur(2px);
+  --ax-panel-glass-border: 1px solid rgb(246 241 230 / .6);
+  --ax-panel-glass-radius: 4px;
+  --ax-panel-glass-fg: #fffaf0;
+  --ax-panel-glass-muted: #f3ecdc;
+  --ax-panel-glass-shadow: none;
+  --ax-panel-glass-halo: 0 0 1px rgb(31 27 22 / .8), 0 0 6px rgb(31 27 22 / .55), 0 2px 16px rgb(31 27 22 / .4);
+}

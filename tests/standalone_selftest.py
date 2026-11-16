@@ -4,6 +4,8 @@
 
 Builds the tour and the player fixture into a temporary folder (never into the
 repo) and checks:
+  * the tour built twice at the same time: both succeed, and the deck and engine
+    folders see no write at any time (audit hook) and stay byte for byte the same;
   * statically: one file and nothing next to it, no HTML comment, no module
     script, every local reference answered from the embedded table, every CSS
     url() a data URL, the engine source unchanged by the build;
@@ -106,6 +108,7 @@ def launch(exe, profile):
                              "--window-size=1920,1080", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
                              "--disable-extensions", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "about:blank"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    ex.guard_profile(profile, proc.pid)
     port_file = pathlib.Path(profile) / "DevToolsActivePort"
     for _ in range(150):
         if port_file.exists() and port_file.read_text().strip():
@@ -402,6 +405,71 @@ def pixel_checks(page, http_url, file_url, keep):
                     (keep / f"{theme}-{i + 1:03}-{tag}.png").write_bytes(base64.b64decode(data))
 
 
+# --- The source stays untouched -------------------------------------------------
+
+WRITES = {"active": False, "seen": []}
+
+
+def _audit(event, args):
+    """Notes every write the build process makes while WRITES is active: opens
+    for writing, new folders, removals and renames (Python's audit events)."""
+    if not WRITES["active"] or event not in ("open", "os.mkdir", "os.remove", "os.rename", "os.replace", "os.rmdir"):
+        return
+    if event == "open":
+        path, mode, flags = (tuple(args) + (None, None))[:3]
+        if not isinstance(path, (str, bytes, os.PathLike)):
+            return
+        writing = (isinstance(mode, str) and any(c in mode for c in "wax+")) or \
+                  (mode is None and isinstance(flags, int) and flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT))
+        if not writing:
+            return
+    WRITES["seen"].append((event, os.fsdecode(args[0]) if isinstance(args[0], (str, bytes, os.PathLike)) else str(args[0])))
+
+
+sys.addaudithook(_audit)
+
+
+def source_untouched_builds(out_a, out_b):
+    """Builds the tour twice at the same time; checks that neither fails, that
+    the source tree (deck and engine) is byte for byte the same afterwards, and
+    that no write went into it at any time (not even a file written and removed
+    again, as the inline demo modules once were). Returns the first report."""
+    roots = [TOUR.resolve(), (REPO / "engine").resolve()]
+
+    def tree():
+        return {p: p.read_bytes() for r in roots for p in r.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
+
+    before = tree()
+    results, errors = {}, []
+
+    def run(out):
+        try:
+            results[out] = sa.build(TOUR, out, log=lambda m: None)
+        except Exception as e:
+            errors.append(f"{type(e).__name__}: {e}")
+
+    WRITES["seen"].clear()
+    WRITES["active"] = True
+    try:
+        threads = [threading.Thread(target=run, args=(o,)) for o in (out_a, out_b)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=300)
+    finally:
+        WRITES["active"] = False
+    check("two builds of the tour at the same time both succeed", not errors and len(results) == 2, "; ".join(errors))
+    inside = sorted({p for _, p in WRITES["seen"]
+                     if any(pathlib.Path(os.path.abspath(p)).is_relative_to(r) for r in roots)})
+    check("the build writes nothing into the deck or engine folder, not even for a moment", not inside, "; ".join(inside[:5]))
+    after = tree()
+    check("the deck and engine folders are byte for byte the same after the builds",
+          after == before, "; ".join(str(p) for p in sorted(set(after) ^ set(before) | {p for p in before if after.get(p) != before[p]})[:5]))
+    if errors:
+        raise Abort("the tour does not build: " + "; ".join(errors))
+    return results[out_a]
+
+
 # --- Run ---------------------------------------------------------------------------------
 
 def tiny_wav(seconds=20, rate=8000):
@@ -439,9 +507,10 @@ def main():
     try:
         # Build: the tour from the repo, the player fixture from a copy that has long.wav.
         tour_out = tmp / "tour" / "tour.html"
-        r = sa.build(TOUR, tour_out, log=lambda m: None)
+        r = source_untouched_builds(tour_out, tmp / "tour-twin" / "tour.html")
         print(f"     tour: {r['bytes'] / 1e6:.2f} MB in {r['seconds']} s, {r['comments_stripped']} comments removed", flush=True)
         check("tour: built without warnings", not r["warnings"], "; ".join(r["warnings"]))
+        shutil.rmtree(tmp / "tour-twin", ignore_errors=True)
         fx = tmp / "src" / "tests" / "fixtures" / "player"
         shutil.copytree(REPO / "engine", tmp / "src" / "engine", ignore=shutil.ignore_patterns("__pycache__", "*.py"))
         fx.mkdir(parents=True)
@@ -461,7 +530,8 @@ def main():
         check("the build leaves the engine source alone", all(p.read_bytes() == b for p, b in engine_before.items()))
 
         server, base = serve_repo()
-        profile = tempfile.mkdtemp(prefix="alexplain-cdp-")
+        ex.sweep_profiles()
+        profile = ex.new_profile("standalone")
         proc, cdp = launch(exe, profile)
         page = Page(cdp)
         print(f"     browser: {pathlib.Path(exe).name}", flush=True)

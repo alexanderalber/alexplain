@@ -189,11 +189,139 @@ class CDP:
         return r["result"].get("value")
 
 
+# --- Browser profiles -------------------------------------------------------------
+# Each run gets a Chrome profile alexplain-cdp-* in the temp folder (the same
+# rules as tests/cdp_profile.mjs). guard_profile starts a small detached
+# watchdog on a pipe from this process: when the process ends in any way (also
+# killed hard, where no handler runs), the pipe closes and the watchdog ends
+# the browser (by a handle taken at the start) and every other process of that
+# profile, and deletes the folder. A go-between that exits at once starts it,
+# so it is no descendant of this process: `timeout` from Git Bash kills the
+# whole tree, a direct child included. sweep_profiles removes leftovers of
+# earlier runs: folders with exactly this prefix, untouched for more than a
+# day, not named on the command line of a running browser process.
+
+PROFILE_PREFIX = "alexplain-cdp-"
+_GUARDS = []   # the watchdogs' pipes stay open as long as this process lives
+
+_WATCHDOG = r'''
+import os, shutil, subprocess, sys, time
+profile, pid = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0
+handle = None
+if pid and os.name == "nt":
+    # A handle to the browser itself, taken while it surely is ours: it still
+    # names that process when this one acts, however late.
+    import ctypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.restype = ctypes.c_void_p
+    handle = k32.OpenProcess(0x0001 | 0x00100000 | 0x1000, False, pid) or None
+try:
+    sys.stdin.buffer.read()
+except Exception:
+    pass
+if os.path.exists(profile):
+    time.sleep(0.5)   # a normal end may still be deleting it
+if os.path.exists(profile):
+    name = os.path.basename(profile.rstrip("\\/"))
+    try:
+        if handle:
+            k32.TerminateProcess(ctypes.c_void_p(handle), 1)
+            k32.WaitForSingleObject(ctypes.c_void_p(handle), 5000)
+        elif pid and os.name != "nt":
+            os.kill(pid, 9)
+    except Exception:
+        pass
+    try:
+        if os.name == "nt":
+            subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                            "Get-CimInstance Win32_Process -Filter \"name='chrome.exe' or name='msedge.exe'\" | "
+                            "Where-Object { $_.CommandLine -match '" + name + "(?![\\w-])' } | "
+                            "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, creationflags=0x08000000)
+        else:
+            subprocess.run(["pkill", "-KILL", "-f", "user-data-dir=" + profile], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+    for _ in range(20):
+        shutil.rmtree(profile, ignore_errors=True)
+        if not os.path.exists(profile):
+            break
+        time.sleep(0.5)
+'''
+
+
+def new_profile(tag=""):
+    """A fresh, empty profile folder alexplain-cdp-[tag-]<random> in the temp folder."""
+    return tempfile.mkdtemp(prefix=PROFILE_PREFIX + (tag + "-" if tag else ""))
+
+
+# The go-between: starts the watchdog on its own stdin (the pipe) and exits.
+_BETWEEN = r'''
+import os, subprocess, sys
+kw = {"creationflags": 0x00000008 | 0x00000200 | 0x08000000} if os.name == "nt" else {"start_new_session": True}
+subprocess.Popen([sys.executable, "-c", *sys.argv[1:]], stdin=sys.stdin,
+                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **kw)
+'''
+
+
+def guard_profile(profile, pid=None):
+    """Starts the watchdog for profile (see above); pid: the browser's process."""
+    kw = {"creationflags": 0x00000008 | 0x00000200 | 0x08000000} if os.name == "nt" else {"start_new_session": True}
+    try:
+        dog = subprocess.Popen([sys.executable, "-c", _BETWEEN, _WATCHDOG, str(profile), str(pid or 0)], stdin=subprocess.PIPE,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **kw)
+        _GUARDS.append(dog)
+    except OSError:
+        pass
+
+
+def _browser_command_lines():
+    try:
+        if os.name == "nt":
+            out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                                  "Get-CimInstance Win32_Process -Filter \"name='chrome.exe' or name='msedge.exe'\" | "
+                                  "ForEach-Object { $_.CommandLine }"],
+                                 capture_output=True, text=True, timeout=30, creationflags=0x08000000).stdout
+        else:
+            out = subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True, timeout=30).stdout
+        return out.lower()
+    except (OSError, subprocess.SubprocessError):
+        return None   # unknown: every folder counts as in use
+
+
+def sweep_profiles(dry=False):
+    """Removes leftovers of earlier runs (see above); returns their names
+    (dry: only lists them)."""
+    import re
+    root, now = pathlib.Path(tempfile.gettempdir()), time.time()
+    try:
+        old = [p for p in root.iterdir() if p.name.startswith(PROFILE_PREFIX) and p.is_dir()
+               and now - p.stat().st_mtime > 86400]
+    except OSError:
+        return []
+    if not old:
+        return []
+    used = _browser_command_lines()
+    if used is None:
+        return []
+    gone = []
+    for p in old:
+        if not re.fullmatch(r"[\w-]+", p.name) or re.search(re.escape(p.name.lower()) + r"(?![\w-])", used):
+            continue
+        if not dry:
+            shutil.rmtree(p, ignore_errors=True)
+            if p.exists():
+                continue
+        gone.append(p.name)
+    return gone
+
+
 def open_browser(exe, profile):
     proc = subprocess.Popen([exe, "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={profile}",
                              f"--window-size={W},{H}", "--hide-scrollbars", "--no-first-run",
-                             "--no-default-browser-check", "--disable-extensions", "about:blank"],
+                             "--no-default-browser-check", "--disable-extensions", "--mute-audio", "about:blank"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    guard_profile(profile, proc.pid)
     port_file = pathlib.Path(profile) / "DevToolsActivePort"
     for _ in range(150):
         if port_file.exists() and port_file.read_text().strip():
@@ -328,7 +456,8 @@ def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html", 
     json_out = out / f"{name}.json" if json_out is True else pathlib.Path(json_out) if json_out else None
     server, url = start_server(deck, page)
     url += "?print" + (f"&theme={theme}" if theme else "") + (f"&skin={skin}" if skin else "")
-    profile = tempfile.mkdtemp(prefix="alexplain-export-")
+    sweep_profiles()
+    profile = new_profile("export")
     proc, cdp = open_browser(find_browser(), profile)
     try:
         for d in ("Runtime", "Log", "Page"):

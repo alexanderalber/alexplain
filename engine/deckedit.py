@@ -86,8 +86,13 @@ Insert layout
     of block k stays with block k), for k == n right after the last </slide>, and in
     an empty deck right before </deck>: after any content still there (<data>
     elements), before the whitespace in front of </deck>. With the usual layout every block
-    then still starts with "\n\n  <slide". In a CRLF file the newlines of inserted
-    and replaced sources are written as CRLF.
+    then still starts with "\n\n  <slide".
+
+Line breaks
+    The line breaks of a source (CRLF or LF, also mixed) are written as those of the
+    file around them: for insert the file's (CRLF if its first line break is one,
+    else LF), for replace those of the slide it replaces (the file's if that slide
+    is one line). A replace with exactly the slide's current text changes nothing.
 
 Writing
     Before anything changes, the slide ids sent by the browser must match the file
@@ -392,7 +397,9 @@ def _eol(html):
 
 
 def _with_eol(text, eol):
-    return re.sub(r"(?<!\r)\n", "\r\n", text) if eol == "\r\n" else text
+    """text with every line break (CRLF or LF) written as eol."""
+    text = text.replace("\r\n", "\n")
+    return text.replace("\n", eol) if eol != "\n" else text
 
 
 def _indent(html, b):
@@ -551,8 +558,9 @@ def _apply(html, slides, ops):
             _check_range(kind, i, i, len(blocks))
             _check_unique(kind, op["id"], blocks, skip=i)
             b = blocks[i]
-            text = _with_eol(op["source"], _eol(out))
-            if out[b.open:b.end] != text:
+            cur = out[b.open:b.end]
+            text = op["source"] if op["source"] == cur else _with_eol(op["source"], _eol(cur if "\n" in cur else out))
+            if cur != text:
                 out = out[:b.open] + text + out[b.end:]
                 counts["replaced"] += 1
             expect = before[:i] + [op["id"]] + before[i + 1:]

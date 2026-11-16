@@ -21,17 +21,6 @@
   --ax-grade: #eef3f6 1, #c9d5dd 2, #a9b9c4 2, #74889a 2, #4d5f6d 2, #2c3a45 2, #1e2a33 3, #9be3ff 1;
   --ax-texture: neutral;
   --ax-shadow: rgb(0 0 0 / .4);
-  --ax-glass: 72%;
-  --ax-frost: 84%;
-  --ax-glass-blur: 12px;
-  --ax-glass-tint: #1a242c;
-  --ax-glass-fg: #ffffff;
-  --ax-glass-muted: #ecf1f4;
-  --ax-glass-sheen: rgb(155 227 255 / .1);
-  --ax-glass-edge: rgb(238 243 246 / .22);
-  --ax-glass-hi: rgb(238 243 246 / .45);
-  --ax-glass-lo: rgb(0 0 0 / .35);
-  --ax-glass-shadow: rgb(0 0 0 / .5);
   --ax-ambient: 0.5;
   --ax-ambient-spread: 320px;
   --ax-ambient-blur: 120px;
@@ -53,17 +42,6 @@
   --ax-grade: #f3f6f8 4, #e2e9ee 2, #cfd9e0 2, #b4c2cc 2, #7d8d99 2, #52626f 2, #1a2630 2, #0b7499 1;
   --ax-texture: accent;
   --ax-shadow: none;
-  --ax-glass: 72%;
-  --ax-frost: 84%;
-  --ax-glass-blur: 12px;
-  --ax-glass-tint: #f5f8fa;
-  --ax-glass-fg: #1a2630;
-  --ax-glass-muted: #27343e;
-  --ax-glass-sheen: rgb(255 255 255 / .45);
-  --ax-glass-edge: rgb(255 255 255 / .6);
-  --ax-glass-hi: rgb(255 255 255 / .95);
-  --ax-glass-lo: rgb(26 38 48 / .14);
-  --ax-glass-shadow: rgb(26 38 48 / .28);
   --ax-ambient: 0.5;
   --ax-ambient-spread: 320px;
   --ax-ambient-blur: 120px;
@@ -87,4 +65,23 @@
 :is(slide, .ax-hud)[data-ax-texture="neutral"] {
   --ax-fg: #ffffff; --ax-muted: #c3cfd8; --ax-line: #ffffff; --ax-faint: #4d5f6d;
   --ax-accent: #9be3ff; --ax-accent-2: #5fb3d4; color: var(--ax-fg);
+}
+
+/* --- Panels over pictures: .smoke, .milk, .glass ------------------------
+   Slate's glass in cold colours: blue-grey smoke, cold white milk, an icy
+   rim on glass, medium corners. */
+:root {
+  --ax-panel-smoke-density: 80%;
+  --ax-panel-smoke-tint: #1a242c;
+  --ax-panel-smoke-filter: blur(28px) saturate(1.2);
+  --ax-panel-smoke-border: 1px solid rgb(238 243 246 / .22);
+  --ax-panel-smoke-radius: 14px;
+  --ax-panel-milk-tint: #f5f8fa;
+  --ax-panel-milk-fg: #14202a;
+  --ax-panel-milk-muted: #27343e;
+  --ax-panel-milk-radius: 14px;
+  --ax-panel-glass-tint: #1a242c;
+  --ax-panel-glass-border: 1px solid rgb(155 227 255 / .6);
+  --ax-panel-glass-radius: 14px;
+  --ax-panel-glass-halo: 0 0 1px rgb(16 24 30 / .8), 0 0 6px rgb(16 24 30 / .55), 0 2px 16px rgb(16 24 30 / .4);
 }

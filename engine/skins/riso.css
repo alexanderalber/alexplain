@@ -31,17 +31,6 @@
   --ax-grade: #f5eedf 1, #bdb8cf 2, #6f739e 2, #3d4170 2, #1c1f3a 4, #ff6cba 1, #4cb8ff 1, #ffe14d 1;
   --ax-texture: neutral;
   --ax-shadow: none;
-  --ax-glass: 86%;
-  --ax-frost: 96%;
-  --ax-glass-blur: 10px;
-  --ax-glass-tint: #1c1f3a;
-  --ax-glass-fg: #f5eedf;
-  --ax-glass-muted: #dcd7e8;
-  --ax-glass-sheen: transparent;
-  --ax-glass-edge: transparent;
-  --ax-glass-hi: transparent;
-  --ax-glass-lo: transparent;
-  --ax-glass-shadow: #ff6cba;
   --ax-ambient: 0.4;
   --ax-ambient-lift: 0.1;
   /* Skin-private. */
@@ -73,17 +62,6 @@
   --ax-grade: #f4efe4 4, #d9d1c0 2, #9aa0bd 2, #474d74 2, #1d2452 2, #e8338a 1, #0078bf 1, #f2b705 1;
   --ax-texture: accent;
   --ax-shadow: none;
-  --ax-glass: 88%;
-  --ax-frost: 97%;
-  --ax-glass-blur: 10px;
-  --ax-glass-tint: #f4efe4;
-  --ax-glass-fg: #1d2452;
-  --ax-glass-muted: #3a4068;
-  --ax-glass-sheen: transparent;
-  --ax-glass-edge: transparent;
-  --ax-glass-hi: transparent;
-  --ax-glass-lo: transparent;
-  --ax-glass-shadow: #ff48b0;
   --ax-ambient: 0.45;
   --ax-ambient-lift: 0.6;
   --ax-riso-ink-a: #ffb0d4;
@@ -142,7 +120,7 @@
 :root[data-ax-theme="light"] :is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="neutral"] { --ax-riso-shadow: #6aaee0; }
 
 /* --- Ground: paper grain and two screened ink discs --------------------------- */
-deck { background-image: var(--ax-glass-grain), var(--ax-glass-grain); background-size: 180px 180px, 113px 113px; }
+deck { background-image: var(--ax-grain), var(--ax-grain); background-size: 180px 180px, 113px 113px; }
 /* The first drum: a disc of pink dots in the bottom left corner. The second:
    blue dots, a disc overlapping it (the overlap stays inside the left
    padding, where no text goes) and a wedge in the top right corner,
@@ -207,7 +185,7 @@ html.ax-print slide:not([data-ax-texture]) {
   -webkit-mask: var(--m); mask: var(--m);
 }
 .ax-texture-css::after {
-  background: var(--ax-glass-grain) 0 0 / 180px 180px,
+  background: var(--ax-grain) 0 0 / 180px 180px,
     repeating-linear-gradient(45deg, var(--ax-riso-blue) 0 3.6px, transparent 3.6px 10.6066px)
       calc(var(--ax-texture-x) + 5px) calc(var(--ax-texture-y) + 3px) / 15px 15px;
   --m: radial-gradient(circle 280px at calc(var(--sx) + 1400px) calc(var(--sy) - 40px), var(--ax-fg) 99.5%, transparent),
@@ -226,12 +204,6 @@ html.ax-print slide:not([data-ax-texture]) {
 :is(slide, .ax-morph) ul > li::marker { color: var(--ax-riso-slab); }
 
 /* --- Panels: paper with an offset slab of the second ink ------------------------- */
-:is(slide, .ax-morph) :is(.glass, .frost) {
-  background-image: var(--ax-glass-grain), var(--ax-glass-clear);
-  border: 0 solid transparent; border-radius: 0;
-  box-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent,
-    14px 11px 0 0 var(--ax-glass-shadow), 0 0 0 0 transparent;
-}
 
 /* --- Diagrams: yellow-screened boxes, slab out of register ------------------------ */
 diagram > box { background: var(--ax-riso-box); }
@@ -248,3 +220,52 @@ diagram > box.muted { background: transparent; }
 /* --- HUD ---------------------------------------------------------------------------- */
 .ax-footer { font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .ax-progress > div { background: var(--ax-riso-slab); }
+
+/* --- Panels over pictures: .smoke, .milk, .glass ------------------------
+   Printed: opaque paper with grain, square, an offset slab of pink ink.
+   smoke  navy paper, light ink.
+   milk   warm paper, blue ink.
+   glass  a window: a navy frame with a paper-coloured hairline inside and
+          the pink slab out of register; the picture stays clear, the lines
+          of text sit on navy bands (the glass tint), with the pink drum
+          out of register on the letters. */
+:root {
+  --ax-panel-smoke-tint: #1c1f3a;
+  --ax-panel-smoke-density: 100%;
+  --ax-panel-smoke-image: var(--ax-grain), var(--ax-clear);
+  --ax-panel-smoke-filter: none;
+  --ax-panel-smoke-border: 0 solid transparent;
+  --ax-panel-smoke-radius: 0;
+  --ax-panel-smoke-fg: #f5eedf;
+  --ax-panel-smoke-muted: #dcd7e8;
+  --ax-panel-smoke-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 14px 11px 0 0 #ff5cb4, 0 0 0 0 transparent;
+  --ax-panel-milk-tint: #f4efe4;
+  --ax-panel-milk-density: 100%;
+  --ax-panel-milk-image: var(--ax-grain), var(--ax-clear);
+  --ax-panel-milk-filter: none;
+  --ax-panel-milk-border: 0 solid transparent;
+  --ax-panel-milk-radius: 0;
+  --ax-panel-milk-fg: #1d2452;
+  --ax-panel-milk-muted: #3a4068;
+  --ax-panel-milk-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 14px 11px 0 0 #ff5cb4, 0 0 0 0 transparent;
+  --ax-panel-glass-tint: #1d2452;
+  --ax-panel-glass-density: 0%;
+  --ax-panel-glass-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-glass-filter: none;
+  --ax-panel-glass-border: 5px solid #1d2452;
+  --ax-panel-glass-radius: 0;
+  --ax-panel-glass-fg: #fbf6ea;
+  --ax-panel-glass-muted: #e4e0ee;
+  --ax-panel-glass-shadow: inset 0 0 0 2px rgb(251 246 234 / .9), inset 0 0 0 transparent, 14px 11px 0 0 #ff5cb4, 0 0 0 0 transparent;
+  --ax-panel-glass-halo: 2px 2px 0 rgb(255 92 180 / .7);
+}
+:is(slide, .ax-morph) .glass > * { width: fit-content; margin-inline: auto; background: var(--ax-panel-glass-tint); padding: 0 0.25em; }
+/* The band is navy in both themes, so its text keeps the glass colours also
+   where the engine gives a glass without a picture the slide's colours (the
+   same values as over a picture; only the halo goes there). */
+:is(slide, .ax-morph) .glass > * {
+  color: var(--ax-panel-glass-fg); --ax-muted: var(--ax-panel-glass-muted);
+  --ax-panel-accent: oklch(from var(--ax-accent) max(l, .88) c h);
+}
+/* A glass panel with bare text (no child elements to carry a band): a navy halo instead. */
+:is(slide, .ax-morph) .glass:not(:has(> *)) { text-shadow: 2px 2px 0 rgb(255 92 180 / .7), 0 0 1px #1d2452, 0 0 6px rgb(29 36 82 / .8), 0 2px 16px rgb(29 36 82 / .6); }

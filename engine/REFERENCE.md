@@ -23,7 +23,7 @@ python serve.py                      in the talk folder: starts the server and o
 - **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Formulas: `<tex>`](#formulas-tex) · [Blocks: definition, theorem, proof](#blocks-definition-theorem-proof) · [Free placement: `at`](#free-placement-at) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
 - **Live demos:** [Live demos: `<demo>`](#live-demos-demo) · [Importing a web page as a demo](#importing-a-web-page-as-a-demo)
 - **Charts:** [Scatter plots: `<data>` and `<scatter>`](#scatter-plots-data-and-scatter) · [Bars and pies: `<bars>` and `<pie>`](#bars-and-pies-bars-and-pie) · [Curves: `<lines>`](#curves-lines) · [Diagrams: `<diagram>`, `<box>`, `<arrow>`](#diagrams-diagram-box-arrow) · [Tables: `<table>` and `<datatable>`](#tables-table-and-datatable) · [Joining tables: `<join>`](#joining-tables-join) · [Confusion matrix and Sankey: `<matrix>` and `<sankey>`](#confusion-matrix-and-sankey-matrix-and-sankey) · [Sets: `<venn>` and `<upset>`](#sets-venn-and-upset) · [Radar and histogram: `<radar>` and `<histogram>`](#radar-and-histogram-radar-and-histogram) · [Dendrogram: `<dendrogram>`](#dendrogram-dendrogram)
-- **Look:** [Colours and themes](#colours-and-themes) · [Skins](#skins) · [Glass: text over photos](#glass-text-over-photos) · [Parallax: `<backdrop>`](#parallax-backdrop)
+- **Look:** [Colours and themes](#colours-and-themes) · [Skins](#skins) · [Panels over pictures: smoke, milk, glass](#panels-over-pictures-smoke-milk-glass) · [Parallax: `<backdrop>`](#parallax-backdrop)
 - **Sound:** [Sound: `<slide sound>` and `<player>`](#sound-slide-sound-and-player)
 - **Output and presenting:** [Export: PDF and PPTX](#export-pdf-and-pptx) · [Slide overview and reordering: `?edit`](#slide-overview-and-reordering-edit) · [Importing PowerPoint](#importing-powerpoint) · [Keys during the talk](#keys-during-the-talk) · [For scripts and demos: `window.alexplain`](#for-scripts-and-demos-windowalexplain)
 - **Effects modules:** [Effects modules: `<deck fx>`](#effects-modules-deck-fx) · [`fx="halloween"`: spiders and ghosts](#fxhalloween-spiders-and-ghosts)
@@ -338,7 +338,7 @@ Three classes on a `<div>`, as the blocks of LaTeX beamer:
 - **Any title, three looks.** The title is yours: `<b>Lemma 3</b>`, `<b>Corollary</b>`,
   `<b>Proposition 4</b>` go into a `theorem`; `<b>Example</b>`, `<b>Remark</b>`,
   `<b>Notation</b>` into a `definition`; `<b>Proof sketch.</b>` into a `proof`. There are no
-  further classes (`class="lemma"` alone does nothing).
+  further classes (`class="lemma"` alone does nothing, and warns).
 - **The end mark** is drawn by the engine, do not type ∎. It sits at the end of the last line
   of the last paragraph or list item, or on a line of its own when that line is full or the
   proof ends in a display formula. Text right after the `<b>` without a `<p>` (a run-in proof,
@@ -364,6 +364,20 @@ Three classes on a `<div>`, as the blocks of LaTeX beamer:
 - **Skins** restyle the blocks through variables (see Colours and themes, `--ax-block-rule` and
   the following); every shipped skin shows them in its own colours, `brutal` as cards, `sketch`
   with a pen stroke, `blueprint` on its grid, `scholar` with a semibold title line in the deck's sans.
+- **Warnings** (in the console and in the export's list) for the mistakes that look wrong
+  without breaking anything:
+  - a `theorem` whose statement is bare text, not in a `<p>` (it stays upright);
+  - text after the first `<p>` or list of a `proof` or `theorem` outside any `<p>` (in a
+    proof it comes after the end mark, in a theorem it stays upright);
+  - the title as `<strong>` in a `proof` (stays bold and upright), as a heading `<h1>` to
+    `<h6>` (loses the title look), or as a `<b>` inside a `<p>` in a `proof` or `theorem`
+    (bold and upright, or italic);
+  - a block on a `<p>` (`<p class="theorem">`): a `<p>` cannot hold the `<p>` of its body,
+    the browser ends the block there;
+  - a class that looks like a block but is none: `lemma`, `corollary`, `proposition`,
+    `claim`, `conjecture` (use `theorem`), `example`, `remark`, `notation` (use
+    `definition`), and typos such as `theorm`. Together with one of the three classes they
+    are fine (`class="lemma theorem"`).
 - Works in `?print`, the export and `?edit` (there is no slide template for it).
 - Example: `examples/tour/` in the framework repo, slides `#blocks` and `#blocks-proof`.
 
@@ -1351,9 +1365,9 @@ Use only these variables:
 | `var(--ax-accent)` | the accent colour |
 | `var(--ax-accent-2)` | the second accent colour, even more sparingly (keys in `<join>`) |
 | `var(--ax-stroke)` | default stroke width (4px) |
-| `--ax-glass`, `--ax-frost`, `--ax-glass-blur` | tint (share of `--ax-glass-tint`) and blur of `.glass` and `.frost`, set by the skin per theme. Do not use yourself; use the classes |
-| `--ax-glass-tint`, `--ax-glass-fg`, `--ax-glass-muted`, `--ax-glass-sheen`, `--ax-glass-edge`, `--ax-glass-hi`, `--ax-glass-lo`, `--ax-glass-shadow` | remaining look of the glass panels (tint colour, text and muted text on glass, gradient at the top left, border, light edge top and bottom, drop shadow), set by the skin per theme |
-| `--ax-smoke…`, `--ax-milk…` (`--ax-smoke`, `-tint`, `-blur`, `-fg`, `-muted`, `-sheen`, `-edge`, `-shadow`, `-accent`, likewise for `milk`) | look of `.smoke` and `.milk`, the same in both themes. Slides may use `var(--ax-milk-accent)` and `var(--ax-milk-tint)` on a `milk` panel (label), otherwise use the classes |
+| `--ax-panel-smoke-…`, `--ax-panel-milk-…`, `--ax-panel-glass-…` (`-tint`, `-density`, `-image`, `-filter`, `-border`, `-radius`, `-shadow`, `-fg`, `-muted`; `--ax-panel-glass-halo`) | look of `.smoke`, `.milk` and `.glass`, the same in both themes (see Panels over pictures). Set by the engine (density and text colours) and the skin (material), in a plain `:root`. A slide may read `var(--ax-panel-milk-tint)` and the like (a label on a panel), never set them |
+| `var(--ax-panel-accent)` | the theme's accent made legible on a panel: lighter on `smoke` and `glass`, darker on `milk`. Set by the engine on the panel; read it inside one |
+| `--ax-grain`, `--ax-clear` | a fine grain (a tiled noise picture) and an empty background layer, for a skin's panel layers and grounds |
 | `--ax-series` | colours of the series in `<bars>`, the segments in `<pie>` and the classes in `<sankey>`, set by the skin per theme (accent, darker accent, then greys). Read by the engine; do not use in slides yourself |
 | `--ax-cmap` | colormap of `<scatter>` and `<matrix>` without `cmap`: a colormap name (`ax-teal`, `plasma`, `_r` reversed) or a list of hex stops, low to high (`#c4efe8, #2fae9d, #123c37`). Set by the skin per theme; read by the engine |
 | `--ax-grade` | palette that `<img grade>` matches photos toward: `#hex share, …` (a missing share counts 1). Set by the skin per theme; read by the engine |
@@ -1495,7 +1509,7 @@ about 300 slide pixels.
 ## Skins
 
 A skin is the look of both themes: text and line colours, accents, data colours (colormap,
-series), the palette for `<img grade>`, glass, the glow of `<img ambient>`, the two texture
+series), the palette for `<img grade>`, the panels over pictures, the glow of `<img ambient>`, the two texture
 ramps, the texture pattern and the text colours on textured slides. Technically it is one CSS file that the engine
 loads directly after `alexplain.css`. The theme (dark or light) and the skin are independent:
 T switches the theme, the skin stays; Shift+T switches the skin, the theme stays.
@@ -1543,8 +1557,8 @@ take up to a second on a deck with many graded pictures.
 | `brutal` | neo-brutalism: a lime title band, hot magenta, square corners, thick borders, hard shadows |
 | `comic` | comic page: titles in yellow caption boxes with thick outlines and hard offset shadows, halftone dots, speech-bubble panels. Dark: the night edition |
 | `deco` | Art Deco: a double frame with stepped corners and quarter fans around every slide, on bare title slides a rising sun at the foot (thin rays, two rings, a gold half disc with a fan and hub), wide-tracked capitals. Dark: gold on black. Light: bronze on ivory |
-| `fjord` | colours only: cool blue-grey with an icy accent |
-| `forest` | colours only: conifer green with sand in dark, pale sage with ochre in light |
+| `fjord` | cool blue-grey with an icy accent. Colours and, on section slides, a relief pattern of its own (`kind rings`, ripples); no other CSS |
+| `forest` | conifer green with sand in dark, pale sage with ochre in light. Colours and, on section slides, a relief pattern of its own (`kind contours`, terraced hills); no other CSS |
 | `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii. Section slides: three sheets of glass from the top edge and three from the bottom, edges offset and lit, streaks of light drifting behind them with the parallax, the title kept clear |
 | `paper` | editorial: warm paper, serif titles, fine rules, one restrained accent |
 | `riso` | risograph print: blue ink and fluorescent pink on paper, grain, headings slightly out of register |
@@ -1603,7 +1617,7 @@ Rules:
   `slate` by load order alone. The texture ramps go into a plain `:root` block, the text
   colours on textured slides into the two `:is(slide, .ax-hud)[data-ax-texture="…"]` blocks.
 - **May be partial.** Every variable the skin leaves out keeps its value from `slate`. Leave
-  out the glass and ambient variables and you get slate's (as in the example above). If you
+  out the panel and ambient variables and you get slate's (as in the example above). If you
   change the texture ramps, set the two text blocks as well, or the text on textured slides
   keeps slate's colours.
 - **Contrast targets** (WCAG ratio, in both modes): `--ax-fg` on `--ax-bg` at least 7,
@@ -1615,6 +1629,22 @@ Rules:
   still stands off it: every stop at least 1.3 : 1 on `--ax-bg`. In a light mode start with a
   mid tone, not a pastel. `tests/_selftest.mjs` checks this and the contrast targets for every
   file in `engine/skins/`.
+- **Panels over pictures, outside the themes.** `.smoke`, `.milk` and `.glass` look the same
+  in dark and light, so their variables `--ax-panel-<role>-*` go into a plain `:root` block,
+  never into a theme block (the selftest refuses that). The skin sets the material: `-tint`,
+  `-image` (background layers over the tint), `-filter` (backdrop-filter), `-border`,
+  `-radius`, `-shadow`, and for `glass` `--ax-panel-glass-density` and
+  `--ax-panel-glass-halo` (a text-shadow). The engine sets `-density` and the text colours
+  `-fg` and `-muted` of `smoke` and `milk`, which carry its promise of 7 : 1 for text and
+  4.5 : 1 for `.muted` over any picture. A skin may raise that density, never lower it, and
+  change `-fg`/`-muted` only within the same contrast; a tint that is not near black or
+  white needs more than the engine's 70 %. `tests/_selftest.mjs` checks every file: the tint
+  at its density over pure white and pure black, without the blur. Pseudo-elements on the
+  panels are the skin's to add (a frame, tape). `engine/skins/red.css` shows the block with
+  comments.
+- **Private names.** A skin's own variables are called `--ax-<skinname>-*` (`--ax-riso-slab`,
+  `--ax-glass-card`): they belong to that skin alone, the engine uses no such name and other
+  skins leave them alone.
 - **Every colour as a variable.** Everything with colour in the deck comes from the `--ax-*`
   variables (see the table above), so a skin needs no JS. Data colours too: `--ax-cmap` takes
   hex stops, so a skin needs no colormap file.
@@ -1717,7 +1747,9 @@ Rules:
   page. Each has `data-ax-texture="accent|neutral"`, the ramp of its colour as `--ax-ramp-0`
   to `--ax-ramp-3` (shadow to highlight), and the pattern origin as `--ax-texture-x` and
   `--ax-texture-y`, which follow the parallax while paging (the offset the relief would have;
-  on paper that of the standing camera). Textured slides keep `data-ax-texture`, the text
+  on paper that of the standing camera; on screen `--ax-texture-x` is written only if a
+  stylesheet of the page names it, and only on the windows on screen, so a pattern without
+  it, as in `soft`, costs nothing while paging). Textured slides keep `data-ax-texture`, the text
   colours of the two blocks and the HUD colours. Unstyled, a window shows `--ax-ramp-1` flat.
   The edge does not bow during a travel; it moves straight with the slides.
 
@@ -1816,6 +1848,7 @@ Rules:
   | `data-ax-texture` | `accent`, `neutral` or `picture` when its slide has a texture (as on the slide) |
   | `data-ax-at` | the original's `at=` (the stand-in itself has none) |
   | `data-ax-first` | present when the original was the slide's first child (matched `slide > :first-child`) |
+  | `data-ax-side` | `in` for the incoming stand-in of a pair with different content, `out` for the outgoing one (drawn above it), `both` for the single stand-in of a pair with the same content |
   | `--ax-fg`, `--ax-muted`, `--ax-line`, `--ax-faint`, `--ax-accent`, `--ax-accent-2` | as they are on its slide (differ on textured slides) |
 
   So `slide:not([layout]) > h2:first-child::after` becomes
@@ -1828,7 +1861,11 @@ Rules:
   styles (`display`, flex and `align-content`, font, `text-indent`, `font-variant-caps`,
   `font-feature-settings`, text decoration, padding, borders, background images, shadows),
   not `isolation` or `z-index`: set those for `.ax-morph > …` yourself. Boxes and arrow
-  labels of a `<diagram>` morph get the same marks.
+  labels of a `<diagram>` morph get the same marks (a box on one side only: `in` or `out`).
+  The engine fades the two stand-ins of a pair through their inline `opacity`; a skin that
+  wants an exact cross-fade of two opaque bands keeps the incoming one solid under the
+  fading outgoing one, which takes `!important` against the inline value:
+  `.ax-morph > h1[data-ax-side="in"] { opacity: 1 !important; }` (`brutal`, `comic`).
 - **The current slide on the HUD.** The HUD (`.ax-stage > .ax-hud`, footer and progress bar)
   is fixed to the window, outside the slides. For a frame drawn on it (`.ax-hud::before`)
   that skips some slides, it carries the current slide's essentials: `data-ax-layout` (its
@@ -1946,58 +1983,69 @@ a Promise with the name in force once the stylesheet is in and everything is red
 `document` gets the event `alexplain:skin` (`detail.skin`), effects modules the hook `skin`
 (see Effects modules), for Shift+T as for `setSkin`. The skin set so is kept for a reload.
 
-## Glass: text over photos
+## Panels over pictures: smoke, milk, glass
 
-The classes `glass` and `frost` turn any element into a glass panel over the image, meant for
-text over full-bleed images. The image behind becomes blurred and slightly more colourful.
-On the panel lie a tint (denser at the top left, more transparent at the bottom right) with
-fine grain, a light edge (bright at the top, darker at the bottom), a soft drop shadow and
-rounded corners. Two plainer banner panels come with them: `smoke` (dark) and `milk` (light),
-without grain and light edge.
+Three classes put text over a full-bleed picture. They turn any element into a panel; the
+skin decides the material (blurred glass in `slate`, a printed slab in `riso`, a sticky note
+in `sketch`), the engine decides how dense it is.
 
 ```html
-<slide layout="full">
+<slide layout="full" bare>
   <img src="assets/photo.jpg" alt="">
-  <div class="glass" at="160 260 900 300">
+  <div class="smoke" at="160 260 900 300">
     <p>A sentence over the photo</p>
+    <p class="muted">and a quieter line</p>
   </div>
 </slide>
 ```
 
-| Class | Effect | When |
-|---|---|---|
-| `glass` | light: slightly blurred, the image stays recognisable; colour from the theme | short text, the image should take part |
-| `frost` | frosted glass: denser tint and clearly blurred; colour from the theme | longer text or busy images, in the look of the talk |
-| `smoke` | smoked glass: dark tint and transparent, very strong blur, thin bright edge, small corners, hardly any shadow, no grain; white text | banner title over a photo, set bold (`<b>`) |
-| `milk` | milk glass: milky white, the photo shows through blurred, very blurred, larger corners, soft shadow; dark text | text block over a photo, even several paragraphs; an accent on it works |
+| Class | What it does | Promise | When |
+|---|---|---|---|
+| `smoke` | darkens what lies behind it; light text | text at least 7 : 1, `.muted` 4.5 : 1, over any picture | text over a photo, a banner title (set bold with `<b>`) |
+| `milk` | lightens what lies behind it; dark text | the same | text over a photo, also several paragraphs; an accent on it works |
+| `glass` | an effect: as clear as the skin can make it, the coarse shapes of the picture stay visible; light text with a halo | none: how well it reads depends on the picture | a short word or title where the picture should take part |
 
-`smoke` and `milk` do **not** follow the theme; they look the same in dark and light (a skin
-may still set their variables). Over a photo, the photo should set the colours. `glass` and
-`frost` change with T and with the skin.
-
-- On `layout="full"` all other children sit on top of the image, placed freely with `at` or
-  centred without `at`. An `<h1>` remains the title at the top left; `<h1><span class="glass">…</span></h1>`
-  puts it on glass.
-- With `glass` and `frost`, tint, text colours, edge and shadow come from the skin and
-  change with T. In `slate` the tint is dense enough that text, including `class="muted"`, on
-  the panel has at least 4.5 : 1 contrast over light and dark parts of the image (measured on
-  the example slides in both themes). In slate's dark theme `glass` is therefore darker than
-  the slide background.
-- `smoke` and `milk` are deliberately more transparent (tint 40 % black and 65 % white). They
-  stay legible nonetheless: the strong blur removes the photo's structure, and the text
-  colours are clear (white on `smoke`, almost black on `milk`). The opacity is set per panel,
-  without colour values: `<div class="smoke" style="--ax-smoke: 30%">` (more transparent) or
-  `<div class="milk" style="--ax-milk: 80%">` (denser). For all panels of a talk, the same in
-  a `<style>` in the `<head>` after `alexplain.css`: `:root { --ax-smoke: 50%; }`. Likewise
-  `--ax-smoke-blur`/`--ax-milk-blur` (blur, default 40px and 36px).
-- `class="accent"` on `smoke` becomes lighter, on `milk` darker than the theme's accent colour,
-  so that it stays legible. For an accent label on `milk`:
-  `<small style="background: var(--ax-milk-accent); color: var(--ax-milk-tint); border-radius: 1em; padding: 0.15em 0.7em">…</small>`.
-- Glass morphs: a panel with `morph` glides to the next slide, also between the four classes
-  (say `glass` to `frost` or `smoke` to `milk`): tint, blur, edge, corners and shadow blend
-  smoothly, only the grain jumps at the midpoint.
+- **Not tied to T.** All three look the same in dark and light: over a photo the photo sets
+  the colours, not the theme. Pick `smoke` or `milk` by the picture (a light, busy picture
+  reads better under `milk`; both hold their contrast either way).
+- **Any picture.** "Over any picture" means dark, light, a hard light-dark edge right under the
+  text and busy colour; the skins are measured over all four. The density that takes is the
+  skin's material: a near-black tint needs about 70 %, a coloured one more, an opaque slab
+  (`brutal`, `comic`, `riso`, `paper`, `sketch`) is 94 to 100 %.
+- **`glass` is an effect.** It keeps as much of the picture as the skin can; its text has a
+  halo (a soft shadow) but no contrast promise, and over a light or busy picture it may not
+  read well. Text that must be read goes on `smoke` or `milk`. The engine warns about a
+  `glass` on a slide without a picture (no `layout="full"`, no `<img>`, `<video>`, `<demo>`
+  or texture on it): `glass is an effect over a picture; without one it takes the slide's
+  text colours and no halo; text belongs on smoke or milk`.
+- **Without a picture** (the same slides the warning names) a `glass` keeps its panel but
+  its text takes the slide's own colours (`--ax-fg`, `--ax-muted`, `--ax-accent`, so it
+  follows T) and loses the halo. Where a skin sets the lines on bands (`brutal`, `riso`),
+  the bands stay and keep their light text. In `soft`, all three panels on a slide without
+  `layout="full"` become raised slabs in the theme's colours, without a halo.
+- **No density control.** There is no variable for authors: a panel that is too dense is the
+  other role or a different picture. The panel variables `--ax-panel-*` belong to the skin
+  (see Skins); set on one panel they warn.
+- On `layout="full"` all other children sit on top of the picture, placed freely with `at`
+  or centred without `at`. An `<h1>` stays the title at the top left;
+  `<h1><span class="glass">…</span></h1>` puts it on a panel.
+- `class="accent"` on a panel becomes lighter (`smoke`, `glass`) or darker (`milk`) than the
+  theme's accent, so that it stays legible: `var(--ax-panel-accent)`. For an accent label on
+  `milk`: `<small style="background: var(--ax-panel-accent); color: var(--ax-panel-milk-tint); border-radius: 1em; padding: 0.15em 0.7em">…</small>`.
+- Panels morph: a panel with `morph` glides to the next slide, also between the three
+  classes (say `glass` to `milk`, `smoke` to `milk`): tint, blur, edge, corners and shadow
+  blend where the skin gives both the same layers, the rest switches at the midpoint.
 - In the export (PDF and PPTX) there is no blur; instead the panel is tinted more densely
-  (`smoke` 60 % plus half the opacity, so 80 %, `milk` likewise 92.5 %); shadow, gradient, grain and edge remain.
+  (`smoke` and `milk` 60 % plus half their density, `glass` 30 % more than on screen).
+
+**From before 0.49.0.** `frost` and the theme-following `glass` are gone, without aliases;
+the engine warns about each leftover. Every `frost` becomes `smoke` or `milk`, whichever
+fits the look; a `glass` that carries running text becomes `smoke` or `milk` too (keep
+`glass` for a word or a title where the picture should show). Delete density styles such as
+`style="--ax-smoke: 30%"` and `:root { --ax-milk: 80%; }`: the variables `--ax-glass`,
+`--ax-frost`, `--ax-glass-tint` and the other old `--ax-glass-*`, `--ax-smoke…` and
+`--ax-milk…` are no longer read. `var(--ax-milk-accent)` is now `var(--ax-panel-accent)`,
+`var(--ax-milk-tint)` is `var(--ax-panel-milk-tint)`, `--ax-glass-grain` is `--ax-grain`.
 
 ## Parallax: `<backdrop>`
 
@@ -2141,7 +2189,8 @@ python standalone.py --keep-comments       keep the HTML comments (default: remo
 
 For a conference that takes a file instead of your laptop: one HTML file, opened with a double
 click (`file://`) in Chrome or Edge, without a server and without a network. It is the one build
-step alexplain has, run once per talk when it is finished; the talk folder stays as it is.
+step alexplain has, run once per talk when it is finished; the talk folder stays as it is (the
+build writes nothing into it, not even for a moment, except the output file in `export/`).
 
 - **In the file:** the engine, the skin, KaTeX for formulas, all fonts, every picture, data
   file, colormap, sound and demo the slides name (demos with their stylesheets, scripts, data
@@ -2268,7 +2317,7 @@ every template shows at once except Demo, which reloads the page.
 | 3 | Statement | one centred sentence (`<h2>`), no title |
 | 4 | Text and picture | `layout="split"`: picture left, a sentence right |
 | 5 | Picture | heading and one picture with `ambient` |
-| 6 | Picture with glass | `layout="full" bare`, one sentence on a `glass` panel placed with `at` |
+| 6 | Picture with a panel | `layout="full" bare`, one sentence on a `smoke` panel placed with `at` |
 | 7 | Picture with notes | `layout="full" bare`, three short `milk` and `smoke` notes placed with `at` |
 | 8 | Section | `<slide texture bare>` with an `<h2>` chapter title |
 | 9 | Two columns | `layout="split"` with a short text on each side, for a comparison |
@@ -2422,7 +2471,7 @@ if typed), `.save()`, `.undo()`, `.redo()`, `.copyText()` (what Ctrl+C copies),
 `.pasteText(text)` (a paste of that text), `.duplicate()`, `.newAfter()`, `.backup()`,
 `.remove()` and `.section(name, open)` (open or close a fold of the panel: `deck`, `slide`,
 `source`, `keys`). Templates: `.templates` (`[{id, label}]` in chooser order: `text`, `list`,
-`statement`, `split`, `picture`, `glass`, `notes`, `section`, `columns`, `demo`),
+`statement`, `split`, `picture`, `panel`, `notes`, `section`, `columns`, `demo`),
 `.newFrom(id)` (inserts that template after the selection, as a click in the chooser;
 promise of the answer) and `.chooser(open)` (opens or closes the chooser, returns whether it
 is open).

@@ -33,17 +33,6 @@
   --ax-grade: #f4fbff 1, #b6c4d6 2, #7d8ba0 2, #4f5c72 2, #1c2538 3, #070b18 3, #5ff2c2 1, #c3a6ff 1;
   --ax-texture: neutral;
   --ax-shadow: rgb(95 242 194 / .35);
-  --ax-glass: 66%;
-  --ax-frost: 84%;
-  --ax-glass-blur: 16px;
-  --ax-glass-tint: #0a1022;
-  --ax-glass-fg: #ffffff;
-  --ax-glass-muted: #e2ecf7;
-  --ax-glass-sheen: rgb(95 242 194 / .1);
-  --ax-glass-edge: rgb(180 255 230 / .22);
-  --ax-glass-hi: rgb(200 255 235 / .4);
-  --ax-glass-lo: rgb(0 0 0 / .45);
-  --ax-glass-shadow: rgb(0 0 0 / .65);
   --ax-ambient: 0.6;
   --ax-ambient-spread: 360px;
   --ax-ambient-blur: 140px;
@@ -79,17 +68,6 @@
   --ax-grade: #ffffff 4, #f8f9fc 2, #cfd6e2 2, #b9c2d0 2, #8590a3 2, #586377 2, #0e1426 2, #00806a 1, #6a3fd0 1;
   --ax-texture: accent;
   --ax-shadow: none;
-  --ax-glass: 60%;
-  --ax-frost: 80%;
-  --ax-glass-blur: 16px;
-  --ax-glass-tint: #ffffff;
-  --ax-glass-fg: #0e1426;
-  --ax-glass-muted: #2c3549;
-  --ax-glass-sheen: rgb(200 255 235 / .4);
-  --ax-glass-edge: rgb(255 255 255 / .75);
-  --ax-glass-hi: rgb(255 255 255 / 1);
-  --ax-glass-lo: rgb(20 40 80 / .14);
-  --ax-glass-shadow: rgb(20 40 80 / .25);
   --ax-ambient: 0.5;
   --ax-ambient-spread: 340px;
   --ax-ambient-blur: 130px;
@@ -519,4 +497,47 @@ html[data-ax-flow="column"] .ax-texture-css::before, html[data-ax-flow="column"]
 }
 html[data-ax-flow="column"] .ax-texture-css::before {
   background-size: 100% var(--ax-texture-period); background-repeat: repeat-y;
+}
+
+/* --- Panels over pictures: .smoke, .milk, .glass ------------------------
+   Night glass: deep blue tint, strong blur with more colour and a faint
+   mint glow; smoke framed by an aurora rim, mint to lilac (a pseudo-element,
+   so the text stays crisp); milk with mint and lilac washes in two corners;
+   glass nearly clear with a lit mint rim. */
+:root {
+  --ax-aurora-rim: linear-gradient(120deg, #5ff2c2, #8fb8ff 50%, #d6a0ff);
+  --ax-panel-smoke-density: 76%;
+  --ax-panel-smoke-tint: #0a1022;
+  --ax-panel-smoke-image: linear-gradient(135deg, rgb(95 242 194 / .10), transparent 55%), linear-gradient(315deg, rgb(190 150 255 / .10), transparent 55%);
+  --ax-panel-smoke-filter: blur(36px) saturate(1.8);
+  --ax-panel-smoke-border: 1px solid rgb(180 255 230 / .28);
+  --ax-panel-smoke-radius: 28px;
+  --ax-panel-smoke-shadow: inset 0 1px 0 rgb(200 255 235 / .35), inset 0 -1px 0 rgb(0 0 0 / .3),
+    0 0 40px -6px rgb(95 242 194 / .25), 0 30px 70px -20px rgb(0 0 0 / .55);
+  --ax-panel-milk-tint: #fbfdff;
+  --ax-panel-milk-image: linear-gradient(135deg, rgb(200 255 235 / .5), transparent 55%), linear-gradient(315deg, rgb(230 210 255 / .5), transparent 55%);
+  --ax-panel-milk-filter: blur(36px) saturate(1.6);
+  --ax-panel-milk-border: 1px solid rgb(255 255 255 / .85);
+  --ax-panel-milk-radius: 28px;
+  --ax-panel-milk-fg: #0e1426;
+  --ax-panel-milk-muted: #263048;
+  --ax-panel-milk-shadow: inset 0 1px 0 #ffffff, inset 0 -1px 0 rgb(20 40 80 / .12),
+    0 0 40px -6px rgb(160 120 255 / .25), 0 30px 70px -20px rgb(20 40 80 / .3);
+  --ax-panel-glass-tint: #0a1022;
+  --ax-panel-glass-density: 12%;
+  --ax-panel-glass-image: var(--ax-clear), linear-gradient(135deg, rgb(95 242 194 / .16), transparent 50%);
+  --ax-panel-glass-filter: blur(7px) saturate(1.6);
+  --ax-panel-glass-border: 1px solid rgb(180 255 230 / .6);
+  --ax-panel-glass-radius: 28px;
+  --ax-panel-glass-shadow: inset 0 1px 0 rgb(200 255 235 / .6), inset 0 -1px 0 rgb(0 0 0 / .2),
+    0 0 30px -4px rgb(95 242 194 / .35), 0 30px 70px -20px rgb(0 0 0 / .3);
+  --ax-panel-glass-halo: 0 0 1px rgb(6 10 26 / .8), 0 0 6px rgb(6 10 26 / .55), 0 2px 16px rgb(6 10 26 / .4);
+}
+:is(slide, .ax-morph) .smoke { border-color: transparent; }
+:is(slide, .ax-morph) .smoke:not([at]) { position: relative; }
+:is(slide, .ax-morph) .smoke::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 3px; pointer-events: none;
+  background: var(--ax-aurora-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
 }

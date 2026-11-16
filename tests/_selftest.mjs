@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, widenRange,
          parseParallax, parseLayer, tileSpan, demoOnly, parseFlow, flowAxis, nearestSlide } from '../engine/core/nav.js';
 import { Camera, animate, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
-import { transitionKind, cameraPairs, matchPairs, parseColor, mixColor, mixNumbers, mixLayers, mixPaint, lerpRect, progressAlong } from '../engine/core/morph.js';
+import { transitionKind, cameraPairs, matchPairs, parseColor, mixColor, mixNumbers, mixLayers, mixPaint, lerpRect, progressAlong, standInSides } from '../engine/core/morph.js';
 import { parsePath, arcCurves, ellipseShape, rectShape, polyShape, transformShape, pathData, refine, alignShapes,
          makeShapeBlend, curveCount, curvesFor } from '../engine/core/path.js';
 import { COLORMAPS, colormap, sampleColormap, colormapFromHex } from '../engine/core/colormaps.js';
@@ -16,7 +16,7 @@ import { parseGrid, parseCells, parseEnd, parseVia, parseBend, extent, layoutDia
 import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
 import { DEFAULT_LOCALE, pickLocale } from '../engine/core/locale.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
-import { checkAttrs, closest, extendTags, TAGS, duplicateIds, placeholderKind } from '../engine/core/check.js';
+import { checkAttrs, checkBlock, checkPanel, closest, extendTags, TAGS, duplicateIds, placeholderKind } from '../engine/core/check.js';
 import { TEMPLATES, templateById, withEngine, indentSource, slideIndent } from '../engine/core/templates.js';
 import { existsSync } from 'node:fs';
 import { parseAmbient, pictureRect, blurPlanes, ambientField } from '../engine/core/ambient.js';
@@ -1296,6 +1296,77 @@ test('checkAttrs: typos and bad values warn, known and global attributes do not'
   assert.deepEqual(checkAttrs('deck', [['texture', 'folds']]), ['<deck>: texture no longer exists, the texture is now set per slide: <slide texture>']);
   assert.equal(closest('slied', ['slide', 'deck']), 'slide');
   assert.equal(closest('banana', ['slide', 'deck']), null);
+});
+
+// Blocks: each case was seen wrong in the browser (slate, dark): the
+// statement upright, the end mark before the last words, the title bold or
+// italic where it should not be, the block split by the parser, no block look.
+const bT = s => ({ text: s }), bE = (tag, extra = {}) => ({ tag, ...extra });
+const block = (kind, kids, tag = 'div') => checkBlock({ tag, classes: kind.split(' '), kids });
+test('checkBlock: the correct forms stay quiet (title, note, body; run-in proof; list; display formula; lemma theorem)', () => {
+  assert.deepEqual(block('theorem', [bT('\n  '), bE('b'), bT(' (Emptiness)\n  '), bE('p'), bT('\n')]), []);
+  assert.deepEqual(block('proof', [bE('b'), bT(' By induction on '), bE('tex'), bT('.')]), []);
+  assert.deepEqual(block('proof', [bE('b'), bE('ul')]), []);
+  assert.deepEqual(block('proof', [bE('b'), bE('tex', { block: true })]), []);
+  assert.deepEqual(block('lemma theorem', [bE('b'), bE('p')]), []);
+  assert.deepEqual(block('definition', [bE('b'), bT(' Example: a word.')]), []);
+  assert.deepEqual(checkBlock({ tag: 'p', classes: ['muted'], kids: [bT('x')] }), []);
+});
+test('checkBlock: a theorem whose statement is bare text (not set in italic)', () => {
+  assert.match(block('theorem', [bE('b'), bT(' (Name) Every automaton has a minimal one.')]).join(), /bare text, so it is not set in italic/);
+  assert.match(block('theorem', [bT('Every automaton has a minimal one.')]).join(), /bare text/);
+  assert.deepEqual(block('definition', [bE('b'), bT(' A word.')]), [], 'a definition is upright anyway');
+});
+test('checkBlock: text after the last <p> of a proof lands after the end mark; in a theorem it is upright', () => {
+  assert.match(block('proof', [bE('b'), bE('p'), bT(' Done.')]).join(), /after the end mark/);
+  assert.match(block('theorem', [bE('b'), bE('p'), bT(' And more.')]).join(), /not set in italic/);
+});
+test('checkBlock: a proof title in <strong> stays bold and upright', () => {
+  assert.match(block('proof', [bE('strong'), bE('p')]).join(), /<strong>; only a leading <b>/);
+  assert.deepEqual(block('theorem', [bE('strong'), bE('p')]), [], 'bold either way in a theorem');
+});
+test('checkBlock: a title <b> inside a <p> (proof: bold, theorem: italic)', () => {
+  assert.match(block('proof', [bE('p', { lead: 'b' })]).join(), /stays bold and upright/);
+  assert.match(block('theorem', [bE('p', { lead: 'b' }), bE('p')]).join(), /inside a <p>, so it turns italic/);
+  assert.deepEqual(block('proof', [bE('p', { lead: 'i' })]), []);
+});
+test('checkBlock: a heading as the title loses the title look', () => {
+  assert.match(block('theorem', [bE('h3'), bE('p')]).join(), /the title is an <h3>/);
+});
+test('checkBlock: <p class="theorem"> is split by the parser', () => {
+  assert.match(block('theorem', [bE('b')], 'p').join(), /a block must be a <div>/);
+});
+test('checkBlock: look-alike classes and typos are no block', () => {
+  assert.match(block('lemma', [bE('b'), bE('p')]).join(), /class="lemma">: no such block.*use class="theorem"/);
+  assert.match(block('remark', [bE('b'), bE('p')]).join(), /use class="definition"/);
+  assert.match(block('theorm', [bE('b'), bE('p')]).join(), /use class="theorem"/);
+  assert.deepEqual(block('muted', [bT('x')]), []);
+  assert.deepEqual(block('glass', [bE('p')]), []);
+});
+
+// Panels over pictures (0.49.0): frost is gone, the old variables are not
+// read, glass is an effect over a picture.
+const panel = (o) => checkPanel({ tag: 'div', ...o });
+test('checkPanel: class="frost" points to smoke, milk and glass', () => {
+  assert.match(panel({ classes: ['frost'], full: true }).join(), /frost is gone \(0\.49\.0\).*class="smoke".*class="milk".*class="glass" is the clear effect/);
+  for (const c of ['smoke', 'milk', 'glass']) assert.deepEqual(panel({ classes: [c], full: true }), [], c);
+});
+test('checkPanel: the old inline variables are no longer read', () => {
+  const w = panel({ classes: ['smoke'], full: true,
+    style: '--ax-smoke: 30%; --ax-milk-blur: 3px; --ax-frost: 1%; --ax-glass: 5%; color: var(--ax-milk-accent); background: var(--ax-glass-grain), var(--ax-glass-clear)' });
+  assert.equal(w.length, 7, w.join('\n'));
+  assert.match(w[0], /<div style>: --ax-smoke is no longer read/);
+  assert.ok(w.some(m => /--ax-milk-accent is gone .*use --ax-panel-accent/.test(m)));
+  assert.ok(w.some(m => /--ax-glass-grain is gone .*use --ax-grain/.test(m)) && w.some(m => /--ax-glass-clear .*use --ax-clear/.test(m)));
+  // The skin glass owns --ax-glass-* now; its names, and reading the new ones, are fine.
+  assert.deepEqual(panel({ style: 'background: var(--ax-glass-card); color: var(--ax-panel-milk-tint); border-color: var(--ax-accent)', full: true }), []);
+  assert.match(panel({ style: '--ax-panel-smoke-density: 40%', full: true }).join(), /--ax-panel-smoke-density belongs to the skin, not to one panel/);
+});
+test('checkPanel: glass on a slide without a picture is flagged, over a picture it is not', () => {
+  assert.deepEqual(panel({ classes: ['glass'] }), [`<div class="glass">: glass is an effect over a picture; without one it takes the slide's text colours and no halo; text belongs on smoke or milk`]);
+  assert.deepEqual(panel({ classes: ['glass'], full: true }), [], 'layout="full": the picture is the slide');
+  assert.deepEqual(panel({ classes: ['glass'], picture: true }), [], 'an <img>, <video>, <demo> or texture on the slide');
+  assert.deepEqual(panel({ classes: ['smoke'] }), [], 'smoke and milk may stand anywhere');
 });
 
 test('checkAttrs: <slide texture> takes accent, neutral, none, no value or a picture path', () => {
@@ -3106,6 +3177,13 @@ test('cameraPairs: a title pair alone does not force stay', () => {
   assert.equal(cameraPairs([[h1, p]]).length, 1, 'a title into body text counts');
 });
 
+test('standInSides: data-ax-side of the stand-ins, in the order the engine makes them', () => {
+  // Different content: the incoming stand-in first (under), the outgoing one above it.
+  assert.deepEqual(standInSides(false), ['in', 'out']);
+  // Same content: one stand-in that is both.
+  assert.deepEqual(standInSides(true), ['both']);
+});
+
 test('duplicateIds: identical copies pass, different elements are reported', () => {
   const g = '<linearGradient id="g"></linearGradient>';
   assert.deepEqual(duplicateIds([{ id: 'g', html: g, slide: 0 }, { id: 'g', html: g, slide: 1 }]), []);
@@ -3431,7 +3509,7 @@ test('templates: ten different ones, each one <slide> block, no id, no linter wa
 });
 
 test('templates: live insert or reload (isPlain, texture allowed as in edit.js)', () => {
-  const live = { text: true, list: true, statement: true, split: true, picture: true, glass: true, notes: true,
+  const live = { text: true, list: true, statement: true, split: true, picture: true, panel: true, notes: true,
     section: false, columns: true, demo: false };
   for (const t of TEMPLATES) assert.equal(isPlain(t.source), live[t.id], t.id);
   // The section is plain apart from its texture, which ?edit redoes live.
@@ -3440,12 +3518,12 @@ test('templates: live insert or reload (isPlain, texture allowed as in edit.js)'
 
 test('templates: placeholders point into the engine, withEngine follows the deck', () => {
   const pics = TEMPLATES.filter(t => t.source.includes('placeholder.svg')).map(t => t.id);
-  assert.deepEqual(pics, ['split', 'picture', 'glass', 'notes']);
+  assert.deepEqual(pics, ['split', 'picture', 'panel', 'notes']);
   assert.ok(templateById('picture').source.includes(' ambient'), 'the picture template glows');
   for (const t of TEMPLATES) {
     for (const m of t.source.matchAll(/\bsrc="([^"]*)"/g)) assert.ok(placeholderKind(m[1]), `${t.id}: ${m[1]} is a placeholder`);
   }
-  const g = templateById('glass').source;
+  const g = templateById('panel').source;
   assert.equal(withEngine(g), g);
   assert.equal(withEngine(g, 'engine/'), g);
   assert.ok(withEngine(g, '../../engine/').includes('src="../../engine/placeholder.svg"'));
@@ -4058,6 +4136,69 @@ for (const name of ['slate', ...SKIN_FILES]) {
     assert.deepEqual(bad, []);
   });
 }
+
+// --- Panels over pictures (alexplain.css, "Panels over pictures") -------------
+// The roles look the same in both themes, so a skin sets their variables in a
+// plain :root block and nowhere else; the old names are gone.
+const PANEL_VAR = /^--ax-panel-(smoke|milk|glass)-/;
+test('panels: --ax-panel-<role>-* only in a plain :root block, in alexplain.css and every skin', () => {
+  const bad = [];
+  for (const name of ['slate', ...SKIN_FILES]) {
+    for (const r of name === 'slate' ? SLATE_RULES : skinRules(name)) {
+      const set = Object.keys(r.vars).filter(v => PANEL_VAR.test(v));
+      if (set.length && r.sel !== ':root') bad.push(`${name}: ${r.sel} sets ${set.join(', ')}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+test('panels: no .frost and no old panel variable left in the engine CSS', () => {
+  const OLD = /\.frost\b|--ax-(?:frost|smoke|milk)\b|--ax-glass(?:-(?:blur|tint|fg|muted|sheen|edge|hi|lo|shadow|grain|clear))?(?![\w-])/;
+  for (const name of ['alexplain', ...SKIN_FILES.map(n => 'skins/' + n)]) {
+    const css = readFileSync(new URL(`${name}.css`, ENGINE), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.ok(!OLD.test(css), `${name}: ${(OLD.exec(css) || [])[0]}`);
+  }
+  // --ax-glass-* belongs to the skin glass: the engine's own CSS uses none.
+  assert.ok(!/--ax-glass-/.test(readFileSync(new URL('alexplain.css', ENGINE), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')), 'alexplain.css uses no --ax-glass-*');
+});
+// The promise of .smoke and .milk, checked without the filter (the worst
+// case): the tint at its density over pure white and over pure black, the
+// text 7:1 and .muted 4.5:1 on both. A skin may raise the engine's density,
+// never lower it. .glass is an effect: its values are only shown.
+const panelVars = name => {
+  const out = {};
+  for (const r of [...SLATE_RULES, ...skinRules(name)]) if (r.sel === ':root') Object.assign(out, r.vars);
+  return out;
+};
+const ENGINE_DENSITY = (() => { const v = panelVars('slate'); return { smoke: parseFloat(v['--ax-panel-smoke-density']), milk: parseFloat(v['--ax-panel-milk-density']) }; })();
+function panelContrast(name, role) {
+  const v = panelVars(name);
+  const d = parseFloat(v[`--ax-panel-${role}-density`]) / 100, tint = cssColor(v[`--ax-panel-${role}-tint`], v);
+  const fg = cssColor(v[`--ax-panel-${role}-fg`], v), muted = cssColor(v[`--ax-panel-${role}-muted`], v);
+  if (!(d >= 0) || !tint || !fg || !muted) return null;
+  const on = bg => over([...tint.slice(0, 3), d * tint[3]], bg);
+  const grounds = [on([255, 255, 255]), on([0, 0, 0])];
+  return { density: d * 100, fg: Math.min(...grounds.map(g => ratio(fg, g))), muted: Math.min(...grounds.map(g => ratio(muted, g))) };
+}
+for (const name of ['slate', ...SKIN_FILES]) {
+  const g = panelContrast(name, 'glass');
+  test(`skin ${name}: smoke and milk hold 7:1 and 4.5:1 over white and black (glass, shown only: text ${g ? g.fg.toFixed(1) : '?'}, muted ${g ? g.muted.toFixed(1) : '?'})`, () => {
+    const low = [];
+    for (const role of ['smoke', 'milk']) {
+      const c = panelContrast(name, role);
+      assert.ok(c, `${role}: density, tint, fg or muted is no value`);
+      if (c.density < ENGINE_DENSITY[role]) low.push(`${role}: density ${c.density} % below the engine's ${ENGINE_DENSITY[role]} %`);
+      if (c.fg < 7) low.push(`${role}: text ${c.fg.toFixed(2)} < 7`);
+      if (c.muted < 4.5) low.push(`${role}: muted ${c.muted.toFixed(2)} < 4.5`);
+    }
+    assert.ok(g, 'glass: density, tint, fg or muted is no value');
+    assert.deepEqual(low, []);
+  });
+}
+test('panels: the analytic check catches a thin coloured smoke', () => {
+  const v = panelVars('slate');
+  const tint = cssColor('#0e3560', v), fg = cssColor(v['--ax-panel-smoke-fg'], v);
+  assert.ok(ratio(fg, over([...tint.slice(0, 3), 0.7], [255, 255, 255])) < 7, 'blueprint blue at 70 % over white fails, hence its 90 %');
+});
 
 // --- Snapping to a skin's grid (--ax-snap): core/snap.js ---------------------
 

@@ -58,17 +58,6 @@
   --ax-grade: #f1efe6 1, #bcc3b8 2, #7f8a83 2, #4b5650 2, #2a3430 3, #1f2724 3, #f5d257 1, #93bdf0 1;
   --ax-texture: neutral;
   --ax-shadow: none;
-  --ax-glass: 86%;
-  --ax-frost: 95%;
-  --ax-glass-blur: 6px;
-  --ax-glass-tint: #1f2724;
-  --ax-glass-fg: #f1efe6;
-  --ax-glass-muted: #dde2d8;
-  --ax-glass-sheen: transparent;
-  --ax-glass-edge: transparent;
-  --ax-glass-hi: transparent;
-  --ax-glass-lo: transparent;
-  --ax-glass-shadow: rgb(0 0 0 / .5);
   --ax-ambient: 0.4;
   --ax-ambient-spread: 300px;
   --ax-ambient-blur: 120px;
@@ -98,17 +87,6 @@
   --ax-grade: #f4f1e8 4, #e6e0d0 2, #cfc8b8 2, #8a8790 2, #4f4c56 2, #1c1b22 2, #e0402a 1, #2f6fc0 1, #f7c600 1;
   --ax-texture: accent;
   --ax-shadow: none;
-  --ax-glass: 90%;
-  --ax-frost: 97%;
-  --ax-glass-blur: 6px;
-  --ax-glass-tint: #f8f6ef;
-  --ax-glass-fg: #1c1b22;
-  --ax-glass-muted: #3d3b44;
-  --ax-glass-sheen: transparent;
-  --ax-glass-edge: transparent;
-  --ax-glass-hi: transparent;
-  --ax-glass-lo: transparent;
-  --ax-glass-shadow: rgb(70 55 30 / .35);
   --ax-ambient: 0.45;
   --ax-ambient-spread: 300px;
   --ax-ambient-blur: 120px;
@@ -228,9 +206,9 @@ html:is(.ax-print, .ax-edit) slide:not([data-ax-texture])::before {
    the text so the swipe ends with it. Not on titles that hold a panel.
    .ax-morph > h1 is the stand-in of a title in a morph (a clone in the
    overlay, as wide as the original's box): it keeps the swipe. */
-slide > h1:not(:has(> :is(.glass, .frost, .smoke, .milk))) { width: fit-content; }
+slide > h1:not(:has(> :is(.smoke, .milk, .glass))) { width: fit-content; }
 .ax-morph > h1 { isolation: isolate; }
-:is(slide, .ax-morph) > h1:not(:has(> :is(.glass, .frost, .smoke, .milk)))::before {
+:is(slide, .ax-morph) > h1:not(:has(> :is(.smoke, .milk, .glass)))::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   left: -0.18em; right: -0.42em; top: 0.38em; bottom: -0.04em;
   background: var(--ax-sketch-marker);
@@ -281,16 +259,6 @@ slide > h1:not(:has(> :is(.glass, .frost, .smoke, .milk))) { width: fit-content;
    the panel stays crisp. The tape holds placed panels (at=). In a morph the
    stand-in (a copy, a direct child of .ax-morph) keeps outline and tape; the
    engine marks it with the original's at= as data-ax-at. */
-:is(slide, .ax-morph) :where(.glass, .frost) { position: relative; }
-:is(slide, .ax-morph) :is(.glass, .frost) { border-radius: 4px; }
-:is(slide, .ax-morph) :is(.glass, .frost)::before {
-  content: ""; position: absolute; inset: 2px; pointer-events: none; border-radius: 4px;
-  border: var(--ax-stroke) solid var(--ax-glass-fg); filter: var(--ax-sketch-rough-2);
-}
-slide :is(.glass, .frost)[at]::after, .ax-morph > :is(.glass, .frost)[data-ax-at]::after {
-  content: ""; position: absolute; left: 50%; top: -0.32em; width: 3.2em; height: 0.62em; pointer-events: none;
-  background: var(--ax-sketch-tape); transform: translateX(-50%) rotate(-3deg);
-}
 
 /* --- Diagrams: pen outlines that tremble ------------------------------------------- */
 /* The box keeps its size; its own border is hidden and drawn again, a little
@@ -431,3 +399,54 @@ diagram > box[shape="circle"][fill] { box-shadow: none; }
   border-left: var(--ax-stroke) solid; border-color: inherit; filter: var(--ax-sketch-rough-2);
 }
 :is(slide, .ax-morph) .theorem::before { filter: var(--ax-sketch-rough-3); }
+
+/* --- Panels over pictures: .smoke, .milk, .glass ------------------------
+   Things laid on the picture by hand. A trembling pen outline drawn on a
+   pseudo-element (the text stays crisp), tape on placed panels.
+   smoke  a small chalkboard, chalk outline, tape.
+   milk   a yellow sticky note, slightly turned, no outline, no tape.
+   glass  no sheet at all: a frame drawn with a white pen on the picture. */
+:root {
+  --ax-sketch-panel-tape: rgb(240 225 170 / .75);
+  --ax-sketch-pen: #ffffff;                     /* the frame of .glass */
+  --ax-panel-smoke-tint: #1f2724;
+  --ax-panel-smoke-density: 94%;
+  --ax-panel-smoke-image: var(--ax-grain), var(--ax-clear);
+  --ax-panel-smoke-filter: none;
+  --ax-panel-smoke-border: 0 solid transparent;
+  --ax-panel-smoke-radius: 4px;
+  --ax-panel-smoke-fg: #f4f2ea;
+  --ax-panel-smoke-muted: #dde2d8;
+  --ax-panel-smoke-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 2px 4px -2px rgb(0 0 0 / .4), 0 22px 40px -22px rgb(0 0 0 / .55);
+  --ax-panel-milk-tint: #fff0a0;
+  --ax-panel-milk-density: 100%;
+  --ax-panel-milk-image: var(--ax-grain), var(--ax-clear);
+  --ax-panel-milk-filter: none;
+  --ax-panel-milk-border: 0 solid transparent;
+  --ax-panel-milk-radius: 2px;
+  --ax-panel-milk-fg: #1c1b22;
+  --ax-panel-milk-muted: #3d3b44;
+  --ax-panel-milk-shadow: inset 0 0 0 transparent, inset 0 -18px 24px -18px rgb(120 100 20 / .25), 0 2px 3px rgb(0 0 0 / .15), 0 22px 34px -18px rgb(70 55 30 / .5);
+  --ax-panel-glass-tint: #1f2724;
+  --ax-panel-glass-density: 10%;
+  --ax-panel-glass-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-glass-filter: none;
+  --ax-panel-glass-border: 0 solid transparent;
+  --ax-panel-glass-radius: 4px;
+  --ax-panel-glass-shadow: none;
+  --ax-panel-glass-fg: #ffffff;
+  --ax-panel-glass-muted: #f1f1ec;
+  --ax-panel-glass-halo: 0 0 1px rgb(20 26 24 / .8), 0 0 6px rgb(20 26 24 / .55), 0 2px 16px rgb(20 26 24 / .4);
+}
+:is(slide, .ax-morph) :where(.smoke, .glass):not([at]) { position: relative; }
+:is(slide, .ax-morph) :is(.smoke, .glass)::before {
+  content: ""; position: absolute; inset: 2px; pointer-events: none; border-radius: 4px;
+  border: 3px solid currentColor; filter: var(--ax-sketch-rough-2);
+}
+:is(slide, .ax-morph) .glass::before { border-color: var(--ax-sketch-pen); inset: 0; }
+slide .smoke[at]::after, .ax-morph > .smoke[data-ax-at]::after {
+  content: ""; position: absolute; left: 50%; top: -0.32em; width: 3.2em; height: 0.62em; pointer-events: none;
+  background: var(--ax-sketch-panel-tape); transform: translateX(-50%) rotate(-3deg);
+}
+/* The sticky note sits a little askew (a morph stand-in stays straight). */
+slide .milk { transform: rotate(-1.5deg); }
