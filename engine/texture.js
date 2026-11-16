@@ -1,7 +1,7 @@
-// Textured interlude slides: <slide texture>, <slide texture="red|black">,
+// Textured interlude slides: <slide texture>, <slide texture="accent|neutral">,
 // or <slide texture="assets/x.jpg">. The texture is for a title or a break
 // between sections, not a background for pictures or charts.
-//   - red, black: folds, a relief of bent panels on a turned grid, with cast
+//   - accent, neutral: folds, a relief of bent panels on a turned grid, with cast
 //     shadows, drawn by WebGL; quarter discs and large circles on request.
 //     <deck texture-params="..."> sets the scene per deck (PARAMS below).
 //     The relief is one piece for the whole deck; a textured slide is a
@@ -10,52 +10,42 @@
 //     textured slides reads as one surface. The relief is still: it only
 //     shifts with the camera, slower than the slides (parallax), and is not
 //     drawn again while the camera stands.
-//   - Without a value the theme picks the colour (--ax-texture: red or black).
+//   - Without a value the theme picks the colour (--ax-texture: accent or
+//     neutral).
 //   - A picture sits edge to edge behind the slide, still, without parallax.
 // Colours: the scene gives a brightness per pixel, which runs through a ramp
-// of four colours (--ax-texture-red, --ax-texture-black). The same scene in
-// both colours, the same in every theme.
+// of four colours (--ax-texture-accent, --ax-texture-neutral, set by the
+// skin). The same scene in both colours.
 // Transition: while the camera travels between a textured and a plain slide,
 // the edge of the window bows out into a large arc with a soft shadow on the
 // plain side, like a sheet of paper sliding over. When the camera stands the
 // arc is flat and the edge lies exactly at the screen edge.
+// In a column (the skin's --ax-flow, deck.js) the windows are runs along y,
+// the relief sticks to the slides (no parallax) and the edge stays straight.
 // Without WebGL2 a textured slide gets the second colour of its ramp, flat.
+// Patterns: kind in the scene (engine/core/scene.js) picks what the relief
+// shows: folds (the default above), pleats, rings, rays, dots or contours,
+// all lit the same way and coloured through the same ramp. kind css draws no
+// relief: the skin paints .ax-texture-css elements itself, one per window on
+// screen (in the world, moved with the camera; a run of slides, or one slide
+// with window slide) and one per slide on paper, with the ramp as
+// --ax-ramp-0..3, the parallax as --ax-texture-x/-y, the slide spacing as
+// --ax-texture-period and the left edge of its first slide as
+// --ax-texture-slide-x. Textured slides carry their ramp as well.
+// The scene in force: the engine defaults, the skin's --ax-texture-params,
+// <deck texture-params>, tuning (resolveScene in core/scene.js).
 import { parseColor } from './core/morph.js';
-import { parseSceneParams } from './core/scene.js';
+import { SCENE, KINDS, parseSceneParams, resolveScene, textureWindows } from './core/scene.js';
 import { warn } from './warn.js';
 
 const RES = 0.75;               // canvas pixels per screen pixel
 
-// The parameters of the scene. tune() changes them at run time (tuning deck).
-export const PARAMS = {
-  cell: 600,          // grid cell (slide px)
-  gridY: 250,         // y of one row line (slide px)
-  angle: 0.45,        // turn of the grid (rad), 0 for rows along x
-  parallax: 0.2,      // the relief moves this share of the camera travel
-  breaks: 0.5,        // chance of a panel border between two cells (at most 4 cells anyway)
-  cyl: 1,             // share of the panels that are cylinders, the rest are cones
-  tilt: 1.4,          // largest tilt of a surface normal (rad)
-  quarter: 0,         // share of the cells with a quarter disc
-  circle: 0,          // chance of a large circle per block of 5 columns
-  raised: 0.3,        // share of the panels raised above their neighbours
-  height: 60,         // height of raised panels and quarter discs (slide px), for the offset of their shadows
-  circleH: 120,       // height of the circles above the panels (slide px)
-  shadow: 0.44,       // share of the brightness a shadow takes at most
-  shadowW: 117,       // width of the soft shadow edge (slide px)
-  rim: 0.19,          // thin highlight on arcs facing the light
-  amb: 0.1,           // brightness of a surface facing away from the light
-  sharp: 2.6,         // exponent on the light, higher is more contrast
-  exposure: 1,        // brightness scale before clipping
-  gamma: 0.83,        // exponent on the brightness before the ramp
-  az: 3.7,            // direction the light comes from (rad, y points down; 3.9 is top left)
-  el: 0.37,           // height of the light (rad)
-  pool: 350,          // radius of the soft pool of light (slide px), 0 for none
-  bokeh: 0.05,        // brightness of the soft light spots, 0 for none
-  bokehP: 0.35,       // share of the 420-px cells with a light spot
-  bulge: 320,         // how far the edge bows out halfway through a travel (slide px), 0 for a straight edge
-  edgeShadow: 0.35,   // darkness of the shadow beside the moving edge
-  edgeW: 90,          // distance from the edge to the darkest point of that shadow (slide px)
-};
+// The parameters of the scene in force (core/scene.js has the defaults and
+// their meaning). One object that update() and tune() change in place, so
+// the tuning deck may hold on to it.
+export const PARAMS = { ...SCENE };
+// The numbers among them, each a uniform P_<name> of the shader.
+const NUMBERS = Object.keys(SCENE).filter(k => typeof SCENE[k] === 'number');
 
 const VERT = `#version 300 es
 in vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
@@ -76,9 +66,12 @@ uniform float uShift;   // relief x = world x + uShift (parallax)
 uniform vec4 uSpan[4];  // windows: x0, x1 (world px), ramp (0, 1)
 uniform int uSpans;
 uniform float uBulge;   // 0 to 1: how far the window edges bow out
+uniform int uFlow;      // 0 row: the windows span x; 1 column: they span y
+uniform float uCamY;    // world y of the top of the slide frame on screen (0 in a row)
 uniform vec3 uRamp[8];  // two ramps of four colours
 // PARAMS as uniforms: tuning changes them without compiling the shader again.
-uniform float ${Object.keys(PARAMS).map(k => 'P_' + k).join(', ')};
+uniform float ${NUMBERS.map(k => 'P_' + k).join(', ')};
+uniform int uKind;      // the pattern: 0 folds, 1 pleats, 2 rings, 3 rays, 4 dots, 5 contours (KINDS)
 out vec4 o;
 #define G P_cell
 float h(vec2 c, float k) { return fract(sin(dot(vec3(c, k), vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -129,16 +122,120 @@ vec3 quarter(vec2 c) {
 float quarterSd(vec2 p, vec2 c, vec2 C) { return max(length(p - C) - G, box(p, c * G, c * G + G)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
+// --- The other patterns -------------------------------------------------
+// Slope (rad) across a pleat: u counts pleats, the crests and creases lie at
+// the quarters; du is one canvas pixel in u, so a crisp crease has no stairs;
+// t is the largest slope. fold 0 is a round wave, 1 two flat faces.
+float pleat(float u, float du, float t) {
+  float c = cos(6.2831853 * u);
+  return t * mix(c, clamp(c / max(6.2831853 * du, 1e-4), -1.0, 1.0), P_fold);
+}
+// Smooth value noise, 0 to 1, and two octaves of it.
+float noise(vec2 x) {
+  vec2 i = floor(x), f = x - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h(i, 60.0), h(i + vec2(1.0, 0.0), 60.0), f.x), mix(h(i + vec2(0.0, 1.0), 60.0), h(i + 1.0, 60.0), f.x), f.y);
+}
+float hills(vec2 x) { return 0.65 * noise(x) + 0.35 * noise(2.03 * x + 17.0); }
+// Centre of rings and rays in block k (spread px), somewhere in its middle.
+vec2 centre(vec2 k) { return (k + 0.2 + 0.6 * vec2(h(k, 70.0), h(k, 71.0))) * P_spread; }
+// Brightness of the rays around a centre, d = p - centre, id its block.
+float rays(vec2 d, vec2 id, vec3 L, float aa) {
+  float r = max(length(d), 1e-3), sid = id.x + 7.0 * id.y, N = max(floor(P_count + 0.5), 2.0);
+  float u = atan(d.y, d.x) * N / 6.2831853, du = aa * N / (6.2831853 * r), k = mod(floor(u + 0.25), N);
+  // Flat in the middle, where the rays get thinner than a few pixels.
+  float s = pleat(u, du, P_tilt * (1.0 - P_vary * h(vec2(k, sid), 84.0))) * (1.0 - smoothstep(0.12, 0.45, du));
+  return lit(tilt(vec2(-d.y, d.x) / r, s), L, 1.0 - 0.3 * P_vary * h(vec2(k, sid), 85.0));
+}
+// Brightness of the patterns other than folds at p (grid coordinates, the
+// light L turned with them).
+float relief(vec2 p, vec3 L, vec2 toL, float aa, float cot) {
+  if (uKind == 1) {
+    // Pleats: parallel folds across x, bent along y by warp.
+    float A = P_warp * P_cell, a = 3.0 * P_cell, b = 7.3 * P_cell;
+    float x = p.x + A * (sin(p.y / a) + 0.5 * sin(p.y / b + 1.7));
+    vec2 dir = normalize(vec2(1.0, A * (cos(p.y / a) / a + 0.5 * cos(p.y / b + 1.7) / b)));
+    float u = x / P_cell, k = floor(u + 0.25);
+    float s = pleat(u, aa / P_cell, P_tilt * (1.0 - P_vary * h(vec2(k, 0.5), 80.0)));
+    return lit(tilt(dir, s), L, 1.0 - 0.3 * P_vary * h(vec2(k, 0.5), 81.0));
+  }
+  if (uKind == 2) {
+    // Rings: pleats along the distance to the centres nearby, joined by a
+    // smooth minimum, so the rings of two centres flow into each other.
+    vec2 b = floor(p / P_spread), g = vec2(0.0);
+    float D = 4.0 * P_spread, sk = 0.4 * P_spread;   // D: farther than any centre here (1e20 breaks mix)
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      vec2 d = p - centre(b + vec2(float(i), float(j)));
+      float r = max(length(d), 1e-3), m = clamp(0.5 + 0.5 * (D - r) / sk, 0.0, 1.0);
+      g = mix(g, d / r, m);
+      D = mix(D, r, m) - sk * m * (1.0 - m);
+    }
+    // Where the slopes of two centres cancel (a saddle), the relief goes flat.
+    float u = D / P_cell, k = floor(u + 0.25), gn = length(g);
+    float s = pleat(u, aa / P_cell, P_tilt * (1.0 - P_vary * h(vec2(k, 0.5), 82.0))) * smoothstep(0.0, 0.35, gn);
+    return lit(tilt(g / max(gn, 1e-3), s), L, 1.0 - 0.3 * P_vary * h(vec2(k, 0.5), 83.0));
+  }
+  if (uKind == 3) {
+    // Rays: pleats around the nearest centre; toward the next one its rays
+    // fade into the neighbour's over a quarter of spread.
+    vec2 b = floor(p / P_spread), k1 = b, k2 = b;
+    float d1 = 1e20, d2 = 1e20;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      vec2 k = b + vec2(float(i), float(j));
+      float d = length(p - centre(k));
+      if (d < d1) { d2 = d1; k2 = k1; d1 = d; k1 = k; }
+      else if (d < d2) { d2 = d; k2 = k; }
+    }
+    float w = smoothstep(0.0, 0.25 * P_spread, d2 - d1);
+    float v1 = rays(p - centre(k1), k1, L, aa);
+    return w > 0.999 ? v1 : mix(0.5 * (v1 + rays(p - centre(k2), k2, L, aa)), v1, w);
+  }
+  if (uKind == 4) {
+    // Dots: domes on a square grid, their size swelling and shrinking over
+    // spread px, each throwing a soft shadow away from the light.
+    vec2 c = floor(p / P_cell), off = -toL * P_height * cot;
+    float sh = 0.0, inside = 0.0;
+    vec3 n = vec3(0.0, 0.0, 1.0);
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      vec2 C = (c + vec2(float(i), float(j)) + 0.5) * P_cell;
+      float R = P_size * P_cell * (1.0 - P_vary * hills(C / P_spread));
+      vec2 d = p - C;
+      float r = length(d);
+      // The shadow: the disc swept from the dot away from the light.
+      float t = clamp(dot(d, off) / max(dot(off, off), 1e-3), 0.0, 1.0);
+      sh = max(sh, soft(length(d - off * t) - R));
+      float m = 1.0 - smoothstep(-aa, aa, r - R);
+      if (m > inside) { inside = m; n = tilt(d / max(r, 1e-3), P_tilt * min(r / max(R, 1e-3), 1.0)); }
+    }
+    return mix(lit(vec3(0.0, 0.0, 1.0), L, 0.85) * (1.0 - P_shadow * sh), lit(n, L, 1.0), inside);
+  }
+  // Contours: hills cut into steps terraces, the steps lit like small cliffs,
+  // higher terraces lighter (vary mixes in a random brightness per level).
+  vec2 x = p / P_cell;
+  float e1 = 1.5 / P_cell, H = hills(x);
+  vec2 g = vec2(hills(x + vec2(e1, 0.0)) - H, hills(x + vec2(0.0, e1)) - H) / (e1 * P_cell);   // per slide px
+  float N = max(P_steps, 1.0), lv = (H - 0.15) / 0.7 * N, k = floor(lv), f = lv - k;
+  float gl = length(g) / 0.7 * N;   // levels per slide px
+  // The width of a step: fold 0 the whole terrace (soft waves), 1 a few px.
+  float e = clamp(mix(1.0, 6.0 * gl, P_fold), 2.0 * gl * aa, 1.0);
+  float t = clamp((f - 1.0 + e) / e, 0.0, 1.0), ds = 6.0 * t * (1.0 - t);   // the step's slope, 0 to 1.5
+  vec3 n = tilt(-g / max(length(g), 1e-9), P_tilt * ds / 1.5);
+  return lit(n, L, 0.62 + 0.38 * mix(clamp((k + 0.5) / N, 0.0, 1.0), h(vec2(k, 3.0), 90.0), P_vary));
+}
+
 float scene(vec2 w) {
   vec2 p = vec2(w.x + uShift, w.y - P_gridY);
   // The grid turned by angle: p in grid coordinates, the light turned with it.
   float ca = cos(P_angle), sa = sin(P_angle);
   p = vec2(ca * p.x + sa * p.y, -sa * p.x + ca * p.y);
-  vec2 q = vec2(w.x - uOrigin.x, w.y);   // slide px from the screen's left edge
+  vec2 q = vec2(w.x - uOrigin.x, w.y - uCamY);   // slide px from the screen's left edge and the slide frame's top
   float el = P_el, az = P_az - P_angle;
   vec3 L = vec3(vec2(cos(az), sin(az)) * cos(el), sin(el));
   vec2 toL = normalize(L.xy);
   float aa = uUnit, cot = cos(el) / sin(el);
+  float v;
+  if (uKind != 0) v = relief(p, L, toL, aa, cot);
+  else {   // folds: panels, quarter discs and large circles
 
   // The panel around p: the run of cells between two borders in its row.
   vec2 c = floor(p / G);
@@ -150,7 +247,7 @@ float scene(vec2 w) {
   vec3 n = kind < 0.5 * P_cyl ? tilt(vec2(1.0, 0.0), mix(t.x, t.y, (p.x - lo.x) / (hi.x - lo.x)))
          : kind < P_cyl ? tilt(vec2(0.0, 1.0), mix(t.x, t.y, (p.y - lo.y) / G))
          : radial(p, mix(lo, hi, step(0.5, vec2(h(id, 7.0), h(id, 8.0)))), hi.x - lo.x, t);
-  float v = lit(n, L, 0.6 + 0.4 * h(id, 9.0));
+  v = lit(n, L, 0.6 + 0.4 * h(id, 9.0));
 
   // Raised neighbours throw a shadow on a panel that is not raised: the
   // shadow of the neighbour's box, moved away from the light.
@@ -201,6 +298,7 @@ float scene(vec2 w) {
             1.0 - smoothstep(C.z - aa, C.z + aa, r));
     v += P_rim * max(dot(d / max(r, 1.0), toL), 0.0) * exp(-abs(r - C.z) / (1.5 * aa));
   }
+  }   // folds
 
   // Soft spots of light, part of the relief.
   vec2 bc = floor(p / 420.0);
@@ -240,7 +338,8 @@ void main() {
   int k = 0;
   for (int i = 0; i < 4; i++) {
     if (i >= uSpans) break;
-    float d = max(uSpan[i].x - e - w.x, w.x - uSpan[i].y - e);
+    float a = uFlow == 1 ? w.y : w.x;
+    float d = max(uSpan[i].x - e - a, a - uSpan[i].y - e);
     if (d < sd) { sd = d; k = int(uSpan[i].z); }
   }
   float cover = clamp(0.5 - sd / uUnit, 0.0, 1.0);
@@ -277,11 +376,12 @@ function program(canvas) {
   const loc = gl.getAttribLocation(prog, 'p');
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = Object.fromEntries(['uRes', 'uUnit', 'uOrigin', 'uShift', 'uSpan', 'uSpans', 'uBulge', 'uRamp']
+  const U = Object.fromEntries(['uRes', 'uUnit', 'uOrigin', 'uShift', 'uSpan', 'uSpans', 'uBulge', 'uRamp', 'uKind', 'uFlow', 'uCamY']
     .map(n => [n, gl.getUniformLocation(prog, n)]));
-  const P = Object.keys(PARAMS).map(k => [k, gl.getUniformLocation(prog, 'P_' + k)]);
-  // spans: [[x0, x1, ramp], ...] at most 4; ramps: 8 colours [r, g, b] 0..255.
-  function draw({ unit, origin, shift, spans, bulge, ramps }) {
+  const P = NUMBERS.map(k => [k, gl.getUniformLocation(prog, 'P_' + k)]);
+  // spans: [[x0, x1, ramp], ...] at most 4 (y0, y1 in a column); ramps: 8
+  // colours [r, g, b] 0..255; column: the windows span y; camY: see uCamY.
+  function draw({ unit, origin, shift, spans, bulge, ramps, column = false, camY = 0 }) {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -295,24 +395,35 @@ function program(canvas) {
     gl.uniform4fv(U.uSpan, s);
     gl.uniform1i(U.uSpans, spans.length);
     gl.uniform1f(U.uBulge, bulge);
+    gl.uniform1i(U.uFlow, column ? 1 : 0);
+    gl.uniform1f(U.uCamY, camY);
     gl.uniform3fv(U.uRamp, new Float32Array(ramps.flat().map(x => x / 255)));
     for (const [k, u] of P) gl.uniform1f(u, PARAMS[k]);
+    gl.uniform1i(U.uKind, Math.max(0, KINDS.indexOf(PARAMS.kind)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   return { draw };
 }
 
-const COLOURS = ['red', 'black'];
+const COLOURS = ['accent', 'neutral'];
 
-export function setupTexture(deck, slides) {
-  // <deck texture-params="...">: this deck's own scene.
-  const own = parseSceneParams(deck.getAttribute('texture-params'), PARAMS);
+// world: the element the camera moves (.ax-world); the CSS windows go first
+// into it, behind every layer.
+export function setupTexture(deck, slides, { world = null } = {}) {
+  // <deck texture-params="...">: this deck's own scene. The skin's
+  // (--ax-texture-params) is read with the ramps, in update().
+  const known = { ...SCENE };
+  const own = parseSceneParams(deck.getAttribute('texture-params'), known);
   for (const msg of own.problems) warn(msg);
-  Object.assign(PARAMS, own.params);
+  let skinText = null, skinParams = {}, tuned = {};
   const attrs = slides.map(s => s.getAttribute('texture'));
   const box = document.createElement('div');
   box.className = 'ax-texture';
   deck.prepend(box);
+  // kind css: one .ax-texture-css per window, in world px, moved with the camera.
+  const cssBox = document.createElement('div');
+  cssBox.className = 'ax-texture-windows';
+  (world || deck).prepend(cssBox);
   // Pictures: an <img> behind the slide content, edge to edge.
   const isPicture = a => !(a === null || a === undefined || a === '' || a === 'none' || COLOURS.includes(a));
   function picture(slide, a) {
@@ -323,15 +434,21 @@ export function setupTexture(deck, slides) {
     slide.prepend(img);
   }
   attrs.forEach((a, i) => { if (isPicture(a)) picture(slides[i], a); });
-  // attrs, kinds and poses count by the index a slide had at the start
+  // attrs, looks and poses count by the index a slide had at the start
   // (data-ax-index); ?edit reorders slides in place and adds new ones.
   const indexOf = (s, i) => (s.dataset.axIndex !== undefined ? Number(s.dataset.axIndex) : i);
 
-  let kinds = attrs.map(() => null);   // per slide: 'red', 'black', 'picture' or null
-  let ramps = null;                     // 8 colours: red ramp, black ramp
-  let poses = [], bleed = 0;
+  let looks = attrs.map(() => null);   // per slide: 'accent', 'neutral', 'picture' or null
+  let ramps = null;                     // 8 colours: accent ramp, neutral ramp
+  let poses = [], bleed = 0, period = 1920;   // period: slide spacing in world px
+  let column = false;                   // the slides in a column (--ax-flow), see layout()
+  // A slide's place along the flow; the slide's length on it.
+  const along = p => (column ? p.y : p.x);
+  const LENGTH = () => (column ? 1080 : 1920);
   let cam = { x: 0, y: 0, s: 1 }, par = cam;
   let canvas = null, gl = null, paused = false, queued = false;
+  let css = false;                      // kind css: the skin draws, no relief
+  let windows = [];                     // kind css: [element, x0] per window
 
   function rgb(value) {
     const probe = document.createElement('span');
@@ -346,23 +463,19 @@ export function setupTexture(deck, slides) {
     return list.length === 4 && list.every(Boolean) ? list : null;
   }
 
-  // Windows in world px: runs of neighbouring slides of the same colour.
-  function spans() {
-    const out = [];
-    kinds.forEach((k, i) => {
-      const r = COLOURS.indexOf(k);
-      if (r < 0 || !poses[i]) return;
-      const x0 = poses[i].x - bleed, x1 = poses[i].x + 1920 + bleed, last = out[out.length - 1];
-      if (last && last.i === i - 1 && last[2] === r) { last[1] = x1; last.i = i; }
-      else out.push(Object.assign([x0, x1, r], { i }));
-    });
-    return out;
-  }
+  // Windows in world px (core/scene.js): runs of neighbouring slides of the
+  // same colour, or one per slide of such a run (perSlide).
+  const windowsOf = perSlide => textureWindows(looks.map(k => COLOURS.indexOf(k)),
+    looks.map((_, i) => (poses[i] ? along(poses[i]) : null)), { bleed, perSlide, width: LENGTH() });
+  // The runs as the shader takes them: [x0, x1, ramp].
+  const spans = () => windowsOf(false).map(w => [w.x0, w.x1, w.ramp]);
   let allSpans = [];
 
   // How far the camera is between two neighbouring slides, as sin(pi f):
-  // 0 when it stands on a slide, 1 halfway.
+  // 0 when it stands on a slide, 1 halfway. Always 0 in a column: the edge
+  // does not bow there.
   function travel(x) {
+    if (column) return 0;
     for (let i = 0; i + 1 < poses.length; i++) {
       const a = poses[i].x, b = poses[i + 1].x;
       if (x > a && x < b) return Math.sin(Math.PI * (x - a) / (b - a));
@@ -372,7 +485,9 @@ export function setupTexture(deck, slides) {
 
   function drawScreen() {
     queued = false;
-    if (!gl || paused) return;
+    if (paused) return;
+    if (css) { moveWindows(); return; }
+    if (!gl) return;
     const W = deck.clientWidth || 1920, H = deck.clientHeight || 1080;
     const w = Math.max(1, Math.round(W * RES)), h = Math.max(1, Math.round(H * RES));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -380,11 +495,11 @@ export function setupTexture(deck, slides) {
     const ox = (W - 1920 * Math.min(W / 1920, H / 1080)) / 2, oy = (H - 1080 * Math.min(W / 1920, H / 1080)) / 2;
     const origin = [cam.x - ox / s, cam.y - oy / s];
     const margin = PARAMS.bulge + PARAMS.edgeW * 4;
-    const left = origin[0] - margin, right = origin[0] + W / s + margin;
+    const k = column ? 1 : 0, left = origin[k] - margin, right = origin[k] + (column ? H : W) / s + margin;
     gl.draw({
-      unit: 1 / (s * RES), origin, shift: par.x * PARAMS.parallax - cam.x,
+      unit: 1 / (s * RES), origin, shift: column ? 0 : par.x * PARAMS.parallax - cam.x,
       spans: allSpans.filter(sp => sp[1] > left && sp[0] < right).slice(0, 4),
-      bulge: travel(cam.x), ramps,
+      bulge: travel(cam.x), ramps, column, camY: column ? cam.y : 0,
     });
   }
   // Camera and parallax both report every frame; draw once, before the paint.
@@ -394,32 +509,107 @@ export function setupTexture(deck, slides) {
     queueMicrotask(drawScreen);
   }
 
-  function useFlat() {
+  // --- kind css -----------------------------------------------------------
+  // The ramp of colour r as CSS colours, shadow to highlight (--ax-ramp-0..3).
+  const rampOf = r => (ramps ? [0, 1, 2, 3].map(k => `rgb(${ramps[r * 4 + k].join(' ')})`) : null);
+  // One .ax-texture-css per window (a run, or a slide with window slide), in
+  // world px; rebuilt when the windows or the colours change. Each knows the
+  // slide spacing and where its first slide starts in it, so a skin can
+  // compose its pattern per slide. In a column a window spans y (top and
+  // height inline, left and width from the bleed), and the
+  // pattern origin sticks to the slides: world 0, 0, set once here.
+  function buildWindows() {
+    const want = css ? windowsOf(PARAMS.window === 'slide') : [];
+    windows = want.map(({ x0, x1, ramp: r, first }, k) => {
+      const node = windows[k]?.[0] || document.createElement('div');
+      node.className = 'ax-texture-css';
+      node.dataset.axTexture = COLOURS[r];
+      // Across the flow the window covers the slide and the bleed (in a row
+      // alexplain.css does it).
+      const [pos, size] = column ? ['top', 'height'] : ['left', 'width'];
+      node.style[pos] = x0 + 'px';
+      node.style[size] = (x1 - x0) + 'px';
+      node.style[column ? 'left' : 'top'] = column ? 'calc(-1 * var(--ax-bleed-x))' : '';
+      node.style[column ? 'width' : 'height'] = column ? 'calc(1920px + 2 * var(--ax-bleed-x))' : '';
+      node.style.setProperty('--ax-texture-period', period + 'px');
+      if (column) {
+        node.style.setProperty('--ax-texture-slide-x', 'var(--ax-bleed-x)');
+        node.style.setProperty('--ax-texture-slide-y', (poses[first].y - x0) + 'px');
+        node.style.setProperty('--ax-texture-x', 'var(--ax-bleed-x)');
+        node.style.setProperty('--ax-texture-y', -x0 + 'px');
+      } else {
+        node.style.setProperty('--ax-texture-slide-x', (poses[first].x - x0) + 'px');
+        for (const n of ['--ax-texture-slide-y', '--ax-texture-y']) node.style.removeProperty(n);
+      }
+      setRamp(node, rampOf(r));
+      return [node, x0];
+    });
+    cssBox.replaceChildren(...windows.map(w => w[0]));
+    cssBox.classList.toggle('ax-on', windows.length > 0);
+    moveWindows();
+  }
+  // Every frame of a move: the box follows the camera like the slides, the
+  // pattern origin follows the parallax. The relief at world x shows its
+  // point x + parallax * (pose followed) - camera x, so in a window starting
+  // at world x0 the pattern's origin lies at camera x - parallax * pose x - x0.
+  // One transform and one variable per window, no layout. In a column the
+  // pattern does not move on its window (buildWindows set the origin).
+  function moveWindows() {
+    if (!windows.length) return;
+    cssBox.style.transform = `scale(${cam.s}) translate(${-cam.x}px, ${-cam.y}px)`;
+    if (column) return;
+    for (const [node, x0] of windows) node.style.setProperty('--ax-texture-x', (cam.x - par.x * PARAMS.parallax - x0).toFixed(2) + 'px');
+  }
+
+  // Without WebGL (or ramps) a textured slide gets the second colour of its
+  // ramp as background; on: false takes that off again.
+  function flat(on) {
     slides.forEach((s, i) => {
-      const r = COLOURS.indexOf(kinds[indexOf(s, i)]);
-      s.style.background = r < 0 || !ramps ? '' : `rgb(${ramps[r * 4 + 1].join(' ')})`;
+      const r = COLOURS.indexOf(looks[indexOf(s, i)]);
+      s.style.background = !on || r < 0 || !ramps ? '' : `rgb(${ramps[r * 4 + 1].join(' ')})`;
     });
   }
 
-  // Call after every theme switch: the default colour and the ramps may change.
+  // The scene in force: the skin's --ax-texture-params (warned about once
+  // per text), the deck's, tuning (which counts like the deck, a kind of its own included).
+  function rescene(cs) {
+    const text = cs.getPropertyValue('--ax-texture-params').trim();
+    if (text !== skinText) {
+      skinText = text;
+      const got = parseSceneParams(text, known, { source: '--ax-texture-params' });
+      for (const msg of got.problems) warn(msg);
+      skinParams = got.params;
+    }
+    Object.assign(PARAMS, resolveScene(skinParams, { ...own.params, ...tuned }));
+    css = PARAMS.kind === 'css';
+  }
+
+  // Call after every theme or skin switch: the default colour, the ramps and
+  // the scene may change.
   function update() {
     const cs = getComputedStyle(document.documentElement);
+    rescene(cs);
     const def = cs.getPropertyValue('--ax-texture').trim();
-    kinds = attrs.map(a => (a === null || a === 'none' ? null : a === '' ? (COLOURS.includes(def) ? def : 'red')
+    looks = attrs.map(a => (a === null || a === 'none' ? null : a === '' ? (COLOURS.includes(def) ? def : 'accent')
       : COLOURS.includes(a) ? a : 'picture'));
-    slides.forEach((s, i) => { const k = kinds[indexOf(s, i)]; if (k) s.dataset.axTexture = k; else delete s.dataset.axTexture; });
-    const red = readRamp('--ax-texture-red'), black = readRamp('--ax-texture-black');
-    ramps = red && black ? [...red, ...black] : null;
-    const any = ramps && kinds.some(k => COLOURS.includes(k));
+    slides.forEach((s, i) => { const k = looks[indexOf(s, i)]; if (k) s.dataset.axTexture = k; else delete s.dataset.axTexture; });
+    const accent = readRamp('--ax-texture-accent'), neutral = readRamp('--ax-texture-neutral');
+    ramps = accent && neutral ? [...accent, ...neutral] : null;
+    // The ramp on the textured slides themselves (any kind), for decoration
+    // bound to the slide; deck.js copies it to the HUD.
+    slides.forEach((s, i) => { const r = COLOURS.indexOf(looks[indexOf(s, i)]); setRamp(s, r < 0 ? null : rampOf(r)); });
+    allSpans = spans();
+    buildWindows();
+    const any = ramps && !css && looks.some(k => COLOURS.includes(k));
     box.classList.toggle('ax-on', !!any);
-    if (!any) { useFlat(); return; }
+    if (css) { flat(false); return; }
+    if (!any) { flat(true); return; }
     if (!canvas) {
       canvas = document.createElement('canvas');
       try { gl = program(canvas); } catch (err) { console.warn('alexplain: texture without WebGL:', err.message); gl = null; }
       if (gl) box.append(canvas);
     }
-    if (!gl) { useFlat(); return; }
-    allSpans = spans();
+    if (!gl) { flat(true); return; }
     request();
   }
 
@@ -427,29 +617,45 @@ export function setupTexture(deck, slides) {
 
   return {
     update,
-    // Slide positions and the bleed beside them, after every layout.
-    layout(p, b) { poses = p; bleed = b; allSpans = spans(); request(); },
+    // Slide positions, the bleed beside them and the slide spacing (world
+    // px, gap and bleed included), after every layout; flow: row or column
+    // (then bleed and spacing are along y).
+    layout(p, b, per = p.length > 1 ? p[1].x - p[0].x : 1920 + 2 * b, flow = 'row') {
+      poses = p; bleed = b; period = per; column = flow === 'column'; allSpans = spans(); buildWindows(); request();
+    },
     // The camera pose: where the windows are on screen.
     setCamera(pose) { cam = pose; request(); },
     // The pose the relief follows (parallax); differs from the camera during
     // a stay transition, where the slides cut and the relief glides.
     setPose(pose) { par = pose; request(); },
-    // For print: slide i as a picture URL, null for slides without folds.
+    // For print: how slide i (its data-ax-index) shows its texture on paper,
+    // as seen with the camera standing on it. null without one (plain, a
+    // picture, no WebGL); { url } for the relief as a picture; for kind css
+    // { css: colour, x: --ax-texture-x on the page, ramp: --ax-ramp-0..3,
+    // period: --ax-texture-period } (the page is a window of its own, its
+    // --ax-texture-slide-x 0); in a column also y: --ax-texture-y, the
+    // pattern sticking to the slides.
     // A slide without a pose (added in ?edit) gets a window of its own.
-    printUrl(i) {
-      if (!gl || !COLOURS.includes(kinds[i])) return null;
+    printLook(i) {
+      const r = COLOURS.indexOf(looks[i]);
+      if (r < 0) return null;
+      const x = poses[i] ? along(poses[i]) : 0, L = LENGTH();
+      if (css) return column ? { css: COLOURS[r], x: 0, y: -x, ramp: rampOf(r), period } : { css: COLOURS[r], x: -x * PARAMS.parallax, ramp: rampOf(r), period };
+      if (!gl) return null;
       const [w, h] = [canvas.width, canvas.height];
       canvas.width = 1920; canvas.height = 1080;
-      const x = poses[i] ? poses[i].x : 0;
-      const spans = poses[i] ? allSpans.filter(sp => sp[0] <= x && sp[1] >= x + 1920) : [[x - bleed, x + 1920 + bleed, COLOURS.indexOf(kinds[i])]];
-      gl.draw({ unit: 1, origin: [x, 0], shift: x * PARAMS.parallax - x, spans, bulge: 0, ramps });
+      const spans = poses[i] ? allSpans.filter(sp => sp[0] <= x && sp[1] >= x + L) : [[x - bleed, x + L + bleed, r]];
+      if (column) gl.draw({ unit: 1, origin: [0, x], shift: 0, spans, bulge: 0, ramps, column, camY: x });
+      else gl.draw({ unit: 1, origin: [x, 0], shift: x * PARAMS.parallax - x, spans, bulge: 0, ramps });
       const url = canvas.toDataURL('image/png');
       canvas.width = w; canvas.height = h;
-      return url;
+      return { url };
     },
+    // kind css is in force: the skin draws the textured slides itself.
+    get cssDrawn() { return css; },
     // ?edit: <slide texture> of slide (its data-ax-index i) changed to value
     // (null absent, '' bare, a colour or a picture path): the picture is
-    // swapped, kinds and the screen windows are derived anew. Print pages
+    // swapped, looks and the screen windows are derived anew. Print pages
     // follow with printTextures() in deck.js.
     retexture(i, value, slide) {
       attrs[i] = value === undefined ? null : value;
@@ -459,9 +665,23 @@ export function setupTexture(deck, slides) {
     },
     pause() { paused = true; },
     resume() { paused = false; request(); },
-    // Change scene parameters and redraw (tuning deck), e.g. tune({ cell: 540 }).
-    tune(p) { Object.assign(PARAMS, p); request(); },
+    // Change scene parameters and redraw (tuning deck), e.g. tune({ cell: 540 })
+    // or tune({ kind: 'rings' }). They stay over skin and deck (also across
+    // theme and skin switches) until tune(null) drops them all.
+    tune(p) {
+      if (p === null) tuned = {};
+      else Object.assign(tuned, p);
+      update();
+    },
     // Pictures have to be loaded before export.
     ready: () => Promise.all([...deck.querySelectorAll('img.ax-texture-picture')].map(img => img.decode().catch(() => {}))),
   };
+}
+
+// Sets --ax-ramp-0..3 on node, or takes them off (ramp null).
+export function setRamp(node, ramp) {
+  for (let k = 0; k < 4; k++) {
+    if (ramp) node.style.setProperty('--ax-ramp-' + k, ramp[k]);
+    else node.style.removeProperty('--ax-ramp-' + k);
+  }
 }

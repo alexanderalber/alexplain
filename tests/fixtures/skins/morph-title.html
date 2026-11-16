@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>skin morph title</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for the title cross-fade of brutal and comic: "one" and "two"
+     share a title pair of different text (two stand-ins, the incoming one
+     first, the outgoing one above it) and a box pair, so the camera stays.
+     Both skins keep the incoming stand-in opaque with a rule that depends on
+     that insertion order. Driven by tests/browser_check.mjs, section morph. -->
+<deck themes="dark light" speed="1000" footer="morph title | {n} / {total}">
+  <slide id="one">
+    <h1 morph="t">The first title</h1>
+    <div morph="box" at="200 380 300 300" style="background: var(--ax-accent)"></div>
+  </slide>
+  <slide id="two">
+    <h1 morph="t">A second, other title</h1>
+    <div morph="box" at="1120 380 300 300" style="background: var(--ax-accent)"></div>
+  </slide>
+</deck>
+</body>
+</html>

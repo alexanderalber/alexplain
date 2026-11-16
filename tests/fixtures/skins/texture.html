@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>skins: texture</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for a skin's own texture (--ax-texture-params): the skin comes
+     from setSkin('own/params.css'), own/kind.css or own/css.css. The deck's
+     cell wins over the skin's. Driven by tests/browser_check.mjs, section "skins". -->
+<deck themes="dark light" texture-params="cell 500" footer="skins | {n} / {total}" progress>
+  <slide id="plain"><h1>Plain</h1><p>Text</p></slide>
+  <slide id="one" texture="accent"><h2>Accent one</h2></slide>
+  <slide id="two" texture="accent"><h2>Accent two</h2></slide>
+  <slide id="dark" texture="neutral"><h2>Neutral</h2></slide>
+  <slide id="end"><h2>End</h2></slide>
+</deck>
+</body>
+</html>

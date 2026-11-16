@@ -1,0 +1,7 @@
+/* A skin of the deck's own for tests/browser_check.mjs (section flow): a
+   column with a texture drawn in CSS, stripes that stay on the paper. */
+:root { --ax-flow: column; --ax-texture-params: "kind css"; }
+.ax-texture-css {
+  background: repeating-linear-gradient(0deg, var(--ax-ramp-1) 0 60px, var(--ax-ramp-2) 60px 120px)
+    var(--ax-texture-x) var(--ax-texture-y) / 100% 120px;
+}

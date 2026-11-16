@@ -1,0 +1,11 @@
+/* A skin of the deck's own for tests/browser_check.mjs (section flow):
+   slate's colours, the slides in a column in both modes, and the progress
+   bar drawn as a scrollbar on the right from --ax-progress. */
+:root { --ax-flow: column; }
+html[data-ax-flow="column"] .ax-progress {
+  left: auto; right: calc(-1 * var(--ax-bleed-x)); top: calc(-1 * var(--ax-bleed-y)); bottom: calc(-1 * var(--ax-bleed-y)); width: 10px; height: auto; background: var(--ax-faint);
+}
+html[data-ax-flow="column"] .ax-progress > div {
+  position: absolute; left: 0; right: 0; height: 120px; width: auto !important;
+  top: calc(var(--ax-progress) * (100% - 120px)); background: var(--ax-accent);
+}

@@ -3,12 +3,12 @@
   "profiles": [
     {
       "name": "alber.me",
-      "about": "Tools of https://alber.me/miscellaneous/: Pico CSS plus the site's custom.css. Three skins with the deck's names (data-skin, polarity in data-theme), colours from --pico-* and the --tool-* ladder, a themechange event for canvas tools that bake their palette into JS (readPalette).",
+      "about": "Tools of https://alber.me/miscellaneous/: Pico CSS plus the site's custom.css. Three skins (data-skin: grey, dark, light; the deck's dark maps to the site's grey, which has the colours of slate dark, light to light; polarity in data-theme), colours from --pico-* and the --tool-* ladder, a themechange event for canvas tools that bake their palette into JS (readPalette).",
       "hosts": ["alber.me", "www.alber.me", "alexanderalber.github.io"],
       "markers": ["<html[^>]*\\sdata-section=", "/assets/css/custom\\.css"],
       "switchable": "dataset\\.skin\\s*=",
       "config": {
-        "attrs": { "data-skin": "theme", "data-theme": "polarity" },
+        "attrs": { "data-skin": { "dark": "grey", "light": "light" }, "data-theme": "polarity" },
         "scheme": true,
         "vars": {
           "--pico-background-color": "bg",

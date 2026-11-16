@@ -1,0 +1,4 @@
+/* A skin of the deck's own that only sets a drawing grid, for
+   tests/browser_check.mjs: charts and diagrams snap to --ax-snap, and the
+   slide spacing is rounded to whole steps (--ax-slide-spacing: grid). */
+:root { --ax-snap: 24px; --ax-slide-spacing: grid; }

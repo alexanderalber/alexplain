@@ -1,0 +1,30 @@
+/* A skin of the deck's own that uses the engine's hooks for skins, for
+   tests/browser_check.mjs (tests/fixtures/skins/hooks.html):
+   - a texture drawn in CSS, one window per run of slides, with a disc at the
+     left edge of every slide of the run (--ax-texture-slide-x, --ax-texture-period);
+   - slides clip at the window edge on screen (--ax-slide-clip: window), and a
+     plain slide paints a band into the bleed;
+   - a paragraph centred in a box of its own height (align-content), which
+     the morph stand-in has to keep;
+   - a mark on stand-ins of a slide's first child, and on those of textured
+     slides, as on the originals. */
+:root {
+  --ax-texture-params: "kind css";
+  --ax-slide-clip: window;
+}
+.ax-texture-css {
+  background:
+    radial-gradient(circle 60px at 60px 540px, var(--ax-ramp-3) 0 59px, transparent 60px)
+      var(--ax-texture-slide-x) 0 / var(--ax-texture-period) 100% repeat-x,
+    var(--ax-ramp-1);
+}
+slide:not([data-ax-texture])::before {
+  content: ""; position: absolute; pointer-events: none;
+  left: calc(-1 * var(--ax-bleed-x)); right: calc(-1 * var(--ax-bleed-x));
+  top: calc(-1 * var(--ax-bleed-y)); bottom: calc(-1 * var(--ax-bleed-y));
+  border: 24px solid var(--ax-accent); box-sizing: border-box;
+}
+slide > p.muted { height: 240px; align-content: center; }
+slide > h2:first-child { text-decoration-line: underline; }
+:is(slide > h2:first-child, .ax-morph > h2[data-ax-first]) { outline: 2px dashed var(--ax-line); outline-offset: 7px; }
+.ax-morph > [data-ax-texture="accent"] { outline-color: var(--ax-accent); }

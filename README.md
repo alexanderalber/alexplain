@@ -1,144 +1,300 @@
 # alexplain
 
-A presentation framework for the browser. Slides are HTML. Live demos run inside the slide.
-No build step, nothing to install, no internet connection needed. It does need a local static
-server: `serve.py` in every talk folder (Python standard library only). Opening `index.html`
-via `file://` does not work.
+alexplain is a presentation framework for the browser, made for technical talks. A talk (a
+*deck*) is one HTML file with a few custom tags such as `<slide>`, `<bars>` or `<tex>`; the
+browser renders it. There is no build step and nothing to install beyond Python and Chrome or
+Edge. It is not a PowerPoint clone and not a Markdown slide tool: there is no WYSIWYG editor,
+and the look is deliberately strict.
 
-![A donut chart unrolls into stacked bars](docs/readme/pie-to-bars.gif)
+- **Slides are HTML.** Any element can sit at a fixed spot on the 1920 × 1080 slide or glide
+  to a new one. Everything that HTML, SVG and a browser can show fits on a slide.
+- **Morph instead of bullet builds.** An element with the same `morph` name on two
+  neighbouring slides glides from one to the other. This also works between charts: a pie
+  unrolls into bars, scatter points fly into pie wedges.
+- **Charts, diagrams and formulas built in.** Scatter plots, bars, pies, curves, Sankey,
+  Venn, box-and-arrow diagrams and more, drawn from CSV, plus TeX formulas. Nothing is
+  loaded from the internet, so a talk runs offline.
+- **Live demos on the slide.** Any HTML page runs inside a slide, keyboard included, and a
+  web page can be copied into the talk to run offline.
+- **One look, many skins.** Every colour is a variable; a *skin* (one CSS file) restyles
+  the whole deck, in a dark and a light mode.
+- **Checkable without opening it.** `python export.py --pptx` writes every slide as a
+  picture and lists unknown tags and misspelt attributes with their slide number, so a
+  person or an AI assistant can check a deck before opening it.
+- **MIT licensed**, plain files, Python standard library and vanilla JavaScript.
 
-A donut (`<pie>`) unrolls into stacked bars (`<bars>`).
+![Four slides of the example deck side by side: a section title, a scatter plot coloured by a value, stacked bars, and a slide with a typeset formula](docs/readme/hero.png)
 
-![Scatter dots gather into a donut chart](docs/readme/scatter-to-pie.gif)
+**Status:** work in progress, version 0.x (current version in
+[engine/VERSION](engine/VERSION), history in [CHANGELOG.md](CHANGELOG.md)). Versions may break
+older decks; a finished talk is protected from that because it keeps its own copy of the
+engine ([below](#talks-and-the-framework)).
 
-Every dot of a scatter plot (`<scatter>`) becomes part of a wedge (`<pie>`), one row of data per dot.
+## A slide in source
 
-![A sunburst regroups its levels](docs/readme/sunburst-regroup.gif)
+Two slides: a donut chart of one survey row, then stacked bars for all rows. Paste this
+between `<deck>` and `</deck>` in a new deck's `index.html`:
 
-A sunburst (`<pie levels>`) swaps its inner and outer level; every wedge finds its new place.
+```html
+<data id="leisure" key="topic">
+topic,very important,important,less important,unimportant
+Nature,46,35,14,5
+Quiet,38,37,18,7
+Friends,52,33,11,4
+Sports,21,34,29,16
+Culture,17,31,34,18
+</data>
 
-**Try it:** `cd examples/tour && python serve.py`, then use the arrow keys in the browser.
-The GIFs are recorded with `node tests/readme_gifs.mjs` (headless Chrome/Edge plus ffmpeg).
+<slide>
+  <h1 morph="title">Nature</h1>
+  <pie morph="unroll" data="leisure" row="Nature"
+       of="very important, important, less important, unimportant" hole="0.5"></pie>
+</slide>
 
-The style is fixed on purpose: one text size, one statement per slide, white on grey by
-default (light and dark themes included).
-
-alexplain is built to be written with an AI assistant, not by hand. The talk folder
-carries `AGENTS.md` and a copy of `engine/REFERENCE.md`, the single source of truth for
-every tag and attribute. `export.py --pptx` renders all slides to images in seconds and
-reports unknown tags and attributes with slide number and a suggestion, so an agent can
-check its own work. Writing a deck by hand works, but the format is verbose on purpose:
-every build step is its own slide, there is no Markdown and no fragment syntax.
-
-## What's in it
-
-- **Slides and camera**: one large canvas. Transitions `travel`, `stay` and `cut`. Free
-  placement with `at`. Parallax bands (`<backdrop>`). Footer and progress bar.
-- **Morph**: an element with the same `morph` name on two neighbouring slides glides from
-  one to the other. This works for HTML elements, SVG shapes (path morph) and charts. Charts
-  morph point by point or box by box, also across chart types: a pie unrolls into bars, dots
-  become wedges, matrix cells become Sankey bands, Venn regions become UpSet bars, scatter
-  points fall onto curves.
-- **Charts, all built in**: scatter plots and beeswarms (`<scatter>`), bars and pies
-  including sunburst (`<bars>`, `<pie>`), box-and-arrow diagrams (`<diagram>`), sortable
-  tables with live filter (`<datatable>`), table joins (`<join>`), confusion matrix and Sankey
-  (`<matrix>`, `<sankey>`), sets (`<venn>`, `<upset>`), radar and histogram (`<radar>`,
-  `<histogram>`), dendrograms from Newick text (`<dendrogram>`), curves with bands and
-  densities (`<lines>`).
-- **Look**: themes grey, light and dark. Every colour is a CSS variable. `<img grade>`
-  matches photos to the theme palette, `<img ambient>` lets the background around a photo take
-  up its colours. Glass panels put text over photos. Texture backgrounds
-  for section slides. Two bundled typefaces: Inter and Computer Modern.
-- **Formulas** (`<tex>`): TeX, typeset by a bundled copy of KaTeX, offline. Formulas take the
-  theme's colours, morph like everything else and stay text in the PDF.
-- **Live demos** (`<demo>`): any HTML page inside a slide. Clear rules decide when keystrokes
-  go to the demo and when to the talk. `demo_import.py` copies a page from a website into the
-  talk (offline, with everything it loads) and makes it follow the talk's theme.
-- **Slide overview** (`?edit`, E in the talk): all slides as a grid, reorder by drag and
-  drop, backup slides, slide and deck settings, the slide source, undo; new slides from ten
-  templates (text, list, picture, picture with glass or notes, section, demo, ...).
-- **Extras**: per-slide sound and a `<player>` with play/pause and volume, effect modules
-  (`<deck fx="...">`), PDF and PPTX export, import of existing PowerPoint files.
-
-## What it does not do
-
-- **No fragments.** Every build step is its own slide; `morph` makes the step look like one slide.
-- **No speaker notes, no presenter view.** The talk runs in one window.
-- **No Markdown.** Slides are HTML, so every element can carry `at` and `morph`.
-- **No touch or swipe.** Paging works with the keyboard and a presenter clicker.
-
-**Browsers:** checked with Chrome and Edge; the export needs one of the two.
-
-## New talk
-
-```
-python new_deck.py C:\path\to\talk
+<slide>
+  <h1 morph="title">Nature compared</h1>
+  <bars morph="unroll" data="leisure" label="topic"
+        stack="very important, important, less important, unimportant" value-label="Share in %"></bars>
+</slide>
 ```
 
-Without an argument (Run button in the editor) a dialog asks for the folder. The script
-creates:
+The `<data>` block holds the numbers once; each slide shows them its own way. Because the
+donut and the bars share `morph="unroll"` and the same data, stepping to the second slide
+unrolls the ring into the row `Nature` and lets the other rows grow in (the animation is
+[further down](#whats-in-the-box)). The second slide looks like this in the
+[tour](examples/tour/), the example deck in this repository, which uses the `riso` skin; a new
+deck starts in the default skin `slate`:
+
+![The second slide: stacked horizontal bars, one per topic, from very important to unimportant, with a legend on top](docs/readme/unroll-bars.png)
+
+There are no fragments (points appearing one by one on the same slide). Each step is its
+own slide, and morph makes consecutive slides look like one slide changing.
+
+## Is it for you?
+
+It fits if you give talks with data, formulas, diagrams or live software, are comfortable
+editing an HTML file (or letting an AI assistant edit it), and want the talk to run offline
+from a folder. It also fits if you like a fixed house style: one typeface, one text size,
+one statement per slide. The style rules are part of the [reference](engine/REFERENCE.md#style-this-is-intentional-not-negotiable),
+and the engine is built around them.
+
+Things you might expect and will not find:
+
+- **No presenter view.** There are no speaker notes and no second window with a clock and
+  the next slide. The talk runs in one window; notes belong on paper or another device.
+- **No Markdown and no slide editor.** Slides are written as HTML. The slide overview
+  ([below](#whats-in-the-box)) reorders slides and edits their source, but it is not a
+  drag-and-draw editor.
+- **No running text.** There are no layouts for paragraphs of prose; a slide holds at most a
+  sentence or a short list.
+- **No editable PowerPoint export.** The PowerPoint file it writes holds one picture per slide,
+  for machines where only PowerPoint runs. The PDF keeps text and charts as vectors.
+- **No automatic layout for graphs.** Boxes and arrows of a diagram are placed on a grid by
+  you, not arranged by an algorithm.
+- **No touch or swipe.** Paging works with the keyboard and with a presenter clicker; on a
+  tablet a talk shows, but does not page.
+- **No web fonts, CDNs or npm packages.** The deck uses Inter and Computer Modern, which ship
+  with it, or a font file you put in the talk folder.
+
+## Quick start
+
+You need Python 3 (standard library only, no packages) and Chrome or Edge.
+
+Look at the tour first, a deck of about 160 slides that shows every feature:
 
 ```
-talk/
-  index.html     the slides
-  assets/        images, data
-  demos/         live demos
-  engine/        copy of the engine from this repo (including REFERENCE.md)
-  serve.py       starts server and browser
-  export.py      PDF and PPTX (one image per slide) into export/
-  AGENTS.md, CLAUDE.md   notes for AI assistants
+python examples/tour/serve.py
 ```
 
-The talk folder is independent of this repo from then on. It can live in any repo, and it
-keeps running with the engine copy it was built with. To bring in a newer engine, run
-`python update_deck.py <folder>`.
+The script starts a small local server and opens the tour in the browser. Page with the arrow
+keys, press H for all keys.
 
-## Presenting
+Create a deck of your own:
 
-`python serve.py` in the talk folder, then F for full screen. H shows all keys.
+```
+python new_deck.py path/to/my-talk
+```
 
-## Export
+Without an argument (for example from the Run button of an editor) a dialog asks for the
+folder. The folder must be new or empty. You get:
 
-`python export.py` in the talk folder writes two files: `export/<name>.pdf` (vectors,
-searchable text) and `export/<name>.pptx` (one image per slide, for machines that only have
-PowerPoint). Needs Chrome or Edge. In the framework repo, `python engine/export.py
-examples/tour` exports an example.
+```
+my-talk/
+  index.html       the slides, the file you edit
+  assets/          pictures and data
+  demos/           live demos, one HTML page each
+  engine/          a copy of the framework, with REFERENCE.md; do not edit
+  serve.py         starts the server and opens the browser
+  export.py        PDF and PowerPoint into export/
+  pptx_import.py   an existing PowerPoint file as a rough draft
+  demo_import.py   a web page copied into demos/ as a live demo
+  AGENTS.md, CLAUDE.md   instructions for AI assistants
+  .gitignore       keeps export/ and backups out of git
+```
 
-## Documentation
+Then, in the deck folder:
 
-- [engine/REFERENCE.md](engine/REFERENCE.md): all tags, attributes, keys and style rules
-  (in English, like the example slides).
-- [examples/tour/](examples/tour/): one slide per basic feature (layouts, fonts,
-  demos, morph), plus path morph, colours and themes, texture slides, then every chart
-  (scatter plots, bars and pies, boxes and arrows, formulas, tables with live filter, joins, matrix and
-  Sankey, Venn and UpSet, radar, histogram, dendrogram, curves). Start with
-  `python examples/tour/serve.py`. `tune.html` next to it has sliders for the texture.
-- [examples/halloween/](examples/halloween/): the effect module `fx="halloween"` (spider
-  webs, ghosts, radar turning into a web, bars into gravestones, dendrogram into a dead tree),
-  with parallax bands (`<backdrop>`) as a night scene behind every slide. Start with
-  `python examples/halloween/serve.py`.
-- [skill/SKILL.md](skill/SKILL.md): skill for Claude Code (copy to `~/.claude/skills/alexplain/`).
-  Copilot and others read the `AGENTS.md` in the talk folder.
+```
+python serve.py           present: F for full screen, T dark/light, Shift+T next skin, E slide overview
+python export.py          export/my-talk.pdf and export/my-talk.pptx
+python export.py --pptx   every slide as a picture in export/png/, plus a list of mistakes
+python standalone.py      export/my-talk.html, one file that runs from a double click, for handing in
+```
+
+Edit `index.html`, press F5 in the browser, and it shows the change on the same slide. All tags
+and attributes are in [engine/REFERENCE.md](engine/REFERENCE.md), a copy of which sits in
+every deck and matches that deck's engine exactly. Start with its
+[skeleton](engine/REFERENCE.md#skeleton) and the slide
+[attributes and layouts](engine/REFERENCE.md#slide-attributes-and-layouts).
+
+## What's in the box
+
+Every item links to its section of the reference. The tour has slides for each.
+
+- **Slides and motion:** one large canvas the camera travels across, or slides that crossfade
+  or cut ([transitions and morph](engine/REFERENCE.md#transitions-and-morph)). Free placement
+  with `at` ([placement](engine/REFERENCE.md#free-placement-at)). One SVG shape turning into
+  another ([path morph](engine/REFERENCE.md#path-morph-one-shape-becomes-another)). Parallax
+  layers behind all slides ([`<backdrop>`](engine/REFERENCE.md#parallax-backdrop)).
+- **Charts:** [scatter plots and beeswarms](engine/REFERENCE.md#scatter-plots-data-and-scatter),
+  [bars, pies and sunbursts](engine/REFERENCE.md#bars-and-pies-bars-and-pie),
+  [curves, bands, densities, streamgraphs](engine/REFERENCE.md#curves-lines),
+  [confusion matrix and Sankey](engine/REFERENCE.md#confusion-matrix-and-sankey-matrix-and-sankey),
+  [Venn and UpSet](engine/REFERENCE.md#sets-venn-and-upset),
+  [radar and histogram](engine/REFERENCE.md#radar-and-histogram-radar-and-histogram),
+  [dendrograms](engine/REFERENCE.md#dendrogram-dendrogram). Data from CSV or JSON files, or
+  typed into the deck. Charts morph point by point, and some pairs of kinds morph into each other.
+- **Diagrams and tables:** boxes and arrows on a grid, curved arrows and loops for small state
+  machines ([`<diagram>`](engine/REFERENCE.md#diagrams-diagram-box-arrow)); sortable tables
+  with a live filter ([`<datatable>`](engine/REFERENCE.md#tables-table-and-datatable)); a table
+  join shown step by step ([`<join>`](engine/REFERENCE.md#joining-tables-join)).
+- **Formulas:** TeX in `<tex>`, typeset by a bundled copy of KaTeX; formulas take the deck's
+  colours, morph, and stay text in the PDF ([formulas](engine/REFERENCE.md#formulas-tex)); definition,
+  theorem and proof blocks as in beamer ([blocks](engine/REFERENCE.md#blocks-definition-theorem-proof)).
+- **Live demos:** any HTML page in a slide, with clear rules for when keys go to the demo and
+  when to the talk ([`<demo>`](engine/REFERENCE.md#live-demos-demo)). `python demo_import.py
+  <address>` copies a web page with everything it loads into the deck, so it runs offline
+  ([import](engine/REFERENCE.md#importing-a-web-page-as-a-demo)).
+- **Pictures and look:** dark and light mode, switched with T
+  ([colours and themes](engine/REFERENCE.md#colours-and-themes)); photos matched to the
+  palette (`<img grade>`) and a background that takes up a photo's colours (`<img ambient>`);
+  text on frosted glass over photos ([glass](engine/REFERENCE.md#glass-text-over-photos));
+  *texture*, a static pattern behind section title slides; your own font from the talk folder
+  ([custom font](engine/REFERENCE.md#custom-font-eg-a-corporate-typeface)).
+- **Sound:** a sound on arriving at a slide, a player with play, pause and volume
+  ([sound](engine/REFERENCE.md#sound-slide-sound-and-player)).
+- **Slide overview:** press E during the talk for all slides as a grid. Drag slides to reorder
+  them, move spare ones to a backup section that is kept in the file but not shown, change
+  slide and deck settings, edit a slide's source with live preview, insert slides from ten
+  templates, undo. Changes are written back to `index.html` by `serve.py`
+  ([`?edit`](engine/REFERENCE.md#slide-overview-and-reordering-edit)).
+- **Export and import:** PDF with vector text and charts, and a PowerPoint file of pictures
+  ([export](engine/REFERENCE.md#export-pdf-and-pptx)); an existing PowerPoint file as a rough
+  draft to rework ([import](engine/REFERENCE.md#importing-powerpoint)).
+- **Effect modules:** extra tags loaded per deck, for example `fx="halloween"` with spider webs
+  and a radar chart that morphs into a web, shown in [examples/halloween](examples/halloween/)
+  ([effect modules](engine/REFERENCE.md#effects-modules-deck-fx)).
+
+Morphs between chart kinds, from the tour. The first is the two-slide example from
+[the top](#a-slide-in-source):
+
+![A donut chart of one survey row unrolls into stacked bars for all rows](docs/readme/pie-to-bars.gif)
+
+![Every point of a scatter plot flies into its wedge of a pie chart](docs/readme/scatter-to-pie.gif)
+
+![A sunburst chart swaps its inner and outer ring; every wedge moves to its new place](docs/readme/sunburst-regroup.gif)
+
+A formula slide, and the slide overview of the tour:
+
+![A slide with a matrix equation, one entry in the accent colour, and a small diagram whose box and arrow labels are formulas](docs/readme/formulas.png)
+
+![The slide overview: the tour's slides as a grid of small cells with numbers and ids, a panel with deck and slide settings on the right](docs/readme/edit.png)
+
+## Skins
+
+A skin decides what both modes look like: colours, data colours, the texture on section
+slides, sometimes fonts and frames. Pick one with `<deck skin="paper">`, try others with
+`?skin=paper` in the address, or press Shift+T during the talk to go through them. The
+shipped skins:
+
+`slate` (default) · `red` · `aurora` · `blueprint` · `brutal` · `comic` · `deco` · `fjord` · `forest` · `glass` · `paper` · `riso` · [`scholar`](engine/REFERENCE.md#skins) (formulas and theorems for an audience used to LaTeX beamer) · `sketch` · `soft` · `terminal`
+
+![The same chart slide in every shipped skin, one tile per skin](docs/readme/skins.png)
+
+A skin of your own is a CSS file in the talk folder (`<deck skin="skin/mine.css">`); start from
+a copy of [engine/skins/red.css](engine/skins/red.css), which is commented as the reference.
+The [Skins section](engine/REFERENCE.md#skins) has the full list of variables and the contrast
+targets each skin is checked against.
+
+## Talks and the framework
+
+This repository is the framework. A talk lives in its own folder, anywhere, in its own repo or
+in none. `new_deck.py` copies the engine into it, and from then on the talk depends on nothing
+here: it keeps running with the engine it was made with, even after this repository changes in
+ways that would break it.
+
+To move a talk to a newer engine, run `python update_deck.py path/to/my-talk`. It swaps
+`engine/`, keeps the old one in `engine.bak/` and leaves slides, assets and demos alone. Read
+[CHANGELOG.md](CHANGELOG.md) first: version 0.48.0, for example, renamed the texture colours
+and dropped a theme, so older decks need small edits after the update.
+
+## Writing decks with an AI assistant
+
+The format is meant to be written with an assistant as much as by hand. Every deck carries
+`AGENTS.md` (read by Copilot and other assistants) and `CLAUDE.md`, both pointing at the
+reference. For Claude Code there is a skill: copy [skill/SKILL.md](skill/SKILL.md) to
+`~/.claude/skills/alexplain/`. The assistant then checks its work with
+`python export.py --pptx` and looks at the pictures in `export/png/`; whether a morph feels
+right can only be judged in the browser.
+
+By hand the format is verbose on purpose: every build step is its own slide, and there is no
+shorthand syntax.
+
+## Limits
+
+- **Chrome and Edge only.** These are the browsers the tests run in, and the export drives one
+  of them. Firefox and Safari may show a deck correctly, but nobody checks.
+- **A deck does not open from the disk.** Double-clicking `index.html` shows nothing, because
+  browsers refuse to load JavaScript modules from `file://` addresses. Start the deck with
+  `python serve.py` in its folder; it serves the folder on your own machine only and opens the
+  browser at the right address. No internet connection is needed.
+- **Exporting the textured skins is a problem.** The export turns the deck into a PDF and a
+  PowerPoint file by printing it in an invisible Chrome or Edge. The skins whose backgrounds
+  are covered in fine pattern grow the files a lot: exporting the tour (162 slides) gave a PDF
+  of 200 to 500 MB in `riso` and `sketch`, and failed in `aurora`. A shorter deck gives a
+  proportionally smaller file. To export such a deck in the default look instead, run
+  `python export.py --skin slate` in the deck folder. `slate` has no patterned backgrounds
+  apart from section slides and is the look the export was developed with.
+- **Made for 1080p and larger.** A slide is 1920 × 1080 pixels, scaled to the screen, so on a
+  smaller screen or window everything shrinks with it, fine chart labels included. A
+  screen that is not 16:9 shows the slide in the middle with background around it.
+- **Breaking changes before 1.0.** Tags and attributes still change between versions. A talk
+  you are not updating is unaffected; one you update may need edits, listed in the changelog.
 
 ## Tests
 
-```
-node tests/_selftest.mjs       pure logic
-node tests/browser_check.mjs   examples in headless Chrome/Edge (quick set; --full for all),
-                               screenshots in tests/_shots/
-python tests/pptx_selftest.py  PowerPoint import, fixture in tests/fixtures/pptx/
-```
+`node tests/_selftest.mjs` checks the logic that needs no browser (layouts, morph geometry,
+skin lists against files, contrast of every skin). `node tests/browser_check.mjs` starts its
+own server and a headless Chrome or Edge and walks the example decks and test fixtures:
+navigation, morphs, charts, print, the slide overview, console errors; `--full` runs every
+section. Three Python scripts in [tests/](tests/) cover the PowerPoint import, the web page
+import and the slide overview's file edits. The animations in this README are recorded with
+`node tests/readme_gifs.mjs` (needs ffmpeg).
 
-## Licences
+## Licence
 
-The code is under the MIT licence, see [LICENSE](LICENSE). A copy lives in
-`engine/LICENSE` and so travels with every talk.
+The code is under the [MIT licence](LICENSE), copyright Alexander Alber. A copy sits in
+[engine/LICENSE](engine/LICENSE), so it travels with every talk.
 
-The bundled fonts (Inter, Computer Modern Unicode, the KaTeX fonts) are under the SIL Open
-Font License, see [engine/fonts/FONTS.txt](engine/fonts/FONTS.txt).
+Bundled with the engine, under their own licences:
 
-The engine contains one piece of third-party code: [KaTeX](https://katex.org/) for formulas,
-an unchanged local copy in `engine/vendor/katex/` under the MIT licence
-([LICENSE](engine/vendor/katex/LICENSE), origin and hashes in
-[SOURCE.txt](engine/vendor/katex/SOURCE.txt)). It is loaded only by talks that contain a
-formula; there is no CDN and no npm step.
+- Fonts: Inter, CMU Serif (Computer Modern Unicode, subset and renamed "AX Modern Serif" as the
+  licence asks of a modified font), the KaTeX fonts, and Architects Daughter for the `sketch` skin, all under the SIL
+  Open Font License 1.1 ([engine/fonts/FONTS.txt](engine/fonts/FONTS.txt)).
+- [KaTeX](https://katex.org/), the one piece of third-party code: an unchanged copy in
+  `engine/vendor/katex/` under the MIT licence ([LICENSE](engine/vendor/katex/LICENSE),
+  origin and checksums in [SOURCE.txt](engine/vendor/katex/SOURCE.txt)). It is loaded only by
+  decks that contain a formula.
+- Colormaps sampled from matplotlib, with the terms of each map's authors
+  ([engine/COLORMAPS.txt](engine/COLORMAPS.txt)), and the PowerPoint shape geometry from the
+  ECMA-376 standard used by the import ([engine/PPTX_PRESETS.txt](engine/PPTX_PRESETS.txt)).

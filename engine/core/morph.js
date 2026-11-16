@@ -5,11 +5,14 @@ import { lerp } from './tween.js';
 // Which transition runs between two neighbouring slides. It is set on the
 // later slide of the pair and applies in both directions. Without an
 // attribute: "stay" if the slides share morph pairs (like PowerPoint's morph),
-// otherwise "travel" (the camera moves).
+// otherwise the skin's default (--ax-transition, core/turn.js), "travel"
+// (the camera moves) without one. Morph pairs come before the skin: a skin
+// changes the look, it does not throw away a morph the author built.
 export const TRANSITIONS = ['travel', 'stay', 'cut'];
-export function transitionKind(attr, hasPairs) {
+export function transitionKind(attr, hasPairs, fallback = 'travel') {
   if (TRANSITIONS.includes(attr)) return attr;
-  return hasPairs ? 'stay' : 'travel';
+  if (hasPairs) return 'stay';
+  return TRANSITIONS.includes(fallback) ? fallback : 'travel';
 }
 
 // The pairs that decide the camera: a title pair (a <h1 morph> directly in

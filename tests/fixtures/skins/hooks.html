@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>skin hooks</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for the engine's hooks for skins: own/hooks.css (kind css, the
+     window clip, a centred paragraph, stand-in markers), own/window.css (a CSS
+     texture window per slide), own/grid.css (--ax-snap). gap="40" so the slide
+     spacing is not twice the bleed. "plain" and "tex" share morph pairs (the
+     title differs, the muted line is the same and gets at= on "tex"); "tex2"
+     and "split" share an h2 of the same text. Driven by
+     tests/browser_check.mjs, sections nav, ultrawide, morph, print and skins. -->
+<deck themes="dark light" skin="own/hooks.css" gap="40" footer="hooks | {n} / {total}" progress>
+  <slide id="plain">
+    <h2 morph="t">Plain title</h2>
+    <p class="muted" morph="m">a muted line</p>
+  </slide>
+  <slide id="tex" texture="accent">
+    <h2 morph="t">Textured title</h2>
+    <p class="muted" morph="m" at="400 640 1120 120">a muted line</p>
+  </slide>
+  <slide id="tex2" texture="accent">
+    <h2 morph="s">Second of the run</h2>
+  </slide>
+  <slide id="split" layout="split">
+    <h2 morph="s">Second of the run</h2>
+    <p>right</p>
+  </slide>
+  <slide id="demo">
+    <demo src="../../../examples/tour/demos/counter.html"></demo>
+  </slide>
+  <slide id="bare" bare>
+    <h2>Bare</h2>
+  </slide>
+  <slide id="full" layout="full">
+    <img src="../../../examples/tour/assets/crate.webp" alt="">
+  </slide>
+  <slide id="pic" texture="../../../examples/tour/assets/crate.webp">
+    <h2>Picture texture</h2>
+  </slide>
+  <slide id="end">
+    <h2>End</h2>
+  </slide>
+</deck>
+</body>
+</html>

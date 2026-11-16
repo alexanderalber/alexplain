@@ -1,0 +1,250 @@
+/* riso: a risograph print. Light: deep blue ink on warm paper, fluorescent
+   pink as the second drum, screened discs of both inks in two corners that
+   overprint (multiply) into violet, paper grain, headings with the pink drum
+   a little out of register. Dark: the same print on navy paper with light
+   inks, which combine (lighten) where they overlap.
+
+   Contrast (WCAG): dark fg 13.9, muted 8.4, accent 6.2; light fg 12.8,
+   muted 7.1, accent 4.5; over the screen dots (worst case, one dot) fg 9.2
+   and muted 5.5 (dark), fg 8.7 and muted 4.8 (light). Section slides (a
+   two-drum print, see below), worst case where dot and line overprint,
+   outside the two solid discs: dark fg 8.7, muted 6.1, accent 5.5; light
+   (dark ink on paper) fg 5.8, muted 5.4, accent 4.8.
+
+   Structural CSS: grain on the deck, screened ink discs (deck pseudo-elements
+   on screen, slide backgrounds on paper), misregistered headings (a hard
+   text shadow in the second ink), panels and diagram boxes with an offset
+   second-ink slab, a tinted table head, pink list markers, section slides
+   as a two-drum print drawn in CSS, composed per slide. */
+
+/* --- dark: light inks on navy paper ------------------------------------- */
+:root[data-ax-theme="dark"] {
+  --ax-bg: #1c1f3a;
+  --ax-fg: #f5eedf;
+  --ax-muted: #bdb8cf;
+  --ax-line: #f5eedf;
+  --ax-faint: #3d4170;
+  --ax-accent: #ff6cba;
+  --ax-accent-2: #4cb8ff;
+  --ax-cmap: #4a3a9e, #8a46b8, #e8338a, #ff8fb8, #fff07a;
+  --ax-series: #ff6cba, #4cb8ff, #ffe14d, #bdb8cf, #6f739e;
+  --ax-grade: #f5eedf 1, #bdb8cf 2, #6f739e 2, #3d4170 2, #1c1f3a 4, #ff6cba 1, #4cb8ff 1, #ffe14d 1;
+  --ax-texture: neutral;
+  --ax-shadow: none;
+  --ax-glass: 86%;
+  --ax-frost: 96%;
+  --ax-glass-blur: 10px;
+  --ax-glass-tint: #1c1f3a;
+  --ax-glass-fg: #f5eedf;
+  --ax-glass-muted: #dcd7e8;
+  --ax-glass-sheen: transparent;
+  --ax-glass-edge: transparent;
+  --ax-glass-hi: transparent;
+  --ax-glass-lo: transparent;
+  --ax-glass-shadow: #ff6cba;
+  --ax-ambient: 0.4;
+  --ax-ambient-lift: 0.1;
+  /* Skin-private. */
+  --ax-riso-ink-a: #5c2652;     /* screen dots of the first drum (pink) */
+  --ax-riso-ink-b: #1a4068;     /* screen dots of the second drum (blue) */
+  --ax-riso-blend: lighten;     /* how the drums combine (light inks on dark paper) */
+  --ax-riso-shadow: #ff4fae;    /* the out-of-register drum on headings */
+  --ax-riso-slab: #ff4fae;      /* offset slab behind panels and boxes */
+  --ax-riso-tint: #3a2d5c;      /* table head */
+  --ax-riso-box: #262a4d;       /* diagram box inside */
+  /* Section slides (drawn in CSS, see below): the paper and the two inks. */
+  --ax-riso-sheet: #14183c;
+  --ax-riso-pink: #b0357a;
+  --ax-riso-blue: #2f64a8;
+    color-scheme: dark;
+}
+
+/* --- light: blue and pink on warm paper ------------------------------------ */
+:root[data-ax-theme="light"] {
+  --ax-bg: #f4efe4;
+  --ax-fg: #1d2452;
+  --ax-muted: #474d74;
+  --ax-line: #1d2452;
+  --ax-faint: #d9d1c0;
+  --ax-accent: #d01f6d;
+  --ax-accent-2: #00679f;
+  --ax-cmap: #ffc569, #ff8fb8, #e8338a, #7a3c9e, #1d2452;
+  --ax-series: #e8338a, #0078bf, #f2b705, #1d2452, #9aa0bd;
+  --ax-grade: #f4efe4 4, #d9d1c0 2, #9aa0bd 2, #474d74 2, #1d2452 2, #e8338a 1, #0078bf 1, #f2b705 1;
+  --ax-texture: accent;
+  --ax-shadow: none;
+  --ax-glass: 88%;
+  --ax-frost: 97%;
+  --ax-glass-blur: 10px;
+  --ax-glass-tint: #f4efe4;
+  --ax-glass-fg: #1d2452;
+  --ax-glass-muted: #3a4068;
+  --ax-glass-sheen: transparent;
+  --ax-glass-edge: transparent;
+  --ax-glass-hi: transparent;
+  --ax-glass-lo: transparent;
+  --ax-glass-shadow: #ff48b0;
+  --ax-ambient: 0.45;
+  --ax-ambient-lift: 0.6;
+  --ax-riso-ink-a: #ffb0d4;
+  --ax-riso-ink-b: #9fd0ef;
+  --ax-riso-blend: multiply;
+  --ax-riso-shadow: #ff48b0;
+  --ax-riso-slab: #ff48b0;
+  --ax-riso-tint: #ffd6e8;
+  --ax-riso-box: #fff2a8;
+  --ax-riso-sheet: #f4efe4;
+  --ax-riso-pink: #ff5cb8;
+  --ax-riso-blue: #6aaee0;
+  /* Here the section slides are printed on the paper, with dark ink text;
+     pale ramps, so a talk that asks for a relief instead still gets a
+     light ground under the dark text. */
+  --ax-texture-accent: #e7a3c3, #f6d3e3, #f9dfeb, #fff4f9;
+  --ax-texture-neutral: #a6c2de, #d5e4f1, #e2edf6, #f7fbfe;
+  color-scheme: light;
+}
+
+/* --- Texture ramps: fluorescent pink and blue ink -------------------------- */
+:root {
+  --ax-texture-accent: #4a0d33, #a3175f, #c22576, #ff8fc4;
+  --ax-texture-neutral: #0b0e24, #1d2452, #34407e, #7781b8;
+  --ax-stroke: 4px;
+  --ax-riso-px: min(100vw / 1920, 100vh / 1080);
+  --ax-texture-params: "kind css, window slide";
+  /* Ink strength of the two screens on section slides (mask alpha: the
+     strong end, the middle, the weak end); set so text keeps 4.5. */
+  --ax-riso-ink-hi: rgb(0 0 0 / .55);
+  --ax-riso-ink-mid: rgb(0 0 0 / .38);
+  --ax-riso-ink-lo: rgb(0 0 0 / .25);
+}
+
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #ffe8f2; --ax-line: #ffffff; --ax-faint: #ff8fc4;
+  --ax-accent: #fff07a; --ax-accent-2: #1d2452; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #d4d7ee; --ax-line: #ffffff; --ax-faint: #4a5590;
+  --ax-accent: #ffb8dc; --ax-accent-2: #4cb8ff; color: var(--ax-fg);
+}
+/* Light: the section slides are printed on paper, so the text is dark ink. */
+:root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #1d2452; --ax-muted: #232a58; --ax-line: #1d2452; --ax-faint: #c9bfae;
+  --ax-accent: #6b0a3a; --ax-accent-2: #00679f; color: var(--ax-fg);
+}
+:root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #1d2452; --ax-muted: #232a58; --ax-line: #1d2452; --ax-faint: #c9bfae;
+  --ax-accent: #6b0a3a; --ax-accent-2: #00679f; color: var(--ax-fg);
+}
+/* The second drum on headings there, also on morph stand-ins from such a
+   slide (they carry its data-ax-texture). */
+:is(slide, .ax-hud, .ax-morph > *):is([data-ax-texture="accent"], [data-ax-texture="neutral"]) { --ax-riso-shadow: #e8338a; }
+:root[data-ax-theme="light"] :is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="accent"] { --ax-riso-shadow: #ff48b0; }
+:root[data-ax-theme="light"] :is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="neutral"] { --ax-riso-shadow: #6aaee0; }
+
+/* --- Ground: paper grain and two screened ink discs --------------------------- */
+deck { background-image: var(--ax-glass-grain), var(--ax-glass-grain); background-size: 180px 180px, 113px 113px; }
+/* The first drum: a disc of pink dots in the bottom left corner. The second:
+   blue dots, a disc overlapping it (the overlap stays inside the left
+   padding, where no text goes) and a wedge in the top right corner,
+   blended so the overlap overprints. Mask colours count for their alpha only. */
+deck::before, deck::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(circle, var(--ax-riso-ink-a) 0 calc(3.4 * var(--ax-riso-px)), transparent calc(3.9 * var(--ax-riso-px)));
+  background-size: calc(12 * var(--ax-riso-px)) calc(12 * var(--ax-riso-px));
+  -webkit-mask-image: radial-gradient(circle calc(400 * var(--ax-riso-px)) at 0% 100%, var(--ax-fg) 99.5%, transparent 100%);
+  mask-image: radial-gradient(circle calc(400 * var(--ax-riso-px)) at 0% 100%, var(--ax-fg) 99.5%, transparent 100%);
+}
+deck::after {
+  background-image: radial-gradient(circle, var(--ax-riso-ink-b) 0 calc(3.4 * var(--ax-riso-px)), transparent calc(3.9 * var(--ax-riso-px)));
+  background-position: calc(5 * var(--ax-riso-px)) calc(3 * var(--ax-riso-px));
+  mix-blend-mode: var(--ax-riso-blend);
+  -webkit-mask-image: radial-gradient(circle calc(170 * var(--ax-riso-px)) at calc(-50 * var(--ax-riso-px)) calc(100% - 430 * var(--ax-riso-px)), var(--ax-fg) 99.5%, transparent 100%),
+    linear-gradient(210deg, var(--ax-fg) 0 12%, transparent 12.1%);
+  mask-image: radial-gradient(circle calc(170 * var(--ax-riso-px)) at calc(-50 * var(--ax-riso-px)) calc(100% - 430 * var(--ax-riso-px)), var(--ax-fg) 99.5%, transparent 100%),
+    linear-gradient(210deg, var(--ax-fg) 0 12%, transparent 12.1%);
+}
+html:is(.ax-print, .ax-edit, .ax-edit-loading) deck::before, html:is(.ax-print, .ax-edit, .ax-edit-loading) deck::after { display: none; }
+/* On paper the slide carries the pink disc itself (no blending there). */
+html.ax-print slide:not([data-ax-texture]) {
+  background-image: radial-gradient(circle 400px at 0% 100%, transparent 99.5%, var(--ax-bg) 100%),
+    radial-gradient(circle, var(--ax-riso-ink-a) 0 3.4px, transparent 3.9px);
+  background-size: auto, 12px 12px;
+}
+/* --- Section slides: a two-drum print ------------------------------------------- */
+/* Drawn in CSS (--ax-texture-params: kind css). The sheet, then two screens
+   that overprint: a dot screen on a square grid (pink drum on accent, blue
+   on neutral) running solid at the head of the slide and thinning out
+   toward the middle, and a 45 degree line screen in blue running solid at
+   the foot. Where both are thin, through the middle, they overlap into the
+   moire; there the text sits. Each screen also prints two solid discs
+   (full ink), one in a top corner and one at the bottom left, overlapping
+   the other screen's into the overprint, away from the centred text. One
+   texture window per slide (window slide), and the discs are placed in
+   slide px from the slide's top left corner (--sx, --sy), so every section
+   slide of a run gets the same composition, inside the slide also on wide
+   screens. Grain over all. In light the inks multiply on paper (dark
+   text), in dark they lighten on navy (light text). The screens travel
+   with the parallax (continuous across a run); discs and fades stand with
+   the slide. The ink strengths behind the text are set so text keeps 4.5
+   everywhere. */
+.ax-texture-css {
+  overflow: hidden; isolation: isolate;
+  --sx: var(--ax-texture-slide-x); --sy: var(--ax-bleed-y, 0px);
+  --dot: var(--ax-riso-pink);
+  background: var(--ax-riso-sheet);
+}
+.ax-texture-css[data-ax-texture="neutral"] { --dot: var(--ax-riso-blue); }
+.ax-texture-css::before, .ax-texture-css::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  mix-blend-mode: var(--ax-riso-blend);
+}
+.ax-texture-css::before {
+  background: radial-gradient(circle, var(--dot) 0 4.4px, transparent 4.9px)
+    var(--ax-texture-x) var(--ax-texture-y) / 14px 14px;
+  --m: radial-gradient(circle 340px at calc(var(--sx) + 1790px) calc(var(--sy) + 90px), var(--ax-fg) 99.6%, transparent),
+    radial-gradient(circle 150px at calc(var(--sx) + 200px) calc(var(--sy) + 780px), var(--ax-fg) 99.4%, transparent),
+    linear-gradient(var(--ax-riso-ink-hi), var(--ax-riso-ink-mid), var(--ax-riso-ink-lo));
+  -webkit-mask: var(--m); mask: var(--m);
+}
+.ax-texture-css::after {
+  background: var(--ax-glass-grain) 0 0 / 180px 180px,
+    repeating-linear-gradient(45deg, var(--ax-riso-blue) 0 3.6px, transparent 3.6px 10.6066px)
+      calc(var(--ax-texture-x) + 5px) calc(var(--ax-texture-y) + 3px) / 15px 15px;
+  --m: radial-gradient(circle 280px at calc(var(--sx) + 1400px) calc(var(--sy) - 40px), var(--ax-fg) 99.5%, transparent),
+    radial-gradient(circle 150px at calc(var(--sx) + 270px) calc(var(--sy) + 830px), var(--ax-fg) 99.4%, transparent),
+    linear-gradient(var(--ax-riso-ink-lo), var(--ax-riso-ink-mid), var(--ax-riso-ink-hi));
+  -webkit-mask: var(--m); mask: var(--m);
+}
+
+/* --- Headings: the second drum out of register ---------------------------------- */
+:is(slide, .ax-morph) > :is(h1, h2) { font-weight: 700; letter-spacing: -0.015em; }
+/* Also on morph stand-ins; the engine copies the computed shadow onto them,
+   so a title from a picture slide (no shadow) keeps none. */
+:is(slide, .ax-morph) > :is(h1, h2) { text-shadow: -0.06em 0.045em 0 var(--ax-riso-shadow); }
+:is(slide[layout="full"] > h1, .ax-morph > h1[data-ax-layout="full"]) { text-shadow: none; }
+:is(slide, .ax-morph) b { font-weight: 700; }
+:is(slide, .ax-morph) ul > li::marker { color: var(--ax-riso-slab); }
+
+/* --- Panels: paper with an offset slab of the second ink ------------------------- */
+:is(slide, .ax-morph) :is(.glass, .frost) {
+  background-image: var(--ax-glass-grain), var(--ax-glass-clear);
+  border: 0 solid transparent; border-radius: 0;
+  box-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent,
+    14px 11px 0 0 var(--ax-glass-shadow), 0 0 0 0 transparent;
+}
+
+/* --- Diagrams: yellow-screened boxes, slab out of register ------------------------ */
+diagram > box { background: var(--ax-riso-box); }
+diagram > box:not([shape="none"], .muted) { box-shadow: 7px 6px 0 var(--ax-riso-slab); }
+diagram > box.muted { background: transparent; }
+
+/* --- Tables ------------------------------------------------------------------------ */
+:is(slide, .ax-morph) th { background: var(--ax-riso-tint); color: var(--ax-fg); font-weight: 700; }
+
+/* <datatable> sizes its columns with the engine's own head style, so its
+   head keeps the plain weight and case (else the labels get cut off). */
+:is(slide, .ax-morph) datatable th { font-weight: 400; font-family: inherit; text-transform: none; letter-spacing: 0; }
+
+/* --- HUD ---------------------------------------------------------------------------- */
+.ax-footer { font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.ax-progress > div { background: var(--ax-riso-slab); }

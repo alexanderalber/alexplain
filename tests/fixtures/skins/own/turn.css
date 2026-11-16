@@ -1,0 +1,82 @@
+/* A skin of the deck's own with a slide change of its own, for
+   tests/browser_check.mjs (section turn) and as the worked example of the
+   turn hook (engine/REFERENCE.md, Skins, "An effect during the slide
+   change"). Dark is a tube screen: slides do not travel, the picture is
+   redrawn (cut), with a short glitch. Light is paper: the default travel
+   stays, nothing is held. Colours stay slate's; only the font, the default
+   kind and the effect are the skin's. */
+:root { --ax-font: 'Courier New', monospace; }
+
+/* Dark: a cut by default. The old picture stays up 50 ms and collapses
+   to a line, then the new one is redrawn in 220 ms. */
+:root[data-ax-theme="dark"] {
+  --ax-transition: cut;
+  --ax-turn-out: 50ms;
+  --ax-turn-hold: 220ms;
+}
+/* Light: no --ax-transition, so travel; read anew on T. */
+:root[data-ax-theme="light"] {
+  --ax-turn-out: 0ms;
+  --ax-turn-hold: 0ms;
+}
+
+/* The old picture, during the wait before the cut: squeezed to a thin band
+   in two steps (the deflection gives out). Only the slide's own content
+   changes; the background stays as it is, so nothing flashes. */
+:root[data-ax-turn~="cut"] slide[data-ax-turn="out"] {
+  animation: own-crt-out var(--ax-turn-ms) steps(2, jump-start) both;
+}
+@keyframes own-crt-out {
+  from { transform: scaleY(1); }
+  to   { transform: scaleY(0.03); }
+}
+
+/* The new picture: drawn from the top in four steps (the clip opens
+   downwards), a slight vertical jitter, the text a little brighter at
+   first. --ax-turn-seed moves the jitter, so no two redraws are alike. */
+:root[data-ax-turn~="cut"] slide[data-ax-turn="in"] {
+  --own-j: calc((var(--ax-turn-seed, 0.5) - 0.5) * 14px);
+  animation: own-crt-in var(--ax-turn-ms) steps(1, jump-end) both;
+}
+@keyframes own-crt-in {
+  0%   { clip-path: inset(0 0 75% 0); translate: 0 calc(var(--own-j) - 4px); filter: brightness(1.5); }
+  16%  { clip-path: inset(0 0 50% 0); translate: 0 3px; filter: brightness(1.4); }
+  32%  { clip-path: inset(0 0 25% 0); translate: 0 var(--own-j); filter: brightness(1.3); }
+  48%  { clip-path: inset(0 0 0 0); translate: 0 -2px; filter: brightness(1.15); }
+  66%  { clip-path: inset(0 0 0 0); translate: 0 1px; filter: brightness(1.05); }
+  84%  { clip-path: inset(0 0 0 0); translate: 0 0; filter: none; }
+  100% { clip-path: none; translate: none; filter: none; }
+}
+
+/* The beam: a thin line at the lower edge of what is drawn so far, gone
+   once the picture is complete. A line, not an area: no flash. */
+:root[data-ax-turn~="cut"] slide[data-ax-turn="in"]::after {
+  content: ""; position: absolute; left: 0; right: 0; height: 3px; pointer-events: none;
+  background: var(--ax-fg); opacity: 0.35;
+  animation: own-crt-beam var(--ax-turn-ms) steps(1, jump-end) both;
+}
+@keyframes own-crt-beam {
+  0%   { top: calc(25% - 3px); }
+  16%  { top: calc(50% - 3px); }
+  32%  { top: calc(75% - 3px); }
+  48%, 100% { top: calc(100% - 3px); opacity: 0; }
+}
+
+/* The tear: the blocks of the slide (title, paragraphs, lists, charts) are
+   pushed sideways in the first steps, odd and even ones in opposite
+   directions and by amounts from the seed, so the picture tears along their
+   edges and settles. */
+:root[data-ax-turn~="cut"] slide[data-ax-turn="in"] > :not([class*="ax-"]) {
+  --own-x: calc(14px + var(--ax-turn-seed, 0.5) * 26px);
+  animation: own-crt-tear var(--ax-turn-ms) steps(1, jump-end) both;
+}
+:root[data-ax-turn~="cut"] slide[data-ax-turn="in"] > :not([class*="ax-"]):nth-child(even) {
+  --own-x: calc(-12px - (1 - var(--ax-turn-seed, 0.5)) * 24px);
+}
+@keyframes own-crt-tear {
+  0%   { translate: var(--own-x) 0; }
+  16%  { translate: calc(var(--own-x) * -0.6) 0; }
+  32%  { translate: calc(var(--own-x) * 0.3) 0; }
+  48%  { translate: 0 0; }
+  100% { translate: none; }
+}

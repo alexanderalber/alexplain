@@ -7,7 +7,9 @@ engine stays in engine.bak/ until the next update. Slides, assets and demos
 are left alone; if a start script from the template is missing (for example
 export.py in older decks), it is added. An unchanged serve.py from before the
 slide overview endpoint (/_alexplain/edit) is replaced by the template's, the
-old one stays in serve.py.bak. Standard library only.
+old one stays in serve.py.bak. A serve.py with the endpoint is never replaced;
+if it still listens with the default backlog, a note says so. Standard
+library only.
 """
 import pathlib
 import shutil
@@ -17,7 +19,7 @@ REPO = pathlib.Path(__file__).resolve().parent
 ENGINE = REPO / "engine"
 TEMPLATE = REPO / "template"
 IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.bak")   # local leftovers, not part of a deck
-SCRIPTS = ["export.py", "pptx_import.py", "demo_import.py"]   # template start scripts that older decks may not have yet
+SCRIPTS = ["export.py", "pptx_import.py", "demo_import.py", "standalone.py"]   # template start scripts that older decks may not have yet
 
 
 def ask_folder():
@@ -61,6 +63,10 @@ def update_serve(deck: pathlib.Path):
         return
     text = serve.read_text(encoding="utf-8")
     if "_alexplain/" in text:
+        if "request_queue_size" not in text:
+            print("Note: serve.py listens with the default backlog of 5, which can refuse part of a burst of "
+                  f"module requests on Windows; {template} sets 128 (class Server). Copy it over (and set ROOT "
+                  "again if you changed it), or leave it if the deck loads fine.")
         return
     root_line = next(l for l in template.read_text(encoding="utf-8").splitlines() if l.startswith("ROOT ="))
     if any(l.rstrip() == root_line.rstrip() for l in text.splitlines()):

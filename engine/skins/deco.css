@@ -1,0 +1,308 @@
+/* deco: Art Deco. Dark: ivory on a black with a trace of emerald, flat gold
+   line work and jade. Light: black on ivory with bronze-gold lines. Every
+   slide sits in a gold frame of a heavy and a fine rule; in each corner the
+   fine rule steps across in three even steps around a quarter fan. On bare
+   title slides a rising sun stands at the foot: a gold half disc (arc, hub,
+   fan of rays) amid thin rays; titles are
+   wide-tracked capitals in the bundled sans.
+
+   Structural CSS: the frame (one gold layer shaped by a mask: heavy and
+   fine rule, corner pieces; on screen on the HUD around the
+   window, on paper and in ?edit on each slide, never on a slide that is
+   only a demo), the sunburst on bare
+   title slides, section slides as lacquer with an inlay of overlapping
+   fans (drawn in CSS), tracked capital titles with a
+   double rule and diamond, diamond bullets, square panels with a double gold
+   rule, diagram boxes with a fine inner rule, tables between double rules,
+   tracked capitals in the footer, a thin gold progress line.
+
+   Contrast (WCAG): dark fg 15.8, muted 8.4, accent 9.9; light fg 16.3,
+   muted 7.1, accent 4.7; on the densest sun ray dark fg 13.3, muted 7.0,
+   light 14.4 and 6.3. Panel text over black or white at least 8.3/6.7
+   (dark) and 11.3/7.4 (light). Section slides (lacquer with a fan inlay,
+   see below), text on the lacquer and on the inlay line: accent fg
+   6.6-11.9, muted 5.1, accent 4.6; neutral fg 8.5-18.3, muted 5.1,
+   accent 5.0. */
+
+/* --- dark: ivory and gold on black-emerald --------------------------------- */
+:root[data-ax-theme="dark"] {
+  --ax-bg: #0d1412;
+  --ax-fg: #f4ecd8;
+  --ax-muted: #b8ad92;
+  --ax-line: #e0c27e;
+  --ax-faint: #3a3d30;
+  --ax-accent: #ddb866;
+  --ax-accent-2: #6fc4a6;
+  --ax-cmap: #2a7a62, #4f9a72, #8fae66, #d4b462, #f6e6b8;
+  --ax-series: #ddb866, #6fc4a6, #f4ecd8, #9a7a3a, #5c6a62;
+  --ax-grade: #f4ecd8 1, #b8ad92 2, #7a7462 2, #3a3d30 2, #18201c 3, #0d1412 3, #ddb866 1, #6fc4a6 1;
+  --ax-texture: accent;
+  --ax-shadow: none;
+  --ax-glass: 78%;
+  --ax-frost: 92%;
+  --ax-glass-blur: 14px;
+  --ax-glass-tint: #0b100e;
+  --ax-glass-fg: #f4ecd8;
+  --ax-glass-muted: #e0d6bd;
+  --ax-glass-sheen: transparent;
+  --ax-glass-edge: #ddb866;
+  --ax-glass-hi: transparent;
+  --ax-glass-lo: transparent;
+  --ax-glass-shadow: rgb(0 0 0 / .6);
+  --ax-ambient: 0.4;
+  --ax-ambient-spread: 300px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.1;
+  --ax-ambient-lift: 0;
+  /* Skin-private. */
+  --ax-deco-gold: #c9a55a;            /* frame and ornaments */
+  --ax-deco-ray: rgb(221 184 102 / .1);
+  --ax-deco-ring: rgb(221 184 102 / .45);
+  color-scheme: dark;
+}
+
+/* --- light: black and bronze-gold on ivory ------------------------------- */
+:root[data-ax-theme="light"] {
+  --ax-bg: #f6f0e1;
+  --ax-fg: #15130e;
+  --ax-muted: #574f3c;
+  --ax-line: #15130e;
+  --ax-faint: #d8ccae;
+  --ax-accent: #8a6514;
+  --ax-accent-2: #1d5c48;
+  --ax-cmap: #e0c27a, #c49a45, #8f7024, #2f6b55, #0f3b30;
+  --ax-series: #8a6514, #1d5c48, #15130e, #c9a55a, #9a9078;
+  --ax-grade: #f6f0e1 4, #e9dfc6 2, #d8ccae 2, #9a9078 2, #574f3c 2, #15130e 2, #8a6514 1, #1d5c48 1;
+  --ax-texture: neutral;
+  --ax-shadow: none;
+  --ax-glass: 84%;
+  --ax-frost: 95%;
+  --ax-glass-blur: 14px;
+  --ax-glass-tint: #f6f0e1;
+  --ax-glass-fg: #15130e;
+  --ax-glass-muted: #3b3528;
+  --ax-glass-sheen: transparent;
+  --ax-glass-edge: #8a6514;
+  --ax-glass-hi: transparent;
+  --ax-glass-lo: transparent;
+  --ax-glass-shadow: rgb(40 30 10 / .3);
+  --ax-ambient: 0.45;
+  --ax-ambient-spread: 300px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.2;
+  --ax-ambient-lift: 0.7;
+  --ax-deco-gold: #a8822f;
+  --ax-deco-ray: rgb(168 130 47 / .13);
+  --ax-deco-ring: rgb(168 130 47 / .55);
+  color-scheme: light;
+}
+
+/* --- Texture ramps: emerald lacquer and black lacquer ------------------------ */
+:root {
+  --ax-texture-accent: #031d16, #0b3f31, #10503e, #3f9a7c;
+  --ax-texture-neutral: #050505, #141513, #262823, #6c6e64;
+  --ax-stroke: 3px;
+  /* Ornaments, drawn in slide px (1 unit = 1 px), gold through a mask.
+     Frame model from the outer edge: heavy rule 0-4, fine rule 9-11.
+     Corner piece (116 x 116): the fine rule steps down to the other edge
+     in three even steps; in the pocket between the steps and the heavy
+     rule sits a quarter fan (hub, five rays, an arc). One per corner,
+     because masks cannot be rotated. Sun disc (--ax-deco-fan, 260 x 80,
+     bare title slides only): a half fan of nine rays with hub and arc,
+     the corners' pitch, ray width and line weights; it stands on the fine
+     rule: its centre is the rule's centre line (10 px above the box's
+     foot), so the arc's ends and the hub's flat side lie in the rule and
+     nothing crosses it. Generated (corners and disc). */
+  --ax-deco-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 116 116' fill='none' stroke='black'%3E%3Cpath d='M118 10L88 10L88 36L62 36L62 62L36 62L36 88L10 88L10 118' stroke-width='2' stroke-linejoin='miter'/%3E%3Cpath d='M56.24 4A52.24 52.24 0 0 1 4 56.24' stroke-width='2'/%3E%3Cpath d='M4 4H15A11 11 0 0 1 4 15ZM19.97 4.98L49.16 6.76A45.24 45.24 0 0 1 47.8 15.33L19.49 8.01A16 16 0 0 0 19.97 4.98ZM18.89 9.86L46.09 20.58A45.24 45.24 0 0 1 42.16 28.31L17.49 12.6A16 16 0 0 0 18.89 9.86ZM16.35 14.18L38.91 32.78A45.24 45.24 0 0 1 32.78 38.91L14.18 16.35A16 16 0 0 0 16.35 14.18ZM12.6 17.49L28.31 42.16A45.24 45.24 0 0 1 20.58 46.09L9.86 18.89A16 16 0 0 0 12.6 17.49ZM8.01 19.49L15.33 47.8A45.24 45.24 0 0 1 6.76 49.16L4.98 19.97A16 16 0 0 0 8.01 19.49Z' fill='black' stroke='none'/%3E%3C/svg%3E");
+  --ax-deco-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 116 116' fill='none' stroke='black'%3E%3Cg transform='matrix(-1 0 0 1 116 0)'%3E%3Cpath d='M118 10L88 10L88 36L62 36L62 62L36 62L36 88L10 88L10 118' stroke-width='2' stroke-linejoin='miter'/%3E%3Cpath d='M56.24 4A52.24 52.24 0 0 1 4 56.24' stroke-width='2'/%3E%3Cpath d='M4 4H15A11 11 0 0 1 4 15ZM19.97 4.98L49.16 6.76A45.24 45.24 0 0 1 47.8 15.33L19.49 8.01A16 16 0 0 0 19.97 4.98ZM18.89 9.86L46.09 20.58A45.24 45.24 0 0 1 42.16 28.31L17.49 12.6A16 16 0 0 0 18.89 9.86ZM16.35 14.18L38.91 32.78A45.24 45.24 0 0 1 32.78 38.91L14.18 16.35A16 16 0 0 0 16.35 14.18ZM12.6 17.49L28.31 42.16A45.24 45.24 0 0 1 20.58 46.09L9.86 18.89A16 16 0 0 0 12.6 17.49ZM8.01 19.49L15.33 47.8A45.24 45.24 0 0 1 6.76 49.16L4.98 19.97A16 16 0 0 0 8.01 19.49Z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  --ax-deco-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 116 116' fill='none' stroke='black'%3E%3Cg transform='matrix(1 0 0 -1 0 116)'%3E%3Cpath d='M118 10L88 10L88 36L62 36L62 62L36 62L36 88L10 88L10 118' stroke-width='2' stroke-linejoin='miter'/%3E%3Cpath d='M56.24 4A52.24 52.24 0 0 1 4 56.24' stroke-width='2'/%3E%3Cpath d='M4 4H15A11 11 0 0 1 4 15ZM19.97 4.98L49.16 6.76A45.24 45.24 0 0 1 47.8 15.33L19.49 8.01A16 16 0 0 0 19.97 4.98ZM18.89 9.86L46.09 20.58A45.24 45.24 0 0 1 42.16 28.31L17.49 12.6A16 16 0 0 0 18.89 9.86ZM16.35 14.18L38.91 32.78A45.24 45.24 0 0 1 32.78 38.91L14.18 16.35A16 16 0 0 0 16.35 14.18ZM12.6 17.49L28.31 42.16A45.24 45.24 0 0 1 20.58 46.09L9.86 18.89A16 16 0 0 0 12.6 17.49ZM8.01 19.49L15.33 47.8A45.24 45.24 0 0 1 6.76 49.16L4.98 19.97A16 16 0 0 0 8.01 19.49Z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  --ax-deco-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 116 116' fill='none' stroke='black'%3E%3Cg transform='matrix(-1 0 0 -1 116 116)'%3E%3Cpath d='M118 10L88 10L88 36L62 36L62 62L36 62L36 88L10 88L10 118' stroke-width='2' stroke-linejoin='miter'/%3E%3Cpath d='M56.24 4A52.24 52.24 0 0 1 4 56.24' stroke-width='2'/%3E%3Cpath d='M4 4H15A11 11 0 0 1 4 15ZM19.97 4.98L49.16 6.76A45.24 45.24 0 0 1 47.8 15.33L19.49 8.01A16 16 0 0 0 19.97 4.98ZM18.89 9.86L46.09 20.58A45.24 45.24 0 0 1 42.16 28.31L17.49 12.6A16 16 0 0 0 18.89 9.86ZM16.35 14.18L38.91 32.78A45.24 45.24 0 0 1 32.78 38.91L14.18 16.35A16 16 0 0 0 16.35 14.18ZM12.6 17.49L28.31 42.16A45.24 45.24 0 0 1 20.58 46.09L9.86 18.89A16 16 0 0 0 12.6 17.49ZM8.01 19.49L15.33 47.8A45.24 45.24 0 0 1 6.76 49.16L4.98 19.97A16 16 0 0 0 8.01 19.49Z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  --ax-deco-fan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 80' fill='none' stroke='black'%3E%3Cpath d='M79 70A51 51 0 0 1 181 70' stroke-width='2'/%3E%3Cpath d='M117 70A13 13 0 0 1 143 70ZM147.57 66.1L172.96 60.48A44 44 0 0 0 170.35 52.46L146.51 62.82A18 18 0 0 1 147.57 66.1ZM145.51 60.86L167.91 47.67A44 44 0 0 0 162.95 40.84L143.48 58.07A18 18 0 0 1 145.51 60.86ZM141.93 56.52L159.16 37.05A44 44 0 0 0 152.33 32.09L139.14 54.49A18 18 0 0 1 141.93 56.52ZM137.18 53.49L147.54 29.65A44 44 0 0 0 139.52 27.04L133.9 52.43A18 18 0 0 1 137.18 53.49ZM131.73 52.08L134.22 26.2A44 44 0 0 0 125.78 26.2L128.27 52.08A18 18 0 0 1 131.73 52.08ZM126.1 52.43L120.48 27.04A44 44 0 0 0 112.46 29.65L122.82 53.49A18 18 0 0 1 126.1 52.43ZM120.86 54.49L107.67 32.09A44 44 0 0 0 100.84 37.05L118.07 56.52A18 18 0 0 1 120.86 54.49ZM116.52 58.07L97.05 40.84A44 44 0 0 0 92.09 47.67L114.49 60.86A18 18 0 0 1 116.52 58.07ZM113.49 62.82L89.65 52.46A44 44 0 0 0 87.04 60.48L112.43 66.1A18 18 0 0 1 113.49 62.82Z' fill='black' stroke='none'/%3E%3C/svg%3E");
+  --ax-deco-diamond: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L10 5 5 10 0 5Z'/%3E%3C/svg%3E");
+  /* Frame geometry: inset of the frame, corner piece, sun disc. */
+  --ax-deco-in: 16px;
+  --ax-deco-c: 116px;
+  --ax-deco-fw: 260px;
+  --ax-deco-fh: 80px;
+  /* Section slides: a lacquer panel of overlapping fans, drawn in CSS
+     (below). One tile (144 x 72): rows of half discs on a staggered grid,
+     each lower row covering the one above like scales; every fan has the
+     corner fans' anatomy (a hub, rays, two arcs). A mask: the gold comes
+     from --ax-deco-inlay. */
+  --ax-texture-params: "kind css";
+  --ax-deco-fans: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='72' fill='none' stroke-width='1.6'%3E%3Cmask id='m'%3E%3Crect width='144' height='72' fill='black'/%3E%3Cpath d='M-72 0A72 72 0 0 1 72 0Z' fill='black'/%3E%3Cpath d='M-69.8 0A69.8 69.8 0 0 1 69.8 0M-57.6 0A57.6 57.6 0 0 1 57.6 0M-14.4 0A14.4 14.4 0 0 1 14.4 0M-13.5 -4.9L-54.1 -19.7M-11 -9.3L-44.1 -37M-7.2 -12.5L-28.8 -49.9M-2.5 -14.2L-10 -56.7M2.5 -14.2L10 -56.7M7.2 -12.5L28.8 -49.9M11 -9.3L44.1 -37M13.5 -4.9L54.1 -19.7' stroke='white'/%3E%3Cpath d='M72 0A72 72 0 0 1 216 0Z' fill='black'/%3E%3Cpath d='M74.2 0A69.8 69.8 0 0 1 213.8 0M86.4 0A57.6 57.6 0 0 1 201.6 0M129.6 0A14.4 14.4 0 0 1 158.4 0M130.5 -4.9L89.9 -19.7M133 -9.3L99.9 -37M136.8 -12.5L115.2 -49.9M141.5 -14.2L134 -56.7M146.5 -14.2L154 -56.7M151.2 -12.5L172.8 -49.9M155 -9.3L188.1 -37M157.5 -4.9L198.1 -19.7' stroke='white'/%3E%3Cpath d='M-144 36A72 72 0 0 1 0 36Z' fill='black'/%3E%3Cpath d='M-141.8 36A69.8 69.8 0 0 1 -2.2 36M-129.6 36A57.6 57.6 0 0 1 -14.4 36M-86.4 36A14.4 14.4 0 0 1 -57.6 36M-85.5 31.1L-126.1 16.3M-83 26.7L-116.1 -1M-79.2 23.5L-100.8 -13.9M-74.5 21.8L-82 -20.7M-69.5 21.8L-62 -20.7M-64.8 23.5L-43.2 -13.9M-61 26.7L-27.9 -1M-58.5 31.1L-17.9 16.3' stroke='white'/%3E%3Cpath d='M0 36A72 72 0 0 1 144 36Z' fill='black'/%3E%3Cpath d='M2.2 36A69.8 69.8 0 0 1 141.8 36M14.4 36A57.6 57.6 0 0 1 129.6 36M57.6 36A14.4 14.4 0 0 1 86.4 36M58.5 31.1L17.9 16.3M61 26.7L27.9 -1M64.8 23.5L43.2 -13.9M69.5 21.8L62 -20.7M74.5 21.8L82 -20.7M79.2 23.5L100.8 -13.9M83 26.7L116.1 -1M85.5 31.1L126.1 16.3' stroke='white'/%3E%3Cpath d='M144 36A72 72 0 0 1 288 36Z' fill='black'/%3E%3Cpath d='M146.2 36A69.8 69.8 0 0 1 285.8 36M158.4 36A57.6 57.6 0 0 1 273.6 36M201.6 36A14.4 14.4 0 0 1 230.4 36M202.5 31.1L161.9 16.3M205 26.7L171.9 -1M208.8 23.5L187.2 -13.9M213.5 21.8L206 -20.7M218.5 21.8L226 -20.7M223.2 23.5L244.8 -13.9M227 26.7L260.1 -1M229.5 31.1L270.1 16.3' stroke='white'/%3E%3Cpath d='M-72 72A72 72 0 0 1 72 72Z' fill='black'/%3E%3Cpath d='M-69.8 72A69.8 69.8 0 0 1 69.8 72M-57.6 72A57.6 57.6 0 0 1 57.6 72M-14.4 72A14.4 14.4 0 0 1 14.4 72M-13.5 67.1L-54.1 52.3M-11 62.7L-44.1 35M-7.2 59.5L-28.8 22.1M-2.5 57.8L-10 15.3M2.5 57.8L10 15.3M7.2 59.5L28.8 22.1M11 62.7L44.1 35M13.5 67.1L54.1 52.3' stroke='white'/%3E%3Cpath d='M72 72A72 72 0 0 1 216 72Z' fill='black'/%3E%3Cpath d='M74.2 72A69.8 69.8 0 0 1 213.8 72M86.4 72A57.6 57.6 0 0 1 201.6 72M129.6 72A14.4 14.4 0 0 1 158.4 72M130.5 67.1L89.9 52.3M133 62.7L99.9 35M136.8 59.5L115.2 22.1M141.5 57.8L134 15.3M146.5 57.8L154 15.3M151.2 59.5L172.8 22.1M155 62.7L188.1 35M157.5 67.1L198.1 52.3' stroke='white'/%3E%3Cpath d='M-144 108A72 72 0 0 1 0 108Z' fill='black'/%3E%3Cpath d='M-141.8 108A69.8 69.8 0 0 1 -2.2 108M-129.6 108A57.6 57.6 0 0 1 -14.4 108M-86.4 108A14.4 14.4 0 0 1 -57.6 108M-85.5 103.1L-126.1 88.3M-83 98.7L-116.1 71M-79.2 95.5L-100.8 58.1M-74.5 93.8L-82 51.3M-69.5 93.8L-62 51.3M-64.8 95.5L-43.2 58.1M-61 98.7L-27.9 71M-58.5 103.1L-17.9 88.3' stroke='white'/%3E%3Cpath d='M0 108A72 72 0 0 1 144 108Z' fill='black'/%3E%3Cpath d='M2.2 108A69.8 69.8 0 0 1 141.8 108M14.4 108A57.6 57.6 0 0 1 129.6 108M57.6 108A14.4 14.4 0 0 1 86.4 108M58.5 103.1L17.9 88.3M61 98.7L27.9 71M64.8 95.5L43.2 58.1M69.5 93.8L62 51.3M74.5 93.8L82 51.3M79.2 95.5L100.8 58.1M83 98.7L116.1 71M85.5 103.1L126.1 88.3' stroke='white'/%3E%3Cpath d='M144 108A72 72 0 0 1 288 108Z' fill='black'/%3E%3Cpath d='M146.2 108A69.8 69.8 0 0 1 285.8 108M158.4 108A57.6 57.6 0 0 1 273.6 108M201.6 108A14.4 14.4 0 0 1 230.4 108M202.5 103.1L161.9 88.3M205 98.7L171.9 71M208.8 95.5L187.2 58.1M213.5 93.8L206 51.3M218.5 93.8L226 51.3M223.2 95.5L244.8 58.1M227 98.7L260.1 71M229.5 103.1L270.1 88.3' stroke='white'/%3E%3Cpath d='M-72 144A72 72 0 0 1 72 144Z' fill='black'/%3E%3Cpath d='M-69.8 144A69.8 69.8 0 0 1 69.8 144M-57.6 144A57.6 57.6 0 0 1 57.6 144M-14.4 144A14.4 14.4 0 0 1 14.4 144M-13.5 139.1L-54.1 124.3M-11 134.7L-44.1 107M-7.2 131.5L-28.8 94.1M-2.5 129.8L-10 87.3M2.5 129.8L10 87.3M7.2 131.5L28.8 94.1M11 134.7L44.1 107M13.5 139.1L54.1 124.3' stroke='white'/%3E%3Cpath d='M72 144A72 72 0 0 1 216 144Z' fill='black'/%3E%3Cpath d='M74.2 144A69.8 69.8 0 0 1 213.8 144M86.4 144A57.6 57.6 0 0 1 201.6 144M129.6 144A14.4 14.4 0 0 1 158.4 144M130.5 139.1L89.9 124.3M133 134.7L99.9 107M136.8 131.5L115.2 94.1M141.5 129.8L134 87.3M146.5 129.8L154 87.3M151.2 131.5L172.8 94.1M155 134.7L188.1 107M157.5 139.1L198.1 124.3' stroke='white'/%3E%3Cpath d='M-144 180A72 72 0 0 1 0 180Z' fill='black'/%3E%3Cpath d='M-141.8 180A69.8 69.8 0 0 1 -2.2 180M-129.6 180A57.6 57.6 0 0 1 -14.4 180M-86.4 180A14.4 14.4 0 0 1 -57.6 180M-85.5 175.1L-126.1 160.3M-83 170.7L-116.1 143M-79.2 167.5L-100.8 130.1M-74.5 165.8L-82 123.3M-69.5 165.8L-62 123.3M-64.8 167.5L-43.2 130.1M-61 170.7L-27.9 143M-58.5 175.1L-17.9 160.3' stroke='white'/%3E%3Cpath d='M0 180A72 72 0 0 1 144 180Z' fill='black'/%3E%3Cpath d='M2.2 180A69.8 69.8 0 0 1 141.8 180M14.4 180A57.6 57.6 0 0 1 129.6 180M57.6 180A14.4 14.4 0 0 1 86.4 180M58.5 175.1L17.9 160.3M61 170.7L27.9 143M64.8 167.5L43.2 130.1M69.5 165.8L62 123.3M74.5 165.8L82 123.3M79.2 167.5L100.8 130.1M83 170.7L116.1 143M85.5 175.1L126.1 160.3' stroke='white'/%3E%3Cpath d='M144 180A72 72 0 0 1 288 180Z' fill='black'/%3E%3Cpath d='M146.2 180A69.8 69.8 0 0 1 285.8 180M158.4 180A57.6 57.6 0 0 1 273.6 180M201.6 180A14.4 14.4 0 0 1 230.4 180M202.5 175.1L161.9 160.3M205 170.7L171.9 143M208.8 167.5L187.2 130.1M213.5 165.8L206 123.3M218.5 165.8L226 123.3M223.2 167.5L244.8 130.1M227 170.7L260.1 143M229.5 175.1L270.1 160.3' stroke='white'/%3E%3Cpath d='M-72 216A72 72 0 0 1 72 216Z' fill='black'/%3E%3Cpath d='M-69.8 216A69.8 69.8 0 0 1 69.8 216M-57.6 216A57.6 57.6 0 0 1 57.6 216M-14.4 216A14.4 14.4 0 0 1 14.4 216M-13.5 211.1L-54.1 196.3M-11 206.7L-44.1 179M-7.2 203.5L-28.8 166.1M-2.5 201.8L-10 159.3M2.5 201.8L10 159.3M7.2 203.5L28.8 166.1M11 206.7L44.1 179M13.5 211.1L54.1 196.3' stroke='white'/%3E%3Cpath d='M72 216A72 72 0 0 1 216 216Z' fill='black'/%3E%3Cpath d='M74.2 216A69.8 69.8 0 0 1 213.8 216M86.4 216A57.6 57.6 0 0 1 201.6 216M129.6 216A14.4 14.4 0 0 1 158.4 216M130.5 211.1L89.9 196.3M133 206.7L99.9 179M136.8 203.5L115.2 166.1M141.5 201.8L134 159.3M146.5 201.8L154 159.3M151.2 203.5L172.8 166.1M155 206.7L188.1 179M157.5 211.1L198.1 196.3' stroke='white'/%3E%3C/mask%3E%3Crect width='144' height='72' fill='black' mask='url(%23m)'/%3E%3C/svg%3E");
+  --ax-deco-fan-w: 144px;
+  --ax-deco-fan-h: 72px;
+  /* The inlay's dull gold per lacquer, and how far it recedes in the band
+     through the middle, where the title sits. */
+  --ax-deco-inlay-accent: #6e5a2c;
+  --ax-deco-inlay-neutral: #5c4a25;
+  --ax-deco-calm: rgb(0 0 0 / .22);
+}
+
+/* --- Text on textured slides ----------------------------------------------- */
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #cfe8dc; --ax-line: #ffffff; --ax-faint: #3f9a7c;
+  --ax-accent: #f0d48e; --ax-accent-2: #ffffff; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #cfc8b4; --ax-line: #ffffff; --ax-faint: #4a4c44;
+  --ax-accent: #e0c27e; --ax-accent-2: #6fc4a6; color: var(--ax-fg);
+}
+/* The gold there, also on morph stand-ins from such a slide (they carry its
+   data-ax-texture), so a title's rule and diamond keep it mid-morph. */
+:is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="accent"] { --ax-deco-gold: #e0c27e; --ax-deco-ring: rgb(224 194 126 / .5); }
+:is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="neutral"] { --ax-deco-gold: #c9a55a; --ax-deco-ring: rgb(201 165 90 / .5); }
+
+/* --- Section slides: lacquer with a fan inlay ---------------------------------- */
+/* The ramp's lacquer, the fans over it in a dull gold that keeps white text
+   at 4.5 (the bright gold of the frame stays the frame's). The fans travel
+   with the parallax; the frame stands still around the window. The calm
+   band is measured in slide px from the slide's top edge (the window is
+   taller by the bleed above and below), so it sits behind the middle of
+   the slide at any aspect ratio. */
+.ax-texture-css { overflow: hidden; background: var(--ax-ramp-1); }
+.ax-texture-css::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: var(--ax-deco-inlay);
+  --m: var(--ax-deco-fans) var(--ax-texture-x) var(--ax-texture-y) / var(--ax-deco-fan-w) var(--ax-deco-fan-h) repeat,
+    linear-gradient(var(--ax-fg) calc(var(--ax-bleed-y, 0px) + 281px),
+      var(--ax-deco-calm) calc(var(--ax-bleed-y, 0px) + 432px) calc(var(--ax-bleed-y, 0px) + 648px),
+      var(--ax-fg) calc(var(--ax-bleed-y, 0px) + 799px));
+  -webkit-mask: var(--m); -webkit-mask-composite: source-in;
+  mask: var(--m); mask-composite: intersect;
+}
+.ax-texture-css[data-ax-texture="accent"] { --ax-deco-inlay: var(--ax-deco-inlay-accent); }
+.ax-texture-css[data-ax-texture="neutral"] { --ax-deco-inlay: var(--ax-deco-inlay-neutral); }
+
+/* --- The frame --------------------------------------------------------------- */
+/* One see-through layer in gold, shaped by a mask: the heavy outer rule,
+   the fine inner rule (strips that stop where the corner pieces take over,
+   with a few px of overlap so the joins have no gap), the four corner
+   pieces. On screen it frames the WINDOW, not the slide: it sits on the
+   HUD, grown by the bleed, so the corners are in the window corners at any
+   aspect ratio,
+   and it stands still while the slides travel under it. Not while the
+   current slide is nothing but a demo (the HUD's data-ax-demo-only; the
+   demo fills the slide and has its own look); it stays on full pictures,
+   where it frames the photo. On paper and in ?edit (no bleed, no HUD)
+   every slide carries it itself, again except demo-only slides. */
+:root {
+  --ax-deco-frame:
+    linear-gradient(#000, #000) left top / 100% 4px no-repeat,
+    linear-gradient(#000, #000) left bottom / 100% 4px no-repeat,
+    linear-gradient(#000, #000) left top / 4px 100% no-repeat,
+    linear-gradient(#000, #000) right top / 4px 100% no-repeat,
+    linear-gradient(#000, #000) left calc(var(--ax-deco-c) - 6px) top 9px / calc(100% - 2 * var(--ax-deco-c) + 12px) 2px no-repeat,
+    linear-gradient(#000, #000) left 9px top calc(var(--ax-deco-c) - 6px) / 2px calc(100% - 2 * var(--ax-deco-c) + 12px) no-repeat,
+    linear-gradient(#000, #000) right 9px top calc(var(--ax-deco-c) - 6px) / 2px calc(100% - 2 * var(--ax-deco-c) + 12px) no-repeat,
+    linear-gradient(#000, #000) left calc(var(--ax-deco-c) - 6px) bottom 9px / calc(100% - 2 * var(--ax-deco-c) + 12px) 2px no-repeat,
+    var(--ax-deco-tl) left top / var(--ax-deco-c) var(--ax-deco-c) no-repeat,
+    var(--ax-deco-tr) right top / var(--ax-deco-c) var(--ax-deco-c) no-repeat,
+    var(--ax-deco-bl) left bottom / var(--ax-deco-c) var(--ax-deco-c) no-repeat,
+    var(--ax-deco-br) right bottom / var(--ax-deco-c) var(--ax-deco-c) no-repeat;
+}
+html:not(.ax-print, .ax-edit, .ax-edit-loading) .ax-stage > .ax-hud:not([data-ax-demo-only])::before,
+html:is(.ax-print, .ax-edit, .ax-edit-loading) slide:not([data-ax-demo-only])::after {
+  content: ""; position: absolute; pointer-events: none;
+  inset: calc(var(--ax-deco-in) - var(--ax-bleed-y, 0px)) calc(var(--ax-deco-in) - var(--ax-bleed-x, 0px));
+  background: var(--ax-deco-gold);
+  -webkit-mask: var(--ax-deco-frame); mask: var(--ax-deco-frame);
+}
+
+/* --- Rising sun on bare title slides ------------------------------------------- */
+/* Rays, two rings and the sun disc share one centre at the foot: on the
+   centre line of the frame's fine rule (26px above the window edge),
+   centred on the window; everything below that line is covered, so rays
+   and rings end in the rule and nothing crosses it. The rays start 105px
+   out from the centre, so the hub stays open for the disc. It
+   rides with the slide but reaches into the bleed (this slide clips at
+   the window edge instead of its own: --ax-bleed is the bleed of the one
+   axis that has one; the rays are sized by each axis's own bleed, so
+   nothing reaches past the slide on the other axis, at 4:3 neither), so
+   it stays centred at the foot at any aspect ratio. In the open hub
+   stands the sun disc in gold (::after, the --ax-deco-fan mask at the
+   foot of the frame's box; on paper and in ?edit, where ::after is the
+   frame, it joins the frame's mask). Only these slides
+   clip so, not all (--ax-slide-clip: window would let every slide's
+   content and glow out). Behind the slide's content (the slide is its own
+   layer). Not on picture slides, textured slides or slides with an
+   ambient glow. */
+slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2) {
+  isolation: isolate; overflow: clip; overflow-clip-margin: var(--ax-bleed, 0px);
+}
+slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2)::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: calc(-1 * var(--ax-bleed-y, 0px)) calc(-1 * var(--ax-bleed-x, 0px));
+  --o: 50% calc(100% - 26px);
+  background-image:
+    linear-gradient(transparent calc(100% - 26px), var(--ax-bg) 0),
+    radial-gradient(circle at var(--o), transparent 299px, var(--ax-deco-ring) 300px 302px, transparent 303px 315px, var(--ax-deco-ring) 316px 317px, transparent 318px),
+    radial-gradient(circle at var(--o), var(--ax-bg) 104px, transparent 105px 330px, var(--ax-bg) 980px),
+    repeating-conic-gradient(from -90.8deg at var(--o), var(--ax-deco-ray) 0deg 1.6deg, transparent 1.6deg 9deg);
+}
+html:not(.ax-print, .ax-edit, .ax-edit-loading) slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2)::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: calc(var(--ax-deco-in) - var(--ax-bleed-y, 0px)) calc(var(--ax-deco-in) - var(--ax-bleed-x, 0px));
+  background: var(--ax-deco-gold);
+  -webkit-mask: var(--ax-deco-fan) center bottom / var(--ax-deco-fw) var(--ax-deco-fh) no-repeat;
+  mask: var(--ax-deco-fan) center bottom / var(--ax-deco-fw) var(--ax-deco-fh) no-repeat;
+}
+html:is(.ax-print, .ax-edit, .ax-edit-loading) slide[bare]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient)):has(> h2)::after {
+  -webkit-mask: var(--ax-deco-frame), var(--ax-deco-fan) center bottom / var(--ax-deco-fw) var(--ax-deco-fh) no-repeat;
+  mask: var(--ax-deco-frame), var(--ax-deco-fan) center bottom / var(--ax-deco-fw) var(--ax-deco-fh) no-repeat;
+}
+
+/* --- Titles: tracked capitals ---------------------------------------------------- */
+/* Capitals with wide tracking run long, so h1 is set smaller; it keeps its
+   place at the top left. A double rule with a diamond sits under it. */
+:is(slide, .ax-morph) > h1 {
+  font-size: 0.74em; font-weight: 500; text-transform: uppercase; letter-spacing: 0.16em;
+  padding-top: 0.25em;
+}
+:is(slide, .ax-morph) > h1:not(:has(> :is(.glass, .frost, .smoke, .milk)))::after {
+  content: ""; display: block; width: 4.2em; height: 10px; margin-top: 0.35em;
+  background: var(--ax-deco-gold);
+  --m: var(--ax-deco-diamond) 0 0 / 10px 10px no-repeat,
+    linear-gradient(#000, #000) 16px 3px / calc(100% - 16px) 2px no-repeat,
+    linear-gradient(#000, #000) 16px 7px / calc(100% - 16px) 1px no-repeat;
+  -webkit-mask: var(--m); mask: var(--m);
+}
+:is(slide, .ax-morph) > h2 {
+  font-weight: 300; text-transform: uppercase; letter-spacing: 0.22em; margin-right: -0.22em;
+  position: relative;
+}
+:is(slide, .ax-morph) > h2::after {
+  content: ""; position: absolute; left: 50%; bottom: -0.55em; width: 5em; height: 12px; transform: translateX(-50%);
+  background: var(--ax-deco-gold);
+  --m: var(--ax-deco-diamond) center / 12px 12px no-repeat,
+    linear-gradient(#000, #000) left 4px / calc(50% - 14px) 2px no-repeat,
+    linear-gradient(#000, #000) left 8px / calc(50% - 14px) 1px no-repeat,
+    linear-gradient(#000, #000) right 4px / calc(50% - 14px) 2px no-repeat,
+    linear-gradient(#000, #000) right 8px / calc(50% - 14px) 1px no-repeat;
+  -webkit-mask: var(--m); mask: var(--m);
+}
+
+/* --- Lists: gold diamonds ---------------------------------------------------------- */
+:is(slide, .ax-morph) ul > li::marker { content: "\25C6\2002"; color: var(--ax-deco-gold); font-size: 0.6em; }
+
+/* --- Panels: square, a gold double rule --------------------------------------------- */
+:is(slide, .ax-morph) :is(.glass, .frost) {
+  border: 5px double var(--ax-glass-edge); border-radius: 0;
+}
+
+/* --- Diagrams: square boxes with a fine inner rule ------------------------------------ */
+diagram > box:not([shape="none"]) { outline: 1px solid; outline-color: inherit; outline-offset: calc(-3 * var(--ax-stroke)); }
+diagram > box[fill] { outline-color: var(--ax-bg); }
+diagram > box.muted { outline: 0; }
+diagram > box[double] { outline: 0; }
+
+/* --- Tables: between double rules, capitals in the head ------------------------------- */
+:is(slide, .ax-morph) table:not(datatable table) { border-top: 5px double var(--ax-deco-gold); border-bottom: 5px double var(--ax-deco-gold); }
+:is(slide, .ax-morph) table:not(datatable table) th { text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.8em; color: var(--ax-accent); }
+:is(slide, .ax-morph) th { border-bottom-color: var(--ax-deco-gold); }
+
+/* --- HUD ----------------------------------------------------------------------------- */
+.ax-footer { text-transform: uppercase; letter-spacing: 0.24em; bottom: calc(34px - var(--ax-bleed-y)); }
+.ax-progress { height: 3px; background: var(--ax-faint); }
+.ax-progress > div { background: var(--ax-deco-gold); }

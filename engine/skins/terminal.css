@@ -1,0 +1,607 @@
+/* terminal: a text terminal. Dark is a green phosphor screen, near black,
+   with amber and cyan as the two accents, faint static scanlines, a soft
+   glow in the middle of the tube and a little bloom on the letters. Light is
+   the printout of the same session on continuous-form paper: pale green
+   bars, tractor-feed holes and a perforation down both edges, black ink.
+
+   Type: a monospace system stack for all slide text (Consolas, Cascadia
+   Mono, SF Mono, Menlo, DejaVu Sans Mono, Liberation Mono; the narrowest
+   common one first). Without any
+   of them it falls back to the bundled Inter: then it is a green-on-black
+   (or green-bar paper) skin in a proportional face, still sound, only less
+   in character. The chart layout measures text with the real face, so
+   labels stay inside. The overview and its panel keep their own font.
+
+   Beyond the variables this skin draws: scanlines and tube glow (dark),
+   paper bars, holes and perforation (light) as background images of plain
+   slides; a "> " prompt before titles and a block cursor after headings of
+   section slides; "- " list marks; square panels with a phosphor edge;
+   dashed table rules; a progress bar made of blocks. The slides lie in a
+   column (--ax-flow: column, see "The column" at the end): on paper one
+   long fan-fold strip pulled upward, perforated between the sheets; on the
+   tube the text scrolls up in steps under standing scanlines, the picture
+   tears for a moment when a section slide scrolls in (see the end), and the
+   progress bar is a scrollbar on the right.
+
+   Contrast (WCAG): dark fg 15.6 (13.0 on the brightest glow), muted 9.4
+   (7.9), accent 10.6 (8.8); light fg 15.4 (13.4 on a green bar), muted 6.3
+   (5.4), accent 6.1 (5.3). Section sheets (lightest / darkest
+   ground behind text): dark accent in the dialog fg 18.2, muted 11.7,
+   accent 11.1, footer on the shade field 6.3; dark neutral fg 13.7 /
+   16.9, muted 9.8 / 12.1; light accent fg 13.4 / 15.4, muted 6.4 / 7.4,
+   accent 6.2 / 7.1; light neutral fg 11.5 / 12.9, muted 5.5 / 6.2,
+   accent 5.3 / 5.9. */
+
+:root[data-ax-theme="dark"] {
+  --ax-bg: #0a0f0b;
+  --ax-fg: #b8f5c4;
+  --ax-muted: #7fc48f;
+  --ax-line: #b8f5c4;
+  --ax-faint: #24442e;
+  --ax-accent: #ffb000;          /* amber */
+  --ax-accent-2: #6fd9ff;        /* cyan */
+  --ax-cmap: #1f5230, #2f8247, #52c06e, #a2f0ae, #effff0;
+  --ax-series: #ffb000, #6fd9ff, #7fc48f, #4c8a5c, #2c5838;
+  --ax-grade: #effff0 1, #b8f5c4 2, #7fc48f 2, #3f7a4f 2, #1d3a26 2, #0a0f0b 4, #ffb000 1;
+  --ax-texture: neutral;
+  --ax-shadow: none;
+  --ax-stroke: 3px;
+  --ax-font: Consolas, 'Cascadia Mono', 'SF Mono', Menlo, 'DejaVu Sans Mono', 'Liberation Mono', var(--ax-sans);
+  --ax-glass: 78%;
+  --ax-frost: 90%;
+  --ax-glass-blur: 8px;
+  --ax-glass-tint: #050806;
+  --ax-glass-fg: #c8ffd2;
+  --ax-glass-muted: #9fdcae;
+  --ax-glass-sheen: rgb(5 8 6 / .2);
+  --ax-glass-edge: rgb(127 196 143 / .8);
+  --ax-glass-hi: rgb(184 245 196 / .25);
+  --ax-glass-lo: rgb(0 0 0 / .4);
+  --ax-glass-shadow: rgb(0 0 0 / .7);
+  --ax-ambient: 0.35;
+  --ax-ambient-spread: 280px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1;
+  --ax-ambient-lift: 0;
+  /* skin-private */
+  --ax-terminal-glow: rgb(127 255 160 / .28);     /* bloom around letters */
+  --ax-terminal-scan: rgb(0 0 0 / .32);           /* every fourth pixel row */
+  --ax-terminal-tube: #14241a;                    /* the glow in the middle of the tube */
+  --ax-terminal-bar: transparent;                 /* paper only */
+  --ax-terminal-hole: transparent;
+  --ax-terminal-perf: transparent;
+  --ax-terminal-scan-heavy: rgb(0 0 0 / .55);     /* textured neutral: every other pair of rows */
+  --ax-terminal-box-shadow: #000000;
+  --ax-terminal-vignette: rgb(0 0 0 / .6);
+  color-scheme: dark;
+}
+
+:root[data-ax-theme="light"] {
+  --ax-bg: #fbfcf8;
+  --ax-fg: #1c241e;
+  --ax-muted: #4f6354;
+  --ax-line: #1c241e;
+  --ax-faint: #b5c3b7;
+  --ax-accent: #9a4a00;          /* amber ink */
+  --ax-accent-2: #1f5fa8;        /* blue ink */
+  --ax-cmap: #b3dbb8, #86c290, #5aa86a, #2f7a42, #154a26;
+  --ax-series: #9a4a00, #1f5fa8, #2f7a42, #8fa894, #b5c3b7;
+  --ax-grade: #fbfcf8 4, #dff0df 2, #b9d2bc 2, #8fa894 2, #4f6354 2, #1c241e 2, #9a4a00 1;
+  --ax-texture: accent;
+  --ax-shadow: none;
+  --ax-stroke: 3px;
+  --ax-font: Consolas, 'Cascadia Mono', 'SF Mono', Menlo, 'DejaVu Sans Mono', 'Liberation Mono', var(--ax-sans);
+  --ax-glass: 76%;
+  --ax-frost: 90%;
+  --ax-glass-blur: 8px;
+  --ax-glass-tint: #fbfcf8;
+  --ax-glass-fg: #1c241e;
+  --ax-glass-muted: #34443a;
+  --ax-glass-sheen: rgb(251 252 248 / .3);
+  --ax-glass-edge: rgb(28 36 30 / .55);
+  --ax-glass-hi: rgb(255 255 255 / .6);
+  --ax-glass-lo: rgb(0 0 0 / .1);
+  --ax-glass-shadow: rgb(0 0 0 / .22);
+  --ax-ambient: 0.45;
+  --ax-ambient-spread: 300px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.2;
+  --ax-ambient-lift: 0.7;
+  --ax-terminal-glow: transparent;
+  --ax-terminal-scan: transparent;
+  --ax-terminal-tube: transparent;
+  --ax-terminal-bar: #dff0df;
+  --ax-terminal-hole: #e4e8de;
+  --ax-terminal-perf: #c3cbbd;
+  --ax-terminal-scan-heavy: transparent;
+  --ax-terminal-box-shadow: transparent;
+  --ax-terminal-vignette: transparent;
+  color-scheme: light;
+}
+
+/* Textures, drawn in CSS (kind css, below), ramps per mode, shadow to
+   highlight. Dark: accent is a text-mode desktop, a light-shade field with
+   a dialog box (the box sits on the slide), neutral the bare tube with a
+   faint burnt-in screen dump, heavy scanlines and a frozen roll bar.
+   Light: accent is the job separator page of the same printout (inverse
+   bars, a giant prompt and a giant cursor printed in block characters),
+   neutral a grey carbon copy with the dump printed faintly. */
+:root[data-ax-theme="dark"] {
+  --ax-texture-accent: #010603, #0a2a15, #1d6236, #7dff9e;
+  --ax-texture-neutral: #000000, #040906, #0f2417, #4c8a5c;
+}
+:root[data-ax-theme="light"] {
+  --ax-texture-accent: #1c241e, #fbfcf8, #dff0df, #ffffff;     /* ink, paper, bar, white */
+  --ax-texture-neutral: #2c3530, #e6e8e2, #dde1d9, #f1f2ed;    /* ink, carbon copy, fold, light */
+}
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #c8ffd2; --ax-muted: #8fd49f; --ax-line: #c8ffd2; --ax-faint: #2c5838;
+  --ax-accent: #ffb000; --ax-accent-2: #6fd9ff; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #b8f5c4; --ax-muted: #8fd49f; --ax-line: #b8f5c4; --ax-faint: #2c4a35;
+  --ax-accent: #ffb000; --ax-accent-2: #6fd9ff; color: var(--ax-fg);
+}
+/* Light: black ink on both sheets. */
+:root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture] {
+  --ax-fg: #1c241e; --ax-muted: #46584b; --ax-line: #1c241e; --ax-faint: #b5c3b7;
+  --ax-accent: #8a4200; --ax-accent-2: #1f5fa8;
+}
+
+/* --- Structure ------------------------------------------------------------ */
+
+/* The screen (dark) or the paper (light). Layers, top first: holes and
+   perforation at both edges, green bars (216 px period, so a printed page
+   starts on a bar), scanlines, tube glow. Each layer is transparent in the
+   theme it does not belong to. */
+slide:not([data-ax-texture]), slide:not([data-ax-texture])::before {
+  background-image:
+    radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
+    radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
+    repeating-linear-gradient(to bottom, var(--ax-terminal-perf) 0 8px, transparent 8px 16px),
+    repeating-linear-gradient(to bottom, var(--ax-terminal-perf) 0 8px, transparent 8px 16px),
+    repeating-linear-gradient(to bottom, var(--ax-terminal-bar) 0 108px, transparent 108px 216px),
+    repeating-linear-gradient(to bottom, transparent 0 3px, var(--ax-terminal-scan) 3px 4px),
+    radial-gradient(ellipse 70% 65% at 50% 48%, var(--ax-terminal-tube), transparent);
+  background-size: 54px 54px, 54px 54px, 2px 100%, 2px 100%, auto, auto, auto;
+  background-position: left 4px top 0, right 4px top 0, left 66px top 0, right 66px top 0, 0 0, 0 0, 0 0;
+  background-repeat: repeat-y, repeat-y, no-repeat, no-repeat, repeat, repeat, no-repeat;
+}
+/* On screen the picture fills the window: the layers move to a pseudo-element
+   as large as the slide plus the bleed (the strips beside or above and below
+   the slide when the window is not 16:9), so the tube's glow is centred in
+   the window and the scanlines reach its edges; on paper the sheet is as
+   wide as the window, its holes and perforation at the window's edges, and
+   in a taller window it simply runs on above and below (bars and holes
+   keep their pitch from the slide's top). The slide lets it out to the
+   window edge (--ax-slide-clip: window). The layer travels with its slide;
+   neighbours lie twice the bleed apart, so two sheets meet in the middle of
+   the gap, at the window edge at rest. */
+:root { --ax-slide-clip: window; }
+html:not(.ax-print, .ax-edit, .ax-edit-loading) slide:not([data-ax-texture]) { background-image: none; }
+html:not(.ax-print, .ax-edit, .ax-edit-loading) slide:not([data-ax-texture])::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x));
+  background-position: left 4px top var(--ax-bleed-y), right 4px top var(--ax-bleed-y), left 66px top 0, right 66px top 0,
+    0 var(--ax-bleed-y), 0 var(--ax-bleed-y), 0 0;
+}
+
+/* Phosphor bloom on all slide text (transparent on paper). */
+:is(slide, .ax-morph) { text-shadow: 0 0 0.3em var(--ax-terminal-glow); }
+slide[layout="full"] { text-shadow: none; }
+
+/* A prompt before every title, a block cursor after the heading of a
+   section or title slide. .ax-morph > h1/h2: the stand-in of a title in a
+   morph (a copy in the overlay, as wide as the original's box) keeps them;
+   the engine marks it with its slide's layout and whether it was the
+   slide's first child, and gives it the slide's text colours, so prompt
+   and cursor keep the colours of a section slide too. */
+:is(slide, .ax-morph) > h1::before { content: "> "; color: var(--ax-muted); }
+slide:not([layout]) > h2:first-child::after, .ax-morph > h2[data-ax-first]:not([data-ax-layout])::after {
+  content: ""; display: inline-block; width: 0.55em; height: 0.95em; margin-left: 0.25em;
+  vertical-align: -0.12em; background: var(--ax-accent);
+}
+
+/* Lists with dashes as in a plain-text file. */
+:is(slide, .ax-morph) ul > li::marker { content: "- "; color: var(--ax-muted); }
+
+/* Tables: dashed rules. Monospace digits and letters are wider than the
+   bundled face, so tables are set a step smaller to keep wide ones on the
+   slide (the engine measures columns with this face; no letter-spacing or
+   text-transform here, it would not see them). */
+:is(slide, .ax-morph) table, datatable { font-size: 0.54em; }
+:is(slide, .ax-morph) :is(th, td) { border-bottom: 2px dashed var(--ax-faint); }
+:is(slide, .ax-morph) th { border-bottom: 2px solid var(--ax-line); }
+
+/* Panels: square windows with a phosphor frame. */
+:is(slide, .ax-morph) :is(.glass, .frost) { border-radius: 0; border-width: 2px; }
+diagram > box[shape="round"] { border-radius: 0.25em; }
+
+/* Progress as a row of blocks. */
+.ax-progress { height: 10px; background: transparent; }
+.ax-progress > div {
+  background: repeating-linear-gradient(to right, var(--ax-accent) 0 16px, transparent 16px 22px);
+}
+
+/* --- Section slides (kind css) -------------------------------------------------
+   The field is the engine's .ax-texture-css window (it covers the bleed and
+   travels with the default parallax); what belongs to one slide (the dialog
+   box, the banner, the tractor holes, the tube's vignette) sits on the
+   slide itself in pseudo-elements behind its text, so it stays with the
+   title. The masks are generated: a screen dump of dot-matrix pseudo-glyphs
+   (no real text, one 1904 x 1092 tile) and the banner page (1920 x 1080). */
+:root {
+  --ax-texture-params: "kind css";
+  --ax-terminal-dump: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1904' height='1092'%3E%3Cdefs%3E%3Cpattern id='g' y='0' width='224' height='28' patternUnits='userSpaceOnUse'%3E%3Cpath d='M2 7h2v2h-2zM8 7h2v2h-2zM6 9h2v2h-2zM8 9h2v2h-2zM6 11h2v2h-2zM2 13h2v2h-2zM8 13h2v2h-2zM10 13h2v2h-2zM8 15h2v2h-2zM4 19h2v2h-2zM6 19h2v2h-2zM8 19h2v2h-2zM10 19h2v2h-2zM20 7h2v2h-2zM18 9h2v2h-2zM16 11h2v2h-2zM20 11h2v2h-2zM20 13h2v2h-2zM22 13h2v2h-2zM24 13h2v2h-2zM16 15h2v2h-2zM18 15h2v2h-2zM20 15h2v2h-2zM24 15h2v2h-2zM16 17h2v2h-2zM20 17h2v2h-2zM22 17h2v2h-2zM24 17h2v2h-2zM16 19h2v2h-2zM18 19h2v2h-2zM22 19h2v2h-2zM30 7h2v2h-2zM34 7h2v2h-2zM38 7h2v2h-2zM30 9h2v2h-2zM34 9h2v2h-2zM30 11h2v2h-2zM34 13h2v2h-2zM38 13h2v2h-2zM30 19h2v2h-2zM46 7h2v2h-2zM48 7h2v2h-2zM44 9h2v2h-2zM48 9h2v2h-2zM50 9h2v2h-2zM44 11h2v2h-2zM46 11h2v2h-2zM50 11h2v2h-2zM46 13h2v2h-2zM48 15h2v2h-2zM52 15h2v2h-2zM50 17h2v2h-2zM44 19h2v2h-2zM46 19h2v2h-2zM50 19h2v2h-2zM58 7h2v2h-2zM66 7h2v2h-2zM64 9h2v2h-2zM66 9h2v2h-2zM62 11h2v2h-2zM62 13h2v2h-2zM64 13h2v2h-2zM58 15h2v2h-2zM60 15h2v2h-2zM58 17h2v2h-2zM64 17h2v2h-2zM66 17h2v2h-2zM60 19h2v2h-2zM62 19h2v2h-2zM72 7h2v2h-2zM74 7h2v2h-2zM76 7h2v2h-2zM72 9h2v2h-2zM74 9h2v2h-2zM80 9h2v2h-2zM74 11h2v2h-2zM76 11h2v2h-2zM78 11h2v2h-2zM80 11h2v2h-2zM72 13h2v2h-2zM74 13h2v2h-2zM76 13h2v2h-2zM80 13h2v2h-2zM72 15h2v2h-2zM76 15h2v2h-2zM78 15h2v2h-2zM80 15h2v2h-2zM74 17h2v2h-2zM72 19h2v2h-2zM74 19h2v2h-2zM80 19h2v2h-2zM90 7h2v2h-2zM88 9h2v2h-2zM92 9h2v2h-2zM88 11h2v2h-2zM90 11h2v2h-2zM94 11h2v2h-2zM88 13h2v2h-2zM88 15h2v2h-2zM90 15h2v2h-2zM92 15h2v2h-2zM94 15h2v2h-2zM90 17h2v2h-2zM92 17h2v2h-2zM88 19h2v2h-2zM92 19h2v2h-2zM106 7h2v2h-2zM104 9h2v2h-2zM106 9h2v2h-2zM100 11h2v2h-2zM102 11h2v2h-2zM106 11h2v2h-2zM108 11h2v2h-2zM102 13h2v2h-2zM106 13h2v2h-2zM108 13h2v2h-2zM106 15h2v2h-2zM106 17h2v2h-2zM100 19h2v2h-2zM106 19h2v2h-2zM116 7h2v2h-2zM118 9h2v2h-2zM122 11h2v2h-2zM114 13h2v2h-2zM118 13h2v2h-2zM118 15h2v2h-2zM122 15h2v2h-2zM114 17h2v2h-2zM118 17h2v2h-2zM122 19h2v2h-2zM128 7h2v2h-2zM132 7h2v2h-2zM134 7h2v2h-2zM128 9h2v2h-2zM134 9h2v2h-2zM136 9h2v2h-2zM130 11h2v2h-2zM136 11h2v2h-2zM128 13h2v2h-2zM132 13h2v2h-2zM134 13h2v2h-2zM130 15h2v2h-2zM132 15h2v2h-2zM136 15h2v2h-2zM134 17h2v2h-2zM136 17h2v2h-2zM128 19h2v2h-2zM130 19h2v2h-2zM134 19h2v2h-2zM142 7h2v2h-2zM146 7h2v2h-2zM150 7h2v2h-2zM144 9h2v2h-2zM146 11h2v2h-2zM142 13h2v2h-2zM144 13h2v2h-2zM148 13h2v2h-2zM142 15h2v2h-2zM148 15h2v2h-2zM150 15h2v2h-2zM142 17h2v2h-2zM144 17h2v2h-2zM146 17h2v2h-2zM144 19h2v2h-2zM158 7h2v2h-2zM160 7h2v2h-2zM162 7h2v2h-2zM162 9h2v2h-2zM156 11h2v2h-2zM160 11h2v2h-2zM164 11h2v2h-2zM160 13h2v2h-2zM158 15h2v2h-2zM162 15h2v2h-2zM164 15h2v2h-2zM160 17h2v2h-2zM162 17h2v2h-2zM164 17h2v2h-2zM158 19h2v2h-2zM160 19h2v2h-2zM164 19h2v2h-2zM176 7h2v2h-2zM176 9h2v2h-2zM170 11h2v2h-2zM174 13h2v2h-2zM178 13h2v2h-2zM172 15h2v2h-2zM176 15h2v2h-2zM178 15h2v2h-2zM170 19h2v2h-2zM172 19h2v2h-2zM174 19h2v2h-2zM186 7h2v2h-2zM190 7h2v2h-2zM192 7h2v2h-2zM186 9h2v2h-2zM184 11h2v2h-2zM186 11h2v2h-2zM192 11h2v2h-2zM192 13h2v2h-2zM184 15h2v2h-2zM186 15h2v2h-2zM188 15h2v2h-2zM190 15h2v2h-2zM184 17h2v2h-2zM186 17h2v2h-2zM188 17h2v2h-2zM192 17h2v2h-2zM184 19h2v2h-2zM186 19h2v2h-2zM188 19h2v2h-2zM198 7h2v2h-2zM202 7h2v2h-2zM204 7h2v2h-2zM198 9h2v2h-2zM202 9h2v2h-2zM206 9h2v2h-2zM198 11h2v2h-2zM204 11h2v2h-2zM206 11h2v2h-2zM200 13h2v2h-2zM198 15h2v2h-2zM204 15h2v2h-2zM206 15h2v2h-2zM198 17h2v2h-2zM200 17h2v2h-2zM204 17h2v2h-2zM204 19h2v2h-2zM206 19h2v2h-2zM214 7h2v2h-2zM216 7h2v2h-2zM212 9h2v2h-2zM218 9h2v2h-2zM214 11h2v2h-2zM216 11h2v2h-2zM212 13h2v2h-2zM214 13h2v2h-2zM220 13h2v2h-2zM212 15h2v2h-2zM220 15h2v2h-2zM212 17h2v2h-2zM218 17h2v2h-2zM220 17h2v2h-2zM212 19h2v2h-2zM216 19h2v2h-2zM220 19h2v2h-2z'/%3E%3C/pattern%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M0 0h42v28h-42zM56 0h140v28h-140zM210 0h42v28h-42zM266 0h70v28h-70zM56 28h112v28h-112zM182 28h112v28h-112zM308 28h42v28h-42zM364 28h42v28h-42zM112 84h154v28h-154zM280 84h28v28h-28zM322 84h154v28h-154zM490 84h154v28h-154zM112 112h56v28h-56zM182 112h84v28h-84zM280 112h112v28h-112zM406 112h56v28h-56zM476 112h140v28h-140zM630 112h42v28h-42zM686 112h154v28h-154zM854 112h84v28h-84zM952 112h140v28h-140zM1106 112h56v28h-56zM1176 112h42v28h-42zM1232 112h154v28h-154zM1400 112h154v28h-154zM1568 112h70v28h-70zM1652 112h98v28h-98zM1764 112h14v28h-14zM56 140h70v28h-70zM140 140h126v28h-126zM280 140h140v28h-140zM434 140h112v28h-112zM560 140h98v28h-98zM672 140h126v28h-126zM812 140h154v28h-154zM980 140h126v28h-126zM1120 140h98v28h-98zM1232 140h84v28h-84zM1330 140h28v28h-28zM56 168h140v28h-140zM210 168h126v28h-126zM350 168h98v28h-98zM462 168h126v28h-126zM602 168h84v28h-84zM700 168h84v28h-84zM0 196h98v28h-98zM112 196h56v28h-56zM182 196h126v28h-126zM322 196h112v28h-112zM448 196h28v28h-28zM490 196h42v28h-42zM56 224h98v28h-98zM168 224h98v28h-98zM280 224h98v28h-98zM392 224h154v28h-154zM560 224h126v28h-126zM700 224h154v28h-154zM868 224h126v28h-126zM1008 224h42v28h-42zM1064 224h42v28h-42zM1120 224h84v28h-84zM1218 224h126v28h-126zM1358 224h42v28h-42zM1414 224h28v28h-28zM1456 224h84v28h-84zM1554 224h154v28h-154zM56 252h98v28h-98zM168 252h28v28h-28zM210 252h126v28h-126zM350 252h98v28h-98zM462 252h56v28h-56zM532 252h154v28h-154zM700 252h42v28h-42zM756 252h126v28h-126zM896 252h28v28h-28zM56 280h112v28h-112zM182 280h112v28h-112zM308 280h126v28h-126zM448 280h42v28h-42zM504 280h56v28h-56zM574 280h112v28h-112zM56 308h112v28h-112zM182 308h140v28h-140zM336 308h84v28h-84zM434 308h112v28h-112zM560 308h98v28h-98zM672 308h112v28h-112zM798 308h70v28h-70zM882 308h56v28h-56zM952 308h42v28h-42zM1008 308h56v28h-56zM1078 308h56v28h-56zM1148 308h70v28h-70zM1232 308h70v28h-70zM1316 308h28v28h-28zM1358 308h126v28h-126zM1498 308h154v28h-154zM1666 308h56v28h-56zM1736 308h84v28h-84zM1834 308h42v28h-42zM56 364h56v28h-56zM126 364h140v28h-140zM280 364h154v28h-154zM448 364h28v28h-28zM490 364h126v28h-126zM630 364h140v28h-140zM784 364h28v28h-28zM56 392h112v28h-112zM182 392h28v28h-28zM224 392h70v28h-70zM308 392h42v28h-42zM364 392h70v28h-70zM448 392h126v28h-126zM588 392h56v28h-56zM658 392h42v28h-42zM714 392h98v28h-98zM826 392h154v28h-154zM994 392h28v28h-28zM1036 392h42v28h-42zM1092 392h28v28h-28zM1134 392h154v28h-154zM1302 392h56v28h-56zM1372 392h14v28h-14zM0 448h154v28h-154zM168 448h112v28h-112zM294 448h56v28h-56zM364 448h84v28h-84zM462 448h98v28h-98zM574 448h42v28h-42zM0 476h126v28h-126zM140 476h126v28h-126zM280 476h126v28h-126zM420 476h84v28h-84zM518 476h42v28h-42zM574 476h56v28h-56zM644 476h42v28h-42zM700 476h98v28h-98zM812 476h84v28h-84zM910 476h126v28h-126zM1050 476h56v28h-56zM0 504h140v28h-140zM154 504h98v28h-98zM266 504h56v28h-56zM336 504h140v28h-140zM490 504h28v28h-28zM532 504h140v28h-140zM686 504h84v28h-84zM784 504h42v28h-42zM840 504h84v28h-84zM938 504h140v28h-140zM1092 504h98v28h-98zM1204 504h56v28h-56zM1274 504h98v28h-98zM1386 504h70v28h-70zM1470 504h140v28h-140zM1624 504h140v28h-140zM1778 504h98v28h-98zM0 532h70v28h-70zM84 532h70v28h-70zM168 532h112v28h-112zM294 532h70v28h-70zM378 532h70v28h-70zM462 532h140v28h-140zM616 532h126v28h-126zM756 532h98v28h-98zM868 532h28v28h-28zM910 532h28v28h-28zM952 532h84v28h-84zM1050 532h126v28h-126zM1190 532h84v28h-84zM1288 532h70v28h-70zM1372 532h154v28h-154zM1540 532h98v28h-98zM0 560h98v28h-98zM112 560h42v28h-42zM168 560h70v28h-70zM252 560h42v28h-42zM308 560h70v28h-70zM392 560h126v28h-126zM532 560h70v28h-70zM616 560h98v28h-98zM728 560h70v28h-70zM812 560h126v28h-126zM952 560h154v28h-154zM1120 560h154v28h-154zM1288 560h28v28h-28zM1330 560h126v28h-126zM1470 560h98v28h-98zM1582 560h42v28h-42zM1638 560h42v28h-42zM1694 560h112v28h-112zM1820 560h56v28h-56zM0 588h98v28h-98zM112 588h42v28h-42zM168 588h112v28h-112zM294 588h126v28h-126zM434 588h112v28h-112zM560 588h42v28h-42zM616 588h56v28h-56zM686 588h56v28h-56zM756 588h56v28h-56zM826 588h28v28h-28zM868 588h56v28h-56zM938 588h154v28h-154zM1106 588h126v28h-126zM1246 588h56v28h-56zM1316 588h70v28h-70zM0 616h56v28h-56zM70 616h140v28h-140zM224 616h140v28h-140zM378 616h56v28h-56zM448 616h28v28h-28zM490 616h28v28h-28zM532 616h42v28h-42zM588 616h140v28h-140zM742 616h56v28h-56zM812 616h56v28h-56zM0 644h28v28h-28zM42 644h84v28h-84zM140 644h70v28h-70zM224 644h84v28h-84zM322 644h140v28h-140zM476 644h70v28h-70zM560 644h70v28h-70zM56 672h28v28h-28zM98 672h98v28h-98zM210 672h126v28h-126zM350 672h126v28h-126zM112 700h140v28h-140zM266 700h56v28h-56zM336 700h140v28h-140zM490 700h56v28h-56zM560 700h140v28h-140zM714 700h140v28h-140zM868 700h28v28h-28zM910 700h126v28h-126zM1050 700h56v28h-56zM1120 700h154v28h-154zM1288 700h28v28h-28zM1330 700h56v28h-56zM1400 700h56v28h-56zM1470 700h56v28h-56zM1540 700h126v28h-126zM1680 700h140v28h-140zM168 728h140v28h-140zM322 728h140v28h-140zM476 728h140v28h-140zM630 728h126v28h-126zM770 728h42v28h-42zM826 728h140v28h-140zM980 728h28v28h-28zM1022 728h70v28h-70zM1106 728h70v28h-70zM1190 728h84v28h-84zM1288 728h28v28h-28zM1330 728h42v28h-42zM1386 728h84v28h-84zM112 756h126v28h-126zM252 756h98v28h-98zM168 784h84v28h-84zM266 784h126v28h-126zM406 784h140v28h-140zM560 784h42v28h-42zM168 812h140v28h-140zM322 812h84v28h-84zM420 812h140v28h-140zM574 812h70v28h-70zM658 812h126v28h-126zM798 812h56v28h-56zM868 812h112v28h-112zM994 812h42v28h-42zM1050 812h112v28h-112zM1176 812h126v28h-126zM1316 812h98v28h-98zM1428 812h42v28h-42zM1484 812h70v28h-70zM1568 812h112v28h-112zM1694 812h42v28h-42zM1750 812h70v28h-70zM1834 812h42v28h-42zM168 840h98v28h-98zM280 840h56v28h-56zM350 840h84v28h-84zM448 840h56v28h-56zM518 840h126v28h-126zM658 840h70v28h-70zM742 840h42v28h-42zM798 840h112v28h-112zM924 840h126v28h-126zM1064 840h56v28h-56zM1134 840h70v28h-70zM1218 840h56v28h-56zM1288 840h112v28h-112zM1414 840h140v28h-140zM1568 840h112v28h-112zM1694 840h98v28h-98zM1806 840h70v28h-70zM168 868h28v28h-28zM210 868h98v28h-98zM322 868h140v28h-140zM476 868h126v28h-126zM616 868h126v28h-126zM756 868h28v28h-28zM798 868h98v28h-98zM168 896h42v28h-42zM224 896h70v28h-70zM308 896h42v28h-42zM168 952h112v28h-112zM294 952h84v28h-84zM392 952h84v28h-84zM168 1008h42v28h-42zM224 1008h84v28h-84zM322 1008h28v28h-28zM364 1008h56v28h-56zM434 1008h112v28h-112zM560 1008h42v28h-42zM616 1008h84v28h-84zM714 1008h28v28h-28zM756 1008h42v28h-42zM812 1008h14v28h-14zM112 1064h126v28h-126zM252 1064h28v28h-28zM294 1064h98v28h-98zM406 1064h56v28h-56z'/%3E%3C/svg%3E");   /* 1904 x 1092 */
+  --ax-terminal-banner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 1080'%3E%3Cdefs%3E%3Cpattern id='g2' y='110' width='224' height='28' patternUnits='userSpaceOnUse'%3E%3Cpath d='M2 7h2v2h-2zM2 9h2v2h-2zM4 9h2v2h-2zM6 9h2v2h-2zM8 9h2v2h-2zM2 11h2v2h-2zM4 11h2v2h-2zM10 13h2v2h-2zM2 15h2v2h-2zM4 15h2v2h-2zM6 15h2v2h-2zM4 17h2v2h-2zM6 17h2v2h-2zM10 17h2v2h-2zM4 19h2v2h-2zM18 7h2v2h-2zM20 7h2v2h-2zM16 9h2v2h-2zM18 9h2v2h-2zM22 9h2v2h-2zM22 11h2v2h-2zM18 13h2v2h-2zM20 13h2v2h-2zM18 15h2v2h-2zM18 17h2v2h-2zM20 17h2v2h-2zM22 17h2v2h-2zM24 17h2v2h-2zM18 19h2v2h-2zM20 19h2v2h-2zM22 19h2v2h-2zM30 7h2v2h-2zM34 7h2v2h-2zM38 9h2v2h-2zM36 11h2v2h-2zM38 11h2v2h-2zM30 13h2v2h-2zM32 13h2v2h-2zM34 13h2v2h-2zM36 13h2v2h-2zM38 13h2v2h-2zM34 15h2v2h-2zM38 15h2v2h-2zM32 19h2v2h-2zM34 19h2v2h-2zM38 19h2v2h-2zM44 7h2v2h-2zM46 7h2v2h-2zM52 7h2v2h-2zM44 9h2v2h-2zM48 9h2v2h-2zM44 11h2v2h-2zM46 11h2v2h-2zM48 11h2v2h-2zM50 11h2v2h-2zM44 13h2v2h-2zM46 13h2v2h-2zM44 15h2v2h-2zM46 15h2v2h-2zM50 15h2v2h-2zM46 17h2v2h-2zM52 19h2v2h-2zM58 7h2v2h-2zM60 7h2v2h-2zM62 7h2v2h-2zM64 7h2v2h-2zM66 7h2v2h-2zM60 9h2v2h-2zM66 9h2v2h-2zM58 11h2v2h-2zM66 11h2v2h-2zM62 13h2v2h-2zM64 15h2v2h-2zM60 17h2v2h-2zM64 17h2v2h-2zM58 19h2v2h-2zM62 19h2v2h-2zM74 7h2v2h-2zM76 7h2v2h-2zM78 9h2v2h-2zM74 11h2v2h-2zM78 11h2v2h-2zM74 13h2v2h-2zM76 13h2v2h-2zM80 13h2v2h-2zM72 15h2v2h-2zM76 15h2v2h-2zM72 19h2v2h-2zM74 19h2v2h-2zM78 19h2v2h-2zM88 7h2v2h-2zM94 7h2v2h-2zM86 9h2v2h-2zM88 9h2v2h-2zM92 9h2v2h-2zM88 11h2v2h-2zM90 11h2v2h-2zM94 11h2v2h-2zM86 13h2v2h-2zM88 13h2v2h-2zM94 13h2v2h-2zM88 17h2v2h-2zM90 17h2v2h-2zM92 17h2v2h-2zM94 17h2v2h-2zM92 19h2v2h-2zM104 7h2v2h-2zM100 9h2v2h-2zM102 9h2v2h-2zM104 9h2v2h-2zM106 9h2v2h-2zM100 11h2v2h-2zM102 13h2v2h-2zM108 13h2v2h-2zM102 15h2v2h-2zM106 15h2v2h-2zM106 17h2v2h-2zM102 19h2v2h-2zM106 19h2v2h-2zM108 19h2v2h-2zM114 7h2v2h-2zM120 9h2v2h-2zM116 11h2v2h-2zM118 11h2v2h-2zM120 13h2v2h-2zM122 13h2v2h-2zM114 15h2v2h-2zM116 17h2v2h-2zM118 17h2v2h-2zM114 19h2v2h-2zM122 19h2v2h-2zM134 7h2v2h-2zM136 9h2v2h-2zM132 11h2v2h-2zM134 11h2v2h-2zM136 11h2v2h-2zM134 13h2v2h-2zM130 17h2v2h-2zM132 17h2v2h-2zM136 17h2v2h-2zM132 19h2v2h-2zM136 19h2v2h-2zM142 7h2v2h-2zM144 7h2v2h-2zM146 7h2v2h-2zM148 7h2v2h-2zM150 7h2v2h-2zM142 9h2v2h-2zM146 9h2v2h-2zM142 11h2v2h-2zM148 11h2v2h-2zM142 13h2v2h-2zM144 13h2v2h-2zM146 13h2v2h-2zM150 13h2v2h-2zM142 15h2v2h-2zM144 19h2v2h-2zM146 19h2v2h-2zM148 19h2v2h-2zM156 7h2v2h-2zM162 7h2v2h-2zM164 7h2v2h-2zM158 9h2v2h-2zM164 9h2v2h-2zM156 13h2v2h-2zM158 13h2v2h-2zM164 13h2v2h-2zM156 15h2v2h-2zM158 15h2v2h-2zM164 15h2v2h-2zM156 17h2v2h-2zM162 17h2v2h-2zM156 19h2v2h-2zM160 19h2v2h-2zM162 19h2v2h-2zM174 7h2v2h-2zM176 9h2v2h-2zM178 9h2v2h-2zM170 11h2v2h-2zM172 11h2v2h-2zM172 13h2v2h-2zM174 13h2v2h-2zM176 13h2v2h-2zM178 15h2v2h-2zM172 17h2v2h-2zM176 17h2v2h-2zM174 19h2v2h-2zM186 7h2v2h-2zM190 9h2v2h-2zM186 13h2v2h-2zM190 13h2v2h-2zM186 15h2v2h-2zM190 15h2v2h-2zM192 15h2v2h-2zM184 17h2v2h-2zM186 17h2v2h-2zM190 17h2v2h-2zM186 19h2v2h-2zM192 19h2v2h-2zM198 7h2v2h-2zM200 7h2v2h-2zM198 9h2v2h-2zM204 9h2v2h-2zM206 9h2v2h-2zM206 11h2v2h-2zM204 13h2v2h-2zM198 15h2v2h-2zM200 15h2v2h-2zM206 15h2v2h-2zM198 17h2v2h-2zM200 17h2v2h-2zM204 19h2v2h-2zM206 19h2v2h-2zM216 7h2v2h-2zM218 7h2v2h-2zM214 9h2v2h-2zM214 11h2v2h-2zM216 11h2v2h-2zM220 11h2v2h-2zM212 13h2v2h-2zM220 13h2v2h-2zM216 15h2v2h-2zM218 15h2v2h-2zM220 15h2v2h-2zM212 17h2v2h-2zM214 17h2v2h-2zM218 17h2v2h-2zM216 19h2v2h-2zM218 19h2v2h-2zM220 19h2v2h-2z'/%3E%3C/pattern%3E%3Cpattern id='g3' y='938' width='224' height='28' patternUnits='userSpaceOnUse'%3E%3Cpath d='M2 7h2v2h-2zM4 7h2v2h-2zM6 7h2v2h-2zM10 7h2v2h-2zM6 9h2v2h-2zM8 9h2v2h-2zM2 11h2v2h-2zM4 11h2v2h-2zM8 11h2v2h-2zM2 13h2v2h-2zM6 13h2v2h-2zM10 13h2v2h-2zM4 15h2v2h-2zM6 15h2v2h-2zM8 15h2v2h-2zM6 17h2v2h-2zM2 19h2v2h-2zM4 19h2v2h-2zM16 7h2v2h-2zM18 7h2v2h-2zM24 7h2v2h-2zM22 9h2v2h-2zM16 11h2v2h-2zM20 11h2v2h-2zM22 11h2v2h-2zM18 13h2v2h-2zM20 13h2v2h-2zM22 13h2v2h-2zM22 17h2v2h-2zM24 17h2v2h-2zM24 19h2v2h-2zM34 7h2v2h-2zM34 9h2v2h-2zM32 11h2v2h-2zM34 11h2v2h-2zM38 11h2v2h-2zM38 13h2v2h-2zM34 15h2v2h-2zM38 15h2v2h-2zM30 19h2v2h-2zM32 19h2v2h-2zM34 19h2v2h-2zM46 7h2v2h-2zM48 7h2v2h-2zM48 9h2v2h-2zM46 11h2v2h-2zM50 11h2v2h-2zM44 13h2v2h-2zM44 15h2v2h-2zM48 15h2v2h-2zM50 15h2v2h-2zM44 19h2v2h-2zM46 19h2v2h-2zM58 7h2v2h-2zM60 7h2v2h-2zM62 7h2v2h-2zM66 7h2v2h-2zM62 9h2v2h-2zM64 9h2v2h-2zM66 9h2v2h-2zM64 11h2v2h-2zM66 11h2v2h-2zM62 13h2v2h-2zM60 17h2v2h-2zM58 19h2v2h-2zM60 19h2v2h-2zM62 19h2v2h-2zM74 7h2v2h-2zM76 7h2v2h-2zM72 9h2v2h-2zM74 9h2v2h-2zM76 9h2v2h-2zM80 9h2v2h-2zM74 11h2v2h-2zM78 11h2v2h-2zM80 11h2v2h-2zM72 13h2v2h-2zM76 13h2v2h-2zM80 13h2v2h-2zM76 15h2v2h-2zM74 17h2v2h-2zM78 17h2v2h-2zM80 17h2v2h-2zM72 19h2v2h-2zM74 19h2v2h-2zM78 19h2v2h-2zM80 19h2v2h-2zM92 7h2v2h-2zM86 9h2v2h-2zM88 9h2v2h-2zM86 11h2v2h-2zM90 11h2v2h-2zM94 11h2v2h-2zM86 13h2v2h-2zM88 13h2v2h-2zM90 13h2v2h-2zM88 17h2v2h-2zM90 17h2v2h-2zM92 17h2v2h-2zM94 17h2v2h-2zM90 19h2v2h-2zM94 19h2v2h-2zM100 7h2v2h-2zM104 7h2v2h-2zM100 9h2v2h-2zM104 9h2v2h-2zM108 9h2v2h-2zM108 11h2v2h-2zM100 13h2v2h-2zM102 13h2v2h-2zM104 13h2v2h-2zM106 15h2v2h-2zM108 15h2v2h-2zM100 17h2v2h-2zM102 17h2v2h-2zM108 19h2v2h-2zM116 7h2v2h-2zM120 7h2v2h-2zM120 9h2v2h-2zM122 9h2v2h-2zM114 11h2v2h-2zM118 11h2v2h-2zM120 11h2v2h-2zM122 11h2v2h-2zM114 13h2v2h-2zM116 13h2v2h-2zM120 13h2v2h-2zM118 15h2v2h-2zM120 15h2v2h-2zM122 15h2v2h-2zM114 17h2v2h-2zM118 17h2v2h-2zM122 17h2v2h-2zM114 19h2v2h-2zM120 19h2v2h-2zM128 9h2v2h-2zM136 9h2v2h-2zM128 11h2v2h-2zM130 11h2v2h-2zM132 11h2v2h-2zM134 11h2v2h-2zM136 11h2v2h-2zM132 13h2v2h-2zM128 17h2v2h-2zM130 17h2v2h-2zM132 17h2v2h-2zM134 17h2v2h-2zM136 17h2v2h-2zM128 19h2v2h-2zM134 19h2v2h-2zM136 19h2v2h-2zM142 9h2v2h-2zM144 9h2v2h-2zM150 9h2v2h-2zM142 11h2v2h-2zM144 11h2v2h-2zM146 13h2v2h-2zM148 13h2v2h-2zM144 15h2v2h-2zM146 15h2v2h-2zM150 15h2v2h-2zM144 17h2v2h-2zM150 17h2v2h-2zM148 19h2v2h-2zM158 7h2v2h-2zM160 7h2v2h-2zM162 7h2v2h-2zM156 11h2v2h-2zM158 11h2v2h-2zM164 11h2v2h-2zM158 13h2v2h-2zM160 13h2v2h-2zM162 13h2v2h-2zM156 15h2v2h-2zM158 15h2v2h-2zM164 15h2v2h-2zM160 17h2v2h-2zM158 19h2v2h-2zM162 19h2v2h-2zM164 19h2v2h-2zM170 7h2v2h-2zM172 7h2v2h-2zM170 9h2v2h-2zM172 9h2v2h-2zM178 9h2v2h-2zM170 11h2v2h-2zM176 11h2v2h-2zM170 13h2v2h-2zM170 15h2v2h-2zM174 15h2v2h-2zM176 15h2v2h-2zM178 15h2v2h-2zM170 19h2v2h-2zM172 19h2v2h-2zM176 19h2v2h-2zM178 19h2v2h-2zM186 7h2v2h-2zM192 7h2v2h-2zM184 9h2v2h-2zM186 9h2v2h-2zM188 9h2v2h-2zM190 9h2v2h-2zM184 11h2v2h-2zM188 11h2v2h-2zM184 13h2v2h-2zM190 13h2v2h-2zM184 17h2v2h-2zM186 17h2v2h-2zM188 17h2v2h-2zM190 17h2v2h-2zM192 17h2v2h-2zM184 19h2v2h-2zM186 19h2v2h-2zM188 19h2v2h-2zM190 19h2v2h-2zM192 19h2v2h-2zM204 7h2v2h-2zM200 11h2v2h-2zM206 11h2v2h-2zM202 13h2v2h-2zM204 13h2v2h-2zM198 15h2v2h-2zM202 15h2v2h-2zM198 17h2v2h-2zM200 17h2v2h-2zM202 17h2v2h-2zM198 19h2v2h-2zM202 19h2v2h-2zM206 19h2v2h-2zM212 7h2v2h-2zM214 7h2v2h-2zM218 7h2v2h-2zM220 7h2v2h-2zM212 9h2v2h-2zM218 9h2v2h-2zM216 11h2v2h-2zM218 13h2v2h-2zM212 15h2v2h-2zM214 15h2v2h-2zM218 15h2v2h-2zM212 17h2v2h-2zM220 17h2v2h-2zM218 19h2v2h-2zM220 19h2v2h-2z'/%3E%3C/pattern%3E%3Cmask id='m'%3E%3Crect width='1920' height='1080' fill='white'/%3E%3Cpath fill='url(%23g2)' d='M124 110h42v28h-42zM194 110h126v28h-126zM334 110h168v28h-168zM544 110h154v28h-154zM726 110h70v28h-70zM838 110h98v28h-98zM964 110h154v28h-154zM1146 110h56v28h-56zM1216 110h126v28h-126zM1398 110h84v28h-84zM1524 110h70v28h-70zM1608 110h140v28h-140z'/%3E%3Cpath fill='url(%23g3)' d='M124 938h42v28h-42zM222 938h56v28h-56zM306 938h84v28h-84zM446 938h168v28h-168zM642 938h140v28h-140zM810 938h168v28h-168zM1006 938h42v28h-42zM1104 938h154v28h-154zM1286 938h126v28h-126zM1454 938h56v28h-56zM1538 938h84v28h-84zM1650 938h42v28h-42zM1706 938h70v28h-70z'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m)'%3E%3Crect x='96' y='96' width='1728' height='56'/%3E%3Crect x='96' y='924' width='1728' height='56'/%3E%3C/g%3E%3Cpath d='M96 400h20v34h-20zM120 400h20v34h-20zM120 440h20v34h-20zM144 440h20v34h-20zM144 480h20v34h-20zM168 480h20v34h-20zM168 520h20v34h-20zM192 520h20v34h-20zM144 560h20v34h-20zM168 560h20v34h-20zM120 600h20v34h-20zM144 600h20v34h-20zM96 640h20v34h-20zM120 640h20v34h-20zM1704 400h20v34h-20zM1728 400h20v34h-20zM1752 400h20v34h-20zM1776 400h20v34h-20zM1800 400h20v34h-20zM1704 440h20v34h-20zM1728 440h20v34h-20zM1752 440h20v34h-20zM1776 440h20v34h-20zM1800 440h20v34h-20zM1704 480h20v34h-20zM1728 480h20v34h-20zM1752 480h20v34h-20zM1776 480h20v34h-20zM1800 480h20v34h-20zM1704 520h20v34h-20zM1728 520h20v34h-20zM1752 520h20v34h-20zM1776 520h20v34h-20zM1800 520h20v34h-20zM1704 560h20v34h-20zM1728 560h20v34h-20zM1752 560h20v34h-20zM1776 560h20v34h-20zM1800 560h20v34h-20zM1704 600h20v34h-20zM1728 600h20v34h-20zM1752 600h20v34h-20zM1776 600h20v34h-20zM1800 600h20v34h-20zM1704 640h20v34h-20zM1728 640h20v34h-20zM1752 640h20v34h-20zM1776 640h20v34h-20zM1800 640h20v34h-20z'/%3E%3C/svg%3E");
+}
+.ax-texture-css {
+  --ax-terminal-at: var(--ax-texture-x) var(--ax-texture-y);
+  background-color: var(--ax-ramp-1);
+}
+/* Dark accent: the light-shade character all over (two staggered dot
+   rasters), scanlines over it. */
+:root[data-ax-theme="dark"] .ax-texture-css[data-ax-texture="accent"] {
+  background-image:
+    repeating-linear-gradient(to bottom, transparent 0 3px, var(--ax-terminal-scan) 3px 4px),
+    radial-gradient(circle at 2px 2px, var(--ax-ramp-2) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 2px 2px, var(--ax-ramp-2) 0 1.6px, transparent 2.2px);
+  background-size: auto, 12px 16px, 12px 16px;
+  background-position: 0 var(--ax-texture-y), var(--ax-terminal-at),
+    calc(var(--ax-texture-x) + 6px) calc(var(--ax-texture-y) + 8px);
+}
+/* Dark neutral: the bare tube. Heavy scanlines, a roll bar frozen low on
+   the screen, the burnt-in dump faintly (::before). */
+:root[data-ax-theme="dark"] .ax-texture-css[data-ax-texture="neutral"] {
+  background-image:
+    repeating-linear-gradient(to bottom, transparent 0 2px, var(--ax-terminal-scan-heavy) 2px 4px),
+    linear-gradient(to bottom, transparent, color-mix(in srgb, var(--ax-ramp-3) 14%, transparent) 55%, transparent);
+  background-size: auto, 100% 300px;
+  background-position: 0 var(--ax-texture-y), 0 calc(var(--ax-texture-y) + 690px);
+  background-repeat: repeat, repeat-x;
+}
+/* Light: the green bars of the plain pages on the separator page, none on
+   the carbon copy, which has a fold across instead. */
+:root[data-ax-theme="light"] .ax-texture-css[data-ax-texture="accent"] {
+  background-image: repeating-linear-gradient(to bottom, var(--ax-ramp-2) 0 108px, transparent 108px 216px);
+  background-position: 0 var(--ax-texture-y);
+}
+:root[data-ax-theme="light"] .ax-texture-css[data-ax-texture="neutral"] {
+  background-image: var(--ax-terminal-foldline);
+  background-size: 100% 1080px;
+  background-position: 0 var(--ax-texture-y);
+  background-repeat: repeat-x;
+}
+/* The dump (both neutral sheets): phosphor ghost in dark, faint print in
+   light, fading out behind the title (mask alpha only). */
+.ax-texture-css[data-ax-texture="neutral"]::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: var(--ax-ramp-3); opacity: .22;
+  -webkit-mask: var(--ax-terminal-dump) var(--ax-terminal-at) / 1904px 1092px,
+    radial-gradient(ellipse 900px 240px at 960px 540px, rgb(0 0 0 / .15) 55%, rgb(0 0 0) 100%) var(--ax-terminal-at) / 1920px 1080px;
+  -webkit-mask-composite: source-in;
+  mask: var(--ax-terminal-dump) var(--ax-terminal-at) / 1904px 1092px,
+    radial-gradient(ellipse 900px 240px at 960px 540px, rgb(0 0 0 / .15) 55%, rgb(0 0 0) 100%) var(--ax-terminal-at) / 1920px 1080px;
+  mask-composite: intersect;
+}
+:root[data-ax-theme="light"] .ax-texture-css[data-ax-texture="neutral"]::before { background: var(--ax-ramp-0); opacity: .16; }
+
+/* On the slide, behind its text, in the ramp the engine sets on textured
+   slides (--ax-ramp-0 to -3). Dark accent: a dialog box with a double
+   frame, a hard shadow and two buttons, the first one selected. */
+:root[data-ax-theme="dark"] slide[data-ax-texture="accent"]::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  left: 192px; top: 312px; width: 1536px; height: 456px; box-sizing: border-box;
+  border: 12px double var(--ax-ramp-3);
+  box-shadow: 24px 24px 0 var(--ax-terminal-box-shadow);
+  background:
+    linear-gradient(var(--ax-ramp-3), var(--ax-ramp-3)) calc(50% - 112px) calc(100% - 30px) / 196px 40px no-repeat,
+    linear-gradient(var(--ax-ramp-2), var(--ax-ramp-2)) calc(50% + 112px) calc(100% - 30px) / 196px 40px no-repeat,
+    var(--ax-ramp-0);
+}
+/* Dark, both: the curve of the tube darkens the corners, of the window (the
+   layer reaches into the bleed, see the plain slides above). */
+:root[data-ax-theme="dark"] slide[data-ax-texture]:not([data-ax-texture="picture"])::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 80% 85% at 50% 50%, transparent 62%, var(--ax-terminal-vignette));
+}
+/* Light accent: the separator page, in block characters. */
+:root[data-ax-theme="light"] slide[data-ax-texture="accent"]::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--ax-ramp-0);
+  -webkit-mask: var(--ax-terminal-banner) 0 0 / 100% 100% no-repeat;
+  mask: var(--ax-terminal-banner) 0 0 / 100% 100% no-repeat;
+}
+/* Light, both: the tractor holes and perforations of the plain pages, at
+   the window's edges (the layer reaches into the bleed). On the carbon copy
+   the two strips are blank paper over the drifting dump, with the fold,
+   which lies on the slide's rows like the window's (1080 px from the
+   slide's top), on plain carbon above and below it in a taller window. */
+:root[data-ax-theme="light"] slide[data-ax-texture]:not([data-ax-texture="picture"])::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  --by: 0px;
+  background-image:
+    radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
+    radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
+    repeating-linear-gradient(to bottom, var(--ax-terminal-perf) 0 8px, transparent 8px 16px),
+    repeating-linear-gradient(to bottom, var(--ax-terminal-perf) 0 8px, transparent 8px 16px),
+    var(--ax-terminal-foldline), var(--ax-terminal-foldline),
+    linear-gradient(var(--ax-terminal-strip), var(--ax-terminal-strip)), linear-gradient(var(--ax-terminal-strip), var(--ax-terminal-strip));
+  background-size: 54px 54px, 54px 54px, 2px 100%, 2px 100%, 68px 1080px, 68px 1080px, 68px 100%, 68px 100%;
+  background-position: left 4px top var(--by), right 4px top var(--by), left 66px top 0, right 66px top 0,
+    left 0 top var(--by), right 0 top var(--by), left 0 top 0, right 0 top 0;
+  background-repeat: repeat-y, repeat-y, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}
+/* Both modes, on screen: vignette, holes and strips reach into the bleed. */
+:root:not(.ax-print, .ax-edit, .ax-edit-loading) slide[data-ax-texture]:not([data-ax-texture="picture"])::after {
+  inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x)); --by: var(--ax-bleed-y);
+}
+:root[data-ax-theme="light"] :is(slide, .ax-texture-css)[data-ax-texture="neutral"] {
+  --ax-terminal-foldline: linear-gradient(to bottom, transparent 0 40%, var(--ax-ramp-2) 82%, var(--ax-ramp-3) 82.2% 83%, transparent 83.2%);
+  --ax-terminal-strip: var(--ax-ramp-1);
+}
+:root[data-ax-theme="light"] slide[data-ax-texture="accent"] { --ax-terminal-strip: transparent; --ax-terminal-foldline: linear-gradient(transparent, transparent); }
+
+
+/* --- The column ------------------------------------------------------------------
+   The slides lie top to bottom (--ax-flow: column), paging moves down the
+   column. Light: one long strip of fan-fold paper pulled upward (a plain
+   travel), perforated between the sheets, the hole strips running on with
+   the paper. Dark: a terminal that scrolls, line by line in eight steps, the
+   progress bar a scrollbar at the right edge. Everything below is scoped to
+   html[data-ax-flow="column"]. On paper and in ?edit the pages stand apart
+   as always and keep the sheets above; only the scrollbar and the section
+   fields (which count from each page's top here too) apply there as well. */
+:root { --ax-flow: column; }
+
+/* A sheet is as long as the slide pitch (--ax-slide-period: the slide, the
+   strips above and below it and a deck gap), centred on its slide, so two
+   sheets meet mid-gap (at the window edge without a gap). Where a run of
+   section sheets ends, the half gap beyond its field shows the plain paper
+   or tube, with the sheet's holes and perforation over it. Each sheet
+   holds a whole number of green bars, of holes and of margin dashes, so
+   they run on across the perforation at every
+   aspect ratio: the pitch is the one nearest to 216 px (bars) and 54 px
+   (holes; dashes a third of it) that divides the sheet: exactly 216 and 54
+   at 16:9 and wider without a gap, 205.7 and 53.3 at 4:3 (sheet 1440).
+   tan(atan2(a, b)) is a / b as a number. On paper and in ?edit the pitch is
+   the page (1080 px). */
+html[data-ax-flow="column"] :is(slide, .ax-texture-css) {
+  --ax-terminal-sheet: var(--ax-slide-period);
+  --ax-terminal-reach: calc((var(--ax-slide-period) - 1080px) / 2);   /* from the slide's edge to the sheet's */
+  --ax-terminal-bars: calc(var(--ax-terminal-sheet) / round(tan(atan2(var(--ax-terminal-sheet), 216px))));
+  --ax-terminal-holes: calc(var(--ax-terminal-sheet) / round(tan(atan2(var(--ax-terminal-sheet), 54px))));
+  --ax-terminal-dash: calc(var(--ax-terminal-holes) / 3);
+  --ax-terminal-margin: repeating-linear-gradient(to bottom, var(--ax-terminal-perf) 0 calc(var(--ax-terminal-dash) / 2),
+    transparent calc(var(--ax-terminal-dash) / 2) var(--ax-terminal-dash));
+  --ax-terminal-tearline: repeating-linear-gradient(to right, var(--ax-terminal-perf) 0 10px, transparent 10px 16px);
+}
+/* The slide lets its sheet out to the sheet's edge (with a gap beyond the
+   window edge; a neighbour's sheet still ends at the window edge at rest). */
+html[data-ax-flow="column"]:not(.ax-print, .ax-edit, .ax-edit-loading) .ax-stage[data-ax-slide-clip="window"] slide {
+  clip-path: inset(calc(-1 * var(--ax-terminal-reach)) calc(-1 * var(--ax-bleed-x)));
+}
+/* The plain sheet, top first: holes, margin perforation, the perforation
+   across the sheet at its top and bottom edge (1 px each, 2 px where two
+   sheets meet), green bars starting at the sheet's top. */
+html[data-ax-flow="column"]:not(.ax-print, .ax-edit, .ax-edit-loading) slide:not([data-ax-texture])::before {
+  inset: calc(-1 * var(--ax-terminal-reach)) calc(-1 * var(--ax-bleed-x));
+  background-image:
+    radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
+    radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
+    var(--ax-terminal-margin), var(--ax-terminal-margin),
+    var(--ax-terminal-tearline), var(--ax-terminal-tearline),
+    repeating-linear-gradient(to bottom, var(--ax-terminal-bar) 0 calc(var(--ax-terminal-bars) / 2),
+      transparent calc(var(--ax-terminal-bars) / 2) var(--ax-terminal-bars));
+  background-size: 54px var(--ax-terminal-holes), 54px var(--ax-terminal-holes), 2px 100%, 2px 100%, 100% 1px, 100% 1px, auto;
+  background-position: left 4px top 0, right 4px top 0, left 66px top 0, right 66px top 0, 0 0, 0 100%, 0 0;
+  background-repeat: repeat-y, repeat-y, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}
+/* The tube is the window, not the text: scanlines and glow stand still on
+   the stage, behind the slides, while the column scrolls past (at rest
+   exactly where the plain slides drew them before). Transparent in light. */
+html[data-ax-flow="column"]:not(.ax-print, .ax-edit, .ax-edit-loading) .ax-stage::before {
+  content: ""; position: absolute; pointer-events: none;
+  inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x));
+  background-image:
+    repeating-linear-gradient(to bottom, transparent 0 3px, var(--ax-terminal-scan) 3px 4px),
+    radial-gradient(ellipse 70% 65% at 50% 48%, var(--ax-terminal-tube), transparent);
+  background-position: 0 var(--ax-bleed-y), 0 0;
+  background-repeat: repeat, no-repeat;
+}
+/* Light section sheets: the same holes, margin and perforation as the plain
+   sheets, over the strips and the fold of the carbon copy. */
+html[data-ax-flow="column"]:not(.ax-print, .ax-edit, .ax-edit-loading) slide[data-ax-texture]:not([data-ax-texture="picture"])::after {
+  inset: calc(-1 * var(--ax-terminal-reach)) calc(-1 * var(--ax-bleed-x)); --by: var(--ax-terminal-reach);
+}
+html[data-ax-flow="column"][data-ax-theme="light"]:not(.ax-print, .ax-edit, .ax-edit-loading) slide[data-ax-texture]:not([data-ax-texture="picture"])::after {
+  background-image:
+    radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
+    radial-gradient(circle, var(--ax-terminal-hole) 0 11px, var(--ax-terminal-perf) 11px 12.5px, transparent 13px),
+    var(--ax-terminal-margin), var(--ax-terminal-margin),
+    var(--ax-terminal-tearline), var(--ax-terminal-tearline),
+    var(--ax-terminal-foldline), var(--ax-terminal-foldline),
+    linear-gradient(var(--ax-terminal-strip), var(--ax-terminal-strip)), linear-gradient(var(--ax-terminal-strip), var(--ax-terminal-strip));
+  background-size: 54px var(--ax-terminal-holes), 54px var(--ax-terminal-holes), 2px 100%, 2px 100%, 100% 1px, 100% 1px,
+    68px 1080px, 68px 1080px, 68px 100%, 68px 100%;
+  background-position: left 4px top 0, right 4px top 0, left 66px top 0, right 66px top 0, 0 0, 0 100%,
+    left 0 top var(--by), right 0 top var(--by), left 0 top 0, right 0 top 0;
+  background-repeat: repeat-y, repeat-y, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}
+/* The section fields per sheet: in a column a run's pattern origin sticks
+   to the world, so what belongs to each sheet counts from the top of the
+   run's first slide (--ax-texture-slide-y) in steps of the slide spacing
+   (--ax-texture-period). Light accent: bars from each sheet's top. Light
+   neutral: the fold at the same rows as in the strips. Dark neutral: the
+   roll bar low on every sheet, the dump's calm zone behind every title. */
+html[data-ax-flow="column"][data-ax-theme="light"] .ax-texture-css[data-ax-texture="accent"] {
+  background-image: repeating-linear-gradient(to bottom, var(--ax-ramp-2) 0 calc(var(--ax-terminal-bars) / 2),
+    transparent calc(var(--ax-terminal-bars) / 2) var(--ax-terminal-bars));
+  background-position: 0 calc(var(--ax-texture-slide-y) - var(--ax-terminal-reach));
+}
+html[data-ax-flow="column"][data-ax-theme="light"] .ax-texture-css[data-ax-texture="neutral"] {
+  background-image: linear-gradient(to bottom, transparent 0 432px, var(--ax-ramp-2) 885.6px, var(--ax-ramp-3) 887.76px 896.4px, transparent 898.56px);
+  background-size: 100% var(--ax-texture-period);
+  background-position: 0 var(--ax-texture-slide-y);
+  background-repeat: repeat-y;
+}
+html[data-ax-flow="column"][data-ax-theme="dark"] .ax-texture-css[data-ax-texture="neutral"] {
+  background-image:
+    repeating-linear-gradient(to bottom, transparent 0 2px, var(--ax-terminal-scan-heavy) 2px 4px),
+    linear-gradient(to bottom, transparent 690px, color-mix(in srgb, var(--ax-ramp-3) 14%, transparent) 855px, transparent 990px);
+  background-size: auto, 100% var(--ax-texture-period);
+  background-position: 0 var(--ax-texture-y), 0 var(--ax-texture-slide-y);
+  background-repeat: repeat, repeat-y;
+}
+html[data-ax-flow="column"] .ax-texture-css[data-ax-texture="neutral"]::before {
+  -webkit-mask: var(--ax-terminal-dump) var(--ax-terminal-at) / 1904px 1092px,
+    radial-gradient(ellipse 900px 240px at 960px 540px, rgb(0 0 0 / .15) 55%, rgb(0 0 0) 100%)
+      var(--ax-texture-slide-x) var(--ax-texture-slide-y) / 1920px var(--ax-texture-period);
+  -webkit-mask-composite: source-in;
+  mask: var(--ax-terminal-dump) var(--ax-terminal-at) / 1904px 1092px,
+    radial-gradient(ellipse 900px 240px at 960px 540px, rgb(0 0 0 / .15) 55%, rgb(0 0 0) 100%)
+      var(--ax-texture-slide-x) var(--ax-texture-slide-y) / 1920px var(--ax-texture-period);
+  mask-composite: intersect;
+}
+
+/* Dark: the progress bar is a scrollbar down the right edge of the window,
+   a track in the light-shade character and a thumb of four blocks (as the
+   row of blocks it replaces) at the share of the talk done (--ax-progress,
+   on screen on the HUD, on paper on each page's .ax-print-hud). The
+   engine's bar sets its inner width inline, hence the !important. */
+html[data-ax-flow="column"][data-ax-theme="dark"] .ax-progress {
+  left: auto; right: calc(-1 * var(--ax-bleed-x)); top: calc(-1 * var(--ax-bleed-y)); bottom: calc(-1 * var(--ax-bleed-y));
+  width: 12px; height: auto;
+  background: radial-gradient(circle at 3px 3px, var(--ax-faint) 0 1.6px, transparent 2.2px) 0 0 / 6px 8px;
+}
+html[data-ax-flow="column"][data-ax-theme="dark"] .ax-progress > div {
+  position: absolute; left: 0; right: 0; height: 82px; width: auto !important;
+  top: calc(var(--ax-progress) * (100% - 82px));
+  background: repeating-linear-gradient(to bottom, var(--ax-accent) 0 16px, transparent 16px 22px);
+}
+
+/* --- The slide change -----------------------------------------------------------
+   Dark: a cut (--ax-transition), and while the engine marks it (data-ax-turn,
+   --ax-turn-ms; see Skins in engine/REFERENCE.md) the column scrolls from the
+   old slide to the new one in eight even steps of about 34 ms, no glide:
+   right after the cut the slides and the section fields are put back by
+   one slide pitch (--ax-slide-period; down for a step forward, up for a
+   step back) with translate, which the camera's inline transform leaves alone, and step
+   into place; at rest after 236 ms, the mark lasts 270 ms. The scrollbar's
+   thumb takes the same eight steps (--ax-progress registered as a number,
+   so it can step). Jumps (Home, End, a number, the overview) are plain
+   cuts, as are changes with reduced motion, in print and in ?edit, where
+   the engine sets no mark. Morph pairs still stay and a slide's own
+   transition= still wins. Light: unset, so slides travel: the paper is
+   pulled up smoothly. Nothing changes brightness, nothing flashes; only
+   on entering a section slide the picture tears (next section). */
+@property --ax-progress { syntax: "<number>"; inherits: true; initial-value: 0; }
+:root[data-ax-theme="dark"] {
+  --ax-transition: cut;
+  --ax-turn-hold: 270ms;
+}
+html[data-ax-flow="column"][data-ax-theme="dark"][data-ax-turn~="cut"]:is([data-ax-turn~="forward"], [data-ax-turn~="back"])
+    .ax-world > :is(.ax-main, .ax-texture-windows) {
+  --ax-terminal-run: var(--ax-slide-period);
+  animation: ax-terminal-scroll var(--ax-turn-ms) steps(8, jump-start) both;
+}
+html[data-ax-flow="column"][data-ax-theme="dark"][data-ax-turn~="cut"][data-ax-turn~="back"] .ax-world > :is(.ax-main, .ax-texture-windows) {
+  --ax-terminal-run: calc(-1 * var(--ax-slide-period));
+}
+@keyframes ax-terminal-scroll {
+  from { translate: 0 var(--ax-terminal-run); }
+  to { translate: none; }
+}
+html[data-ax-flow="column"][data-ax-theme="dark"][data-ax-turn~="cut"]:is([data-ax-turn~="forward"], [data-ax-turn~="back"]) .ax-stage > .ax-hud {
+  transition: --ax-progress var(--ax-turn-ms) steps(8, jump-start);
+}
+
+/* --- A tear on entering a section slide ------------------------------------
+   Dark only, and only when the incoming slide of a change is a section
+   slide (it has a texture): the tube loses its line sync for a moment while
+   the text scrolls in. The whole picture (the stage: slides, section
+   fields, scanlines, HUD) tears in horizontal bands from the third of the
+   eight scroll steps to the seventh, a little bright, its horizontal hold
+   lost for one frame, while a narrow, faint sync band rolls down once; with
+   the scroll's last step (the section slide at rest) it is whole again. The
+   scroll itself is unchanged: the tear is a filter on .ax-stage, the steps
+   are translate on .ax-main and .ax-texture-windows inside it. Through the
+   engine's turn hook (data-ax-turn on <html> and on the incoming slide,
+   --ax-turn-ms, --ax-turn-seed), so it runs on cuts only (a step or a jump;
+   a slide's own transition= changes without it), never with reduced
+   motion, in print, the export or ?edit, nor for a change within 334 ms of
+   the one before (no mark). Light: nothing.
+
+   The tears are SVG filters from data URIs (noise that varies only from row
+   to row, quantised to a few shifts, displacing the picture sideways: whole
+   bands of scanlines move, not blocks of the layout; four wide, two finer,
+   two faint). A seed cannot be set from CSS, so the animation holds four
+   sequences of one change each and --ax-turn-seed picks one by a negative
+   delay; the hold offset and the band's start come from the seed too.
+   Generated; edit the generator, not the values. */
+:root {
+  --ax-terminal-tear-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='-35%25' y='-35%25' width='170%25' height='170%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.012' numOctaves='3' seed='3'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .2 .35 .47 .5 .5 .53 .65 .8 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='300' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='-35%25' y='-35%25' width='170%25' height='170%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.016' numOctaves='3' seed='8'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .2 .35 .47 .5 .5 .53 .65 .8 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='300' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='-35%25' y='-35%25' width='170%25' height='170%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.01' numOctaves='3' seed='13'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .2 .35 .47 .5 .5 .53 .65 .8 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='300' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-4: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='-35%25' y='-35%25' width='170%25' height='170%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.014' numOctaves='3' seed='21'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .2 .35 .47 .5 .5 .53 .65 .8 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='300' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-5: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='-35%25' y='-35%25' width='170%25' height='170%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.03' numOctaves='2' seed='5'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .5 .1 .44 .5 .5 .56 .9 .5 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='120' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-6: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='-35%25' y='-35%25' width='170%25' height='170%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.026' numOctaves='2' seed='17'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .5 .1 .44 .5 .5 .56 .9 .5 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='120' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-7: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='-35%25' y='-35%25' width='170%25' height='170%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.035' numOctaves='2' seed='9'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .5 .1 .44 .5 .5 .56 .9 .5 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='40' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+  --ax-terminal-tear-8: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' x='-35%25' y='-35%25' width='170%25' height='170%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0 0.022' numOctaves='2' seed='27'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='.5 .5 .1 .44 .5 .5 .56 .9 .5 .5'/%3E%3CfeFuncG type='discrete' tableValues='.5'/%3E%3CfeFuncA type='discrete' tableValues='1'/%3E%3C/feComponentTransfer%3E%3CfeDisplacementMap in='SourceGraphic' scale='40' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#t");
+}
+:root[data-ax-theme="dark"][data-ax-turn~="cut"]:has(slide[data-ax-turn="in"][data-ax-texture]) .ax-stage {
+  --ax-terminal-hold: calc(8px + mod(var(--ax-turn-seed, 0.5) * 7, 1) * 12px);
+  animation: ax-terminal-tear calc(4 * var(--ax-turn-ms)) step-end both;
+  animation-delay: calc(-1 * round(down, var(--ax-turn-seed, 0) * 3.99, 1) * var(--ax-turn-ms));
+}
+@keyframes ax-terminal-tear {
+  0% { translate: none; filter: none; }
+  6.25% { translate: none; filter: var(--ax-terminal-tear-5) brightness(1.1); }
+  9.375% { translate: calc(1 * var(--ax-terminal-hold)) 0; filter: var(--ax-terminal-tear-1) brightness(1.3); }
+  12.5% { translate: none; filter: var(--ax-terminal-tear-2) brightness(1.2); }
+  15.625% { translate: none; filter: var(--ax-terminal-tear-6) brightness(1.1); }
+  18.75% { translate: none; filter: var(--ax-terminal-tear-7) brightness(1.05); }
+  21.875% { translate: none; filter: none; }
+  25% { translate: none; filter: none; }
+  31.25% { translate: none; filter: var(--ax-terminal-tear-6) brightness(1.1); }
+  34.375% { translate: calc(-1 * var(--ax-terminal-hold)) 0; filter: var(--ax-terminal-tear-3) brightness(1.3); }
+  37.5% { translate: none; filter: var(--ax-terminal-tear-4) brightness(1.2); }
+  40.625% { translate: none; filter: var(--ax-terminal-tear-5) brightness(1.1); }
+  43.75% { translate: none; filter: var(--ax-terminal-tear-8) brightness(1.05); }
+  46.875% { translate: none; filter: none; }
+  50% { translate: none; filter: none; }
+  56.25% { translate: none; filter: var(--ax-terminal-tear-5) brightness(1.1); }
+  59.375% { translate: calc(-1 * var(--ax-terminal-hold)) 0; filter: var(--ax-terminal-tear-2) brightness(1.3); }
+  62.5% { translate: none; filter: var(--ax-terminal-tear-3) brightness(1.2); }
+  65.625% { translate: none; filter: var(--ax-terminal-tear-6) brightness(1.1); }
+  68.75% { translate: none; filter: var(--ax-terminal-tear-8) brightness(1.05); }
+  71.875% { translate: none; filter: none; }
+  75% { translate: none; filter: none; }
+  81.25% { translate: none; filter: var(--ax-terminal-tear-6) brightness(1.1); }
+  84.375% { translate: calc(1 * var(--ax-terminal-hold)) 0; filter: var(--ax-terminal-tear-4) brightness(1.3); }
+  87.5% { translate: none; filter: var(--ax-terminal-tear-1) brightness(1.2); }
+  90.625% { translate: none; filter: var(--ax-terminal-tear-5) brightness(1.1); }
+  93.75% { translate: none; filter: var(--ax-terminal-tear-7) brightness(1.05); }
+  96.875% { translate: none; filter: none; }
+  100% { translate: none; filter: none; }
+}
+/* The sync band: a narrow, faint band with a brighter lower edge, rolling
+   down over the upper part of the window in four steps while the picture
+   tears, then gone. On the HUD (fixed to the window, above the slides),
+   across the bleed. */
+:root[data-ax-theme="dark"][data-ax-turn~="cut"]:has(slide[data-ax-turn="in"][data-ax-texture]) .ax-stage > .ax-hud::before {
+  content: ""; position: absolute; pointer-events: none;
+  left: calc(-1 * var(--ax-bleed-x)); right: calc(-1 * var(--ax-bleed-x)); height: 64px;
+  --ax-terminal-band-y: calc(-1 * var(--ax-bleed-y) + mod(var(--ax-turn-seed, 0.5) * 13, 1) * 300px);
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--ax-fg) 9%, transparent) 70%,
+    color-mix(in srgb, var(--ax-fg) 30%, transparent) 94%, transparent);
+  animation: ax-terminal-sync var(--ax-turn-ms) step-end both;
+}
+@keyframes ax-terminal-sync {
+  0%, 24.5% { top: 0; opacity: 0; }
+  25% { top: var(--ax-terminal-band-y); opacity: 1; }
+  37.5% { top: calc(var(--ax-terminal-band-y) + 260px); opacity: 1; }
+  50% { top: calc(var(--ax-terminal-band-y) + 520px); opacity: 1; }
+  62.5% { top: calc(var(--ax-terminal-band-y) + 780px); opacity: 1; }
+  75%, 100% { top: 0; opacity: 0; }
+}

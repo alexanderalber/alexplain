@@ -1,6 +1,6 @@
 """Exports an alexplain deck as PDF and as PPTX (one image per slide).
 
-    python export.py [DECK_FOLDER] [--pdf] [--pptx] [--theme light] [--scale 2] [--page NAME.html]
+    python export.py [DECK_FOLDER] [--pdf] [--pptx] [--theme light] [--skin red] [--scale 2] [--page NAME.html]
 
 Without arguments (Run button) it exports the deck that holds this engine copy,
 in both formats, to export/ inside the deck folder. In the framework repo that
@@ -308,7 +308,14 @@ def write_pptx(path, pngs, title):
 
 # --- Flow ---------------------------------------------------------------------------
 
-def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html", log=None, json_out=None):
+def shipped_skins():
+    """The skins of this engine copy, as engine/core/skins.js lists them: slate
+    (inline in alexplain.css) and every engine/skins/NAME.css."""
+    here = pathlib.Path(__file__).resolve().parent
+    return ["slate"] + sorted(p.stem for p in (here / "skins").glob("*.css"))
+
+
+def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html", log=None, json_out=None, skin=None):
     deck = deck.resolve()
     if not (deck / page).exists():
         raise SystemExit(f"Aborted: {deck} contains no {page}.")
@@ -320,7 +327,7 @@ def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html", 
     log = out / f"{name}.log" if log is True else pathlib.Path(log) if log else None
     json_out = out / f"{name}.json" if json_out is True else pathlib.Path(json_out) if json_out else None
     server, url = start_server(deck, page)
-    url += "?print" + (f"&theme={theme}" if theme else "")
+    url += "?print" + (f"&theme={theme}" if theme else "") + (f"&skin={skin}" if skin else "")
     profile = tempfile.mkdtemp(prefix="alexplain-export-")
     proc, cdp = open_browser(find_browser(), profile)
     try:
@@ -395,7 +402,8 @@ def main():
     ap.add_argument("deck", nargs="?", type=pathlib.Path, default=None, help="deck folder (default: the one holding this engine)")
     ap.add_argument("--pdf", action="store_true", help="PDF only")
     ap.add_argument("--pptx", action="store_true", help="PPTX only")
-    ap.add_argument("--theme", choices=["grey", "dark", "light"], help="theme for the export (default: the deck's own)")
+    ap.add_argument("--theme", choices=["dark", "light"], help="theme for the export (default: the deck's own)")
+    ap.add_argument("--skin", choices=shipped_skins(), help="a shipped skin for the export (default: the deck's own)")
     ap.add_argument("--scale", type=float, default=1.0, help="image size for PPTX: 1 = 1920x1080, 2 = 3840x2160")
     ap.add_argument("--page", default="index.html", help="another page in the deck folder, e.g. pptx-source.html (images go to export/pptx-source-png/)")
     ap.add_argument("--log", nargs="?", const=True, metavar="FILE", help="also write the messages to a text file, one per line (without a name: export/<deck>.log)")
@@ -403,7 +411,7 @@ def main():
     a = ap.parse_args()
     both = not a.pdf and not a.pptx
     export(a.deck or default_deck(), pdf=a.pdf or both, pptx=a.pptx or both, theme=a.theme, scale=a.scale, page=a.page,
-           log=a.log, json_out=a.json)
+           log=a.log, json_out=a.json, skin=a.skin)
 
 
 if __name__ == "__main__":

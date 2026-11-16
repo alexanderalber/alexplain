@@ -29,6 +29,7 @@ import { RADAR, HISTOGRAM } from './radar.js';
 import { DENDROGRAM } from './dendrogram.js';
 import { LINES } from './lines.js';
 import { bandPath } from './core/sankey.js';
+import { snapOf, snapKey } from './snap.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const KINDS = { bars: BARS, pie: PIE, join: JOIN, matrix: MATRIX, sankey: SANKEY, venn: VENN, upset: UPSET, radar: RADAR, histogram: HISTOGRAM, dendrogram: DENDROGRAM, lines: LINES };
@@ -142,16 +143,20 @@ class Chart {
     if (!this.table || this.error) return null;
     const w = this.el.offsetWidth, h = this.el.offsetHeight;
     if (!w || !h) return null;
-    const fs = parseFloat(getComputedStyle(this.svg).fontSize) || 31;
-    const sizeKey = w + 'x' + h + ':' + fs;
+    const cs = getComputedStyle(this.svg);
+    const fs = parseFloat(cs.fontSize) || 31, family = cs.fontFamily;
+    // The font family is part of the key: a skin switched at run time may
+    // bring another typeface (other label widths); the grid of a skin too.
+    const snap = snapOf(this.el);
+    const sizeKey = w + 'x' + h + ':' + fs + ':' + family + ':' + snapKey(snap);
     if (this.layout && this.sizeKey === sizeKey) return this.layout;
     const ctx = (Chart.ctx ??= document.createElement('canvas').getContext('2d'));
-    ctx.font = `${fs}px ${getComputedStyle(this.svg).fontFamily}`;
+    ctx.font = `${fs}px ${family}`;
     try {
       const { spec, problems, sources } = this.kind.spec(this.el, this.table, this.extra);
       for (const p of problems) this.note(p);
       this.layout = this.kind.layout(sources ?? this.table, spec, { w, h },
-        { fs, measure: t => ctx.measureText(String(t)).width, locale: pageLocale() });
+        { fs, measure: t => ctx.measureText(String(t)).width, locale: pageLocale(), snap });
     } catch (err) { this.fail(err.message); return null; }
     if (this.zoomKey !== null && this.layout.sun) {
       const f = this.layout.nodes.find(nd => nd.key === this.zoomKey);

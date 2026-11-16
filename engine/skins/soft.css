@@ -1,0 +1,339 @@
+/* soft: neumorphism. One surface colour; shapes are pressed into it or
+   raised out of it by a pair of shadows, a light one from the top left and a
+   dark one to the bottom right. Dark: pale text on blue-grey graphite.
+   Light: ink on cool porcelain grey. One calm blue accent.
+
+   Two levels. The page is pushed back: each plain slide is one large
+   recessed field (the floor), with a rim of the surface around it; title and
+   content lie on the floor, footer and progress bar on the rim below it.
+   Single elements come forward out of the floor as raised pieces, back up
+   at the level of the rim. A third level is rare: a pressed detail (a .muted
+   diagram box, the filter field of a datatable).
+
+   --ax-bg is the floor, since that is where text and charts lie; the rim is
+   one step lighter (--ax-soft-rim), raised pieces share its face
+   (--ax-soft-face). The style's known weakness is contrast: the shading is
+   decoration only, text, outlines and accents carry the contrast and meet
+   the targets on floor, rim and face alike. The shadow pair is strong
+   enough to survive a washed-out projector: offsets of 8 to 18 px, plus a
+   crisp 2 to 4 px line along the edges.
+
+   Beyond colours this skin adds:
+   - the recess: a pseudo-element behind the content (not on full-picture,
+     textured or demo-only slides); the slide is isolated, so the
+     pseudo-element stays inside it whatever the stage does; its outer spread
+     paints the rim, so on paper and in the overview the slide carries both
+   - raised: list bullets (studs with a dot in the item's colour), hand-written
+     tables and datatables (slabs), diagram boxes (tiles), panels inside the
+     field (.glass, .frost, .smoke, .milk become solid slabs there; over a
+     full picture they stay glass), the play button of <player>, the filled
+     part of the progress bar
+   - pressed: .muted diagram boxes, the datatable filter field, the progress
+     groove in the rim
+   - headings are debossed in light (a thin highlight below)
+   Charts stay flat on the floor.
+
+   Skin-private variables: --ax-soft-*.
+   Contrast (WCAG; floor = --ax-bg, rim, raised face): dark fg 13.4, 10.6,
+   9.3; muted 7.9, 6.2, 5.5; accent 7.2, 5.7, 5.0. Light fg 11.7, 13.8, 14.8;
+   muted 5.5, 6.5, 7.0; accent 4.5, 5.4, 5.8. Relief (peak of the shadow
+   pair against what it lies on): dark floor/rim 1.27, face/floor 1.44,
+   highlight 1.6 to 1.7, shadow 1.3 to 1.7; light rim/floor 1.18,
+   face/floor 1.27, shadow 2.1 to 2.3, highlight 1.1 to 1.4. Texture ramps:
+   dark white 11.4/9.3 (accent), 13.6/9.2 (neutral); light ink #121a33 on
+   the pale ramps at least 9. Section slides measured from pixels (title
+   and subtitle, at rest and mid-change): dark fg 10.8, muted 8.0; light
+   fg 11.3, muted 7.4. */
+
+/* --- dark --------------------------------------------------------------- */
+:root[data-ax-theme="dark"] {
+  --ax-bg: #22262d;
+  --ax-fg: #eef1f6;
+  --ax-muted: #b4bbc9;
+  --ax-line: #dfe4ec;
+  --ax-faint: #4a505c;
+  --ax-accent: #8fb2ff;
+  --ax-accent-2: #6a8fe6;
+  --ax-cmap: #2f4580, #3f63c4, #6d93f0, #a9c2ff, #e3ebff;
+  --ax-series: #8fb2ff, #4f74cf, #b4bbc9, #7f8798, #575e6c;
+  --ax-grade: #eef1f6 1, #b4bbc9 2, #7f8798 2, #575e6c 2, #383d48 3, #22262d 3, #16191e 2, #8fb2ff 1;
+  --ax-texture: neutral;
+  --ax-shadow: rgb(0 0 0 / .55);
+  --ax-glass: 68%;
+  --ax-frost: 84%;
+  --ax-glass-blur: 14px;
+  --ax-glass-tint: #2a2e36;
+  --ax-glass-fg: #ffffff;
+  --ax-glass-muted: #e3e7ee;
+  --ax-glass-sheen: rgb(255 255 255 / .08);
+  --ax-glass-edge: rgb(255 255 255 / .12);
+  --ax-glass-hi: rgb(255 255 255 / .22);
+  --ax-glass-lo: rgb(0 0 0 / .45);
+  --ax-glass-shadow: rgb(0 0 0 / .55);
+  --ax-ambient: 0.45;
+  --ax-ambient-spread: 320px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.1;
+  --ax-ambient-lift: 0.2;
+  /* The rim, the face of raised pieces, the shadow pair (soft and the crisp
+     edge line; --ax-soft-shade is the wide shadow inside the recess), and
+     the deboss under headings. */
+  --ax-soft-rim: #323741;
+  --ax-soft-face: #3a3f4a;
+  --ax-soft-hi: rgb(255 255 255 / .16);
+  --ax-soft-lo: rgb(0 0 0 / .6);
+  --ax-soft-shade: rgb(0 0 0 / .6);
+  --ax-soft-hi-edge: rgb(255 255 255 / .2);
+  --ax-soft-lo-edge: rgb(0 0 0 / .55);
+  --ax-soft-deboss: transparent;
+  --ax-soft-hi-wide: transparent;
+  color-scheme: dark;
+}
+
+/* --- light -------------------------------------------------------------- */
+:root[data-ax-theme="light"] {
+  --ax-bg: #d6dbe4;
+  --ax-fg: #1b2030;
+  --ax-muted: #4c5466;
+  --ax-line: #2a3142;
+  --ax-faint: #a8b0bf;
+  --ax-accent: #2a58c8;
+  --ax-accent-2: #1d3f91;
+  --ax-cmap: #9fb5ee, #8aa5ea, #6d8fe3, #2a58c8, #1d3f91, #0f2257;
+  --ax-series: #2a58c8, #1d3f91, #a3acbc, #7d8698, #555d6e;
+  --ax-grade: #ffffff 3, #eaedf3 3, #d6dbe4 2, #aeb6c4 2, #7d8698 2, #555d6e 2, #2a3142 1, #1b2030 2, #2a58c8 1, #1d3f91 1;
+  --ax-texture: accent;
+  --ax-shadow: rgb(70 82 112 / .4);
+  --ax-glass: 62%;
+  --ax-frost: 80%;
+  --ax-glass-blur: 14px;
+  --ax-glass-tint: #e3e7ee;
+  --ax-glass-fg: #1b2030;
+  --ax-glass-muted: #283040;
+  --ax-glass-sheen: rgb(255 255 255 / .5);
+  --ax-glass-edge: rgb(255 255 255 / .7);
+  --ax-glass-hi: rgb(255 255 255 / .95);
+  --ax-glass-lo: rgb(60 70 100 / .18);
+  --ax-glass-shadow: rgb(60 70 100 / .3);
+  --ax-ambient: 0.5;
+  --ax-ambient-spread: 320px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.2;
+  --ax-ambient-lift: 0.7;
+  --ax-soft-rim: #eaedf3;
+  --ax-soft-face: #f3f5f8;
+  --ax-soft-hi: rgb(255 255 255 / 1);
+  --ax-soft-lo: rgb(96 108 138 / .6);
+  --ax-soft-shade: rgb(96 108 138 / .22);
+  --ax-soft-hi-edge: rgb(255 255 255 / 1);
+  --ax-soft-lo-edge: rgb(96 108 138 / .4);
+  --ax-soft-deboss: rgb(255 255 255 / .85);
+  --ax-soft-hi-wide: rgb(255 255 255 / .9);
+  color-scheme: light;
+}
+
+/* --- Texture: two pressed channels ------------------------------------------ */
+/* Section slides show the skin's pressed surface: each one carries two long
+   recessed channels, one in a band above the title (y 120 to 290) and one
+   below it (y 790 to 960), pressed in like the progress groove (shadow under
+   the top left edge, light along the bottom right) and pressed in as one
+   recessed field like every other slide (the recess below). The channels
+   are mirror-symmetric: inset 90 px from the window edge on both sides (60
+   px inside the slide tray's edge at any aspect ratio), round at both ends.
+   One element per slide (window slide), so each slide has its own pair and
+   it rides with its slide: no parallax, no run across neighbours. Along
+   the middle of each channel runs a fine raised line (a bead, 3 px: lit
+   above, shaded below, the field's colour between), 80 px short of both
+   round ends, so the pair stays mirror-symmetric. Box
+   shadows on two pseudo-elements that stand still on their slide: painted
+   once, nothing repaints while paging. The title zone (y 412 to 668) stays
+   free. Dark: a muted ink blue and graphite with white text. Light: the
+   porcelain itself, pale blue (accent) and grey (neutral), with dark text,
+   so section slides keep the skin's low-contrast surface instead of turning
+   into dark blocks. */
+:root {
+  --ax-texture-accent: #111b36, #22386e, #2b4585, #6f8bcf;
+  --ax-texture-neutral: #14171c, #2a2e36, #424854, #7a8292;
+  --ax-texture-params: "kind css, window slide";
+}
+:root[data-ax-theme="light"] {
+  --ax-texture-accent: #8a9fcb, #b6c5e6, #c6d3ee, #eef2fb;
+  --ax-texture-neutral: #9ea7b6, #c7cdd8, #d5dae3, #f4f6f9;
+}
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #dbe5ff; --ax-line: #ffffff; --ax-faint: #6d8fe3;
+  --ax-accent: #ffffff; --ax-accent-2: #111b36; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #c4cad6; --ax-line: #ffffff; --ax-faint: #575e6c;
+  --ax-accent: #a6c2ff; --ax-accent-2: #6a8fe6; color: var(--ax-fg);
+}
+/* Light: dark ink on the pale sheet (one level more specific than the
+   blocks above, so it wins in light only). */
+:root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #121a33; --ax-muted: #2f3a57; --ax-line: #121a33; --ax-faint: #8a9fcb;
+  --ax-accent: #1d3f91; --ax-accent-2: #121a33; color: var(--ax-fg);
+}
+:root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #1b2030; --ax-muted: #363e50; --ax-line: #1b2030; --ax-faint: #9ea7b6;
+  --ax-accent: #1d3f91; --ax-accent-2: #1b2030; color: var(--ax-fg);
+}
+
+.ax-texture-css {
+  --ax-soft-ch-hi: color-mix(in srgb, var(--ax-ramp-3) 70%, transparent);
+  --ax-soft-ch-lo: color-mix(in srgb, var(--ax-ramp-0) 95%, transparent);
+  --ax-soft-ch-shade: color-mix(in srgb, var(--ax-ramp-0) 60%, transparent);
+  --ax-soft-ch-glow: color-mix(in srgb, var(--ax-ramp-3) 30%, transparent);
+  --ax-soft-ch-floor: color-mix(in srgb, var(--ax-ramp-0) 22%, transparent);
+  --ax-soft-ch-rim: color-mix(in srgb, var(--ax-ramp-0) 40%, transparent);
+  --ax-soft-bead-hi: color-mix(in srgb, var(--ax-ramp-3) 75%, transparent);
+  --ax-soft-bead: color-mix(in srgb, var(--ax-ramp-2) 70%, var(--ax-ramp-1));
+  --ax-soft-bead-lo: color-mix(in srgb, var(--ax-ramp-0) 70%, transparent);
+  overflow: hidden;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--ax-ramp-2) 45%, var(--ax-ramp-1)), var(--ax-ramp-1) 60%);
+}
+:root[data-ax-theme="light"] .ax-texture-css {
+  background: linear-gradient(170deg, color-mix(in srgb, var(--ax-ramp-3) 40%, var(--ax-ramp-2)), var(--ax-ramp-2) 60%);
+}
+.ax-texture-css::before, .ax-texture-css::after {
+  content: ""; position: absolute; pointer-events: none; height: 170px; border-radius: 85px;
+  left: calc(var(--ax-texture-slide-x) - var(--ax-bleed-x, 0px) + 90px); width: calc(1920px + 2 * var(--ax-bleed-x, 0px) - 180px);
+  background:
+    linear-gradient(to bottom, transparent 83px, var(--ax-soft-bead-hi) 83px 84px, var(--ax-soft-bead) 84px 86px,
+      var(--ax-soft-bead-lo) 86px 87px, transparent 87px) 50% 0 / calc(100% - 160px) 100% no-repeat,
+    var(--ax-soft-ch-floor);
+  box-shadow: inset 6px 6px 4px var(--ax-soft-ch-lo), inset 22px 22px 34px var(--ax-soft-ch-shade),
+    inset -3px -3px 2px var(--ax-soft-ch-hi), inset -14px -14px 24px var(--ax-soft-ch-glow),
+    -2px -2px 2px var(--ax-soft-ch-rim), 2px 2px 2px var(--ax-soft-ch-hi);
+}
+.ax-texture-css::before { top: calc(var(--ax-texture-slide-y) + 120px); }
+.ax-texture-css::after { top: calc(var(--ax-texture-slide-y) + 790px); }
+
+/* --- The recess ------------------------------------------------------------ */
+/* The deck shows the rim colour, so the strips beside a slide on a screen
+   that is not 16:9 continue the rim. */
+deck { background: var(--ax-soft-rim); }
+
+/* The slide is a stacking context (isolation), so the pseudo-element at
+   z-index -1 lies above the slide's own background and below its content
+   on screen, on paper and in the overview alike, independent of what the
+   stage around it does. Its background is the floor; the outer spread
+   paints the rim up to the slide edge (clipped there); the inset shadows
+   press it in: dark under the top left edge, light along the bottom right,
+   each as a soft shadow plus a crisp line. The bottom inset leaves the rim
+   for footer and progress bar.
+   On a screen that is not 16:9 the recess fills the window: its edges move
+   out by the bleed (--ax-bleed-x/-y), so the rim is the same 30 px all
+   round at any aspect ratio, and the slides clip at the window edge
+   instead of their own (--ax-slide-clip: window, which the engine applies
+   on screen only), so no slide paints over its neighbour. On paper and in
+   the overview the bleed is 0 and the slide clips at its edge. */
+:root { --ax-slide-clip: window; }
+slide:not([layout="full"], [data-ax-texture], [data-ax-demo-only]) { isolation: isolate; }
+slide:not([layout="full"], [data-ax-texture], [data-ax-demo-only])::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: calc(30px - var(--ax-bleed-y)) calc(30px - var(--ax-bleed-x)) calc(72px - var(--ax-bleed-y));
+  border-radius: 56px; background: var(--ax-bg);
+  box-shadow: 0 0 0 240px var(--ax-soft-rim),
+    inset 4px 4px 4px var(--ax-soft-lo-edge), inset 20px 20px 40px var(--ax-soft-shade),
+    inset -3px -3px 3px var(--ax-soft-hi-edge), inset -16px -16px 32px var(--ax-soft-hi),
+    inset -34px -34px 48px var(--ax-soft-hi-wide);
+}
+
+/* Textured section slides: the same recess, but shading only (no floor
+   colour, no rim), so the section texture shows through as a pressed-in
+   field. */
+slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"]) { isolation: isolate; }
+slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: calc(30px - var(--ax-bleed-y)) calc(30px - var(--ax-bleed-x)) calc(72px - var(--ax-bleed-y));
+  border-radius: 56px;
+  box-shadow: inset 4px 4px 4px var(--ax-soft-lo-edge), inset 20px 20px 40px var(--ax-soft-shade),
+    inset -3px -3px 3px var(--ax-soft-hi-edge), inset -16px -16px 32px var(--ax-soft-hi);
+}
+
+/* Headings: debossed into the floor (light only, the variable is
+   transparent in dark). */
+:is(slide, .ax-morph) :is(h1, h2) { text-shadow: 0 2px 0 var(--ax-soft-deboss); }
+
+/* --- Raised pieces ------------------------------------------------------------ */
+/* Bullets: raised studs with a dot in the colour of the item. The rules
+   also match the stand-in of a list in a morph (a direct child of
+   .ax-morph), so the studs ride along; a placed list (at=, which keeps
+   its plain bullets) is told by the stand-in's data-ax-at. */
+:is(slide > ul:not([at]), .ax-morph > ul:not([data-ax-at])) { list-style: none; }
+:is(slide > ul:not([at]), .ax-morph > ul:not([data-ax-at])) > li { position: relative; }
+:is(slide > ul:not([at]), .ax-morph > ul:not([data-ax-at])) > li::before {
+  content: ""; position: absolute; left: -0.95em; top: 0.3em; width: 0.56em; height: 0.56em; border-radius: 50%;
+  background: radial-gradient(circle, currentColor 0 24%, transparent 29%), var(--ax-soft-face);
+  box-shadow: -3px -3px 6px var(--ax-soft-hi), 4px 4px 8px var(--ax-soft-lo), inset 1px 1px 1px var(--ax-soft-hi-edge);
+}
+
+/* Hand-written tables: a raised slab, its padding taken back by the margin
+   (a morph stand-in has margin 0 and the slab's box, so it matches). */
+:is(slide > table:not([at]), .ax-morph > table:not([data-ax-at])) {
+  border-collapse: separate; border-spacing: 0; padding: 0.6em 0.9em; margin: -0.6em -0.9em;
+  border-radius: 30px; background: var(--ax-soft-face);
+  box-shadow: -10px -10px 22px var(--ax-soft-hi), 12px 12px 26px var(--ax-soft-lo),
+    inset 2px 2px 2px var(--ax-soft-hi-edge), inset -2px -2px 3px var(--ax-soft-lo-edge);
+}
+
+/* Datatables: the same slab around filter, rows and count. The sticky head
+   takes the face colour. The slab's padding lies inside the datatable's
+   height limit (border-box), so a long table ends above the floor's edge;
+   sideways the margin takes it back. The filter field is pressed into the
+   slab (a little padding traded for margin, the row keeps its height). */
+:is(slide > datatable:not([at]), .ax-morph > datatable:not([data-ax-at])) {
+  box-sizing: border-box; padding: 0.6em 1em; margin: 0 -1em; border-radius: 30px; background: var(--ax-soft-face);
+  box-shadow: -10px -10px 22px var(--ax-soft-hi), 12px 12px 26px var(--ax-soft-lo),
+    inset 2px 2px 2px var(--ax-soft-hi-edge), inset -2px -2px 3px var(--ax-soft-lo-edge);
+}
+:is(slide, .ax-morph) > datatable th { background: var(--ax-soft-face); box-shadow: 0 -4px 0 var(--ax-soft-face); }
+:is(slide, .ax-morph) > datatable .ax-filter {
+  padding: 0.3em 0.6em; margin: -0.15em 0; border-radius: 0.6em; background: var(--ax-bg);
+  box-shadow: inset 3px 3px 6px var(--ax-soft-lo), inset -3px -3px 5px var(--ax-soft-hi);
+}
+
+/* Diagram boxes: raised tiles. Plain ones lose the outline (the tile edge
+   shows the box), coloured ones keep it as a ring, filled ones raise their
+   colour; .muted is pressed into the floor. */
+diagram > box:not([shape="none"]) {
+  box-shadow: -8px -8px 18px var(--ax-soft-hi), 10px 10px 22px var(--ax-soft-lo), inset 2px 2px 2px var(--ax-soft-hi-edge);
+}
+diagram > box:not([shape="none"], [fill]) { background: var(--ax-soft-face); }
+diagram > box:not([shape]) { border-radius: 0.35em; }
+diagram > box:not(.accent, .accent-2, .muted, [fill], [shape="none"]) { border-color: transparent; }
+diagram > box.muted:not([shape="none"], [fill]) {
+  background: var(--ax-bg);
+  box-shadow: inset 6px 6px 14px var(--ax-soft-lo), inset -6px -6px 14px var(--ax-soft-hi);
+}
+
+/* Panels inside the field: no picture behind them to blur, so they become
+   solid raised slabs in the text colours of the theme. Over a full picture
+   (layout="full") they stay glass. In a morph the stand-in tells its
+   slide's layout by data-ax-layout and carries that slide's text colours,
+   so its .muted and .accent lines keep them (without these rules they
+   would fall back to the glass colours); the stand-in's own face, shadow
+   and colour are copied from the panel. */
+:is(slide:not([layout="full"]), .ax-morph > :not([data-ax-layout="full"])) :is(.glass, .frost, .smoke, .milk) {
+  color: var(--ax-fg); background-color: var(--ax-soft-face); background-image: none; backdrop-filter: none;
+  border-color: transparent;
+  box-shadow: -10px -10px 22px var(--ax-soft-hi), 12px 12px 26px var(--ax-soft-lo), inset 2px 2px 2px var(--ax-soft-hi-edge);
+}
+:is(slide:not([layout="full"]), .ax-morph > :not([data-ax-layout="full"])) :is(.glass, .frost, .smoke, .milk) .muted,
+.ax-morph > :is(.glass, .frost, .smoke, .milk):not([data-ax-layout="full"]) .muted { color: var(--ax-muted); }
+:is(slide:not([layout="full"]), .ax-morph > :not([data-ax-layout="full"])) :is(.glass, .frost, .smoke, .milk) .accent,
+.ax-morph > :is(.glass, .frost, .smoke, .milk):not([data-ax-layout="full"]) .accent { color: var(--ax-accent); }
+
+/* The play button of <player>: a raised accent knob. */
+slide .ax-play { box-shadow: -4px -4px 9px var(--ax-soft-hi), 5px 5px 11px var(--ax-soft-lo), inset 2px 2px 2px var(--ax-soft-hi-edge); }
+
+/* --- Progress: a groove pressed into the rim, the filled part raised ------ */
+/* Footer and groove lie in the rim at the window's foot. On a wide screen
+   both keep the slide's side margin from the window edge, not from the
+   slide edge, so they follow the recess (which fills the window). */
+.ax-footer { left: calc(var(--ax-pad-x) - var(--ax-bleed-x)); right: calc(var(--ax-pad-x) - var(--ax-bleed-x)); }
+.ax-progress { left: calc(var(--ax-pad-x) - var(--ax-bleed-x)); right: calc(var(--ax-pad-x) - var(--ax-bleed-x)); bottom: calc(13px - var(--ax-bleed-y)); height: 12px; border-radius: 6px;
+  background: var(--ax-bg); box-shadow: inset 3px 3px 5px var(--ax-soft-lo), inset -2px -2px 4px var(--ax-soft-hi); }
+.ax-progress > div { background: var(--ax-accent); border-radius: 6px;
+  box-shadow: 2px 2px 4px var(--ax-soft-lo), inset 1px 1px 1px var(--ax-soft-hi-edge); }

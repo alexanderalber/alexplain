@@ -1,0 +1,169 @@
+/* paper: editorial, like a well-set book. Light: warm paper, sepia-black
+   ink, one restrained oxblood accent, serif headings, fine rules. Dark: the
+   dark-paper edition, cream ink on brown-black, a terracotta accent.
+
+   Contrast (WCAG): dark fg 13.8, muted 7.1, accent 6.4; light fg 14.8,
+   muted 5.8, accent 6.7. Section slides (an engraving, see below), text
+   against the lightest and darkest part of the sheet: dark accent fg
+   6.0-10.0, muted 4.6, accent 4.5; dark neutral fg 7.5-15.2, muted 4.5,
+   accent 4.5; light (dark ink on a tinted sheet) fg 7.4-12.1, muted 4.8,
+   accent 5.9.
+
+   Structural CSS (small on purpose): paper grain on the deck, section
+   slides as a guilloche engraving drawn in CSS, serif titles
+   with a hairline rule under them, italic serif section titles, en-dash list
+   markers, book-style table rules (heavy top and bottom, hairline under the
+   head), paper-card panels, an italic serif footer, a hairline progress
+   bar, thinner diagram strokes. */
+
+/* --- dark: the dark-paper edition --------------------------------------- */
+:root[data-ax-theme="dark"] {
+  --ax-bg: #1f1b16;
+  --ax-fg: #efe6d4;
+  --ax-muted: #b2a691;
+  --ax-line: #efe6d4;
+  --ax-faint: #3f382f;
+  --ax-accent: #e0886a;
+  --ax-accent-2: #f0b39b;
+  --ax-cmap: #6a3020, #a24c31, #d0724f, #eaa585, #f6dcc8;
+  --ax-series: #e0886a, #a85a3e, #b2a691, #7e7464, #524a3f;
+  --ax-grade: #efe6d4 1, #b2a691 2, #7e7464 2, #524a3f 2, #2e2821 3, #1f1b16 3, #e0886a 1;
+  --ax-texture: neutral;
+  --ax-shadow: none;
+  --ax-glass: 82%;
+  --ax-frost: 93%;
+  --ax-glass-blur: 12px;
+  --ax-glass-tint: #1f1b16;
+  --ax-glass-fg: #efe6d4;
+  --ax-glass-muted: #d6ccb8;
+  --ax-glass-sheen: transparent;
+  --ax-glass-edge: rgb(239 230 212 / .22);
+  --ax-glass-hi: transparent;
+  --ax-glass-lo: transparent;
+  --ax-glass-shadow: rgb(0 0 0 / .5);
+  --ax-ambient: 0.4;
+  --ax-ambient-spread: 300px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1;
+  --ax-ambient-lift: 0.1;
+  color-scheme: dark;
+}
+
+/* --- light: warm paper -------------------------------------------------- */
+:root[data-ax-theme="light"] {
+  --ax-bg: #f6f1e6;
+  --ax-fg: #231d16;
+  --ax-muted: #675c4f;
+  --ax-line: #231d16;
+  --ax-faint: #ddd3c2;
+  --ax-accent: #9b2c1c;
+  --ax-accent-2: #6b1f14;
+  --ax-cmap: #eaccb1, #dca98a, #b9654a, #9b2c1c, #5c160c;
+  --ax-series: #9b2c1c, #6b1f14, #cbbda7, #8f8273, #5a5046;
+  --ax-grade: #f6f1e6 4, #ece3d2 2, #ddd3c2 2, #cbbda7 2, #8f8273 2, #5a5046 2, #231d16 2, #9b2c1c 1;
+  --ax-texture: accent;
+  --ax-shadow: none;
+  --ax-glass: 84%;
+  --ax-frost: 94%;
+  --ax-glass-blur: 12px;
+  --ax-glass-tint: #f6f1e6;
+  --ax-glass-fg: #231d16;
+  --ax-glass-muted: #4a4136;
+  --ax-glass-sheen: transparent;
+  --ax-glass-edge: rgb(35 29 22 / .18);
+  --ax-glass-hi: transparent;
+  --ax-glass-lo: transparent;
+  --ax-glass-shadow: rgb(35 29 22 / .35);
+  --ax-ambient: 0.45;
+  --ax-ambient-spread: 300px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1;
+  --ax-ambient-lift: 0.65;
+  /* Section slides stay paper here: a tinted sheet with dark ink, so the
+     ramps are pale (also under a relief a talk may ask for). */
+  --ax-texture-accent: #c49280, #ead8cb, #f0e2d7, #f8efe8;
+  --ax-texture-neutral: #b3a690, #e3dbcc, #ebe4d8, #f6f2ea;
+  color-scheme: light;
+}
+
+/* --- Texture ramps: oxblood and sepia ink -------------------------------- */
+:root {
+  --ax-texture-accent: #3a0f08, #7a2414, #8f2f1d, #c9705a;
+  --ax-texture-neutral: #14110d, #2b251e, #463d32, #8a7d6b;
+  --ax-stroke: 3px;
+  /* Section slides: an engraving, drawn in CSS (below). */
+  --ax-texture-params: "kind css";
+  /* One tile of the engraving (1440 x 24): two families of hairline waves,
+     half a period apart, crossing into lenses whose height swells and
+     shrinks across the tile, like the guilloche band of a banknote. */
+  --ax-paper-guilloche: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1440' height='24' fill='none' stroke='black' stroke-width='0.9'%3E%3Cpath d='M0 -12Q40 -20.2 80 -12Q120 -1.9 160 -12Q200 -25.7 240 -12Q280 6.5 320 -12Q360 -36 400 -12Q440 17.5 480 -12Q520 -46.3 560 -12Q600 25.9 640 -12Q680 -51.8 720 -12Q760 27.8 800 -12Q840 -49.9 880 -12Q920 22.3 960 -12Q1000 -41.5 1040 -12Q1080 12 1120 -12Q1160 -30.5 1200 -12Q1240 1.7 1280 -12Q1320 -22.1 1360 -12Q1400 -3.8 1440 -12M0 0Q40 -8.2 80 0Q120 10.1 160 0Q200 -13.7 240 0Q280 18.5 320 0Q360 -24 400 0Q440 29.5 480 0Q520 -34.3 560 0Q600 37.9 640 0Q680 -39.8 720 0Q760 39.8 800 0Q840 -37.9 880 0Q920 34.3 960 0Q1000 -29.5 1040 0Q1080 24 1120 0Q1160 -18.5 1200 0Q1240 13.7 1280 0Q1320 -10.1 1360 0Q1400 8.2 1440 0M0 12Q40 3.8 80 12Q120 22.1 160 12Q200 -1.7 240 12Q280 30.5 320 12Q360 -12 400 12Q440 41.5 480 12Q520 -22.3 560 12Q600 49.9 640 12Q680 -27.8 720 12Q760 51.8 800 12Q840 -25.9 880 12Q920 46.3 960 12Q1000 -17.5 1040 12Q1080 36 1120 12Q1160 -6.5 1200 12Q1240 25.7 1280 12Q1320 1.9 1360 12Q1400 20.2 1440 12M0 24Q40 15.8 80 24Q120 34.1 160 24Q200 10.3 240 24Q280 42.5 320 24Q360 0 400 24Q440 53.5 480 24Q520 -10.3 560 24Q600 61.9 640 24Q680 -15.8 720 24Q760 63.8 800 24Q840 -13.9 880 24Q920 58.3 960 24Q1000 -5.5 1040 24Q1080 48 1120 24Q1160 5.5 1200 24Q1240 37.7 1280 24Q1320 13.9 1360 24Q1400 32.2 1440 24M0 36Q40 27.8 80 36Q120 46.1 160 36Q200 22.3 240 36Q280 54.5 320 36Q360 12 400 36Q440 65.5 480 36Q520 1.7 560 36Q600 73.9 640 36Q680 -3.8 720 36Q760 75.8 800 36Q840 -1.9 880 36Q920 70.3 960 36Q1000 6.5 1040 36Q1080 60 1120 36Q1160 17.5 1200 36Q1240 49.7 1280 36Q1320 25.9 1360 36Q1400 44.2 1440 36M0 -18Q40 -9.8 80 -18Q120 -28.1 160 -18Q200 -4.3 240 -18Q280 -36.5 320 -18Q360 6 400 -18Q440 -47.5 480 -18Q520 16.3 560 -18Q600 -55.9 640 -18Q680 21.8 720 -18Q760 -57.8 800 -18Q840 19.9 880 -18Q920 -52.3 960 -18Q1000 11.5 1040 -18Q1080 -42 1120 -18Q1160 0.5 1200 -18Q1240 -31.7 1280 -18Q1320 -7.9 1360 -18Q1400 -26.2 1440 -18M0 -6Q40 2.2 80 -6Q120 -16.1 160 -6Q200 7.7 240 -6Q280 -24.5 320 -6Q360 18 400 -6Q440 -35.5 480 -6Q520 28.3 560 -6Q600 -43.9 640 -6Q680 33.8 720 -6Q760 -45.8 800 -6Q840 31.9 880 -6Q920 -40.3 960 -6Q1000 23.5 1040 -6Q1080 -30 1120 -6Q1160 12.5 1200 -6Q1240 -19.7 1280 -6Q1320 4.1 1360 -6Q1400 -14.2 1440 -6M0 6Q40 14.2 80 6Q120 -4.1 160 6Q200 19.7 240 6Q280 -12.5 320 6Q360 30 400 6Q440 -23.5 480 6Q520 40.3 560 6Q600 -31.9 640 6Q680 45.8 720 6Q760 -33.8 800 6Q840 43.9 880 6Q920 -28.3 960 6Q1000 35.5 1040 6Q1080 -18 1120 6Q1160 24.5 1200 6Q1240 -7.7 1280 6Q1320 16.1 1360 6Q1400 -2.2 1440 6M0 18Q40 26.2 80 18Q120 7.9 160 18Q200 31.7 240 18Q280 -0.5 320 18Q360 42 400 18Q440 -11.5 480 18Q520 52.3 560 18Q600 -19.9 640 18Q680 57.8 720 18Q760 -21.8 800 18Q840 55.9 880 18Q920 -16.3 960 18Q1000 47.5 1040 18Q1080 -6 1120 18Q1160 36.5 1200 18Q1240 4.3 1280 18Q1320 28.1 1360 18Q1400 9.8 1440 18M0 30Q40 38.2 80 30Q120 19.9 160 30Q200 43.7 240 30Q280 11.5 320 30Q360 54 400 30Q440 0.5 480 30Q520 64.3 560 30Q600 -7.9 640 30Q680 69.8 720 30Q760 -9.8 800 30Q840 67.9 880 30Q920 -4.3 960 30Q1000 59.5 1040 30Q1080 6 1120 30Q1160 48.5 1200 30Q1240 16.3 1280 30Q1320 40.1 1360 30Q1400 21.8 1440 30M0 42Q40 50.2 80 42Q120 31.9 160 42Q200 55.7 240 42Q280 23.5 320 42Q360 66 400 42Q440 12.5 480 42Q520 76.3 560 42Q600 4.1 640 42Q680 81.8 720 42Q760 2.2 800 42Q840 79.9 880 42Q920 7.7 960 42Q1000 71.5 1040 42Q1080 18 1120 42Q1160 60.5 1200 42Q1240 28.3 1280 42Q1320 52.1 1360 42Q1400 33.8 1440 42'/%3E%3C/svg%3E");
+}
+
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #f6dcd2; --ax-line: #ffffff; --ax-faint: #c9705a;
+  --ax-accent: #ffd9a8; --ax-accent-2: #231d16; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #d2c7b4; --ax-line: #ffffff; --ax-faint: #5a5046;
+  --ax-accent: #f2b89c; --ax-accent-2: #f0b39b; color: var(--ax-fg);
+}
+/* Light: the section slides are a tinted sheet, the text dark ink. */
+:root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #231d16; --ax-muted: #4a3a30; --ax-line: #231d16; --ax-faint: #c49280;
+  --ax-accent: #5c160c; --ax-accent-2: #231d16; color: var(--ax-fg);
+}
+:root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #231d16; --ax-muted: #463d33; --ax-line: #231d16; --ax-faint: #b3a690;
+  --ax-accent: #5c160c; --ax-accent-2: #231d16; color: var(--ax-fg);
+}
+
+/* --- Ground: paper grain --------------------------------------------------- */
+deck { background-image: var(--ax-glass-grain); background-size: 180px 180px; }
+
+/* --- Section slides: an engraving ------------------------------------------- */
+/* Drawn in CSS (--ax-texture-params: kind css): the sheet in the ramp's
+   ground colour, the guilloche hairlines over it in a slightly lighter (dark)
+   or darker (light) tone of the same ink, low contrast, then the grain. The
+   lines travel with the parallax. */
+.ax-texture-css { overflow: hidden; background: var(--ax-glass-grain) 0 0 / 180px 180px, var(--ax-ramp-1); }
+.ax-texture-css::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: var(--ax-paper-hair);
+  -webkit-mask: var(--ax-paper-guilloche) var(--ax-texture-x) var(--ax-texture-y) / 1440px 24px repeat;
+  mask: var(--ax-paper-guilloche) var(--ax-texture-x) var(--ax-texture-y) / 1440px 24px repeat;
+}
+:root[data-ax-theme="dark"] .ax-texture-css { --ax-paper-hair: color-mix(in srgb, var(--ax-ramp-2), var(--ax-ramp-3) 25%); }
+:root[data-ax-theme="light"] .ax-texture-css { --ax-paper-hair: color-mix(in srgb, var(--ax-ramp-0), var(--ax-ramp-1) 25%); }
+
+/* --- Type -------------------------------------------------------------------- */
+:is(slide, .ax-morph) > :is(h1, h2) { font-family: var(--ax-serif); letter-spacing: 0.005em; }
+:is(slide, .ax-morph) > h2 { font-style: italic; }
+/* A hairline under the title, like the rule under a running head; also
+   under a morphing title's stand-in. */
+:is(slide, .ax-morph) > h1:where(:not(:has(> :is(.glass, .frost, .smoke, .milk))))::after {
+  content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 16px); height: 2px;
+  background: var(--ax-faint);
+}
+/* Not over a full picture; the stand-in knows its slide's layout. */
+:is(slide[layout="full"] > h1, .ax-morph > h1[data-ax-layout="full"])::after { display: none; }
+:is(slide, .ax-morph) ul { list-style-type: "\2013\2002"; }
+:is(slide, .ax-morph) ul > li::marker { color: var(--ax-muted); }
+:is(slide, .ax-morph) li.accent::marker { color: var(--ax-accent); }
+
+/* --- Panels: a paper card ------------------------------------------------------ */
+:is(slide, .ax-morph) :is(.glass, .frost) {
+  background-image: var(--ax-glass-grain), var(--ax-glass-clear);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent,
+    0 2px 4px -2px var(--ax-glass-shadow), 0 24px 50px -24px var(--ax-glass-shadow);
+}
+
+/* --- Tables: book rules --------------------------------------------------------- */
+:is(slide, .ax-morph) table:not(datatable table) { border-top: 3px solid var(--ax-line); border-bottom: 3px solid var(--ax-line); }
+:is(slide, .ax-morph) th { color: var(--ax-fg); font-style: italic; font-family: var(--ax-serif); border-bottom-width: 1.5px; }
+:is(slide, .ax-morph) td { border-bottom-color: transparent; }
+
+/* --- HUD ------------------------------------------------------------------------ */
+.ax-footer { font-family: var(--ax-serif); font-style: italic; font-size: 0.45em; }
+.ax-progress { height: 3px; }
+.ax-progress > div { background: var(--ax-accent); }

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>flow, gap 40</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+  <style>
+    /* A thin stripe every 240 px, to see that the band stands still in column flow. */
+    .stripe { width: 240px; background: linear-gradient(90deg, var(--ax-faint) 0 4px, transparent 4px); }
+  </style>
+</head>
+<body>
+<!-- index.html with a deck gap of 40 px: the slide pitch (--ax-slide-period)
+     is the slide, the gap and both bleeds, and the terminal skin scrolls and
+     lays its sheets by it. Driven by tests/browser_check.mjs, section "flow". -->
+<deck themes="dark light" skin="skin/skin.css" gap="40" footer="flow | {n} / {total}" progress>
+  <backdrop layer="bg"><div class="stripe"></div></backdrop>
+  <slide id="one">
+    <h1>Top to bottom</h1>
+    <p>The slides lie in a column, the camera moves down.</p>
+  </slide>
+  <slide id="two">
+    <h1>Second</h1>
+    <ul>
+      <li>Paper pulled upward</li>
+      <li>Or a terminal that scrolls</li>
+    </ul>
+  </slide>
+  <slide id="chapter" texture>
+    <h2>A run of texture</h2>
+  </slide>
+  <slide id="chapter-2" texture>
+    <h2>Same colour, one surface</h2>
+  </slide>
+  <slide id="placed">
+    <h1>Placed</h1>
+    <div at="240 420 480 240" style="background: var(--ax-accent)"></div>
+  </slide>
+  <slide id="morph-a">
+    <h1>Morph</h1>
+    <div morph="box" at="200 380 300 300" style="background: var(--ax-accent)"></div>
+  </slide>
+  <slide id="morph-b">
+    <h1>Morph</h1>
+    <div morph="box" at="1120 260 560 560" style="background: var(--ax-accent)"></div>
+  </slide>
+  <slide id="neutral" texture="neutral">
+    <h2>Neutral, alone</h2>
+  </slide>
+  <slide id="last">
+    <h1>Last</h1>
+    <p>The end of the column.</p>
+  </slide>
+</deck>
+</body>
+</html>

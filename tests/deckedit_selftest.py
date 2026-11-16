@@ -21,7 +21,7 @@ import urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 TOUR = REPO / "examples" / "tour" / "index.html"
-N = 161   # slides of the tour
+N = 164   # slides of the tour
 
 
 def load(name, path):
@@ -294,7 +294,7 @@ def test_rev_state(html):
     check("rev is stable", de._rev(html) == de._rev(str(html)))
     check("rev changes with the content", de._rev(html) != de._rev(html + " "))
     st = de.state(html)
-    check("state: deck tag", st["deck"] == '<deck themes="grey light dark" footer="alexplain · Tour | {n} / {total}" progress>',
+    check("state: deck tag", st["deck"] == '<deck themes="dark light" skin="riso" footer="alexplain · Tour | {n} / {total}" progress>',
           st["deck"])
     check("state: one source per slide", len(st["slides"]) == N and [s["id"] for s in st["slides"]] == ids_of(html))
     s0 = st["slides"][0]["source"]
@@ -399,8 +399,16 @@ def test_deck_attr():
     check("deck attr: refuses another target", bad(SMALL, {"op": "set-attr", "target": "page", "name": "theme", "value": "x"}))
     check("deck attr: slides untouched", ops(SMALL, {"op": "set-attr", "target": "deck", "name": "theme", "value": "x"})
           .split("</data>")[1] == SMALL.split("</data>")[1])
-    check("summary deck set", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "themes", "value": "dark grey"})
-          == "Themes: dark grey")
+    check("summary deck set", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "themes", "value": "light dark"})
+          == "Themes: light dark")
+    check("summary deck skin", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "skin", "value": "red"})
+          == "Skin: red")
+    check("summary deck skin removed", summary(SMALL.replace('<deck theme="dark">', '<deck theme="dark" skin="red">'),
+                  {"op": "set-attr", "target": "deck", "name": "skin", "value": False})
+          == "Skin: slate (default)")
+    check("deck attr: skin written and removed", st(ops(SMALL, {"op": "set-attr", "target": "deck", "name": "skin", "value": "red"}))
+          == '<deck theme="dark" skin="red">' and ops(ops(SMALL, {"op": "set-attr", "target": "deck", "name": "skin", "value": "red"}),
+          {"op": "set-attr", "target": "deck", "name": "skin", "value": False}) == SMALL)
     check("summary deck progress on", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "progress", "value": True})
           == "Progress bar on")
     check("summary deck font", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "font", "value": "serif"})

@@ -80,8 +80,8 @@ export function setup(a) {
   api.on('slide', d => {
     alive.show(d.slide);
     // Single steps fade the dark with the slide change; jumps and cuts are instant like the change itself.
-    const later = d.from === null ? null : api.slides[Math.max(d.from, d.index)];
-    torch.show(d.slide, !d.jump && later?.getAttribute('transition') !== 'cut');
+    // d.kind is the transition that runs: the slide's attribute, else the skin's default.
+    torch.show(d.slide, !d.jump && d.kind !== null && d.kind !== 'cut');
     // The bat over a graveyard starts its round anew.
     for (const g of d.slide.querySelectorAll('graveyard .axh-flier')) restartAnimation(g);
     if (api.printing || d.step !== 1 || d.jump) return;

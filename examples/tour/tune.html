@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <title>alexplain · Tune the texture</title>
-  <!-- Tuning deck: slides like the texture part of index.html, plus sliders for the scene of the folds. The values
-       only apply to this page; copy what you like via "Copy values" as <deck texture-params>
-       into the talk, or as --ax-texture-red/-black into its CSS. -->
+  <!-- Tuning deck: slides like the texture part of index.html, plus the pattern (kind) and sliders for its scene. The
+       values only apply to this page; copy what you like via "Copy values" as <deck texture-params>
+       into the talk, or as --ax-texture-params and --ax-texture-accent/-neutral into its skin. -->
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="../../engine/alexplain.css">
   <script type="module" src="../../engine/alexplain.js"></script>
@@ -15,6 +15,7 @@
     #tune.closed > :not(.head:first-child) { display: none; }
     #tune .head { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
     #tune label { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 6px; margin: 2px 0; }
+    #tune label[hidden] { display: none; }
     #tune input[type=range] { width: 100%; }
     #tune .ramp { display: flex; gap: 4px; align-items: center; margin: 3px 0; }
     #tune .ramp input { width: 40px; height: 22px; padding: 0; border: 0; }
@@ -30,12 +31,12 @@
 
   <slide id="start">
     <h1>Texture only on section slides</h1>
-    <p>Normal slides stay white (light) or black (dark).</p>
+    <p>Normal slides stay plain, in the theme's background.</p>
   </slide>
 
   <slide id="chapter" texture>
     <h2>Chapter 1</h2>
-    <p class="muted">Color from the theme: red in light, black in dark</p>
+    <p class="muted">Color from the skin, per theme</p>
   </slide>
 
   <slide id="chapter-2" texture>
@@ -54,16 +55,16 @@
     </ul>
   </slide>
 
-  <slide id="black" texture="black">
-    <h2>Black</h2>
+  <slide id="neutral" texture="neutral">
+    <h2>Neutral</h2>
   </slide>
 
-  <slide id="black-2" texture="black">
-    <h2>Black, second slide</h2>
+  <slide id="neutral-2" texture="neutral">
+    <h2>Neutral, second slide</h2>
   </slide>
 
-  <slide id="red" texture="red">
-    <h2>Red right after black</h2>
+  <slide id="accent" texture="accent">
+    <h2>Accent right after neutral</h2>
   </slide>
 
   <slide id="end">
@@ -78,13 +79,15 @@
     <button data-theme="light">light</button><button data-theme="dark">dark</button>
     <button id="reset">reset all</button>
   </div>
-  <h4>Variants</h4>
+  <h4>Pattern</h4>
+  <div class="head"><select id="kind"></select></div>
+  <h4>Variants (folds)</h4>
   <div class="head" id="presets"></div>
   <small>Paging with the arrow keys keeps working; after a slider, click the slide briefly.</small>
   <div id="sliders"></div>
   <h4>Color ramps (shadow → highlight)</h4>
-  <div class="ramp" data-var="--ax-texture-red">red&nbsp;</div>
-  <div class="ramp" data-var="--ax-texture-black">black&nbsp;</div>
+  <div class="ramp" data-var="--ax-texture-accent">accent&nbsp;</div>
+  <div class="ramp" data-var="--ax-texture-neutral">neutral&nbsp;</div>
   <h4>Reference image (stays local)</h4>
   <input type="file" id="reffile" accept="image/*"> <button id="reftoggle">show/hide</button>
   <h4>Copy values</h4>
@@ -94,6 +97,7 @@
 
 <script type="module">
 import { PARAMS } from '../../engine/texture.js';
+import { SCENE, KINDS, KIND_SCENE, KIND_USES } from '../../engine/core/scene.js';
 
 // name: [label, min, max, step]
 const RANGES = {
@@ -106,8 +110,14 @@ const RANGES = {
   az: ['Light direction', 0, 6.28, 0.01], el: ['Light elevation', 0.1, 1.5, 0.01], pool: ['Light pool', 0, 3000, 10],
   bokeh: ['Light spots', 0, 0.6, 0.01], bokehP: ['Spot share', 0, 1, 0.01],
   bulge: ['Arc (transition)', 0, 900, 5], edgeShadow: ['Edge shadow', 0, 1, 0.01], edgeW: ['Edge width', 5, 400, 1],
+  fold: ['Crease', 0, 1, 0.01], vary: ['Variation', 0, 1, 0.01], warp: ['Bend', 0, 3, 0.01], spread: ['Centres apart', 300, 8000, 10],
+  count: ['Rays', 3, 80, 1], size: ['Dot size', 0.05, 0.5, 0.01], steps: ['Terraces', 2, 40, 1],
 };
-const DEFAULT = { ...PARAMS };
+// The light, parallax and edge apply to every pattern; the rest per kind.
+const SHARED = ['parallax', 'amb', 'sharp', 'exposure', 'gamma', 'az', 'el', 'pool', 'bokeh', 'bokehP', 'bulge', 'edgeShadow', 'edgeW'];
+// Defaults of the pattern in force (engine, then the kind's own).
+const defaults = () => ({ ...SCENE, ...KIND_SCENE[PARAMS.kind] });
+let DEFAULT = defaults();
 const PRESETS = {
   'Default': {},
   'large, calm': { cell: 1000, quarter: 0.1, circle: 0.35, raised: 0.2, shadowW: 220, bokeh: 0.08 },
@@ -132,17 +142,32 @@ for (const [k, [name, lo, hi, st]] of Object.entries(RANGES)) {
 }
 function setAll(p) {
   tune(p);
-  for (const [k, r] of Object.entries(inputs)) { r.value = PARAMS[k]; r.nextElementSibling.textContent = PARAMS[k]; }
+  sync();
+}
+// Sliders follow PARAMS; only those of the pattern in force are shown.
+function sync() {
+  DEFAULT = defaults();
+  kindSel.value = PARAMS.kind;
+  const uses = new Set([...(KIND_USES[PARAMS.kind] || []), ...(PARAMS.kind === 'css' ? [] : SHARED)]);
+  for (const [k, r] of Object.entries(inputs)) {
+    r.value = PARAMS[k]; r.nextElementSibling.textContent = PARAMS[k];
+    r.parentElement.hidden = !uses.has(k);
+  }
   dump();
 }
+const kindSel = document.getElementById('kind');
+for (const k of KINDS) kindSel.add(new Option(k, k));
+// Another pattern starts from its own defaults.
+kindSel.addEventListener('change', () => { tune(null); tune({ kind: kindSel.value }); sync(); kindSel.blur(); });
 for (const [name, p] of Object.entries(PRESETS)) {
   const b = document.createElement('button');
   b.textContent = name;
-  b.addEventListener('click', () => setAll({ ...DEFAULT, ...p }));
+  b.addEventListener('click', () => { tune(null); setAll({ kind: 'folds', ...p }); });
   document.getElementById('presets').append(b);
 }
 document.getElementById('reset').addEventListener('click', () => {
-  setAll(DEFAULT);
+  tune(null);
+  sync();
   for (const d of document.querySelectorAll('.ramp')) root.style.removeProperty(d.dataset.var);
   fillRamps(); retheme(); dump();
 });
@@ -175,8 +200,8 @@ for (const b of document.querySelectorAll('[data-theme]')) b.addEventListener('c
 function dump() {
   const changed = Object.fromEntries(Object.keys(RANGES).filter(k => PARAMS[k] !== DEFAULT[k]).map(k => [k, PARAMS[k]]));
   const ramps = [...document.querySelectorAll('.ramp')].map(d => `${d.dataset.var}: ${[...d.querySelectorAll('input')].map(x => x.value).join(', ')};`);
-  const params = Object.entries(changed).map(([k, v]) => `${k} ${v}`).join(', ');
-  document.getElementById('out').value = `<deck texture-params="${params}">\n` + ramps.join('\n');
+  const params = [...(PARAMS.kind !== 'folds' ? [`kind ${PARAMS.kind}`] : []), ...Object.entries(changed).map(([k, v]) => `${k} ${v}`)].join(', ');
+  document.getElementById('out').value = `<deck texture-params="${params}">\n--ax-texture-params: "${params}";\n` + ramps.join('\n');
 }
 
 document.getElementById('toggle').addEventListener('click', () => document.getElementById('tune').classList.toggle('closed'));
@@ -192,7 +217,7 @@ for (const b of document.querySelectorAll('#tune button')) b.addEventListener('c
 while (!window.alexplain) await new Promise(r => setTimeout(r, 50));
 await window.alexplain.ready;
 fillRamps();
-dump();
+sync();
 window.alexplain.go(1);
 </script>
 </body>

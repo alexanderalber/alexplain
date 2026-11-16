@@ -1,0 +1,522 @@
+/* aurora: dark first. A deep night-blue ground with large, blurred fields of
+   green, teal and violet light (a mesh-gradient look), white text and
+   luminous mint and lilac accents that glow faintly. The light mode is its
+   pastel counterpart: the same fields as mint, lilac and rose washes on
+   near-white, with deep teal and violet accents.
+
+   Beyond colours this skin adds:
+   - the light fields behind the slides (on <deck>, so they stay put while
+     the slides travel; on paper and in the overview on each slide)
+   - a soft glow around accent text, accent arrows, coloured diagram boxes
+     and the progress bar (dark mode only; in light the glow variables are
+     transparent)
+   - a gradient progress bar, mint to lilac
+   - scatter points with a faint glow instead of a drop shadow (dark)
+
+   Skin-private variables: --ax-aurora-*.
+   Contrast (WCAG, worst point of the light fields): dark fg 18.8 (8.4),
+   muted 11.1 (4.9), accent 14.0 (6.2); light fg 17.4 (13.9), muted 7.4
+   (6.0), accent 4.6 (3.7). Texture ramps: white 11.7/7.6 (accent), 18.4/14.6
+   (neutral); behind the text, curtains included, white at least 8. */
+
+/* --- dark --------------------------------------------------------------- */
+:root[data-ax-theme="dark"] {
+  --ax-bg: #070b18;
+  --ax-fg: #f4fbff;
+  --ax-muted: #b6c4d6;
+  --ax-line: #e6f1ff;
+  --ax-faint: #263247;
+  --ax-accent: #5ff2c2;
+  --ax-accent-2: #c3a6ff;
+  --ax-cmap: #2a1d6b, #4b3bc2, #2f86d0, #2fd0b0, #b8ffe4;
+  --ax-series: #5ff2c2, #2a9f86, #b6c4d6, #7d8ba0, #4f5c72;
+  --ax-grade: #f4fbff 1, #b6c4d6 2, #7d8ba0 2, #4f5c72 2, #1c2538 3, #070b18 3, #5ff2c2 1, #c3a6ff 1;
+  --ax-texture: neutral;
+  --ax-shadow: rgb(95 242 194 / .35);
+  --ax-glass: 66%;
+  --ax-frost: 84%;
+  --ax-glass-blur: 16px;
+  --ax-glass-tint: #0a1022;
+  --ax-glass-fg: #ffffff;
+  --ax-glass-muted: #e2ecf7;
+  --ax-glass-sheen: rgb(95 242 194 / .1);
+  --ax-glass-edge: rgb(180 255 230 / .22);
+  --ax-glass-hi: rgb(200 255 235 / .4);
+  --ax-glass-lo: rgb(0 0 0 / .45);
+  --ax-glass-shadow: rgb(0 0 0 / .65);
+  --ax-ambient: 0.6;
+  --ax-ambient-spread: 360px;
+  --ax-ambient-blur: 140px;
+  --ax-ambient-saturate: 1.5;
+  --ax-ambient-lift: 0;
+  /* The light fields. Wide ellipses, each fading out well before its edge, so
+     they read as diffuse light. The brightest stop still carries white text
+     at 7:1. */
+  --ax-aurora-wall:
+    radial-gradient(70% 55% at 18% 0%, #0d4a48 0%, transparent 70%),
+    radial-gradient(55% 60% at 88% 8%, #2d1a63 0%, transparent 72%),
+    radial-gradient(65% 55% at 72% 100%, #0b3d5c 0%, transparent 70%),
+    radial-gradient(40% 45% at 4% 88%, #3a1450 0%, transparent 72%),
+    #070b18;
+  --ax-aurora-card: rgb(255 255 255 / .05);
+  --ax-aurora-glow: rgb(95 242 194 / .45);
+  --ax-aurora-glow-2: rgb(195 166 255 / .45);
+  --ax-aurora-track: rgb(255 255 255 / .1);
+  color-scheme: dark;
+}
+
+/* --- light -------------------------------------------------------------- */
+:root[data-ax-theme="light"] {
+  --ax-bg: #f8f9fc;
+  --ax-fg: #0e1426;
+  --ax-muted: #485268;
+  --ax-line: #0e1426;
+  --ax-faint: #cfd6e2;
+  --ax-accent: #00806a;
+  --ax-accent-2: #6a3fd0;
+  --ax-cmap: #9ce6cf, #6bd3b9, #3fc0a3, #00806a, #0d4f5e, #1d1a52;
+  --ax-series: #00806a, #0b5a4c, #b9c2d0, #8590a3, #586377;
+  --ax-grade: #ffffff 4, #f8f9fc 2, #cfd6e2 2, #b9c2d0 2, #8590a3 2, #586377 2, #0e1426 2, #00806a 1, #6a3fd0 1;
+  --ax-texture: accent;
+  --ax-shadow: none;
+  --ax-glass: 60%;
+  --ax-frost: 80%;
+  --ax-glass-blur: 16px;
+  --ax-glass-tint: #ffffff;
+  --ax-glass-fg: #0e1426;
+  --ax-glass-muted: #2c3549;
+  --ax-glass-sheen: rgb(200 255 235 / .4);
+  --ax-glass-edge: rgb(255 255 255 / .75);
+  --ax-glass-hi: rgb(255 255 255 / 1);
+  --ax-glass-lo: rgb(20 40 80 / .14);
+  --ax-glass-shadow: rgb(20 40 80 / .25);
+  --ax-ambient: 0.5;
+  --ax-ambient-spread: 340px;
+  --ax-ambient-blur: 130px;
+  --ax-ambient-saturate: 1.4;
+  --ax-ambient-lift: 0.8;
+  --ax-aurora-wall:
+    radial-gradient(70% 55% at 18% 0%, #cff5e8 0%, transparent 70%),
+    radial-gradient(55% 60% at 88% 8%, #e4dcff 0%, transparent 72%),
+    radial-gradient(65% 55% at 72% 100%, #d3ecfb 0%, transparent 70%),
+    radial-gradient(40% 45% at 4% 88%, #fbdcef 0%, transparent 72%),
+    #f8f9fc;
+  --ax-aurora-card: rgb(255 255 255 / .5);
+  --ax-aurora-glow: transparent;
+  --ax-aurora-glow-2: transparent;
+  --ax-aurora-track: rgb(14 20 38 / .1);
+  color-scheme: light;
+}
+
+/* --- Texture: light curtains, drawn in CSS ------------------------------- */
+/* Section slides show the sky itself: a dark ground from the ramp (darker
+   at the top) with tall, soft curtains of light hanging across it, each
+   brightest low down and fading upwards, and fine vertical rays inside them.
+   No relief: kind css, the curtains drift with the parallax under a clear
+   zone that rides with each slide's title (see the end of the file). The
+   curtains reach at most ramp-2 plus a share of the glow colours, so white
+   text keeps 4.5:1 at their brightest point. */
+:root {
+  --ax-texture-accent: #021c1e, #06403f, #0b5f57, #3fbf9f;
+  --ax-texture-neutral: #04060e, #0d1428, #1d2848, #6c7a99;
+  --ax-texture-params: "kind css";
+  --ax-aurora-curtain: #3fe0b0;    /* the green of the curtains */
+  --ax-aurora-curtain-2: #9a7cff;  /* their violet fringe */
+  --ax-aurora-ray: rgb(63 224 176 / .22);  /* the fine rays inside them */
+}
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #d2fff0; --ax-line: #ffffff; --ax-faint: #4fd8b8;
+  --ax-accent: #ffffff; --ax-accent-2: #070b18; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #b6c4d6; --ax-line: #ffffff; --ax-faint: #4f5c72;
+  --ax-accent: #5ff2c2; --ax-accent-2: #c3a6ff; color: var(--ax-fg);
+}
+
+/* --- Structure ------------------------------------------------------------ */
+deck { background: var(--ax-aurora-wall); }
+html.ax-print slide { background: var(--ax-aurora-wall); }
+
+/* Glow: accent text, accent arrows and boxes. */
+:is(slide, .ax-morph) .accent { text-shadow: 0 0 0.5em var(--ax-aurora-glow); }
+:is(slide, .ax-morph) .accent-2 { text-shadow: 0 0 0.5em var(--ax-aurora-glow-2); }
+diagram > box.accent { box-shadow: 0 0 28px -4px var(--ax-aurora-glow), inset 0 0 22px -8px var(--ax-aurora-glow); }
+diagram > box.accent-2 { box-shadow: 0 0 28px -4px var(--ax-aurora-glow-2), inset 0 0 22px -8px var(--ax-aurora-glow-2); }
+.ax-diagram-lines .ax-arrow.accent { filter: drop-shadow(0 0 6px var(--ax-aurora-glow)); }
+
+/* Boxes and hand-written tables: a faint veil, so they read as objects in
+   the light rather than holes in it. */
+diagram > box:not([fill], [shape="none"]) { background-color: var(--ax-aurora-card); }
+diagram > box:not([shape]) { border-radius: 0.25em; }
+
+/* Progress: mint to lilac, glowing, in a thin track. */
+.ax-progress { background: var(--ax-aurora-track); }
+.ax-progress > div { background: linear-gradient(90deg, var(--ax-accent), var(--ax-accent-2));
+  box-shadow: 0 0 14px var(--ax-aurora-glow); }
+
+/* --- Texture: the curtains (kind css) ------------------------------------- */
+/* Generated by a build script (build_aurora.py in the skin work folder);
+   keep the layer lists in step with each other (same positions in the
+   ribbons and the rays' mask). Section slides show the sky, darkest at the
+   top, with two endless ribbons of soft light: a green one low, below the
+   title, its glow rising from a wavy hem, and a fainter violet one in the
+   band above the title. Hem, glow height and brightness are harmonics of
+   the tile, so a ribbon has no ends and no seam. The title zone (up to
+   three lines, y 412 to 668) stays free by placement: nothing is covered or
+   faded. ::before holds the ribbons (chains of small bright ellipses along
+   the hem and tall dim ones standing on it, as a mask), ::after
+   fine vertical rays masked to the glow. Both are a strip one tile (2600 px)
+   wider than the window, moved by a transform with the pattern origin
+   (--ax-texture-x modulo the tile): they drift with the parallax and paging
+   only composites. In a column the ribbons repeat per slide pitch from each
+   slide's top, so they ride with their slide. */
+.ax-texture-css {
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--ax-ramp-0) 0%, var(--ax-ramp-1) 70%, var(--ax-ramp-1) 100%);
+}
+.ax-texture-css::before, .ax-texture-css::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% + 2600px);
+  transform: translateX(calc(mod(var(--ax-texture-x), 2600px) - 2600px));
+  mask-repeat: repeat-x; mask-size: 2600px 1080px; mask-position: 0 var(--ax-texture-y);
+  pointer-events: none; will-change: transform;
+}
+/* The ribbons: their colours (violet in the upper half of the slide, green in
+   the lower) through a mask of soft ellipses. The long lists hold no var(),
+   so the moving pattern origin does not make the browser resolve them anew
+   on every frame. */
+.ax-texture-css::before {
+  background: linear-gradient(var(--ax-aurora-curtain-2) 50%, var(--ax-aurora-curtain) 50%)
+    0 var(--ax-texture-y) / 100% 1080px no-repeat;
+  mask-image:
+    radial-gradient(70px 52px at 0px 915.7px, rgb(0 0 0 / 0.240), transparent),
+    radial-gradient(70px 52px at 2600px 915.7px, rgb(0 0 0 / 0.240), transparent),
+    radial-gradient(70px 52px at 52px 923.4px, rgb(0 0 0 / 0.264), transparent),
+    radial-gradient(70px 52px at 2652px 923.4px, rgb(0 0 0 / 0.264), transparent),
+    radial-gradient(70px 52px at 104px 929.0px, rgb(0 0 0 / 0.286), transparent),
+    radial-gradient(70px 52px at 156px 932.3px, rgb(0 0 0 / 0.306), transparent),
+    radial-gradient(70px 52px at 208px 933.1px, rgb(0 0 0 / 0.321), transparent),
+    radial-gradient(70px 52px at 260px 931.6px, rgb(0 0 0 / 0.331), transparent),
+    radial-gradient(70px 52px at 312px 928.3px, rgb(0 0 0 / 0.336), transparent),
+    radial-gradient(70px 52px at 364px 923.8px, rgb(0 0 0 / 0.334), transparent),
+    radial-gradient(70px 52px at 416px 918.6px, rgb(0 0 0 / 0.327), transparent),
+    radial-gradient(70px 52px at 468px 913.3px, rgb(0 0 0 / 0.314), transparent),
+    radial-gradient(70px 52px at 520px 908.4px, rgb(0 0 0 / 0.296), transparent),
+    radial-gradient(70px 52px at 572px 904.2px, rgb(0 0 0 / 0.275), transparent),
+    radial-gradient(70px 52px at 624px 900.9px, rgb(0 0 0 / 0.252), transparent),
+    radial-gradient(70px 52px at 676px 898.4px, rgb(0 0 0 / 0.228), transparent),
+    radial-gradient(70px 52px at 728px 896.6px, rgb(0 0 0 / 0.205), transparent),
+    radial-gradient(70px 52px at 780px 895.2px, rgb(0 0 0 / 0.184), transparent),
+    radial-gradient(70px 52px at 832px 894.0px, rgb(0 0 0 / 0.166), transparent),
+    radial-gradient(70px 52px at 884px 892.8px, rgb(0 0 0 / 0.153), transparent),
+    radial-gradient(70px 52px at 936px 891.5px, rgb(0 0 0 / 0.146), transparent),
+    radial-gradient(70px 52px at 988px 890.1px, rgb(0 0 0 / 0.144), transparent),
+    radial-gradient(70px 52px at 1040px 888.8px, rgb(0 0 0 / 0.149), transparent),
+    radial-gradient(70px 52px at 1092px 887.8px, rgb(0 0 0 / 0.159), transparent),
+    radial-gradient(70px 52px at 1144px 887.6px, rgb(0 0 0 / 0.174), transparent),
+    radial-gradient(70px 52px at 1196px 888.4px, rgb(0 0 0 / 0.194), transparent),
+    radial-gradient(70px 52px at 1248px 890.6px, rgb(0 0 0 / 0.216), transparent),
+    radial-gradient(70px 52px at 1300px 894.3px, rgb(0 0 0 / 0.240), transparent),
+    radial-gradient(70px 52px at 1352px 899.5px, rgb(0 0 0 / 0.264), transparent),
+    radial-gradient(70px 52px at 1404px 906.0px, rgb(0 0 0 / 0.286), transparent),
+    radial-gradient(70px 52px at 1456px 913.3px, rgb(0 0 0 / 0.306), transparent),
+    radial-gradient(70px 52px at 1508px 920.8px, rgb(0 0 0 / 0.321), transparent),
+    radial-gradient(70px 52px at 1560px 927.9px, rgb(0 0 0 / 0.331), transparent),
+    radial-gradient(70px 52px at 1612px 933.6px, rgb(0 0 0 / 0.336), transparent),
+    radial-gradient(70px 52px at 1664px 937.3px, rgb(0 0 0 / 0.334), transparent),
+    radial-gradient(70px 52px at 1716px 938.5px, rgb(0 0 0 / 0.327), transparent),
+    radial-gradient(70px 52px at 1768px 936.7px, rgb(0 0 0 / 0.314), transparent),
+    radial-gradient(70px 52px at 1820px 932.1px, rgb(0 0 0 / 0.296), transparent),
+    radial-gradient(70px 52px at 1872px 924.9px, rgb(0 0 0 / 0.275), transparent),
+    radial-gradient(70px 52px at 1924px 915.6px, rgb(0 0 0 / 0.252), transparent),
+    radial-gradient(70px 52px at 1976px 905.1px, rgb(0 0 0 / 0.228), transparent),
+    radial-gradient(70px 52px at 2028px 894.3px, rgb(0 0 0 / 0.205), transparent),
+    radial-gradient(70px 52px at 2080px 884.3px, rgb(0 0 0 / 0.184), transparent),
+    radial-gradient(70px 52px at 2132px 876.0px, rgb(0 0 0 / 0.166), transparent),
+    radial-gradient(70px 52px at 2184px 870.2px, rgb(0 0 0 / 0.153), transparent),
+    radial-gradient(70px 52px at 2236px 867.5px, rgb(0 0 0 / 0.146), transparent),
+    radial-gradient(70px 52px at 2288px 868.0px, rgb(0 0 0 / 0.144), transparent),
+    radial-gradient(70px 52px at 2340px 871.8px, rgb(0 0 0 / 0.149), transparent),
+    radial-gradient(70px 52px at 2392px 878.3px, rgb(0 0 0 / 0.159), transparent),
+    radial-gradient(70px 52px at 2444px 886.8px, rgb(0 0 0 / 0.174), transparent),
+    radial-gradient(70px 52px at 2496px 896.5px, rgb(0 0 0 / 0.194), transparent),
+    radial-gradient(70px 52px at 2548px 906.5px, rgb(0 0 0 / 0.216), transparent),
+    radial-gradient(70px 52px at -52px 906.5px, rgb(0 0 0 / 0.216), transparent),
+    radial-gradient(70px 52px at 0px 188.3px, rgb(0 0 0 / 0.160), transparent),
+    radial-gradient(70px 52px at 2600px 188.3px, rgb(0 0 0 / 0.160), transparent),
+    radial-gradient(70px 52px at 52px 190.6px, rgb(0 0 0 / 0.184), transparent),
+    radial-gradient(70px 52px at 2652px 190.6px, rgb(0 0 0 / 0.184), transparent),
+    radial-gradient(70px 52px at 104px 188.7px, rgb(0 0 0 / 0.204), transparent),
+    radial-gradient(70px 52px at 156px 182.4px, rgb(0 0 0 / 0.218), transparent),
+    radial-gradient(70px 52px at 208px 172.7px, rgb(0 0 0 / 0.224), transparent),
+    radial-gradient(70px 52px at 260px 162.0px, rgb(0 0 0 / 0.221), transparent),
+    radial-gradient(70px 52px at 312px 153.0px, rgb(0 0 0 / 0.209), transparent),
+    radial-gradient(70px 52px at 364px 147.6px, rgb(0 0 0 / 0.191), transparent),
+    radial-gradient(70px 52px at 416px 146.7px, rgb(0 0 0 / 0.168), transparent),
+    radial-gradient(70px 52px at 468px 149.5px, rgb(0 0 0 / 0.144), transparent),
+    radial-gradient(70px 52px at 520px 154.2px, rgb(0 0 0 / 0.122), transparent),
+    radial-gradient(70px 52px at 572px 158.6px, rgb(0 0 0 / 0.106), transparent),
+    radial-gradient(70px 52px at 624px 160.8px, rgb(0 0 0 / 0.097), transparent),
+    radial-gradient(70px 52px at 676px 160.3px, rgb(0 0 0 / 0.097), transparent),
+    radial-gradient(70px 52px at 728px 157.8px, rgb(0 0 0 / 0.106), transparent),
+    radial-gradient(70px 52px at 780px 155.3px, rgb(0 0 0 / 0.122), transparent),
+    radial-gradient(70px 52px at 832px 154.8px, rgb(0 0 0 / 0.144), transparent),
+    radial-gradient(70px 52px at 884px 157.8px, rgb(0 0 0 / 0.168), transparent),
+    radial-gradient(70px 52px at 936px 164.7px, rgb(0 0 0 / 0.191), transparent),
+    radial-gradient(70px 52px at 988px 174.2px, rgb(0 0 0 / 0.209), transparent),
+    radial-gradient(70px 52px at 1040px 184.1px, rgb(0 0 0 / 0.221), transparent),
+    radial-gradient(70px 52px at 1092px 191.7px, rgb(0 0 0 / 0.224), transparent),
+    radial-gradient(70px 52px at 1144px 195.0px, rgb(0 0 0 / 0.218), transparent),
+    radial-gradient(70px 52px at 1196px 193.5px, rgb(0 0 0 / 0.204), transparent),
+    radial-gradient(70px 52px at 1248px 188.0px, rgb(0 0 0 / 0.184), transparent),
+    radial-gradient(70px 52px at 1300px 180.5px, rgb(0 0 0 / 0.160), transparent),
+    radial-gradient(70px 52px at 1352px 173.4px, rgb(0 0 0 / 0.136), transparent),
+    radial-gradient(70px 52px at 1404px 168.8px, rgb(0 0 0 / 0.116), transparent),
+    radial-gradient(70px 52px at 1456px 167.2px, rgb(0 0 0 / 0.102), transparent),
+    radial-gradient(70px 52px at 1508px 168.2px, rgb(0 0 0 / 0.096), transparent),
+    radial-gradient(70px 52px at 1560px 169.8px, rgb(0 0 0 / 0.099), transparent),
+    radial-gradient(70px 52px at 1612px 170.1px, rgb(0 0 0 / 0.111), transparent),
+    radial-gradient(70px 52px at 1664px 167.5px, rgb(0 0 0 / 0.129), transparent),
+    radial-gradient(70px 52px at 1716px 161.8px, rgb(0 0 0 / 0.152), transparent),
+    radial-gradient(70px 52px at 1768px 154.1px, rgb(0 0 0 / 0.176), transparent),
+    radial-gradient(70px 52px at 1820px 146.5px, rgb(0 0 0 / 0.198), transparent),
+    radial-gradient(70px 52px at 1872px 141.5px, rgb(0 0 0 / 0.214), transparent),
+    radial-gradient(70px 52px at 1924px 140.9px, rgb(0 0 0 / 0.223), transparent),
+    radial-gradient(70px 52px at 1976px 145.1px, rgb(0 0 0 / 0.223), transparent),
+    radial-gradient(70px 52px at 2028px 153.3px, rgb(0 0 0 / 0.214), transparent),
+    radial-gradient(70px 52px at 2080px 163.1px, rgb(0 0 0 / 0.198), transparent),
+    radial-gradient(70px 52px at 2132px 171.9px, rgb(0 0 0 / 0.176), transparent),
+    radial-gradient(70px 52px at 2184px 177.8px, rgb(0 0 0 / 0.152), transparent),
+    radial-gradient(70px 52px at 2236px 179.8px, rgb(0 0 0 / 0.129), transparent),
+    radial-gradient(70px 52px at 2288px 178.8px, rgb(0 0 0 / 0.111), transparent),
+    radial-gradient(70px 52px at 2340px 176.3px, rgb(0 0 0 / 0.099), transparent),
+    radial-gradient(70px 52px at 2392px 174.5px, rgb(0 0 0 / 0.096), transparent),
+    radial-gradient(70px 52px at 2444px 175.1px, rgb(0 0 0 / 0.102), transparent),
+    radial-gradient(70px 52px at 2496px 178.4px, rgb(0 0 0 / 0.116), transparent),
+    radial-gradient(70px 52px at 2548px 183.5px, rgb(0 0 0 / 0.136), transparent),
+    radial-gradient(70px 52px at -52px 183.5px, rgb(0 0 0 / 0.136), transparent),
+    radial-gradient(72px 85px at 0px 861.5px, rgb(0 0 0 / 0.255), transparent),
+    radial-gradient(72px 85px at 2600px 861.5px, rgb(0 0 0 / 0.255), transparent),
+    radial-gradient(72px 87px at 52px 867.6px, rgb(0 0 0 / 0.280), transparent),
+    radial-gradient(72px 87px at 2652px 867.6px, rgb(0 0 0 / 0.280), transparent),
+    radial-gradient(72px 89px at 104px 872.1px, rgb(0 0 0 / 0.304), transparent),
+    radial-gradient(72px 90px at 156px 874.7px, rgb(0 0 0 / 0.325), transparent),
+    radial-gradient(72px 90px at 208px 875.5px, rgb(0 0 0 / 0.341), transparent),
+    radial-gradient(72px 89px at 260px 874.7px, rgb(0 0 0 / 0.352), transparent),
+    radial-gradient(72px 87px at 312px 872.6px, rgb(0 0 0 / 0.357), transparent),
+    radial-gradient(72px 84px at 364px 869.7px, rgb(0 0 0 / 0.355), transparent),
+    radial-gradient(72px 81px at 416px 866.6px, rgb(0 0 0 / 0.347), transparent),
+    radial-gradient(72px 78px at 468px 863.6px, rgb(0 0 0 / 0.334), transparent),
+    radial-gradient(72px 74px at 520px 861.1px, rgb(0 0 0 / 0.315), transparent),
+    radial-gradient(72px 70px at 572px 859.3px, rgb(0 0 0 / 0.293), transparent),
+    radial-gradient(72px 67px at 624px 858.1px, rgb(0 0 0 / 0.268), transparent),
+    radial-gradient(72px 64px at 676px 857.5px, rgb(0 0 0 / 0.242), transparent),
+    radial-gradient(72px 62px at 728px 857.0px, rgb(0 0 0 / 0.217), transparent),
+    radial-gradient(72px 60px at 780px 856.5px, rgb(0 0 0 / 0.195), transparent),
+    radial-gradient(72px 60px at 832px 855.6px, rgb(0 0 0 / 0.176), transparent),
+    radial-gradient(72px 61px at 884px 854.0px, rgb(0 0 0 / 0.163), transparent),
+    radial-gradient(72px 62px at 936px 851.8px, rgb(0 0 0 / 0.155), transparent),
+    radial-gradient(72px 64px at 988px 849.0px, rgb(0 0 0 / 0.153), transparent),
+    radial-gradient(72px 67px at 1040px 845.8px, rgb(0 0 0 / 0.158), transparent),
+    radial-gradient(72px 70px at 1092px 842.7px, rgb(0 0 0 / 0.169), transparent),
+    radial-gradient(72px 74px at 1144px 840.1px, rgb(0 0 0 / 0.185), transparent),
+    radial-gradient(72px 78px at 1196px 838.5px, rgb(0 0 0 / 0.206), transparent),
+    radial-gradient(72px 82px at 1248px 838.4px, rgb(0 0 0 / 0.230), transparent),
+    radial-gradient(72px 85px at 1300px 840.1px, rgb(0 0 0 / 0.255), transparent),
+    radial-gradient(72px 87px at 1352px 843.7px, rgb(0 0 0 / 0.280), transparent),
+    radial-gradient(72px 89px at 1404px 849.0px, rgb(0 0 0 / 0.304), transparent),
+    radial-gradient(72px 90px at 1456px 855.8px, rgb(0 0 0 / 0.325), transparent),
+    radial-gradient(72px 90px at 1508px 863.3px, rgb(0 0 0 / 0.341), transparent),
+    radial-gradient(72px 89px at 1560px 871.0px, rgb(0 0 0 / 0.352), transparent),
+    radial-gradient(72px 87px at 1612px 877.9px, rgb(0 0 0 / 0.357), transparent),
+    radial-gradient(72px 84px at 1664px 883.2px, rgb(0 0 0 / 0.355), transparent),
+    radial-gradient(72px 81px at 1716px 886.4px, rgb(0 0 0 / 0.347), transparent),
+    radial-gradient(72px 78px at 1768px 887.0px, rgb(0 0 0 / 0.334), transparent),
+    radial-gradient(72px 74px at 1820px 884.8px, rgb(0 0 0 / 0.315), transparent),
+    radial-gradient(72px 70px at 1872px 879.9px, rgb(0 0 0 / 0.293), transparent),
+    radial-gradient(72px 67px at 1924px 872.8px, rgb(0 0 0 / 0.268), transparent),
+    radial-gradient(72px 64px at 1976px 864.1px, rgb(0 0 0 / 0.242), transparent),
+    radial-gradient(72px 62px at 2028px 854.7px, rgb(0 0 0 / 0.217), transparent),
+    radial-gradient(72px 60px at 2080px 845.6px, rgb(0 0 0 / 0.195), transparent),
+    radial-gradient(72px 60px at 2132px 837.6px, rgb(0 0 0 / 0.176), transparent),
+    radial-gradient(72px 61px at 2184px 831.5px, rgb(0 0 0 / 0.163), transparent),
+    radial-gradient(72px 62px at 2236px 827.8px, rgb(0 0 0 / 0.155), transparent),
+    radial-gradient(72px 64px at 2288px 827.0px, rgb(0 0 0 / 0.153), transparent),
+    radial-gradient(72px 67px at 2340px 828.9px, rgb(0 0 0 / 0.158), transparent),
+    radial-gradient(72px 70px at 2392px 833.2px, rgb(0 0 0 / 0.169), transparent),
+    radial-gradient(72px 74px at 2444px 839.3px, rgb(0 0 0 / 0.185), transparent),
+    radial-gradient(72px 78px at 2496px 846.7px, rgb(0 0 0 / 0.206), transparent),
+    radial-gradient(72px 82px at 2548px 854.3px, rgb(0 0 0 / 0.230), transparent),
+    radial-gradient(72px 82px at -52px 854.3px, rgb(0 0 0 / 0.230), transparent),
+    radial-gradient(72px 68px at 0px 144.9px, rgb(0 0 0 / 0.170), transparent),
+    radial-gradient(72px 68px at 2600px 144.9px, rgb(0 0 0 / 0.170), transparent),
+    radial-gradient(72px 70px at 52px 145.9px, rgb(0 0 0 / 0.195), transparent),
+    radial-gradient(72px 70px at 2652px 145.9px, rgb(0 0 0 / 0.195), transparent),
+    radial-gradient(72px 71px at 104px 143.1px, rgb(0 0 0 / 0.217), transparent),
+    radial-gradient(72px 72px at 156px 136.3px, rgb(0 0 0 / 0.232), transparent),
+    radial-gradient(72px 72px at 208px 126.7px, rgb(0 0 0 / 0.238), transparent),
+    radial-gradient(72px 71px at 260px 116.5px, rgb(0 0 0 / 0.235), transparent),
+    radial-gradient(72px 70px at 312px 108.4px, rgb(0 0 0 / 0.222), transparent),
+    radial-gradient(72px 68px at 364px 104.4px, rgb(0 0 0 / 0.203), transparent),
+    radial-gradient(72px 65px at 416px 105.1px, rgb(0 0 0 / 0.179), transparent),
+    radial-gradient(72px 62px at 468px 109.8px, rgb(0 0 0 / 0.153), transparent),
+    radial-gradient(72px 59px at 520px 116.4px, rgb(0 0 0 / 0.130), transparent),
+    radial-gradient(72px 56px at 572px 122.6px, rgb(0 0 0 / 0.113), transparent),
+    radial-gradient(72px 53px at 624px 126.6px, rgb(0 0 0 / 0.103), transparent),
+    radial-gradient(72px 51px at 676px 127.5px, rgb(0 0 0 / 0.103), transparent),
+    radial-gradient(72px 49px at 728px 126.2px, rgb(0 0 0 / 0.113), transparent),
+    radial-gradient(72px 48px at 780px 124.3px, rgb(0 0 0 / 0.130), transparent),
+    radial-gradient(72px 48px at 832px 124.1px, rgb(0 0 0 / 0.153), transparent),
+    radial-gradient(72px 48px at 884px 126.9px, rgb(0 0 0 / 0.179), transparent),
+    radial-gradient(72px 50px at 936px 133.0px, rgb(0 0 0 / 0.203), transparent),
+    radial-gradient(72px 51px at 988px 141.4px, rgb(0 0 0 / 0.222), transparent),
+    radial-gradient(72px 54px at 1040px 149.7px, rgb(0 0 0 / 0.235), transparent),
+    radial-gradient(72px 56px at 1092px 155.6px, rgb(0 0 0 / 0.238), transparent),
+    radial-gradient(72px 59px at 1144px 157.0px, rgb(0 0 0 / 0.232), transparent),
+    radial-gradient(72px 62px at 1196px 153.6px, rgb(0 0 0 / 0.217), transparent),
+    radial-gradient(72px 65px at 1248px 146.2px, rgb(0 0 0 / 0.195), transparent),
+    radial-gradient(72px 68px at 1300px 137.1px, rgb(0 0 0 / 0.170), transparent),
+    radial-gradient(72px 70px at 1352px 128.8px, rgb(0 0 0 / 0.145), transparent),
+    radial-gradient(72px 71px at 1404px 123.2px, rgb(0 0 0 / 0.123), transparent),
+    radial-gradient(72px 72px at 1456px 121.2px, rgb(0 0 0 / 0.108), transparent),
+    radial-gradient(72px 72px at 1508px 122.2px, rgb(0 0 0 / 0.102), transparent),
+    radial-gradient(72px 71px at 1560px 124.3px, rgb(0 0 0 / 0.105), transparent),
+    radial-gradient(72px 70px at 1612px 125.5px, rgb(0 0 0 / 0.118), transparent),
+    radial-gradient(72px 68px at 1664px 124.3px, rgb(0 0 0 / 0.137), transparent),
+    radial-gradient(72px 65px at 1716px 120.2px, rgb(0 0 0 / 0.161), transparent),
+    radial-gradient(72px 62px at 1768px 114.3px, rgb(0 0 0 / 0.187), transparent),
+    radial-gradient(72px 59px at 1820px 108.6px, rgb(0 0 0 / 0.210), transparent),
+    radial-gradient(72px 56px at 1872px 105.5px, rgb(0 0 0 / 0.227), transparent),
+    radial-gradient(72px 53px at 1924px 106.6px, rgb(0 0 0 / 0.237), transparent),
+    radial-gradient(72px 51px at 1976px 112.4px, rgb(0 0 0 / 0.237), transparent),
+    radial-gradient(72px 49px at 2028px 121.6px, rgb(0 0 0 / 0.227), transparent),
+    radial-gradient(72px 48px at 2080px 132.1px, rgb(0 0 0 / 0.210), transparent),
+    radial-gradient(72px 48px at 2132px 141.2px, rgb(0 0 0 / 0.187), transparent),
+    radial-gradient(72px 48px at 2184px 146.8px, rgb(0 0 0 / 0.161), transparent),
+    radial-gradient(72px 50px at 2236px 148.1px, rgb(0 0 0 / 0.137), transparent),
+    radial-gradient(72px 51px at 2288px 145.9px, rgb(0 0 0 / 0.118), transparent),
+    radial-gradient(72px 54px at 2340px 141.9px, rgb(0 0 0 / 0.105), transparent),
+    radial-gradient(72px 56px at 2392px 138.4px, rgb(0 0 0 / 0.102), transparent),
+    radial-gradient(72px 59px at 2444px 137.1px, rgb(0 0 0 / 0.108), transparent),
+    radial-gradient(72px 62px at 2496px 138.5px, rgb(0 0 0 / 0.123), transparent),
+    radial-gradient(72px 65px at 2548px 141.7px, rgb(0 0 0 / 0.145), transparent),
+    radial-gradient(72px 65px at -52px 141.7px, rgb(0 0 0 / 0.145), transparent);
+}
+.ax-texture-css::after {
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 11px, var(--ax-aurora-ray) 11px 13px, transparent 13px 29px),
+    repeating-linear-gradient(90deg, transparent 0 17px, var(--ax-aurora-ray) 17px 18px, transparent 18px 41px);
+  mask-image:
+    radial-gradient(72px 85px at 0px 861.5px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 85px at 2600px 861.5px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 87px at 52px 867.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 87px at 2652px 867.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 89px at 104px 872.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 90px at 156px 874.7px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 90px at 208px 875.5px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 89px at 260px 874.7px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 87px at 312px 872.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 84px at 364px 869.7px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 81px at 416px 866.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 78px at 468px 863.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 74px at 520px 861.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 70px at 572px 859.3px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 67px at 624px 858.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 64px at 676px 857.5px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 62px at 728px 857.0px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 60px at 780px 856.5px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 60px at 832px 855.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 61px at 884px 854.0px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 62px at 936px 851.8px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 64px at 988px 849.0px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 67px at 1040px 845.8px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 70px at 1092px 842.7px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 74px at 1144px 840.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 78px at 1196px 838.5px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 82px at 1248px 838.4px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 85px at 1300px 840.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 87px at 1352px 843.7px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 89px at 1404px 849.0px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 90px at 1456px 855.8px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 90px at 1508px 863.3px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 89px at 1560px 871.0px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 87px at 1612px 877.9px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 84px at 1664px 883.2px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 81px at 1716px 886.4px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 78px at 1768px 887.0px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 74px at 1820px 884.8px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 70px at 1872px 879.9px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 67px at 1924px 872.8px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 64px at 1976px 864.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 62px at 2028px 854.7px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 60px at 2080px 845.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 60px at 2132px 837.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 61px at 2184px 831.5px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 62px at 2236px 827.8px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 64px at 2288px 827.0px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 67px at 2340px 828.9px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 70px at 2392px 833.2px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 74px at 2444px 839.3px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 78px at 2496px 846.7px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 82px at 2548px 854.3px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 82px at -52px 854.3px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 68px at 0px 144.9px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 68px at 2600px 144.9px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 70px at 52px 145.9px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 70px at 2652px 145.9px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 71px at 104px 143.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 72px at 156px 136.3px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 72px at 208px 126.7px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 71px at 260px 116.5px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 70px at 312px 108.4px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 68px at 364px 104.4px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 65px at 416px 105.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 62px at 468px 109.8px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 59px at 520px 116.4px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 56px at 572px 122.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 53px at 624px 126.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 51px at 676px 127.5px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 49px at 728px 126.2px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 48px at 780px 124.3px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 48px at 832px 124.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 48px at 884px 126.9px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 50px at 936px 133.0px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 51px at 988px 141.4px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 54px at 1040px 149.7px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 56px at 1092px 155.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 59px at 1144px 157.0px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 62px at 1196px 153.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 65px at 1248px 146.2px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 68px at 1300px 137.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 70px at 1352px 128.8px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 71px at 1404px 123.2px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 72px at 1456px 121.2px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 72px at 1508px 122.2px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 71px at 1560px 124.3px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 70px at 1612px 125.5px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 68px at 1664px 124.3px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 65px at 1716px 120.2px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 62px at 1768px 114.3px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 59px at 1820px 108.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 56px at 1872px 105.5px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 53px at 1924px 106.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 51px at 1976px 112.4px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 49px at 2028px 121.6px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 48px at 2080px 132.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 48px at 2132px 141.2px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 48px at 2184px 146.8px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 50px at 2236px 148.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 51px at 2288px 145.9px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 54px at 2340px 141.9px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 56px at 2392px 138.4px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 59px at 2444px 137.1px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 62px at 2496px 138.5px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 65px at 2548px 141.7px, rgb(0 0 0 / .9), transparent),
+    radial-gradient(72px 65px at -52px 141.7px, rgb(0 0 0 / .9), transparent);
+  filter: blur(1.5px);
+}
+html[data-ax-flow="column"] .ax-texture-css::before, html[data-ax-flow="column"] .ax-texture-css::after {
+  mask-size: 2600px var(--ax-texture-period); mask-repeat: repeat;
+}
+html[data-ax-flow="column"] .ax-texture-css::before {
+  background-size: 100% var(--ax-texture-period); background-repeat: repeat-y;
+}

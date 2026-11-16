@@ -16,6 +16,7 @@ import { lerp, easeInOutCubic as ease } from './tween.js';
 import { linearTicks, formatNumber, matchWhere, makeBlend } from './scatter.js';
 import { seriesColor, mixRgb, clamp01, css, textOn, formatPercent } from './chart.js';
 import { spread } from './density.js';
+import { snapRect, snapScale, shrinkPlot } from './snap.js';
 
 export const DENSITY_STEPS = 200;
 const W = 4, W_HI = 5, W_DIM = 3;   // line widths: normal, highlighted, receding
@@ -297,7 +298,9 @@ function insideLabels(series, fs, measure, X, Y, toX, toY) {
 //   [series], legend: bool, xLabel, yLabel: string | null (null: default),
 //   range: [lo, hi] | null (y), xRange: [lo, hi] | null, stack: null |
 //   'zero' | 'percent' | 'wiggle', labels: 'inside' | null }
-// box: { w, h }. opts: { fs, measure(text) -> px, locale }.
+// box: { w, h }. opts: { fs, measure(text) -> px, locale, snap }. snap
+// (core/snap.js): plot edges and, where the scale allows, gridlines on the
+// skin's grid.
 export function layoutLines(table, spec, box, opts = {}) {
   const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
@@ -410,7 +413,19 @@ export function layoutLines(table, spec, box, opts = {}) {
   const top = lines ? lines * lineH + gap : fs * 0.6;
   const right = Math.max(gap, measure(xTicks.at(-1)?.label ?? '') / 2 + gap * 0.5, scaleBar ? fs * 2.4 : 0);
   const bottom = gap + fs * 1.1 + (xTitle ? titleH : 0);
-  const plot = { x: left, y: top, w: Math.max(10, box.w - left - right), h: Math.max(10, box.h - top - bottom) };
+  let plot = { x: left, y: top, w: Math.max(10, box.w - left - right), h: Math.max(10, box.h - top - bottom) };
+  // On a grid: edges on grid lines; x keeps its domain (the curves start and
+  // end at the axes), so its ticks snap only when both ends are ticks.
+  if (opts.snap) {
+    const S = opts.snap.step;
+    plot = snapRect(plot, opts.snap);
+    const sx = snapScale(plot.w, tx.domain, tx.step, S, { fixed: true });
+    if (sx) { tx.domain = sx.domain; plot = shrinkPlot(plot, 'x', sx); }
+    if (!wiggle) {
+      const sy = snapScale(plot.h, ty.domain, percent ? 0.25 : ty.step, S, { fixed: percent || !!spec.range });
+      if (sy) { ty.domain = sy.domain; plot = shrinkPlot(plot, 'y', sy); }
+    }
+  }
 
   // The scale bar: one step of the ticks the stream would have, or 2, 5, 10
   // steps if its label would be longer than the bar.

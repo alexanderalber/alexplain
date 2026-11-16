@@ -1,13 +1,13 @@
 // Selftests for the DOM-free engine parts. Run: node tests/_selftest.mjs
 import assert from 'node:assert/strict';
 import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, widenRange,
-         parseParallax, parseLayer, tileSpan } from '../engine/core/nav.js';
+         parseParallax, parseLayer, tileSpan, demoOnly, parseFlow, flowAxis, nearestSlide } from '../engine/core/nav.js';
 import { Camera, animate, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
 import { transitionKind, cameraPairs, matchPairs, parseColor, mixColor, mixNumbers, mixLayers, mixPaint, lerpRect, progressAlong } from '../engine/core/morph.js';
 import { parsePath, arcCurves, ellipseShape, rectShape, polyShape, transformShape, pathData, refine, alignShapes,
          makeShapeBlend, curveCount, curvesFor } from '../engine/core/path.js';
 import { COLORMAPS, colormap, sampleColormap, colormapFromHex } from '../engine/core/colormaps.js';
-import { parseCmap, accentStops, cmapStops } from '../engine/core/colormaps.js';
+import { parseCmap, accentStops, cmapStops, CUSTOM } from '../engine/core/colormaps.js';
 import { parseCSV, readNumber, tableFromCSV, tableFromJSON } from '../engine/core/data.js';
 import { parseAxis, parseRange, parseList, parseWhere, matchWhere, linearTicks, logTicks, scaleValue,
          formatNumber, beeswarm, layoutScatter, resolveFills, blendScatter, axisMode } from '../engine/core/scatter.js';
@@ -21,7 +21,7 @@ import { TEMPLATES, templateById, withEngine, indentSource, slideIndent } from '
 import { existsSync } from 'node:fs';
 import { parseAmbient, pictureRect, blurPlanes, ambientField } from '../engine/core/ambient.js';
 import { parseFontSources } from '../engine/core/font.js';
-import { parseSceneParams } from '../engine/core/scene.js';
+import { parseSceneParams, resolveScene, SCENE, KINDS, KIND_SCENE, KIND_USES, WINDOWS, textureWindows } from '../engine/core/scene.js';
 import { LEAVE, DUCK, leaveGain, parseVolume, formatTime } from '../engine/core/sound.js';
 import { spread, bandwidth, boxesForGauss, densityGrid, densityLine, contourSegments } from '../engine/core/density.js';
 import { splitList, splitColumns, parseErr, parseValues, textOn, contrast, arcPath, sectorBounds, nearAngle, formatPercent,
@@ -46,6 +46,8 @@ import { kdeBandwidth, kde, valueAt, clipX, readLines, layoutLines, resolveLines
 import { webState, radarState, blendWeb, ringPath, ghostShape, ghostPoints, ghostPrims, makeWebBlend, spiderRest,
          spiderwebPrims, flyby, makeTwitch, lightningPattern, flashAlpha, graveState, gravePrims, makeGraveBlend, tombstonePoints, posed,
          treeFromPoints, boltLines, boltAlpha, randomTree, samplePolyline, branchPolygon, treeState, treePrims, makeTreeBlend } from '../engine/fx/spooky.js';
+import { parseTransition, parseMs, readTurnLook, turnDirection, turnPlan, MAX_OUT, MAX_HOLD, MIN_GAP } from '../engine/core/turn.js';
+import { parseSnap, gridFloor, gridCeil, gridRound, snapRect, snapScale, snapBands, shrinkPlot, snapAt, slideSpace, parseSlideSpacing } from '../engine/core/snap.js';
 import { chains, unitAt, applyMove, planMove, ruleGap, isBackupDrop, rangeAfterMove, planDrop } from '../engine/core/outline.js';
 import { inverse as editInverse, applyOps, parseTag, stripId, selectionRange, extendSelection, isPlain, splitBlocks,
          pushEntry, undoEntry, redoEntry, pruneHistory } from '../engine/core/editops.js';
@@ -95,6 +97,76 @@ test('layoutSlides puts slides in a row', () => {
   const p = layoutSlides(3, 100);
   assert.deepEqual(p.map(q => q.x), [0, 2020, 4040]);
   assert.ok(p.every(q => q.y === 0 && q.s === 1));
+});
+
+test('layoutSlides in column flow: top to bottom, slide height plus the gap apart', () => {
+  const p = layoutSlides(3, 100, 'column');
+  assert.deepEqual(p.map(q => q.y), [0, 1180, 2360]);
+  assert.ok(p.every(q => q.x === 0 && q.s === 1));
+  assert.deepEqual(layoutSlides(3, 100, 'row'), layoutSlides(3, 100), 'row is the default');
+  assert.deepEqual(layoutSlides(2, 0, 'nonsense'), layoutSlides(2, 0), 'anything else counts as row');
+});
+
+test('parseFlow: --ax-flow row (unset) or column; anything else warns and counts as row', () => {
+  for (const v of ['', undefined, null, 'row', ' row ', '"row"']) assert.deepEqual(parseFlow(v), { flow: 'row', problem: null }, String(v));
+  for (const v of ['column', ' column', "'column'"]) assert.deepEqual(parseFlow(v), { flow: 'column', problem: null }, v);
+  const bad = parseFlow('vertical');
+  assert.equal(bad.flow, 'row');
+  assert.match(bad.problem, /--ax-flow: "vertical" is not row or column/);
+});
+
+test('flowAxis: the axis the slides line up on, its slide length and the bleed that spaces them', () => {
+  assert.deepEqual(flowAxis('row', 320, 0), { axis: 'x', length: 1920, bleed: 320 });
+  assert.deepEqual(flowAxis('column', 320, 60), { axis: 'y', length: 1080, bleed: 60 });
+});
+
+test('nearestSlide: the slide nearest to the camera along the flow, clamped', () => {
+  const row = layoutSlides(4, 80), col = layoutSlides(4, 80, 'column');
+  assert.equal(nearestSlide({ x: 0, y: 0 }, row), 0);
+  assert.equal(nearestSlide({ x: 999, y: 0 }, row), 0, 'just under halfway');
+  assert.equal(nearestSlide({ x: 1000, y: 0 }, row), 1, 'halfway rounds up, as Math.round');
+  assert.equal(nearestSlide({ x: 99999, y: 0 }, row), 3);
+  assert.equal(nearestSlide({ x: -500, y: 0 }, row), 0);
+  assert.equal(nearestSlide({ x: 0, y: 580 }, col, 'column'), 1, 'halfway rounds up, as Math.round');
+  assert.equal(nearestSlide({ x: 0, y: 579 }, col, 'column'), 0);
+  assert.equal(nearestSlide({ x: 5000, y: 2320 }, col, 'column'), 2, 'x does not count in a column');
+  assert.equal(nearestSlide({ x: 0, y: 0 }, [{ x: 0, y: 0, s: 1 }]), 0, 'one slide');
+  assert.equal(nearestSlide({ x: 0, y: 0 }, []), 0, 'no poses');
+});
+
+test('slideSpace: gap plus both bleeds; with a drawing grid the slide spacing rounded up to whole steps', () => {
+  assert.equal(slideSpace(0, 0), 0);
+  assert.equal(slideSpace(40, 320), 680);
+  assert.equal(slideSpace(40, 320, 0), 680, 'no grid: unchanged');
+  // 24 px grid: 1920 is 80 steps, so the space is rounded up to whole steps
+  assert.equal(slideSpace(0, 0, 24), 0);
+  assert.equal(slideSpace(0, 320, 24), 648, '21:9: 2560 is no multiple of 24, 2568 is');
+  assert.equal(slideSpace(40, 0, 24), 48);
+  assert.equal(slideSpace(8, 20, 24), 48);
+  assert.equal(slideSpace(0, 12, 24), 24, 'already whole steps: unchanged');
+  // a step that does not divide the slide width: the whole spacing is rounded
+  assert.equal((1920 + slideSpace(0, 0, 25)) % 25, 0);
+  assert.equal(slideSpace(0, 0, 25), 5);
+  assert.equal((1920 + slideSpace(10, 33.5, 7.5)) % 7.5, 0);  // the skin asks for it: --ax-slide-spacing: grid
+  assert.equal(parseSlideSpacing('grid'), 'grid');
+  assert.equal(parseSlideSpacing(' "grid" '), 'grid');
+  for (const v of ['', undefined, 'free', 'snap', '24px']) assert.equal(parseSlideSpacing(v), 'free', String(v));
+  // column flow: the slide height counts (1080 is 45 steps of 24)
+  assert.equal(slideSpace(0, 180, 24, 1080), 360, '4:3: 1440 is 60 steps');
+  assert.equal(slideSpace(0, 100, 24, 1080), 216, '1280 is no multiple of 24, 1296 is');
+  assert.equal((1080 + slideSpace(0, 37, 25, 1080)) % 25, 0);
+});
+
+test('demoOnly: a slide whose only content is one <demo>; the engine\'s own children (class ax-*) do not count', () => {
+  const D = { tag: 'demo', cls: '' };
+  assert.equal(demoOnly([D]), true);
+  assert.equal(demoOnly([{ tag: 'img', cls: 'ax-texture-picture' }, D, { tag: 'div', cls: 'ax-hud ax-print-hud' }, { tag: 'div', cls: 'ax-print-texture ax-texture-css' }]), true);
+  assert.equal(demoOnly([{ tag: 'h1', cls: '' }, D]), false);
+  assert.equal(demoOnly([D, D]), false);
+  assert.equal(demoOnly([{ tag: 'p', cls: 'muted' }]), false);
+  assert.equal(demoOnly([]), false);
+  assert.equal(demoOnly([{ tag: 'demo', cls: 'wide' }]), true, 'an author class on the demo is fine');
+  assert.equal(demoOnly([D, { tag: 'p', cls: 'axe-like' }]), false, 'only the ax- prefix marks the engine');
 });
 
 test('parseParallax and parseLayer', () => {
@@ -192,6 +264,65 @@ test('transitionKind: attribute wins, morph pairs default to stay', () => {
   assert.equal(transitionKind('stay', false), 'stay');
   assert.equal(transitionKind('cut', true), 'cut');
   assert.equal(transitionKind('quatsch', true), 'stay');
+});
+
+test('transitionKind: the default of the skin comes after the attribute and the morph pairs', () => {
+  assert.equal(transitionKind(null, false, 'cut'), 'cut');
+  assert.equal(transitionKind(null, false, 'stay'), 'stay');
+  assert.equal(transitionKind(null, true, 'cut'), 'stay', 'morph pairs still stay');
+  assert.equal(transitionKind('travel', false, 'cut'), 'travel', 'the slide attribute wins');
+  assert.equal(transitionKind('quatsch', false, 'cut'), 'cut');
+  assert.equal(transitionKind(null, false, 'bogus'), 'travel');
+  assert.equal(transitionKind(null, false, ''), 'travel');
+});
+
+test('turn: --ax-transition, --ax-turn-out and --ax-turn-hold', () => {
+  assert.equal(parseTransition(''), '');
+  assert.equal(parseTransition('  cut '), 'cut');
+  assert.equal(parseTransition('"stay"'), 'stay');
+  assert.equal(parseTransition('Travel'), 'travel');
+  assert.equal(parseTransition('slide'), null);
+  assert.equal(parseMs(''), 0);
+  assert.equal(parseMs(' 180ms'), 180);
+  assert.equal(parseMs('0.2s'), 200);
+  assert.equal(parseMs('.25s'), 250);
+  assert.equal(parseMs('90'), 90);
+  assert.equal(parseMs('"120ms"'), 120);
+  assert.equal(parseMs('-5ms'), null);
+  assert.equal(parseMs('fast'), null);
+  assert.equal(parseMs('5s', MAX_HOLD), MAX_HOLD);
+  const vars = o => n => o[n] ?? '';
+  assert.deepEqual(readTurnLook(vars({})), { kind: 'travel', out: 0, hold: 0, problems: [] });
+  assert.deepEqual(readTurnLook(vars({ '--ax-transition': ' cut', '--ax-turn-out': '60ms', '--ax-turn-hold': '0.2s' })),
+    { kind: 'cut', out: 60, hold: 200, problems: [] });
+  const bad = readTurnLook(vars({ '--ax-transition': 'wipe', '--ax-turn-out': '2s', '--ax-turn-hold': 'long' }));
+  assert.equal(bad.kind, 'travel');
+  assert.equal(bad.out, MAX_OUT, 'clamped');
+  assert.equal(bad.hold, 0);
+  assert.equal(bad.problems.length, 2);
+  assert.ok(/--ax-transition: "wipe"/.test(bad.problems[0]) && /--ax-turn-hold: "long"/.test(bad.problems[1]));
+  assert.ok(MIN_GAP >= 1000 / 3, 'at most three marked changes per second');
+});
+
+test('turn: direction and plan of the mark', () => {
+  assert.equal(turnDirection(3, 4, false), 'forward');
+  assert.equal(turnDirection(4, 3, false), 'back');
+  assert.equal(turnDirection(3, 4, true), 'jump');
+  assert.equal(turnDirection(1, 9, false), 'jump');
+  // Without the skin's values: a cut is not marked (exactly as before), a travel for its time.
+  assert.equal(turnPlan({ kind: 'cut' }), null);
+  assert.deepEqual(turnPlan({ kind: 'travel', time: 1200 }), { wait: 0, outMs: 1200, inMs: 1200, total: 1200 });
+  assert.deepEqual(turnPlan({ kind: 'stay', time: 3600, hold: 200 }), { wait: 0, outMs: 3600, inMs: 3600, total: 3600 });
+  assert.deepEqual(turnPlan({ kind: 'stay', time: 100, hold: 200 }), { wait: 0, outMs: 100, inMs: 200, total: 200 });
+  // A cut with a hold: the incoming slide is marked for the hold; with a wait the old picture first.
+  assert.deepEqual(turnPlan({ kind: 'cut', hold: 220 }), { wait: 0, outMs: 0, inMs: 220, total: 220 });
+  assert.deepEqual(turnPlan({ kind: 'cut', out: 60, hold: 220 }), { wait: 60, outMs: 60, inMs: 220, total: 280 });
+  assert.deepEqual(turnPlan({ kind: 'cut', out: 60 }), { wait: 60, outMs: 60, inMs: 0, total: 60 });
+  // Interrupting a running mark: no wait.
+  assert.deepEqual(turnPlan({ kind: 'cut', out: 60, hold: 220, rushed: true }), { wait: 0, outMs: 0, inMs: 220, total: 220 });
+  assert.equal(turnPlan({ kind: 'cut', out: 60, rushed: true }), null);
+  // Reduced motion, print, ?edit, key repeat: never.
+  for (const kind of ['travel', 'stay', 'cut']) assert.equal(turnPlan({ kind, time: 1200, out: 60, hold: 220, quiet: true }), null);
 });
 
 test('matchPairs: by name, first wins, unmatched ignored', () => {
@@ -293,12 +424,31 @@ test('sampleColormap clamps and interpolates', () => {
 });
 
 test('custom colormaps: stops, _r, sampling between stops', () => {
-  const r = colormap('ax-red');
-  assert.equal(r.length, 6);
-  assert.deepEqual(r[0], [255, 203, 206]);
-  assert.deepEqual(colormap('ax-red_r')[0], [125, 0, 8]);
-  assert.deepEqual(sampleColormap(r, 0.6), [250, 0, 15]);
-  assert.ok(colormap('ax-teal'));
+  const t = colormap('ax-teal');
+  assert.equal(t.length, 5);
+  assert.deepEqual(t[0], [31, 63, 59]);
+  assert.deepEqual(colormap('ax-teal_r')[0], [200, 245, 238]);
+  assert.deepEqual(sampleColormap(t, 0.75), [111, 227, 210], 'a stop exactly');
+  assert.deepEqual(sampleColormap(t, 0.125), [33, 91, 83], 'half way between the first two stops');
+  assert.deepEqual(Object.keys(CUSTOM), ['ax-teal'], 'skins bring their own maps as hex stops');
+});
+
+test('--ax-cmap as a list of hex stops: resolved like cmap=, low to high', () => {
+  // slate light: six stops from pale to deep teal.
+  const css = '#c4efe8, #7fd3c6, #2fae9d, #0f8f80, #0b5f56, #123c37';
+  const r = cmapStops('', { cmap: css });
+  assert.equal(r.problem, null);
+  assert.equal(r.stops.length, 6);
+  assert.deepEqual(r.stops[0], [196, 239, 232]);
+  assert.deepEqual(r.stops[5], [18, 60, 55]);
+  assert.deepEqual(sampleColormap(r.stops, 1), [18, 60, 55]);
+  assert.deepEqual(sampleColormap(r.stops, 0.6), [15, 143, 128], 'stop 3 of 0..5');
+  assert.deepEqual(cmapStops('', { cmap: '#000000 #ffffff' }).stops, [[0, 0, 0], [255, 255, 255]], 'blanks as separators');
+  assert.deepEqual(cmapStops('viridis', { cmap: css }).stops, colormap('viridis'), 'cmap= wins over the theme');
+  assert.deepEqual(cmapStops('', { cmap: 'ax-teal' }).stops, colormap('ax-teal'), 'a name still works');
+  const bad = cmapStops('', { cmap: '#c4efe8' });
+  assert.match(bad.problem, /unknown colormap/, 'one colour is no map');
+  assert.deepEqual(bad.stops, colormap('viridis'));
 });
 
 test('colormapFromHex reads the designer export', () => {
@@ -910,9 +1060,9 @@ test('OKLab: round trip, white and black', () => {
 });
 
 test('parsePalette and parseGrade', () => {
-  assert.deepEqual(hexToRgb('#fa000f'), [250, 0, 15]);
+  assert.deepEqual(hexToRgb('#0f8f80'), [15, 143, 128]);
   assert.deepEqual(hexToRgb('fff'), [255, 255, 255]);
-  const p = parsePalette(' #ffffff 3, #0c0c0c, nonsense, #fa000f 0 ');
+  const p = parsePalette(' #ffffff 3, #22262b, nonsense, #0f8f80 0 ');
   assert.equal(p.length, 2);
   assert.equal(p[0].share, 0.75);
   assert.equal(parsePalette('none'), null);
@@ -935,7 +1085,7 @@ const chroma = (r, g, b) => Math.hypot(...rgbToLab(r / 255, g / 255, b / 255).sl
 
 test('grade: strength 0 is identity, every mode pulls toward a grey palette', () => {
   const px = picture(), sample = sampleLab(px);
-  const grey = parsePalette('#ffffff, #808080, #0c0c0c');
+  const grey = parsePalette('#ffffff, #808080, #22262b');
   const id = makeGrade(sample, grey, { mode: 'cluster', strength: 0 });
   assert.deepEqual(id(0.2, 0.4, 0.6), [0.2, 0.4, 0.6]);
   for (const mode of ['cluster', 'global', 'transport']) {
@@ -948,7 +1098,7 @@ test('grade: strength 0 is identity, every mode pulls toward a grey palette', ()
 
 test('grade: deterministic, lattice matches the function', () => {
   const px = picture(), sample = sampleLab(px);
-  const pal = parsePalette('#ffffff 3, #737373 2, #0c0c0c 2, #fa000f 1');
+  const pal = parsePalette('#ffffff 3, #737373 2, #111111 2, #e0321a 1');
   const a = makeGrade(sample, pal, { mode: 'transport', strength: 1 })(0.3, 0.5, 0.2);
   const b = makeGrade(sample, pal, { mode: 'transport', strength: 1 })(0.3, 0.5, 0.2);
   assert.deepEqual(a, b);
@@ -1141,10 +1291,19 @@ test('checkAttrs: typos and bad values warn, known and global attributes do not'
   assert.deepEqual(checkAttrs('arrow', [['colour', 'x']]), ['<arrow>: unknown attribute colour']);
   assert.deepEqual(checkAttrs('scatter', [['x-lable', 'a']]), ['<scatter>: unknown attribute x-lable (did you mean x-label?)']);
   assert.deepEqual(checkAttrs('p', [['whatever', '1']]), [], 'plain HTML is not checked');
-  assert.deepEqual(checkAttrs('slide', [['texture', 'red']]), []);
+  assert.deepEqual(checkAttrs('slide', [['texture', 'accent']]), []);
+  assert.deepEqual(checkAttrs('slide', [['texture', 'neutral']]), []);
   assert.deepEqual(checkAttrs('deck', [['texture', 'folds']]), ['<deck>: texture no longer exists, the texture is now set per slide: <slide texture>']);
   assert.equal(closest('slied', ['slide', 'deck']), 'slide');
   assert.equal(closest('banana', ['slide', 'deck']), null);
+});
+
+test('checkAttrs: <slide texture> takes accent, neutral, none, no value or a picture path', () => {
+  assert.deepEqual(checkAttrs('slide', [['texture', 'red']]),
+    ['<slide texture="red">: allowed are accent, neutral, none, no value, or the path of a picture']);
+  for (const v of ['accent', 'neutral', 'none', '', 'assets/x.jpg']) {
+    assert.deepEqual(checkAttrs('slide', [['texture', v]]), [], `texture="${v}"`);
+  }
 });
 
 test('extendTags: effect modules add tags, attributes and value lists', () => {
@@ -1177,7 +1336,7 @@ test('parseFontSources: paths with bold, italic or a weight; typos are reported'
 
 test('parseSceneParams: name and number pairs over the known parameters; typos are reported', () => {
   const known = { cell: 600, angle: 0.45, quarter: 0 };
-  assert.deepEqual(parseSceneParams(' cell 720,angle -0.3 ,, quarter .15', known), { params: { cell: 720, angle: -0.3, quarter: 0.15 }, problems: [] });
+  assert.deepEqual(parseSceneParams(' cell 400,angle -0.3 ,, quarter .15', known), { params: { cell: 400, angle: -0.3, quarter: 0.15 }, problems: [] });
   assert.deepEqual(parseSceneParams(null, known), { params: {}, problems: [] });
   assert.deepEqual(parseSceneParams('zelle 5, cell, angle x, quarter 1 2', known).problems, [
     'texture-params: unknown parameter "zelle", allowed are cell, angle, quarter',
@@ -1185,7 +1344,71 @@ test('parseSceneParams: name and number pairs over the known parameters; typos a
     'texture-params: "angle x" is not a pair of name and number',
     'texture-params: "quarter 1 2" is not a pair of name and number',
   ]);
-  assert.deepEqual(checkAttrs('deck', [['texture-params', 'cell 720']]), []);
+  assert.deepEqual(checkAttrs('deck', [['texture-params', 'cell 400']]), []);
+});
+
+test('parseSceneParams: kind takes a pattern name, a CSS string is unquoted, the source names the origin', () => {
+  assert.deepEqual(parseSceneParams('"kind rings, cell 120"', SCENE, { source: '--ax-texture-params' }), { params: { kind: 'rings', cell: 120 }, problems: [] });
+  assert.deepEqual(parseSceneParams("'kind css'", SCENE).params, { kind: 'css' });
+  assert.deepEqual(parseSceneParams('kind 3, kind waves', SCENE, { source: '--ax-texture-params' }).problems, [
+    '--ax-texture-params: "kind 3": kind is one of ' + KINDS.join(', '),
+    '--ax-texture-params: "kind waves": kind is one of ' + KINDS.join(', '),
+  ]);
+  assert.match(parseSceneParams('cel 5', SCENE, { source: '--ax-texture-params' }).problems[0], /^--ax-texture-params: unknown parameter "cel"/);
+  // window: run (default) or slide, the windows of kind css
+  assert.deepEqual(parseSceneParams('"kind css, window slide"', SCENE).params, { kind: 'css', window: 'slide' });
+  assert.equal(SCENE.window, 'run');
+  assert.deepEqual(parseSceneParams('window 2, window page', SCENE, { source: '--ax-texture-params' }).problems, [
+    '--ax-texture-params: "window 2": window is one of ' + WINDOWS.join(', '),
+    '--ax-texture-params: "window page": window is one of ' + WINDOWS.join(', '),
+  ]);
+});
+
+test('textureWindows: runs of one colour, or one window per slide that meets its neighbours mid-gap', () => {
+  // slides 1920 wide, 40 px gap, 100 px bleed: spacing 2160
+  const xs = [0, 2160, 4320, 6480, 8640];
+  const W = (ramps, o) => textureWindows(ramps, xs, { bleed: 100, ...o }).map(w => [w.x0, w.x1, w.ramp, w.first, w.last]);
+  // a run of two accent slides, a neutral one, a plain slide, an accent one
+  assert.deepEqual(W([0, 0, 1, -1, 0]), [[-100, 4180, 0, 0, 1], [4220, 6340, 1, 2, 2], [8540, 10660, 0, 4, 4]]);
+  // per slide: half the space between slides inside a run, the bleed at its ends
+  assert.deepEqual(W([0, 0, 0, -1, 0], { perSlide: true }), [[-100, 2040, 0, 0, 0], [2040, 4200, 0, 1, 1], [4200, 6340, 0, 2, 2], [8540, 10660, 0, 4, 4]]);
+  // a slide without a pose (added in ?edit) ends a run and gets no window
+  assert.deepEqual(textureWindows([0, 0, 0], [0, null, 4320], { bleed: 0 }).map(w => [w.x0, w.x1, w.first]), [[0, 1920, 0], [4320, 6240, 2]]);
+  assert.deepEqual(textureWindows([], [], {}), []);
+  // column flow: the same along y, slides 1080 high (gap 0, 4:3 bleed 180: spacing 1440)
+  const ys = [0, 1440, 2880];
+  assert.deepEqual(textureWindows([0, 0, -1], ys, { bleed: 180, width: 1080 }).map(w => [w.x0, w.x1, w.first, w.last]), [[-180, 2700, 0, 1]]);
+  assert.deepEqual(textureWindows([0, 0, -1], ys, { bleed: 180, width: 1080, perSlide: true }).map(w => [w.x0, w.x1]), [[-180, 1260], [1260, 2700]]);
+});
+
+test("resolveScene: engine, kind defaults, skin, deck; a deck with another kind drops the skin's values", () => {
+  assert.deepEqual(resolveScene(), SCENE);
+  assert.equal(resolveScene().kind, 'folds');
+  // skin values over the defaults, the deck's over the skin's
+  const r = resolveScene({ cell: 300, quarter: 0.4 }, { cell: 500 });
+  assert.equal(r.cell, 500); assert.equal(r.quarter, 0.4); assert.equal(r.kind, 'folds');
+  // a kind starts from its own defaults; the skin's values on top
+  const k = resolveScene({ kind: 'rings', fold: 0.2 });
+  assert.equal(k.kind, 'rings'); assert.equal(k.cell, KIND_SCENE.rings.cell); assert.equal(k.fold, 0.2);
+  // the deck keeps the skin's pattern and tunes it ...
+  assert.equal(resolveScene({ kind: 'rings', fold: 0.2 }, { cell: 90 }).fold, 0.2);
+  assert.equal(resolveScene({ kind: 'rings', fold: 0.2 }, { kind: 'rings' }).fold, 0.2);
+  // ... or names another and starts clean
+  const d = resolveScene({ kind: 'rings', fold: 0.2, cell: 99 }, { kind: 'dots' });
+  assert.equal(d.kind, 'dots'); assert.equal(d.cell, KIND_SCENE.dots.cell); assert.equal(d.fold, SCENE.fold);
+  assert.equal(resolveScene({ cell: 99 }, { kind: 'folds' }).cell, 99, "folds is the skin's kind when it names none");
+  // the folds keep their defaults (the default look does not change)
+  assert.deepEqual(KIND_SCENE.folds, {});
+});
+
+test('scene tables: every kind has defaults and uses, all of known parameters', () => {
+  assert.deepEqual(Object.keys(KIND_SCENE), KINDS);
+  assert.deepEqual(Object.keys(KIND_USES), KINDS);
+  for (const k of KINDS) {
+    for (const n of [...Object.keys(KIND_SCENE[k]), ...KIND_USES[k]]) assert.ok(n in SCENE && n !== 'kind', `${k}: ${n}`);
+    for (const [n, v] of Object.entries(KIND_SCENE[k])) assert.equal(typeof v, 'number', `${k}: ${n}`);
+  }
+  for (const [n, v] of Object.entries(SCENE)) assert.ok(n === 'kind' ? v === 'folds' : n === 'window' ? WINDOWS.includes(v) : Number.isFinite(v), n);
 });
 
 // --- <bars> and <pie> ------------------------------------------------------
@@ -1206,10 +1429,10 @@ test('chart attributes: lists, greedy column names, err pairs, values', () => {
 });
 
 test('textOn: light text where it reads, else the stronger one', () => {
-  const white = [255, 255, 255], ink = [12, 12, 12];
-  assert.deepEqual(textOn([250, 0, 15], white, ink), white, 'white on the red accent');
+  const white = [255, 255, 255], ink = [34, 38, 43];
+  assert.deepEqual(textOn([10, 107, 96], white, ink), white, 'white on the dark teal accent');
   assert.deepEqual(textOn([111, 227, 210], white, [85, 89, 95]), [85, 89, 95], 'dark on light teal');
-  assert.ok(contrast(white, ink) > 18);
+  assert.ok(contrast(white, ink) > 14);
 });
 
 test('arcs: slice, ring, bounds, nearest angle', () => {
@@ -3351,15 +3574,17 @@ test('demo theme: colours parse, format and mix', () => {
   assert.equal(DT.formatColor([255, 0, 15.4, 1]), '#ff000f');
   assert.equal(DT.formatColor([1, 2, 3, 0.25]), 'rgba(1, 2, 3, 0.25)');
   assert.equal(DT.formatColor(DT.mix([255, 255, 255, 1], [0, 0, 0, 1], 0.5)), '#808080');
-  assert.equal(DT.formatColor(DT.mix([250, 0, 15, 1], [0, 0, 0, 0], 0.5)), 'rgba(250, 0, 15, 0.5)', 'mix with transparent keeps the colour');
+  assert.equal(DT.formatColor(DT.mix([15, 143, 128, 1], [0, 0, 0, 0], 0.5)), 'rgba(15, 143, 128, 0.5)', 'mix with transparent keeps the colour');
   assert.equal(DT.polarity('#55595f'), 'dark');
   assert.equal(DT.polarity('#ffffff'), 'light');
-  assert.equal(DT.polarity('#0c0c0c'), 'dark');
+  assert.equal(DT.polarity('#22262b'), 'dark');
 });
 
 test('demo theme: palettes match alexplain.css', () => {
   const css = readFileSync(new URL('../engine/alexplain.css', import.meta.url), 'utf8');
-  for (const [theme, sel] of [['grey', ':root, :root[data-ax-theme="grey"]'], ['dark', ':root[data-ax-theme="dark"]'], ['light', ':root[data-ax-theme="light"]']]) {
+  // The default skin, slate: dark is also the plain :root block.
+  assert.deepEqual(Object.keys(DT.PALETTES).sort(), ['dark', 'light']);
+  for (const [theme, sel] of [['dark', ':root, :root[data-ax-theme="dark"]'], ['light', ':root[data-ax-theme="light"]']]) {
     const block = css.slice(css.indexOf(sel + ' {'));
     const body = block.slice(0, block.indexOf('}'));
     for (const [k, v] of [['bg', 'bg'], ['fg', 'fg'], ['muted', 'muted'], ['line', 'line'], ['faint', 'faint'], ['accent', 'accent'], ['accent2', 'accent-2']]) {
@@ -3371,49 +3596,51 @@ test('demo theme: palettes match alexplain.css', () => {
 });
 
 test('demo theme: colour expressions', () => {
-  const c = DT.themeColors({ theme: 'grey' });
+  const c = DT.themeColors({ theme: 'dark' });
   assert.equal(DT.evalColor('bg', c), '#55595f');
   assert.equal(DT.evalColor('accent2', c), '#b4f2e9');
   assert.equal(DT.evalColor('#123456', c), '#123456');
   assert.equal(DT.evalColor('fg 50% black', c), '#808080');
   assert.equal(DT.evalColor('accent 50% transparent', c), 'rgba(111, 227, 210, 0.5)');
-  assert.equal(DT.evalColor('on accent', c), '#55595f', 'grey text on the teal accent');
-  assert.equal(DT.evalColor('on accent', DT.themeColors({ theme: 'dark' })), '#0c0c0c', 'near black reads better on the red (WCAG)');
-  assert.equal(DT.evalColor('on bg', DT.themeColors({ theme: 'light' })), '#0c0c0c');
+  assert.equal(DT.evalColor('on accent', c), '#55595f', 'slate grey text on the pale teal accent');
+  assert.equal(DT.evalColor('on accent', DT.themeColors({ theme: 'light' })), '#ffffff', 'white reads better on the dark teal (WCAG)');
+  assert.equal(DT.evalColor('on bg', DT.themeColors({ theme: 'light' })), '#22262b');
+  assert.equal(DT.evalColor('bg', DT.themeColors({ theme: 'grey' })), '#55595f', 'an unknown theme name takes dark');
   assert.equal(DT.evalColor('fg 120% bg', c), null);
   assert.equal(DT.evalColor('purple', c), null);
   assert.equal(DT.evalColor('var(--x)', c), null);
   // Colours of the message win over the palette of its theme name, invalid ones fall back.
   const own = DT.themeColors({ theme: 'light', colors: { bg: '#fffbe0', accent: 'nonsense' } });
   assert.equal(DT.formatColor(own.bg), '#fffbe0');
-  assert.equal(DT.formatColor(own.accent), '#fa000f');
+  assert.equal(DT.formatColor(own.accent), '#0f8f80');
 });
 
 test('demo theme: configuration and resolve', () => {
   const { config, problems } = DT.parseConfig(JSON.stringify({
-    attrs: { 'data-skin': 'theme', 'data-theme': 'polarity', 'data-x': { grey: 'g', light: 'l' } },
+    attrs: { 'data-skin': 'theme', 'data-theme': 'polarity', 'data-x': { dark: 'g', light: 'l' } },
     scheme: true,
     vars: { '--page': 'bg', '--panel': 'fg 10% bg', '--shadow': { css: 'none' }, '--bad': 'purple' },
-    themes: { light: { vars: { '--panel': 'bg' } }, grey: { vars: { '--gone': null } } },
+    themes: { light: { vars: { '--panel': 'bg' } }, dark: { vars: { '--gone': null } } },
     font: ['--font'], hide: ['header'], event: 'themechange', _note: 'ignored', zoom: 1.5, typo: 1,
   }));
   assert.deepEqual(problems, ['unknown key typo']);
-  const grey = DT.resolve(config, { theme: 'grey', font: "'Inter', sans-serif" });
-  assert.deepEqual(grey.attrs, { 'data-skin': 'grey', 'data-theme': 'dark', 'data-x': 'g' });
-  assert.equal(grey.scheme, 'dark');
-  assert.deepEqual(grey.vars, { '--page': '#55595f', '--panel': '#666a6f', '--shadow': 'none', '--gone': null, '--font': "'Inter', sans-serif" });
-  assert.deepEqual(grey.problems, ['--bad: colour expression not understood: "purple"']);
+  const dark = DT.resolve(config, { theme: 'dark', font: "'Inter', sans-serif" });
+  assert.deepEqual(dark.attrs, { 'data-skin': 'dark', 'data-theme': 'dark', 'data-x': 'g' });
+  assert.equal(dark.scheme, 'dark');
+  assert.deepEqual(dark.vars, { '--page': '#55595f', '--panel': '#666a6f', '--shadow': 'none', '--gone': null, '--font': "'Inter', sans-serif" });
+  assert.deepEqual(dark.problems, ['--bad: colour expression not understood: "purple"']);
   const light = DT.resolve(config, { theme: 'light', colors: { bg: '#ffffff', fg: '#000000' } });
   assert.deepEqual(light.attrs, { 'data-skin': 'light', 'data-theme': 'light', 'data-x': 'l' });
   assert.equal(light.vars['--panel'], '#ffffff', 'polarity override');
   assert.ok(!('--font' in light.vars), 'no font in the message, no font variable');
-  const dark = DT.resolve(config, { theme: 'dark' });
-  assert.ok(!('data-x' in dark.attrs), 'no mapping for dark: attribute left alone');
+  const lightOnly = DT.parseConfig({ attrs: { 'data-x': { light: 'l' } } }).config;
+  assert.deepEqual(DT.resolve(lightOnly, { theme: 'dark' }).attrs, {}, 'no mapping for dark: attribute left alone');
   // only: a dark-only page keeps the dark polarity in a light deck.
   const only = DT.resolve({ ...config, only: 'dark' }, { theme: 'light' });
   assert.equal(only.theme, 'dark');
-  assert.equal(only.vars['--page'], '#0c0c0c');
-  assert.equal(DT.resolve({ ...config, only: 'dark' }, { theme: 'grey' }).vars['--page'], '#55595f', 'grey is dark already');
+  assert.equal(only.vars['--page'], '#55595f', 'slate dark');
+  assert.equal(DT.resolve({ ...config, only: 'dark' }, { theme: 'dark' }).vars['--page'], '#55595f', 'dark is dark already');
+  assert.equal(DT.resolve({ ...config, only: 'light' }, { theme: 'dark' }).vars['--page'], '#ffffff', 'a light-only page in a dark deck');
   assert.deepEqual(DT.parseConfig('{nope').problems.length, 1);
   assert.equal(DT.parseConfig('[]').config, null);
   assert.deepEqual(DT.parseConfig({ hide: 'header', zoom: 9, only: 'grey' }).problems,
@@ -3426,7 +3653,7 @@ test('demo theme: the alber.me profile resolves without problems in every theme'
   for (const p of profiles) {
     const { config, problems } = DT.parseConfig(p.config);
     assert.deepEqual(problems, [], p.name);
-    for (const theme of ['grey', 'light', 'dark']) assert.deepEqual(DT.resolve(config, { theme }).problems, [], `${p.name} ${theme}`);
+    for (const theme of ['dark', 'light']) assert.deepEqual(DT.resolve(config, { theme }).problems, [], `${p.name} ${theme}`);
   }
 });
 
@@ -3528,6 +3755,440 @@ test('vendored KaTeX: the stylesheet finds its fonts with woff2 alone and brings
   const own = readFileSync(new URL('../engine/alexplain.css', import.meta.url), 'utf8');
   assert.match(own, /tex \.katex \{ font-size: calc\(var\(--ax-tex-scale, 1\.15\) \* 1em\); \}/);
   assert.match(own, /tex:not\(\[data-ax-tex\]\) \{ visibility: hidden; \}/);
+});
+
+// --- Skins: core/skins.js, engine/skins/*.css, contrast ------------------------
+
+const SK = await import('../engine/core/skins.js');
+
+test('skins: parseSkin, isSkinPath', () => {
+  assert.equal(SK.DEFAULT_SKIN, 'slate');
+  assert.equal(SK.SKINS[0], 'slate', 'the default first');
+  assert.deepEqual(SK.parseSkin(''), { kind: 'default' });
+  assert.deepEqual(SK.parseSkin(null), { kind: 'default' });
+  assert.deepEqual(SK.parseSkin('  slate '), { kind: 'default' });
+  assert.deepEqual(SK.parseSkin('red'), { kind: 'builtin', name: 'red' });
+  assert.deepEqual(SK.parseSkin(' red '), { kind: 'builtin', name: 'red' });
+  assert.deepEqual(SK.parseSkin('skin/own.css'), { kind: 'path', path: 'skin/own.css' });
+  assert.deepEqual(SK.parseSkin('own.CSS'), { kind: 'path', path: 'own.CSS' }, '.css alone makes a path');
+  assert.deepEqual(SK.parseSkin('../x'), { kind: 'path', path: '../x' }, 'a slash alone makes a path');
+  assert.deepEqual(SK.parseSkin('signl'), { kind: 'unknown', name: 'signl' });
+  assert.deepEqual(SK.parseSkin('Red'), { kind: 'unknown', name: 'Red' }, 'names are case sensitive');
+  assert.equal(SK.isSkinPath('a/b'), true);
+  assert.equal(SK.isSkinPath('b.css'), true);
+  assert.equal(SK.isSkinPath('red'), false);
+  assert.equal(SK.isSkinPath(undefined), false);
+});
+
+test('skins: skinUrl, ?skin= takes shipped names only', () => {
+  const engine = 'http://h/talk/engine/', page = 'http://h/talk/index.html';
+  assert.equal(SK.skinUrl('red', engine, page), 'http://h/talk/engine/skins/red.css');
+  assert.equal(SK.skinUrl('skin/own.css', engine, page), 'http://h/talk/skin/own.css', 'relative to the page');
+  assert.equal(SK.skinUrl('../shared/x.css', engine, page), 'http://h/shared/x.css');
+  assert.equal(SK.skinUrl('', engine, page), null, 'slate needs no file');
+  assert.equal(SK.skinUrl('slate', engine, page), null);
+  assert.equal(SK.skinUrl('nope', engine, page), null, 'unknown: nothing to load');
+  assert.equal(SK.skinUrl('red', engine, page, { fromUrl: true }), 'http://h/talk/engine/skins/red.css');
+  assert.equal(SK.skinUrl('skin/own.css', engine, page, { fromUrl: true }), null, 'no paths from the address bar');
+  assert.equal(SK.skinUrl('../x.css', engine, page, { fromUrl: true }), null);
+  assert.equal(SK.skinUrl('https://evil.example/x.css', engine, page, { fromUrl: true }), null);
+});
+
+test('skins: parseSlideClip (--ax-slide-clip: slide or window)', () => {
+  assert.deepEqual(SK.parseSlideClip(''), { clip: 'slide', problem: null });
+  assert.deepEqual(SK.parseSlideClip(undefined), { clip: 'slide', problem: null });
+  assert.deepEqual(SK.parseSlideClip(' window '), { clip: 'window', problem: null });
+  assert.deepEqual(SK.parseSlideClip('"window"'), { clip: 'window', problem: null });
+  assert.deepEqual(SK.parseSlideClip('slide'), { clip: 'slide', problem: null });
+  const bad = SK.parseSlideClip('screen');
+  assert.equal(bad.clip, 'slide');
+  assert.equal(bad.problem, '--ax-slide-clip: "screen" is not slide or window; using slide');
+});
+
+test('skins: skinProblem and the <deck> checks (theme, themes, skin)', () => {
+  assert.equal(SK.skinProblem('red'), null);
+  assert.equal(SK.skinProblem(''), null);
+  assert.equal(SK.skinProblem('slate'), null);
+  assert.equal(SK.skinProblem('skin/own.css'), null);
+  assert.match(SK.skinProblem('signl'), /^<deck skin="signl">: unknown skin; shipped are slate, /);
+  assert.deepEqual(checkAttrs('deck', [['skin', 'red'], ['themes', 'dark light'], ['theme', 'light']]), []);
+  assert.deepEqual(checkAttrs('deck', [['skin', 'skin/own.css']]), []);
+  assert.equal(checkAttrs('deck', [['skin', 'signl']]).length, 1);
+  assert.deepEqual(checkAttrs('deck', [['theme', 'grey']]), ['<deck theme="grey">: allowed are dark, light']);
+  assert.deepEqual(checkAttrs('deck', [['themes', 'grey light dark']]), ['<deck themes="grey light dark">: unknown theme grey; allowed are dark, light']);
+  // skins: the Shift+T cycle, each entry checked as skin is.
+  assert.deepEqual(checkAttrs('deck', [['skins', 'slate red own/x.css']]), []);
+  const bad = checkAttrs('deck', [['skins', 'red signl comc']]);
+  assert.equal(bad.length, 2);
+  assert.match(bad[0], /^<deck skins="red signl comc">: unknown skin signl; shipped are slate, /);
+  assert.match(bad[1], /unknown skin comc;/);
+});
+
+test('skins: skinCycle, nextSkin (the Shift+T cycle)', () => {
+  // Without the attribute (or nothing usable in it): every shipped skin.
+  assert.deepEqual(SK.skinCycle(null, null), SK.SKINS);
+  assert.deepEqual(SK.skinCycle('', ''), SK.SKINS);
+  assert.deepEqual(SK.skinCycle('  signl ', null), SK.SKINS, 'only unknown names: the default cycle');
+  assert.notEqual(SK.skinCycle(null, null), SK.SKINS, 'a copy, not the shared list');
+  assert.deepEqual(SK.skinCycle(null, 'comic'), SK.SKINS, 'a shipped start skin is in the default cycle already');
+  assert.deepEqual(SK.skinCycle(null, 'own/x.css'), ['own/x.css', ...SK.SKINS], 'a path of the deck\'s own goes first');
+  // The list as written, unknown names and repeats out, '' and slate the same.
+  assert.deepEqual(SK.skinCycle('slate comic deco', null), ['slate', 'comic', 'deco']);
+  assert.deepEqual(SK.skinCycle(' deco  comic deco signl ', 'deco'), ['deco', 'comic']);
+  assert.deepEqual(SK.skinCycle('red own/x.css', 'own/x.css'), ['red', 'own/x.css'], 'a listed start skin keeps its place');
+  // The start skin (<deck skin>, slate without) is always in the cycle.
+  assert.deepEqual(SK.skinCycle('comic deco', null), ['slate', 'comic', 'deco']);
+  assert.deepEqual(SK.skinCycle('comic deco', 'red'), ['red', 'comic', 'deco']);
+  assert.deepEqual(SK.skinCycle('comic deco', 'own/x.css'), ['own/x.css', 'comic', 'deco']);
+  assert.deepEqual(SK.skinCycle('comic deco', 'signl'), ['slate', 'comic', 'deco'], 'an unknown start skin is slate');
+  // next: wraps; slate and '' are the same; a skin outside the cycle goes to the first.
+  const c = ['slate', 'red', 'own/x.css'];
+  assert.equal(SK.nextSkin(c, 'slate'), 'red');
+  assert.equal(SK.nextSkin(c, ''), 'red');
+  assert.equal(SK.nextSkin(c, 'red'), 'own/x.css');
+  assert.equal(SK.nextSkin(c, 'own/x.css'), 'slate');
+  assert.equal(SK.nextSkin(c, 'comic'), 'slate');
+  assert.equal(SK.nextSkin(['red'], 'red'), 'red');
+  let s = 'slate';
+  const seen = [];
+  for (let i = 0; i < SK.SKINS.length; i++) seen.push(s = SK.nextSkin(SK.SKINS, s));
+  assert.deepEqual(seen, [...SK.SKINS.slice(1), 'slate'], 'the default cycle goes through every shipped skin once');
+});
+
+test('skins: startSkinOf, storeSkin, storedSkin (the skin of a reload)', () => {
+  const cycle = SK.skinCycle('slate red comic', 'red');
+  // ?skin= over the stored skin over <deck skin>.
+  assert.equal(SK.startSkinOf({ param: 'deco', stored: ['red', 'comic'], attr: 'red', cycle }), 'deco');
+  assert.equal(SK.startSkinOf({ stored: ['red', 'comic'], attr: 'red', cycle }), 'comic');
+  assert.equal(SK.startSkinOf({ stored: null, attr: 'red', cycle }), 'red');
+  assert.equal(SK.startSkinOf({ attr: '', cycle: SK.SKINS }), '');
+  // The stored skin counts only while <deck skin> is what it was then (Write
+  // to deck in ?edit or an edit of the file wins) and it is in the cycle or
+  // shipped (a shipped skin outside the cycle: a preview of the ?edit Skin
+  // select); a path outside the cycle does not count.
+  assert.equal(SK.startSkinOf({ stored: ['', 'comic'], attr: 'red', cycle }), 'red');
+  assert.equal(SK.startSkinOf({ stored: ['red', 'deco'], attr: 'red', cycle }), 'deco');
+  assert.equal(SK.startSkinOf({ stored: ['red', 'own/x.css'], attr: 'red', cycle: ['red', 'own/x.css'] }), 'own/x.css');
+  assert.equal(SK.startSkinOf({ stored: ['red', 'own/y.css'], attr: 'red', cycle }), 'red');
+  assert.equal(SK.startSkinOf({ stored: ['red', 'signl'], attr: 'red', cycle }), 'red', 'an unknown stored name does not count');
+  assert.equal(SK.startSkinOf({ stored: [' red ', 'comic'], attr: 'red', cycle }), 'red', 'storeSkin trims, the stored attr is compared as written');
+  assert.equal(SK.startSkinOf({ stored: ['red', 'slate'], attr: ' red ', cycle }), 'slate');
+  // Round trip; anything else reads back as null.
+  assert.equal(SK.storeSkin(' own/x.css ', ''), '["own/x.css","slate"]');
+  assert.deepEqual(SK.storedSkin(SK.storeSkin(null, 'red')), ['', 'red']);
+  for (const t of [null, '', 'red', '{}', '["red"]', '[1,2]', '["a","b","c"]', '[']) assert.equal(SK.storedSkin(t), null, String(t));
+});
+
+test('skins: skinChoice (the Skin row of ?edit: preview select, Write to deck)', () => {
+  const vals = c => c.options.map(o => o.value);
+  // File and view agree: nothing to write.
+  const same = SK.skinChoice({ file: 'riso', view: 'riso', cycle: SK.SKINS });
+  assert.equal(same.value, 'riso');
+  assert.equal(same.differs, false);
+  assert.deepEqual(vals(same), SK.SKINS, 'the shipped skins, slate first');
+  assert.deepEqual(same.options[0], { value: 'slate', label: 'slate' });
+  // No attribute is slate; a view of slate against it is no difference.
+  assert.equal(SK.skinChoice({ file: '', view: 'slate' }).differs, false);
+  assert.equal(SK.skinChoice({ file: ' slate ', view: '' }).differs, false);
+  // A preview: the select shows the view, the file is named, write is the view.
+  const prev = SK.skinChoice({ file: 'riso', view: 'brutal' });
+  assert.deepEqual([prev.value, prev.differs, prev.file, prev.fileLabel, prev.write], ['brutal', true, 'riso', 'riso', 'brutal']);
+  const toSlate = SK.skinChoice({ file: 'riso', view: 'slate' });
+  assert.deepEqual([toSlate.differs, toSlate.write], [true, false], 'slate is written as no attribute');
+  assert.deepEqual([SK.skinChoice({ file: '', view: 'red' }).file, SK.skinChoice({ file: '', view: 'red' }).write], ['slate', 'red']);
+  // Paths of the file, the cycle and the view become "own:" options, once each.
+  const own = SK.skinChoice({ file: 'skin/a.css', view: 'skin/b.css', cycle: ['skin/a.css', 'slate', 'skin/c.css'] });
+  assert.deepEqual(vals(own).slice(SK.SKINS.length), ['skin/a.css', 'skin/c.css', 'skin/b.css']);
+  assert.equal(own.options.at(-1).label, 'own: skin/b.css');
+  assert.deepEqual([own.value, own.differs, own.write], ['skin/b.css', true, 'skin/b.css']);
+  const ownSame = SK.skinChoice({ file: 'skin/a.css', view: 'skin/a.css', cycle: ['skin/a.css'] });
+  assert.deepEqual([ownSame.differs, vals(ownSame).length], [false, SK.SKINS.length + 1]);
+  // An unknown name in the file: no option (the engine shows slate), named as unknown, writing slate fixes it.
+  const typo = SK.skinChoice({ file: 'signl', view: 'slate' });
+  assert.deepEqual(vals(typo), SK.SKINS);
+  assert.deepEqual([typo.value, typo.differs, typo.fileLabel, typo.write], ['slate', true, 'signl (unknown)', false]);
+});
+
+// The skin files and slate, read from the CSS. Comments out, then every
+// top-level rule "selector { body }" (no nesting in a skin).
+const ENGINE = new URL('../engine/', import.meta.url);
+const SKIN_FILES = readdirSync(new URL('skins/', ENGINE)).filter(f => f.endsWith('.css')).map(f => f.slice(0, -4)).sort();
+function cssRules(css) {
+  const out = [];
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const m of flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const vars = {};
+    for (const d of m[2].matchAll(/(--ax-[\w-]+)\s*:\s*([^;]+?)\s*(;|$)/g)) vars[d[1]] = d[2].trim();
+    out.push({ sel: m[1].trim().replace(/\s+/g, ' '), vars });
+  }
+  return out;
+}
+const SEL = { dark: ':root[data-ax-theme="dark"]', light: ':root[data-ax-theme="light"]' };
+const selectors = sel => sel.split(',').map(s => s.trim());
+// Variables in force at <html> in a theme: plain :root rules first (lower
+// specificity), then the theme's own block, each in file order.
+function themeVars(rules, theme) {
+  const out = {};
+  for (const r of rules) if (selectors(r.sel).includes(':root')) Object.assign(out, r.vars);
+  for (const r of rules) if (selectors(r.sel).includes(SEL[theme])) Object.assign(out, r.vars);
+  return out;
+}
+const SLATE_RULES = cssRules(readFileSync(new URL('alexplain.css', ENGINE), 'utf8'));
+const skinText = name => readFileSync(new URL(`skins/${name}.css`, ENGINE), 'utf8');
+const skinRules = name => (name === 'slate' ? [] : cssRules(skinText(name)));
+
+test('skins: terminal lies in a column, cuts in dark and travels in light', () => {
+  assert.equal(themeVars(skinRules('terminal'), 'dark')['--ax-flow'], 'column');
+  assert.equal(themeVars(skinRules('terminal'), 'dark')['--ax-transition'], 'cut');
+  assert.equal(themeVars(skinRules('terminal'), 'light')['--ax-transition'], undefined, 'terminal light travels');
+});
+
+// "#abc", "#aabbcc", "#aabbccdd", rgb()/rgba() in both syntaxes, hsl(), white,
+// black, var(--ax-x): [r, g, b, a] (0..255, a 0..1), or null.
+function cssColor(value, vars, depth = 0) {
+  const v = String(value).trim().toLowerCase();
+  const ref = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(v);
+  if (ref) return depth > 8 ? null : cssColor(vars[ref[1]] ?? ref[2] ?? '', vars, depth + 1);
+  if (v === 'white') return [255, 255, 255, 1];
+  if (v === 'black') return [0, 0, 0, 1];
+  let m = /^#([0-9a-f]{3,8})$/.exec(v);
+  if (m) {
+    let h = m[1];
+    if (h.length === 3 || h.length === 4) h = [...h].map(c => c + c).join('');
+    if (h.length !== 6 && h.length !== 8) return null;
+    const n = [0, 2, 4, 6].map(i => parseInt(h.slice(i, i + 2) || 'ff', 16));
+    return [n[0], n[1], n[2], n[3] / 255];
+  }
+  m = /^(rgba?|hsla?)\((.*)\)$/.exec(v);
+  if (!m) return null;
+  const parts = m[2].split(/[\s,/]+/).filter(Boolean);
+  const num = (s, scale) => (s.endsWith('%') ? parseFloat(s) / 100 * scale : parseFloat(s));
+  const a = parts[3] === undefined ? 1 : num(parts[3], 1);
+  if (m[1].startsWith('rgb')) return [num(parts[0], 255), num(parts[1], 255), num(parts[2], 255), a];
+  const hue = parseFloat(parts[0]), s = parseFloat(parts[1]) / 100, l = parseFloat(parts[2]) / 100;
+  const k = n => (n + hue / 30) % 12, c = s * Math.min(l, 1 - l);
+  const f = n => (l - c * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))) * 255;
+  return [f(0), f(8), f(4), a];
+}
+const luminance = ([r, g, b]) => {
+  const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+};
+const ratio = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+// A colour with alpha seen over the background.
+const over = (c, bg) => [0, 1, 2].map(i => c[i] * c[3] + bg[i] * (1 - c[3]));
+
+test('skins: the helpers of the contrast check (WCAG values, colour forms, cascade)', () => {
+  assert.equal(ratio([255, 255, 255], [0, 0, 0]).toFixed(1), '21.0');
+  assert.equal(ratio([118, 118, 118], [255, 255, 255]).toFixed(2), '4.54');
+  assert.deepEqual(cssColor('#0f8f80', {}), [15, 143, 128, 1]);
+  assert.deepEqual(cssColor('rgb(15 143 128 / 50%)', {}), [15, 143, 128, 0.5]);
+  assert.deepEqual(cssColor('hsl(0, 100%, 50%)', {}).map(Math.round), [255, 0, 0, 1]);
+  assert.deepEqual(cssColor('var(--ax-x)', { '--ax-x': '#fff' }), [255, 255, 255, 1]);
+  assert.equal(cssColor('linear-gradient(#fff, #000)', {}), null);
+  const rules = cssRules(`:root, ${SEL.dark} { --ax-bg: #111111; } ${SEL.light} { --ax-bg: #ffffff; }
+    /* a skin: */ :root { --ax-bg: #222222; } ${SEL.light} { --ax-fg: #000000; }`);
+  assert.equal(themeVars(rules, 'dark')['--ax-bg'], '#111111', 'a plain :root of the skin does not beat a theme block');
+  assert.equal(themeVars(rules, 'light')['--ax-bg'], '#ffffff');
+  assert.equal(themeVars(rules, 'light')['--ax-fg'], '#000000');
+});
+
+test('skins: SKINS in core/skins.js are slate plus the files in engine/skins/', () => {
+  assert.deepEqual([...SK.SKINS].sort(), ['slate', ...SKIN_FILES].sort());
+  assert.ok(!SKIN_FILES.includes('slate'), 'slate lives in alexplain.css, not in a file');
+});
+
+// Minimum contrast (WCAG ratio) against --ax-bg. slate dark's muted is 4.48 by
+// design, hence 4 rather than the 4.5 of the comment in alexplain.css.
+const CONTRAST = [['--ax-fg', 7], ['--ax-muted', 4], ['--ax-accent', 3]];
+for (const name of ['slate', ...SKIN_FILES]) {
+  if (name !== 'slate') test(`skin ${name}: sets both themes and both texture ramps`, () => {
+    const rules = skinRules(name);
+    for (const t of ['dark', 'light']) {
+      const block = rules.filter(r => selectors(r.sel).includes(SEL[t]));
+      assert.ok(block.length, `no ${SEL[t]} block`);
+      assert.ok(block.some(r => r.vars['--ax-bg']), `${t}: no --ax-bg`);
+    }
+    const vars = Object.assign({}, ...rules.map(r => r.vars));
+    for (const ramp of ['--ax-texture-accent', '--ax-texture-neutral']) {
+      assert.ok(vars[ramp], `no ${ramp}`);
+      const stops = vars[ramp].split(/,(?![^(]*\))/).map(s => s.trim());
+      assert.equal(stops.length, 4, `${ramp}: four colours`);
+      stops.forEach(s => assert.ok(cssColor(s, vars), `${ramp}: ${s} is no colour`));
+    }
+  });
+  test(`skin ${name}: contrast in dark and light (fg 7, muted 4, accent 3 on --ax-bg)`, () => {
+    const low = [];
+    for (const t of ['dark', 'light']) {
+      // The skin's rules after slate's: by specificity every plain :root of
+      // both comes first, then every theme block of both.
+      const vars = themeVars([...SLATE_RULES, ...skinRules(name)], t);
+      const bg = cssColor(vars['--ax-bg'], vars);
+      assert.ok(bg, `${t}: --ax-bg ${vars['--ax-bg']} is no solid colour`);
+      for (const [v, min] of CONTRAST) {
+        const c = cssColor(vars[v], vars);
+        assert.ok(c, `${t}: ${v} ${vars[v]} is no colour`);
+        const r = ratio(over(c, bg), bg);
+        if (r < min) low.push(`${t} ${v} ${vars[v]} on ${vars['--ax-bg']}: ${r.toFixed(2)} < ${min}`);
+      }
+    }
+    assert.deepEqual(low, []);
+  });
+  // The default colormap encodes a value by lightness: its stops must run
+  // one way in luminance, and the end next to the background must still stand
+  // off it (a pale first stop vanishes on white). Named maps are skipped
+  // unless they are alexplain's own.
+  test(`skin ${name}: default colormap is monotone in lightness and visible on --ax-bg`, () => {
+    const bad = [];
+    for (const t of ['dark', 'light']) {
+      const vars = themeVars([...SLATE_RULES, ...skinRules(name)], t);
+      const bg = cssColor(vars['--ax-bg'], vars);
+      const value = vars['--ax-cmap'];
+      const base = value.replace(/_r$/, '');
+      const hex = value.startsWith('#') ? value.split(',').map(s => s.trim()) : CUSTOM[base];
+      if (!hex) continue;
+      const stops = hex.map(s => cssColor(s, vars));
+      assert.ok(stops.every(Boolean), `${t}: --ax-cmap ${value} has a stop that is no colour`);
+      const lum = stops.map(luminance);
+      const steps = lum.slice(1).map((l, i) => l - lum[i]);
+      if (!(steps.every(d => d > 0) || steps.every(d => d < 0))) bad.push(`${t}: ${value} does not run one way in luminance`);
+      const weakest = Math.min(...stops.map(s => ratio(s, bg)));
+      if (weakest < 1.3) bad.push(`${t}: a stop of ${value} is ${weakest.toFixed(2)}:1 on ${vars['--ax-bg']}, below 1.3`);
+    }
+    assert.deepEqual(bad, []);
+  });
+}
+
+// --- Snapping to a skin's grid (--ax-snap): core/snap.js ---------------------
+
+test('snap: parseSnap, grid lines with an offset', () => {
+  assert.equal(parseSnap('24px'), 24);
+  assert.equal(parseSnap(' 24 '), 24);
+  for (const v of ['', '0', '0px', '-3px', 'none', undefined, null]) assert.equal(parseSnap(v), 0, String(v));
+  // box at stage x 130: the grid lines at stage 144 and 120 are box 14 and -10
+  assert.equal(gridCeil(5, 24, 130), 14);
+  assert.equal(gridFloor(5, 24, 130), -10);
+  assert.equal(gridRound(5, 24, 130), 14);
+  assert.equal(gridCeil(14, 24, 130), 14, 'on a line stays');
+  assert.equal(gridFloor(14.0000001, 24, 130), 14, 'float noise does not skip a line');
+});
+
+test('snap: snapRect shrinks inward onto the grid, in stage coordinates', () => {
+  const snap = { step: 24, x: 130, y: 7 };
+  const r = snapRect({ x: 50, y: 20, w: 400, h: 300 }, snap);
+  for (const [v, o] of [[r.x, 130], [r.x + r.w, 130], [r.y, 7], [r.y + r.h, 7]]) assert.equal(((v + o) % 24 + 24) % 24, 0);
+  assert.ok(r.x >= 50 && r.y >= 20 && r.x + r.w <= 450 && r.y + r.h <= 320, 'inside the old one');
+  assert.ok(r.w > 400 - 48 && r.h > 300 - 48);
+  assert.deepEqual(snapRect({ x: 1, y: 2, w: 3, h: 4 }, null), { x: 1, y: 2, w: 3, h: 4 }, 'off: unchanged');
+  assert.deepEqual(snapRect({ x: 1, y: 0, w: 10, h: 100 }, { step: 24, x: 0, y: 0 }).w, 10, 'less than a cell: that side unchanged');
+});
+
+test('snap: snapScale puts ticks and the far end on the grid', () => {
+  const S = 24;
+  const onGrid = v => Math.abs(v / S - Math.round(v / S)) < 1e-6;
+  // 0..400 in steps of 100 over 1390 px: 4 ticks spaced 14 cells, length 1344
+  const a = snapScale(1390, [0, 400], 100, S);
+  assert.deepEqual(a, { len: 1344, domain: [0, 400] });
+  // a domain with air at both ends: it grows a little, ticks land on lines
+  const b = snapScale(700, [-3, 103], 20, S);
+  assert.ok(b && b.len <= 700 && onGrid(b.len));
+  assert.ok(b.domain[0] <= -3 && b.domain[1] >= 103);
+  const pos = v => (v - b.domain[0]) / (b.domain[1] - b.domain[0]) * b.len;
+  for (const t of [0, 20, 40, 60, 80, 100]) assert.ok(onGrid(pos(t)), `tick ${t} at ${pos(t)}`);
+  // fixed: the domain stays, so its ends must be ticks
+  assert.equal(snapScale(700, [-3, 103], 20, S, { fixed: true }), null);
+  assert.deepEqual(snapScale(700, [1, 10], 1, S, { fixed: true }).domain, [1, 10]);
+  // 1..10 with ticks at 2, 4, ...: half a tick to the first one, so an even number of cells per tick
+  const c = snapScale(1500, [1, 10], 2, S, { fixed: true });
+  assert.deepEqual(c, { len: 1296, domain: [1, 10] });
+  for (const t of [2, 4, 6, 8, 10]) assert.ok(onGrid((t - 1) / 9 * c.len), `tick ${t}`);
+  // ticks closer than a cell, or too much length lost: null
+  assert.equal(snapScale(100, [0, 10], 1, S), null);
+  assert.equal(snapScale(70, [0, 2], 1, S), null, '48 of 70 px is below the minimum share');
+  assert.equal(snapScale(500, [0, 1], 0, S), null);
+});
+
+test('snap: snapBands, shrinkPlot, snapAt', () => {
+  assert.deepEqual(snapBands(650, 5, 24), { len: 600, band: 120 });
+  assert.equal(snapBands(100, 5, 24), null);
+  const p = { x: 24, y: 48, w: 480, h: 240 };
+  assert.deepEqual(shrinkPlot(p, 'x', { len: 432 }), { x: 24, y: 48, w: 432, h: 240 });
+  assert.deepEqual(shrinkPlot(p, 'y', { len: 192 }), { x: 24, y: 96, w: 480, h: 192 }, 'y keeps the bottom');
+  assert.equal(shrinkPlot(p, 'y', null), p);
+  assert.deepEqual(snapAt({ x: 160, y: 260, w: 900, h: 300 }, 24), { x: 168, y: 264, w: 888, h: 288 });
+  assert.deepEqual(snapAt({ x: 5, y: 13 }, 24), { x: 0, y: 24 });
+  assert.deepEqual(snapAt({ x: 160, y: 260, w: 900, h: 300 }, 0), { x: 160, y: 260, w: 900, h: 300 });
+});
+
+test('snap: bars, lines, histogram, scatter and diagram layouts on a grid', () => {
+  const S = 24, snap = { step: S, x: 120, y: 216 };
+  const on = (v, o) => Math.abs((v + o) / S - Math.round((v + o) / S)) < 1e-6;
+  const edgesOn = p => on(p.x, snap.x) && on(p.x + p.w, snap.x) && on(p.y, snap.y) && on(p.y + p.h, snap.y);
+  const table = tableFromCSV('mode,v\nCar,385\nTrain,372\nBike,270\nWalk,116\n');
+  const box = { w: 1680, h: 700 };
+  for (const orient of ['h', 'v']) {
+    const spec = { label: 'mode', mode: 'value', series: ['v'], values: 'auto', orient };
+    const L = layoutBars(table, spec, box, { snap });
+    assert.ok(edgesOn(L.plot), `bars ${orient}: plot ${JSON.stringify(L.plot)}`);
+    const { domain: [d0, d1], p0, p1 } = L.axis;
+    for (const t of L.axis.ticks) assert.ok(on(p0 + (t.v - d0) / (d1 - d0) * (p1 - p0), orient === 'h' ? snap.x : snap.y), `tick ${t.v}`);
+    for (const b of L.bars) assert.ok(on(b.c0, orient === 'h' ? snap.y : snap.x) && on(b.c1, orient === 'h' ? snap.y : snap.x), 'bar edges');
+    // without snap: as before
+    assert.deepEqual(layoutBars(table, spec, box, {}).plot, layoutBars(table, spec, box, { snap: null }).plot);
+  }
+  const lt = tableFromCSV('round,minutes\n1,30\n2,26\n3,22\n4,21\n5,19\n6,18\n7,16\n8,15\n9,15\n10,14\n');
+  const LL = layoutLines(lt, { x: 'round', y: ['minutes'] }, box, { snap });
+  assert.ok(edgesOn(LL.plot), 'lines plot');
+  const X = v => LL.plot.x + (v - LL.x.domain[0]) / (LL.x.domain[1] - LL.x.domain[0]) * LL.plot.w;
+  const Y = v => LL.plot.y + LL.plot.h - (v - LL.y.domain[0]) / (LL.y.domain[1] - LL.y.domain[0]) * LL.plot.h;
+  for (const t of LL.x.ticks) assert.ok(on(X(t.v), snap.x), `lines x tick ${t.v}`);
+  for (const t of LL.y.ticks) assert.ok(on(Y(t.v), snap.y), `lines y tick ${t.v}`);
+  assert.deepEqual(LL.x.domain, [1, 10], 'x keeps its domain');
+  const ht = tableFromCSV('g\n' + Array.from({ length: 60 }, (_, i) => 200 + (i * 37) % 400).join('\n') + '\n');
+  const H = layoutHistogram(ht, { x: 'g' }, box, { snap });
+  assert.ok(edgesOn(H.plot), 'histogram plot');
+  for (const b of H.bins) assert.ok(on(b.x0, snap.x) && on(b.x1, snap.x), 'bin edges');
+  const st = tableFromCSV('a,b\n1,10\n2,30\n3,20\n7,50\n');
+  const P = layoutScatter(st, { x: parseAxis('a'), y: parseAxis('b') }, box, { snap });
+  assert.ok(edgesOn(P.plot), 'scatter plot');
+  for (const k of ['x', 'y']) for (const t of P.axes[k].ticks) assert.ok(on(t.pos, snap[k]), `scatter ${k} tick ${t.v}`);
+  const D = layoutDiagram({ grid: { cols: 11, rows: 3 }, boxes: [{ name: 'a', cells: { x: 0, y: 1, w: 2, h: 1 } }, { name: 'b', cells: { x: 3.5, y: 1, w: 2, h: 1 } }], arrows: [] },
+    { w: 1680, h: 768 }, { snap });
+  assert.equal(D.unit % S, 0);
+  for (const r of D.boxes.values()) assert.ok(edgesOn(r), 'diagram box ' + JSON.stringify(r));
+  // matrix: cell pitch whole steps, the gaps between cells centred on lines
+  const M = layoutMatrix(KOST(), mxspec(), FBOX, { fs: 31, snap });
+  assert.ok(M.links.length > 0);
+  for (const l of M.links) {
+    const pitch = S * Math.round((l.x1 - l.x0) / S), gap = pitch - (l.x1 - l.x0);   // a cell is its pitch minus the gap
+    assert.ok(on(l.x0 - gap / 2, snap.x) && on(l.a0 - gap / 2, snap.y), `matrix cell at ${l.x0}, ${l.a0}`);
+  }
+});
+
+// --- Blocks (alexplain.css, "Blocks"): definition, theorem, proof ------------------
+test('blocks: every --ax-block variable in alexplain.css is documented there and in REFERENCE', () => {
+  const css = readFileSync(new URL('alexplain.css', ENGINE), 'utf8'), ref = readFileSync(new URL('REFERENCE.md', ENGINE), 'utf8');
+  const head = css.slice(0, css.indexOf('/* slate, dark'));
+  const used = [...new Set([...css.matchAll(/var\((--ax-(?:block|definition|theorem|proof|qed)[\w-]*)/g)].map(m => m[1]))].sort();
+  assert.deepEqual(used, ['--ax-block-bg', '--ax-block-rule', '--ax-definition-rule', '--ax-proof-rule', '--ax-qed', '--ax-theorem-rule', '--ax-theorem-style']);
+  for (const v of used) {
+    assert.ok(head.includes(v), `${v} in the comment at the top of alexplain.css`);
+    assert.ok(ref.includes('`' + v + '`'), `${v} in REFERENCE`);
+  }
+  assert.ok(ref.includes('## Blocks: definition, theorem, proof') && ref.includes('(#blocks-definition-theorem-proof)'));
+});
+
+test('blocks: the tour has a theorem that stays (morph) while the proof appears', () => {
+  const tour = readFileSync(new URL('../examples/tour/index.html', import.meta.url), 'utf8');
+  const slide = id => (new RegExp(`<slide id="${id}">([\\s\\S]*?)</slide>`).exec(tour) || [])[1] || '';
+  const a = slide('blocks'), b = slide('blocks-proof');
+  const thm = s => (/<div class="theorem" morph="theorem">[\s\S]*?<\/div>/.exec(s) || [''])[0];
+  assert.ok(a.includes('class="definition"') && thm(a) && thm(a) === thm(b) && b.includes('class="proof"'));
+});
+
+test("skins: scholar sets its text in one family, the deck's sans (no serif, no font file)", () => {
+  const css = readFileSync(new URL('skins/scholar.css', ENGINE), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/@font-face|url\(|--ax-serif|font-family|--ax-tex-scale/.test(css), 'scholar leaves type to the deck');
 });
 
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }

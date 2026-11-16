@@ -4,3 +4,5 @@ HANDOFF.md
 examples/*/export/
 tests/fixtures/*/export/
 *.bak
+.impeccable/
+questions/

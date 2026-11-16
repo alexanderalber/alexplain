@@ -1,0 +1,5 @@
+/* A skin of the deck's own with another pattern per theme, for
+   tests/browser_check.mjs (section skins): rings in dark, dots in light,
+   read anew on every theme switch. */
+:root[data-ax-theme="dark"] { --ax-texture-params: kind rings, spread 2000; }
+:root[data-ax-theme="light"] { --ax-texture-params: "kind dots"; }

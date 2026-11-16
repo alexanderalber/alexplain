@@ -61,9 +61,12 @@ class DataTable {
     const fs = parseFloat(cs.fontSize) || 34;
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
-    // Digits are tabular in the table (font-variant-numeric), so measure
-    // them as zeros; canvas knows no tabular figures.
-    const w = t => ctx.measureText(String(t).replace(/\d/g, '0')).width;
+    // Digits are tabular in the table (font-variant-numeric) and canvas knows
+    // no tabular figures, so measure every digit as the widest one of this
+    // font. With tabular figures that is any digit; a font without them (a
+    // handwriting face of a skin) then still gets columns wide enough.
+    const wide = [...'0123456789'].reduce((a, d) => (ctx.measureText(d).width > ctx.measureText(a).width ? d : a), '0');
+    const w = t => ctx.measureText(String(t).replace(/\d/g, wide)).width;
     return heads.map((h, i) => Math.ceil(Math.max(w(h.title + ' ↓'), ...all.rows.map(r => w(r.cells[i]))) + 1.8 * fs + 2));
   }
 

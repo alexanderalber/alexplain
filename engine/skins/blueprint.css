@@ -1,0 +1,371 @@
+/* blueprint: a technical drawing. Dark is the cyanotype: white line work on
+   blueprint blue with a fine grid; light is drafting paper with a pale
+   non-photo-blue grid and dark blue ink. The accent is the red pencil of the
+   checker in both.
+
+   Beyond the variables this skin draws a drawing grid (24 px minor, 120 px
+   major, both divide 1920 and 1080) as the background of untextured slides,
+   and what it draws itself lies on that grid:
+   - --ax-snap: 24px puts the axis lines, gridlines and bars of the charts,
+     the boxes of <diagram> and elements placed with at= on grid lines
+     (engine/core/snap.js);
+   - --ax-slide-spacing: grid puts the slides whole cells apart, so during
+     a page turn the grids of two neighbours meet without a jump; the sheet
+     reaches the window edge through --ax-slide-clip: window, and the
+     section sheets repeat with --ax-texture-period;
+   - --ax-pad-y: 96px and the content paddings below put the title, the
+     dimension line under it and the content area on grid lines;
+   - every block in the flow of a slide is a whole number of double cells
+     high and (text, panels, tables) wide, via calc-size() and round(), so
+     centred content starts on a grid line too;
+   - list marks fill one cell, table rows are two cells, the progress bar
+     is a line on the grid row above the slide's bottom edge.
+   Thin line work (--ax-stroke 2px), light headings (weight 300), a spaced
+   uppercase footer, square panels.
+
+   Contrast (WCAG): dark fg 10.2 (7.3 on a grid crossing, the worst pixel),
+   muted 7.1 (5.1), accent 5.2 (3.7); light fg 12.5 (9.4 on a grid
+   crossing), muted 5.8 (4.4), accent 4.9 (3.7). Glass .muted at least 4.8
+   over white or black. Section sheets (text on the brightest
+   and darkest ground behind it, a line of the drawing under the faded
+   ellipse counted): dark accent fg 5.4 / 9.6, muted 4.7 / 8.4, accent
+   4.0 / 7.2 (large text only); dark neutral fg 12.4 / 18.2, muted 8.7 /
+   12.7; light accent fg 7.8 / 12.4, muted 5.8 / 9.3, accent 4.7 / 7.6;
+   light neutral fg 8.0 / 11.6, muted 5.2 / 7.6, accent 4.7 / 6.9. */
+
+:root[data-ax-theme="dark"] {
+  --ax-bg: #134274;
+  --ax-fg: #ffffff;
+  --ax-muted: #c6daef;
+  --ax-line: #ffffff;
+  --ax-faint: #4f7aa6;
+  --ax-accent: #ffa286;        /* red pencil, lightened for the blue ground */
+  --ax-accent-2: #a9e4ff;      /* a pale cyan second ink */
+  --ax-cmap: #3f7cbc, #6fa3d6, #a3c8ec, #d8eaf9, #ffffff;
+  --ax-series: #ffa286, #a9e4ff, #ffffff, #9dbbdb, #6a91ba;
+  --ax-grade: #ffffff 2, #c6daef 2, #8fb2d6 2, #4f7aa6 2, #134274 3, #0b2c50 2, #ffa286 1;
+  --ax-texture: neutral;
+  --ax-shadow: none;
+  --ax-stroke: 2px;
+  --ax-glass: 76%;
+  --ax-frost: 86%;
+  --ax-glass-blur: 10px;
+  --ax-glass-tint: #0e3560;
+  --ax-glass-fg: #ffffff;
+  --ax-glass-muted: #dbe8f6;
+  --ax-glass-sheen: rgb(14 53 96 / .3);
+  --ax-glass-edge: rgb(255 255 255 / .7);
+  --ax-glass-hi: rgb(255 255 255 / 0);
+  --ax-glass-lo: rgb(0 0 0 / 0);
+  --ax-glass-shadow: rgb(4 20 40 / .45);
+  --ax-ambient: 0.4;
+  --ax-ambient-spread: 300px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1;
+  --ax-ambient-lift: 0.1;
+  /* skin-private: the drawing grid */
+  --ax-blueprint-minor: rgb(255 255 255 / .04);
+  --ax-blueprint-major: rgb(255 255 255 / .085);
+  color-scheme: dark;
+}
+
+:root[data-ax-theme="light"] {
+  --ax-bg: #f7f9f6;
+  --ax-fg: #0f2f5c;
+  --ax-muted: #4a6382;
+  --ax-line: #0f2f5c;
+  --ax-faint: #b9cde0;
+  --ax-accent: #c2410c;
+  --ax-accent-2: #1d63b0;
+  --ax-cmap: #c3daf0, #9cc2e6, #5b95cf, #2a64a6, #0f2f5c;
+  --ax-series: #c2410c, #1d63b0, #0f2f5c, #7f9bbb, #b9cde0;
+  --ax-grade: #f7f9f6 4, #dde8f2 2, #b9cde0 2, #7f9bbb 2, #4a6382 2, #1d63b0 1, #0f2f5c 2, #c2410c 1;
+  --ax-texture: accent;
+  --ax-shadow: none;
+  --ax-stroke: 2px;
+  --ax-glass: 74%;
+  --ax-frost: 86%;
+  --ax-glass-blur: 10px;
+  --ax-glass-tint: #f7f9f6;
+  --ax-glass-fg: #0f2f5c;
+  --ax-glass-muted: #2c4767;
+  --ax-glass-sheen: rgb(247 249 246 / .4);
+  --ax-glass-edge: rgb(15 47 92 / .6);
+  --ax-glass-hi: rgb(255 255 255 / 0);
+  --ax-glass-lo: rgb(0 0 0 / 0);
+  --ax-glass-shadow: rgb(15 47 92 / .25);
+  --ax-ambient: 0.45;
+  --ax-ambient-spread: 300px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.2;
+  --ax-ambient-lift: 0.7;
+  --ax-blueprint-minor: rgb(80 150 205 / .09);
+  --ax-blueprint-major: rgb(80 150 205 / .22);
+  color-scheme: light;
+}
+
+/* Textures: the section slide is a drawing sheet of its own (kind css,
+   below). The ramps are per mode, shadow to highlight; what each stop does:
+   dark   ramp-1 the sheet, ramp-2 a soft light behind the part, ramp-3 the
+          line work (white ink), ramp-0 unused;
+   light  ramp-0 the line work (ink), ramp-1 the sheet, ramp-2 the soft
+          light, ramp-3 unused.
+   accent is the drawing of a part (a flange: outline, bolt circle, centre
+   lines, a quarter in section, construction circles, a radius); neutral a
+   section through a plate, hatched all over, the title in its clear slot. */
+:root[data-ax-theme="dark"] {
+  --ax-texture-accent: #0a2a50, #124679, #164f8a, #a9cff5;     /* a lighter cyanotype */
+  --ax-texture-neutral: #04090f, #0b1626, #13243a, #8fb0d4;    /* blue-black ink */
+}
+:root[data-ax-theme="light"] {
+  --ax-texture-accent: #1d4f8f, #dbe7f3, #e8f0f8, #f7fafd;     /* a whiteprint: blue lines on blued paper */
+  --ax-texture-neutral: #46525e, #e3e5e0, #eceee9, #f8f9f6;    /* graphite on tracing vellum */
+}
+:root {
+  --ax-snap: 24px;      /* charts, diagrams and at= on the grid */
+  --ax-slide-spacing: grid;   /* neighbouring slides whole cells apart, so their grids meet */
+  --ax-slide-clip: window;    /* the sheet reaches the window edge (the bleed) */
+  --ax-pad-y: 96px;     /* four cells: the title's top, the content's bottom */
+  --ax-texture-params: "kind css, parallax 1";
+  /* The two sheets as masks (only alpha counts; the ink is a variable): one
+     slide of drawing in slide pixels, no viewBox, so the tile can be wider
+     and taller than the slide without scaling (the bleed). The drawing is
+     shifted 600 px down inside the image (--ax-blueprint-lift), so the
+     construction lines run on into a top bleed. Generated;
+     the geometry sits on the 24 px grid: centre (1440, 432), radii 120,
+     216, 312 (bolt circle), 408; title block 1368..1800 x 864..1008.
+     The hatching of the neutral plate is a CSS gradient that runs through
+     the whole window (no seam where one slide's tile meets the next), cut
+     by the holes mask: the plate's slot, the title block, the footer. */
+  --ax-blueprint-sheet-accent: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cg transform='translate(0 600)'%3E%3Cg fill='none' stroke='black' stroke-width='2.5'%3E%3Ccircle cx='1440' cy='432' r='120'/%3E%3Ccircle cx='1440' cy='432' r='216'/%3E%3Ccircle cx='1440' cy='432' r='408'/%3E%3Ccircle cx='1710.2' cy='588' r='24'/%3E%3Ccircle cx='1440' cy='744' r='24'/%3E%3Ccircle cx='1169.8' cy='588' r='24'/%3E%3Ccircle cx='1169.8' cy='276' r='24'/%3E%3Ccircle cx='1440' cy='120' r='24'/%3E%3Ccircle cx='1710.2' cy='276' r='24'/%3E%3C/g%3E%3Cdefs%3E%3Cpattern id='h' width='14' height='14' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'%3E%3Crect width='1.6' height='14'/%3E%3C/pattern%3E%3Cmask id='m'%3E%3Cpath d='M1560 432H1848A408 408 0 0 1 1440 840V552A120 120 0 0 0 1560 432Z' fill='white'/%3E%3Ccircle cx='1710.2' cy='588' r='24' fill='black'/%3E%3Ccircle cx='1440' cy='744' r='24' fill='black'/%3E%3C/mask%3E%3CclipPath id='k'%3E%3Cpath clip-rule='evenodd' d='M0 -600H4000V1800H0ZM1356 852H1812V1020H1356ZM96 1012H1824V1060H96Z'/%3E%3C/clipPath%3E%3C/defs%3E%3Crect width='4000' height='1200' fill='url(%23h)' mask='url(%23m)' opacity='.75'/%3E%3Cg fill='none' stroke='black' stroke-width='1.5' stroke-dasharray='40 7 3 7' opacity='.8' clip-path='url(%23k)'%3E%3Cpath d='M912 432H1968M1440 24V912'/%3E%3Cpath d='M1117.8 246L1762.2 618'/%3E%3Cpath d='M1762.2 246L1117.8 618'/%3E%3Ccircle cx='1440' cy='432' r='312'/%3E%3C/g%3E%3Cg fill='none' stroke='black' stroke-width='1' opacity='.45' clip-path='url(%23k)'%3E%3Ccircle cx='1440' cy='432' r='504'/%3E%3Ccircle cx='1440' cy='432' r='624'/%3E%3Ccircle cx='1440' cy='432' r='768'/%3E%3Cpath d='M1440 432L1930 -416.7'/%3E%3Cpath d='M1440 432L950 -416.7'/%3E%3Cpath d='M1440 432L1930 1280.7'/%3E%3Cpath d='M1440 432L950 1280.7'/%3E%3C/g%3E%3Cg stroke='black' stroke-width='1.5' fill='none'%3E%3Cpath d='M1440 432L1796.4 75.6H1892.4'/%3E%3C/g%3E%3Cpath d='M1728.5 143.5L1700.3 147L1725 171.7Z'/%3E%3Cg stroke='black' fill='none'%3E%3Crect x='1368' y='864' width='432' height='144' fill='none' stroke-width='2.5'/%3E%3Cpath d='M1368 912H1800M1368 960H1800M1560 912V1008M1680 960V1008' fill='none' stroke-width='1.2'/%3E%3Cpath d='M1700 972L1736 978V990L1700 996Z' fill='none' stroke-width='1.2'/%3E%3Ccircle cx='1766' cy='984' r='12' fill='none' stroke-width='1.2'/%3E%3Ccircle cx='1766' cy='984' r='5' fill='none' stroke-width='1.2'/%3E%3Cpath d='M24 72V24H72M1848 24H1896V72M1896 1008V1056H1848M72 1056H24V1008' fill='none' stroke-width='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  --ax-blueprint-sheet-holes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-opacity='.42' fill-rule='evenodd' d='M0 0H4000V2400H0ZM192 888h1536v504h-1536zM1344 1440h480v192h-480zM96 1612h1728v48h-1728z'/%3E%3C/svg%3E");
+  --ax-blueprint-sheet-neutral: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cg transform='translate(0 600)'%3E%3Crect x='216' y='312' width='1488' height='456' fill='none' stroke='black' stroke-width='3'/%3E%3Crect x='228' y='324' width='1464' height='432' fill='none' stroke='black' stroke-width='1' opacity='.6'/%3E%3Cg fill='none' stroke='black' stroke-width='1.5' stroke-dasharray='40 7 3 7' opacity='.85'%3E%3Cpath d='M96 540H180M1740 540H1824M960 72V276M960 804V816'/%3E%3C/g%3E%3Cg stroke='black' stroke-width='5' fill='none'%3E%3Cpath d='M120 168V240M1800 168V240'/%3E%3C/g%3E%3Cg fill='black'%3E%3Cpath d='M120 168H180L168 160V176L180 168Z'/%3E%3Cpath d='M1800 168H1740L1752 160V176L1740 168Z'/%3E%3C/g%3E%3Cg stroke='black' stroke-width='1.5' fill='none' stroke-dasharray='40 7 3 7' opacity='.7'%3E%3Cpath d='M120 204H1800'/%3E%3C/g%3E%3Cg stroke='black' fill='none'%3E%3Crect x='1368' y='864' width='432' height='144' fill='none' stroke-width='2.5'/%3E%3Cpath d='M1368 912H1800M1368 960H1800M1560 912V1008M1680 960V1008' fill='none' stroke-width='1.2'/%3E%3Cpath d='M1700 972L1736 978V990L1700 996Z' fill='none' stroke-width='1.2'/%3E%3Ccircle cx='1766' cy='984' r='12' fill='none' stroke-width='1.2'/%3E%3Ccircle cx='1766' cy='984' r='5' fill='none' stroke-width='1.2'/%3E%3Cpath d='M24 72V24H72M1848 24H1896V72M1896 1008V1056H1848M72 1056H24V1008' fill='none' stroke-width='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #e6f0fb; --ax-line: #ffffff; --ax-faint: #a9cff5;
+  --ax-accent: #ffd6c9; --ax-accent-2: #0a2a50; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #c6daef; --ax-line: #ffffff; --ax-faint: #3d5878;
+  --ax-accent: #ffa286; --ax-accent-2: #a9e4ff; color: var(--ax-fg);
+}
+/* Light: dark ink on the pale sheets. */
+:root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #0b2a52; --ax-muted: #223f63; --ax-line: #0b2a52; --ax-faint: #9dbadb;
+  --ax-accent: #8a2a05; --ax-accent-2: #1d4f8f;
+}
+:root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #1f2933; --ax-muted: #3c4650; --ax-line: #1f2933; --ax-faint: #b4bab3;
+  --ax-accent: #8a2a05; --ax-accent-2: #1d4f8f;
+}
+
+/* --- Structure ------------------------------------------------------------ */
+
+/* The sheet: the drawing grid, only on plain slides; textured ones are a
+   window onto the folds, full pictures cover it anyway. The overview (?edit)
+   resets slide backgrounds. Each line is centred on its multiple of 24 px
+   (shifted by half a pixel), so a 2 px line drawn there covers it. */
+slide:not([data-ax-texture]), slide:not([data-ax-texture])::before {
+  background-image:
+    linear-gradient(to right, var(--ax-blueprint-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ax-blueprint-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--ax-blueprint-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ax-blueprint-minor) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: -0.5px -0.5px;
+  background-repeat: repeat;
+}
+/* On screen the sheet reaches into the bleed (the strips beside or above
+   and below the slide when the window is not 16:9): the grid is a layer
+   behind the slide's content, counted from the slide's corner, so its lines
+   run on through the slide's edge and travel with the slide during a page
+   turn. The slides lie whole cells apart (--ax-slide-spacing: grid), so the
+   grids of two neighbours are in phase; each sheet reaches half the space
+   to its neighbours (--ax-blueprint-half, the bleed rounded up to the grid;
+   a deck gap= is not visible to CSS and leaves a strip of bare ground
+   between them), and the slide lets it out that far (the engine's window
+   clip, --ax-slide-clip: window, widened by those few pixels). */
+slide { --ax-blueprint-half: calc((round(up, 1920px + 2 * var(--ax-bleed-x, 0px), 24px) - 1920px) / 2); }
+html:not(.ax-print, .ax-edit, .ax-edit-loading) slide:not([data-ax-texture]) { background-image: none; }
+html:not(.ax-print, .ax-edit, .ax-edit-loading) .ax-stage[data-ax-slide-clip="window"] slide:not([data-ax-texture]) {
+  clip-path: inset(calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-blueprint-half)));
+}
+html:not(.ax-print, .ax-edit, .ax-edit-loading) slide:not([data-ax-texture])::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-blueprint-half));
+  background-position: calc(var(--ax-blueprint-half) - 0.5px) calc(var(--ax-bleed-y) - 0.5px);
+}
+
+/* The vertical rhythm. The title's line box is three cells from y 96, the
+   dimension line under it on y 192, the content area from 216 (titled) or
+   72 (untitled) down to 984. Both areas are a whole number of double cells
+   and their centres lie on grid lines, so content of a height of whole double
+   cells, centred, starts on a grid line. */
+slide { padding-top: 72px; }
+slide:has(> h1) { padding-top: 216px; }
+slide > h1 { line-height: 72px; }
+/* Split: two columns of 34 cells with two cells between them. */
+slide[layout="split"] { column-gap: 48px; }
+
+/* Blocks in the flow of a slide: heights rounded up to whole double cells
+   (the gap between them is two cells), text and panels also in width (the
+   content area is 70 cells wide, so centring keeps them on lines). Text is
+   centred in its rounded box; lists start at its top, so their items keep
+   their rhythm. Not for placed elements, nor for the engine's own (ax-). */
+slide:not([layout="full"]) > :not(h1, [at], [class*="ax-"], table) {
+  height: calc-size(auto, round(up, size, 48px));
+}
+slide:not([layout="full"]) > :is(h2, h3, p, ul, ol, table, datatable, blockquote, figure, div, tex, player):not([at], [class*="ax-"]) {
+  width: calc-size(fit-content, round(up, size, 48px));
+  box-sizing: border-box;
+}
+slide:not([layout="full"]) > :is(h2, h3, p, blockquote, div, tex):not([at]) { align-content: center; }
+/* A panel centred over a full picture: the slide's middle is 22.5 cells
+   down, so its height is an odd number of cells, its width an even one. */
+slide[layout="full"] > :not(img, video, h1, [at], [class*="ax-"]) {
+  width: calc-size(fit-content, round(up, size, 48px));
+  height: calc-size(auto, round(up, size - 24px, 48px) + 24px);
+  box-sizing: border-box; align-content: center;
+}
+
+/* Light line work: titles in a light weight, a dimension line with slanted
+   architectural ticks under the title. Ticks and line are centred on grid
+   lines: the ticks on the ends of the content width (x 120 and 1800), the
+   line one cell below the title's box (y 192). */
+:is(slide, .ax-morph) :is(h1, h2) { font-weight: 300; }
+/* .ax-morph > h1/h2: the stand-in of a title in a morph (a copy in the
+   overlay, as large as the original's box) keeps the line where the
+   original has one: the engine marks it with its slide's layout and
+   whether it was the slide's first child, and gives it the slide's
+   colours (--ax-muted is the line's ink, on section sheets too). */
+slide > h1::after, slide:not([layout]) > h2:first-child::after,
+.ax-morph > h1:not([data-ax-layout="full"])::after, .ax-morph > h2[data-ax-first]:not([data-ax-layout])::after {
+  content: ""; position: absolute; left: -10px; right: -10px; bottom: -34px; height: 20px; pointer-events: none;
+  --d: var(--ax-muted);
+  background:
+    linear-gradient(135deg, transparent calc(50% - 1.5px), var(--d) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)) left center / 20px 20px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - 1.5px), var(--d) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)) right center / 20px 20px no-repeat,
+    linear-gradient(var(--d), var(--d)) left 9px center / 2px 20px no-repeat,
+    linear-gradient(var(--d), var(--d)) right 9px center / 2px 20px no-repeat,
+    linear-gradient(var(--d), var(--d)) center / 100% 2px no-repeat;
+}
+/* On a full picture the title floats; no dimension line over the photo. */
+slide[layout="full"] > h1::after { content: none; }
+/* The heading of a title or section slide is dimensioned too, over its
+   rounded width (a centred h2 shrinks to it). */
+slide:not([layout]) > h2:first-child { position: relative; }
+
+/* Lists: each item three cells high (wrapped lines too), one cell between
+   items. The mark is a plus in the red pencil that fills the first cell of
+   the item's middle row: its arms end on the grid lines. */
+:is(slide, .ax-morph) ul { list-style: none; padding-left: 48px; }
+:is(slide, .ax-morph) li { line-height: 72px; }
+:is(slide, .ax-morph) li + li { margin-top: 24px; }
+:is(slide, .ax-morph) ul > li { position: relative; }
+:is(slide, .ax-morph) ul > li::before {
+  content: ""; position: absolute; left: -48px; top: 24px; width: 24px; height: 24px;
+  background:
+    linear-gradient(var(--ax-accent), var(--ax-accent)) center / 100% 2px no-repeat,
+    linear-gradient(var(--ax-accent), var(--ax-accent)) center / 2px 100% no-repeat;
+}
+
+/* Tables: rows of two cells, so every rule lies on a grid line; a heavier
+   rule under the head, dashed (hidden-line) row rules. */
+:is(slide, .ax-morph) :is(th, td) { height: 48px; padding-block: 0; line-height: 44px; vertical-align: middle;
+  box-sizing: border-box; border-bottom: 1px dashed var(--ax-faint); }
+:is(slide, .ax-morph) th { border-bottom: 2px solid var(--ax-line); letter-spacing: 0.04em; }
+/* <datatable>: filter field two cells, one cell between the parts, the
+   rows as wide as the rounded box. */
+datatable { gap: 24px; }
+datatable .ax-filter { flex: none; height: 48px; box-sizing: border-box; padding-block: 0; }
+datatable .ax-table-count { flex: none; line-height: 24px; }
+datatable > .ax-table-scroll { align-self: stretch; }
+:is(slide, .ax-morph) datatable table { min-width: 100%; }
+
+/* Panels: square, a drawn edge. */
+:is(slide, .ax-morph) :is(.glass, .frost) { border-radius: 0; }
+
+/* Footer as a title block caption over the progress bar, a hairline on the
+   grid row 24 px above the bottom edge, between the content's margins. */
+.ax-footer { text-transform: uppercase; letter-spacing: 0.14em; bottom: calc(32px - var(--ax-bleed-y) + mod(var(--ax-bleed-y), 24px)); }
+/* In a taller window the line moves down into the bleed by whole cells only. */
+.ax-progress { left: var(--ax-pad-x); right: var(--ax-pad-x); bottom: calc(23px - var(--ax-bleed-y) + mod(var(--ax-bleed-y), 24px)); height: 2px; }
+
+/* --- The section sheet (kind css) ---------------------------------------------
+   The textured slides continue the drawing grid of the plain ones: same
+   pitch, same origin on the slide. What belongs to one slide is a tile of
+   the slide spacing (--ax-texture-period: slide, gap and bleed) from the
+   slide's left edge in its window (--ax-texture-slide-x), so it repeats
+   with the slides of a run and stands still on them while paging;
+   parallax 1 keeps the window's own pattern origin (the hatching) on the
+   slides too. Each slide's stretch of grid runs from the middle of the
+   space before it to the middle of the space after it (the edges of the
+   window at rest), counted from the slide's corner, as the plain slides'
+   sheets do; the slides lie whole cells apart, so neighbours' grids meet in
+   phase. The drawing has nothing left of the slide's x 0. On paper the
+   period is 1920 and the origin the page's corner. Vertically every layer
+   reaches the window's edge: the grid repeats, the drawing and the glow
+   sit in an image lifted by --ax-blueprint-lift. */
+.ax-texture-css {
+  --ax-blueprint-ink: var(--ax-ramp-3);
+  --ax-blueprint-lift: 600px;
+  --ax-blueprint-tile: var(--ax-texture-period, 1920px) calc(1080px + 2 * var(--ax-blueprint-lift));
+  --ax-blueprint-at: var(--ax-texture-slide-x, 0px) calc(var(--ax-texture-y) - var(--ax-blueprint-lift));
+  --ax-blueprint-b: calc((var(--ax-texture-period, 1920px) - 1920px) / 2);
+  --ax-blueprint-grid-tile: var(--ax-texture-period, 1920px) 100%;
+  --ax-blueprint-grid-x: calc(var(--ax-texture-slide-x, 0px) - var(--ax-blueprint-b) - 0.5px);
+  --ax-blueprint-sheet: var(--ax-blueprint-sheet-accent);
+  --ax-blueprint-minor-t: color-mix(in srgb, var(--ax-blueprint-ink) 6%, transparent);
+  --ax-blueprint-major-t: color-mix(in srgb, var(--ax-blueprint-ink) 13%, transparent);
+  --ax-blueprint-glow: var(--ax-ramp-2);
+  background-color: var(--ax-ramp-1);
+  background-image:
+    repeating-linear-gradient(to right, var(--ax-blueprint-major-t) var(--ax-blueprint-b) calc(var(--ax-blueprint-b) + 1px), transparent calc(var(--ax-blueprint-b) + 1px) calc(var(--ax-blueprint-b) + 120px)),
+    linear-gradient(to bottom, var(--ax-blueprint-major-t) 1px, transparent 1px),
+    repeating-linear-gradient(to right, var(--ax-blueprint-minor-t) var(--ax-blueprint-b) calc(var(--ax-blueprint-b) + 1px), transparent calc(var(--ax-blueprint-b) + 1px) calc(var(--ax-blueprint-b) + 24px)),
+    linear-gradient(to bottom, var(--ax-blueprint-minor-t) 1px, transparent 1px),
+    radial-gradient(circle 760px at 1440px calc(432px + var(--ax-blueprint-lift)), var(--ax-blueprint-glow), transparent);
+  background-size: var(--ax-blueprint-grid-tile), 120px 120px, var(--ax-blueprint-grid-tile), 24px 24px, var(--ax-blueprint-tile);
+  background-position:
+    var(--ax-blueprint-grid-x) 0, 0 calc(var(--ax-texture-y) - 0.5px),
+    var(--ax-blueprint-grid-x) 0, 0 calc(var(--ax-texture-y) - 0.5px),
+    var(--ax-blueprint-at);
+  background-repeat: repeat-x, repeat, repeat-x, repeat, repeat-x;
+}
+:root[data-ax-theme="light"] .ax-texture-css { --ax-blueprint-ink: var(--ax-ramp-0); }
+.ax-texture-css[data-ax-texture="neutral"] {
+  --ax-blueprint-sheet: var(--ax-blueprint-sheet-neutral); --ax-blueprint-glow: transparent;
+  /* 45 degree lines 14.14 px apart: a 20 px square tile holds exactly two,
+     so the tiles join without a seam. */
+  --ax-blueprint-hatch: repeating-linear-gradient(135deg, rgb(0 0 0) 0 1.6px, transparent 1.6px 14.1421px);
+}
+/* The line work: the ink through the sheet's mask, faded to an eighth in a calm
+   ellipse behind the title and its subtitle (the mask's alpha only). The
+   neutral plate adds its hatching (the gradient, in the window's frame)
+   where the holes mask lets it. */
+.ax-texture-css::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: var(--ax-blueprint-ink);
+  --ax-blueprint-fade: radial-gradient(ellipse 800px 190px at 960px calc(545px + var(--ax-blueprint-lift)), rgb(0 0 0 / .12) 62%, rgb(0 0 0) 100%) var(--ax-blueprint-at) / var(--ax-blueprint-tile) repeat-x;
+  -webkit-mask: var(--ax-blueprint-fade), var(--ax-blueprint-sheet) var(--ax-blueprint-at) / var(--ax-blueprint-tile) repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--ax-blueprint-fade), var(--ax-blueprint-sheet) var(--ax-blueprint-at) / var(--ax-blueprint-tile) repeat-x;
+  mask-composite: intersect;
+}
+.ax-texture-css[data-ax-texture="neutral"]::before {
+  -webkit-mask: var(--ax-blueprint-fade), var(--ax-blueprint-sheet) var(--ax-blueprint-at) / var(--ax-blueprint-tile) repeat-x,
+    var(--ax-blueprint-hatch) var(--ax-texture-x) var(--ax-texture-y) / 20px 20px,
+    var(--ax-blueprint-sheet-holes) var(--ax-blueprint-at) / var(--ax-blueprint-tile) repeat-x;
+  -webkit-mask-composite: source-in, source-over, source-in;
+  mask: var(--ax-blueprint-fade), var(--ax-blueprint-sheet) var(--ax-blueprint-at) / var(--ax-blueprint-tile) repeat-x,
+    var(--ax-blueprint-hatch) var(--ax-texture-x) var(--ax-texture-y) / 20px 20px,
+    var(--ax-blueprint-sheet-holes) var(--ax-blueprint-at) / var(--ax-blueprint-tile) repeat-x;
+  mask-composite: intersect, add, intersect;
+}
+
+/* --- Blocks: definition, theorem, proof on the grid ------------------------------ */
+/* The flow rule above would shrink each block to its text, so stacked blocks
+   would not line up: 62 cells wide instead (1488 px), centred, so the rule
+   sits on a line (x 216); in a split column the whole column. */
+slide:not([layout]) > :is(.definition, .theorem, .proof):not([at]) { width: min(100%, 1488px); }
+slide[layout="split"] > :is(.definition, .theorem, .proof):not([at]) { width: auto; }

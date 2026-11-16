@@ -1,0 +1,90 @@
+/* fjord: cool blue-greys of water and rock under an overcast sky, with one
+   icy cyan accent. Dark is a low-chroma slate blue-grey (deliberately not a
+   saturated navy), light a cold paper white. Colours only, no structural
+   rules. Charts: ice and deep water (dark) or ice and ink (light), then
+   rock greys; the colormap runs from deep water to ice.
+
+   Contrast (WCAG): dark fg 13.1, muted 7.3, accent 10.3, accent-2 6.2;
+   light fg 14.2, muted 5.8, accent 4.9, accent-2 7.5. Texture ramps: white
+   on accent 8.8 / 6.2, neutral 15.7 / 10.3. */
+
+:root[data-ax-theme="dark"] {
+  --ax-bg: #1e2a33;
+  --ax-fg: #eef3f6;
+  --ax-muted: #a9b9c4;
+  --ax-line: #eef3f6;
+  --ax-faint: #3c4d5a;
+  --ax-accent: #9be3ff;          /* ice */
+  --ax-accent-2: #5fb3d4;        /* deeper ice */
+  --ax-cmap: #34536a, #3f7390, #5fa6c4, #a6dcef, #eefaff;
+  --ax-series: #9be3ff, #4f86a6, #a9b9c4, #74889a, #4d5f6d;
+  --ax-grade: #eef3f6 1, #c9d5dd 2, #a9b9c4 2, #74889a 2, #4d5f6d 2, #2c3a45 2, #1e2a33 3, #9be3ff 1;
+  --ax-texture: neutral;
+  --ax-shadow: rgb(0 0 0 / .4);
+  --ax-glass: 72%;
+  --ax-frost: 84%;
+  --ax-glass-blur: 12px;
+  --ax-glass-tint: #1a242c;
+  --ax-glass-fg: #ffffff;
+  --ax-glass-muted: #ecf1f4;
+  --ax-glass-sheen: rgb(155 227 255 / .1);
+  --ax-glass-edge: rgb(238 243 246 / .22);
+  --ax-glass-hi: rgb(238 243 246 / .45);
+  --ax-glass-lo: rgb(0 0 0 / .35);
+  --ax-glass-shadow: rgb(0 0 0 / .5);
+  --ax-ambient: 0.5;
+  --ax-ambient-spread: 320px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1;
+  --ax-ambient-lift: 0.15;
+  color-scheme: dark;
+}
+
+:root[data-ax-theme="light"] {
+  --ax-bg: #f3f6f8;
+  --ax-fg: #1a2630;
+  --ax-muted: #52626f;
+  --ax-line: #1a2630;
+  --ax-faint: #cfd9e0;
+  --ax-accent: #0b7499;
+  --ax-accent-2: #0a566f;
+  --ax-cmap: #a9d3e6, #7fbfd8, #4fa3c4, #1d7398, #0f3f55;
+  --ax-series: #0b7499, #1a2630, #9fb0bc, #61717d, #cfd9e0;
+  --ax-grade: #f3f6f8 4, #e2e9ee 2, #cfd9e0 2, #b4c2cc 2, #7d8d99 2, #52626f 2, #1a2630 2, #0b7499 1;
+  --ax-texture: accent;
+  --ax-shadow: none;
+  --ax-glass: 72%;
+  --ax-frost: 84%;
+  --ax-glass-blur: 12px;
+  --ax-glass-tint: #f5f8fa;
+  --ax-glass-fg: #1a2630;
+  --ax-glass-muted: #27343e;
+  --ax-glass-sheen: rgb(255 255 255 / .45);
+  --ax-glass-edge: rgb(255 255 255 / .6);
+  --ax-glass-hi: rgb(255 255 255 / .95);
+  --ax-glass-lo: rgb(26 38 48 / .14);
+  --ax-glass-shadow: rgb(26 38 48 / .28);
+  --ax-ambient: 0.5;
+  --ax-ambient-spread: 320px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.2;
+  --ax-ambient-lift: 0.7;
+  color-scheme: light;
+}
+
+/* Textures: glacier water (accent), wet rock (neutral). */
+:root {
+  --ax-texture-accent: #0b2a38, #13506a, #1c6889, #78b9d3;
+  --ax-texture-neutral: #0c1115, #1b242b, #34424d, #7c8b97;
+  /* The pattern: slow, wide ripples on still water, spreading from a few far
+     apart centres; very soft crests, shallow, so the surface stays calm. */
+  --ax-texture-params: "kind rings, cell 160, spread 3600, fold 0.08, vary 0.2, tilt 0.26, angle 0.3, el 0.5";
+}
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #d6ebf4; --ax-line: #ffffff; --ax-faint: #78b9d3;
+  --ax-accent: #bdefff; --ax-accent-2: #0b2a38; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #c3cfd8; --ax-line: #ffffff; --ax-faint: #4d5f6d;
+  --ax-accent: #9be3ff; --ax-accent-2: #5fb3d4; color: var(--ax-fg);
+}

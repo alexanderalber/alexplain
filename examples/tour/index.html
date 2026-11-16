@@ -10,7 +10,7 @@
   <script type="module" src="../../engine/alexplain.js"></script>
 </head>
 <body>
-<deck themes="grey light dark" footer="alexplain · Tour | {n} / {total}" progress>
+<deck themes="dark light" skin="riso" footer="alexplain · Tour | {n} / {total}" progress>
 
   <!-- Data for the charts (assets/ and inline), all made up. -->
   <data id="hikes" src="assets/hikes.csv" key="name"></data>
@@ -340,7 +340,19 @@ Pumpkin,1,0,2,17
 
   <slide id="colors" bare>
     <h2>Colors and themes</h2>
-    <p class="muted">T switches between grey, light and dark</p>
+    <p class="muted">T switches between dark and light</p>
+  </slide>
+
+  <!-- Skins: the look of both themes. This tour is in riso (<deck skin="riso">)
+       and has no <deck skins>: Shift+T goes through every shipped skin. -->
+  <slide id="skins">
+    <h1>A skin is the look of both themes</h1>
+    <ul>
+      <li><code>&lt;deck skin="riso"&gt;</code> picks one (this tour), slate is the default</li>
+      <li>or Skin in the panel of <code>?edit</code></li>
+      <li class="accent">a path to a .css file of the talk's own</li>
+      <li>Shift+T switches to the next skin, <code>&lt;deck skins&gt;</code> sets the order</li>
+    </ul>
   </slide>
 
   <slide id="accents">
@@ -474,7 +486,7 @@ Pumpkin,1,0,2,17
   <slide id="diagram">
     <h1>Diagram</h1>
     <diagram grid="11 3">
-      <box name="a" at="0 1 2 1">Measurement</box>
+      <box name="a" at="0 1 2 1">Readings</box>
       <box name="b" at="3 1 2 1" class="accent-2">Model</box>
       <box name="c" at="6 1 2 1" class="accent" fill>Statement</box>
       <box name="d" at="9 1 2 1" class="muted">Archive</box>
@@ -493,7 +505,7 @@ Pumpkin,1,0,2,17
 
   <slide id="chapter" texture>
     <h2>Chapter 1</h2>
-    <p class="muted">Color from the theme: red in grey and light, black in dark</p>
+    <p class="muted">Color from the skin, per theme</p>
   </slide>
 
   <slide id="chapter-2" texture>
@@ -509,13 +521,13 @@ Pumpkin,1,0,2,17
     </ul>
   </slide>
 
-  <slide id="black" texture="black">
-    <h2>Black, in every theme</h2>
-    <p class="accent">Accent on black</p>
+  <slide id="neutral" texture="neutral">
+    <h2>Neutral, in every theme</h2>
+    <p class="accent">Accent on neutral</p>
   </slide>
 
-  <slide id="red" texture="red">
-    <h2>Red, in every theme</h2>
+  <slide id="accent" texture="accent">
+    <h2>Accent, in every theme</h2>
   </slide>
 
   <slide id="texture-image" texture="assets/crate.webp">
@@ -930,6 +942,33 @@ South,64,61
     <h1 morph="title">The same formula glides, another one fades in</h1>
     <tex block morph="sum" at="460 420 300 240">\sum_{k=1}^{n} k</tex>
     <tex block morph="value" at="740 438 440 200">= \frac{n(n+1)}{2}</tex>
+  </slide>
+
+  <!-- Blocks: <div class="definition">, "theorem", "proof"; the theorem stays
+       (morph) while the proof appears -->
+
+  <slide id="blocks">
+    <h1 morph="title">Definition, theorem, proof</h1>
+    <div class="definition">
+      <b>Definition 1</b>
+      <p>A <i>finite automaton</i> is a tuple <tex>\mathcal{A} = (Q, \Sigma, \delta, q_0, F)</tex>.</p>
+    </div>
+    <div class="theorem" morph="theorem">
+      <b>Theorem 2</b> (Emptiness)
+      <p>Whether <tex>L(\mathcal{A}) = \emptyset</tex> is decidable in linear time.</p>
+    </div>
+  </slide>
+
+  <slide id="blocks-proof">
+    <h1 morph="title">Definition, theorem, proof</h1>
+    <div class="theorem" morph="theorem">
+      <b>Theorem 2</b> (Emptiness)
+      <p>Whether <tex>L(\mathcal{A}) = \emptyset</tex> is decidable in linear time.</p>
+    </div>
+    <div class="proof">
+      <b>Proof sketch.</b>
+      <p><tex>L(\mathcal{A}) \neq \emptyset</tex> if and only if a state in <tex>F</tex> is reachable from <tex>q_0</tex>: one graph search.</p>
+    </div>
   </slide>
 
   <!-- Tables -->

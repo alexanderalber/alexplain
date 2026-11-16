@@ -11,7 +11,8 @@ const DIR = new URL('./vendor/katex/', import.meta.url);
 let loading = null;
 function loadKatex() {
   return (loading ||= Promise.all([
-    import(new URL('katex.mjs', DIR).href).then(m => m.default),
+    // A literal path, so engine/standalone.py can bundle it (same URL as DIR).
+    import('./vendor/katex/katex.mjs').then(m => m.default),
     stylesheet(new URL('katex.min.css', DIR).href),
   ]).then(([katex]) => katex));
 }

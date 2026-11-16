@@ -1,0 +1,285 @@
+/* glass: frosted glass over a soft, colourful gradient, in the manner of
+   current desktop and phone design. Dark: white on deep indigo with violet,
+   blue, plum and teal light fields. Light: ink on a pastel wash of peach,
+   periwinkle, pink and mint.
+
+   Beyond colours this skin adds: the gradient wall behind the slides (also on
+   paper and in the overview), lists and hand-written tables on translucent
+   blurred cards with a light edge, diagram boxes as small glass tiles with
+   rounded corners, larger radii on the glass panels and a rounded progress
+   bar. Cards are drawn with negative margins, so the content keeps its place.
+
+   Skin-private variables are --ax-glass-wall, --ax-glass-card-* and
+   --ax-glass-track (the engine's own --ax-glass-* names are not reused).
+
+   Contrast (WCAG, against the worst point of the wall with a card on top):
+   dark fg 17.8 (worst 7.8), muted 11.4 (5.0), accent 11.4 (5.0); light fg
+   15.7 (12.0), muted 7.6 (5.8), accent 6.8 (5.2). Glass panel over a white
+   or black photo: dark 5.0, light 5.8. Texture ramps: white 10.1/7.8 (accent),
+   15.4/10.1 (neutral). Section slides, from pixels behind title and
+   subtitle (at rest and mid-change): fg 10.9, muted 9.8. */
+
+/* --- dark --------------------------------------------------------------- */
+:root[data-ax-theme="dark"] {
+  --ax-bg: #13162e;
+  --ax-fg: #ffffff;
+  --ax-muted: #cfcbef;
+  --ax-line: #f2f1ff;
+  --ax-faint: #4a4b78;
+  --ax-accent: #8fd8ff;
+  --ax-accent-2: #f0b0ff;
+  --ax-cmap: #33247a, #5b43d6, #3f8fe8, #5fd8e2, #dcf7ff;
+  --ax-series: #8fd8ff, #4f8ad0, #cfcbef, #908cc0, #5e5a8c;
+  --ax-grade: #ffffff 1, #cfcbef 2, #908cc0 2, #5e5a8c 2, #2d2a5c 3, #13162e 3, #8fd8ff 1, #f0b0ff 1;
+  --ax-texture: accent;
+  --ax-shadow: rgb(6 6 30 / .55);
+  --ax-glass: 64%;
+  --ax-frost: 82%;
+  --ax-glass-blur: 18px;
+  --ax-glass-tint: #1a1c40;
+  --ax-glass-fg: #ffffff;
+  --ax-glass-muted: #e6e4ff;
+  --ax-glass-sheen: rgb(255 255 255 / .14);
+  --ax-glass-edge: rgb(255 255 255 / .3);
+  --ax-glass-hi: rgb(255 255 255 / .55);
+  --ax-glass-lo: rgb(0 0 0 / .25);
+  --ax-glass-shadow: rgb(4 4 24 / .6);
+  --ax-ambient: 0.5;
+  --ax-ambient-spread: 320px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.4;
+  --ax-ambient-lift: 0.1;
+  /* The wall: four soft light fields on deep indigo, held back in
+     saturation (about two thirds of the pure hue) so the glass, not the
+     wall, carries the colour. The lightest field (blue) still carries
+     white text at 7.8:1, also under a card. */
+  --ax-glass-wall:
+    radial-gradient(58% 75% at 6% 8%, #443366 0%, transparent 72%),
+    radial-gradient(52% 70% at 96% 14%, #2c4572 0%, transparent 72%),
+    radial-gradient(60% 72% at 80% 100%, #4d2848 0%, transparent 72%),
+    radial-gradient(48% 62% at 16% 96%, #173b45 0%, transparent 72%),
+    linear-gradient(160deg, #191b3c, #10132a);
+  --ax-glass-card: rgb(255 255 255 / .07);
+  --ax-glass-card-edge: rgb(255 255 255 / .22);
+  --ax-glass-card-hi: rgb(255 255 255 / .28);
+  --ax-glass-card-shadow: rgb(4 4 24 / .45);
+  --ax-glass-track: rgb(255 255 255 / .16);
+  color-scheme: dark;
+}
+
+/* --- light -------------------------------------------------------------- */
+:root[data-ax-theme="light"] {
+  --ax-bg: #f4f1fa;
+  --ax-fg: #15182b;
+  --ax-muted: #474b68;
+  --ax-line: #15182b;
+  --ax-faint: #c9c6de;
+  --ax-accent: #4636d6;
+  --ax-accent-2: #a3207a;
+  --ax-cmap: #c4d1ff, #a9bbff, #6d7bf2, #4636d6, #2a1d8c, #160f4a;
+  --ax-series: #4636d6, #2a1d8c, #bdb9d6, #8a86ab, #5b5877;
+  --ax-grade: #ffffff 4, #f4f1fa 2, #c9c6de 2, #8a86ab 2, #5b5877 2, #2e2c45 1, #15182b 2, #4636d6 1, #a3207a 1;
+  --ax-texture: accent;
+  --ax-shadow: none;
+  --ax-glass: 58%;
+  --ax-frost: 78%;
+  --ax-glass-blur: 18px;
+  --ax-glass-tint: #ffffff;
+  --ax-glass-fg: #15182b;
+  --ax-glass-muted: #2b2e45;
+  --ax-glass-sheen: rgb(255 255 255 / .55);
+  --ax-glass-edge: rgb(255 255 255 / .75);
+  --ax-glass-hi: rgb(255 255 255 / 1);
+  --ax-glass-lo: rgb(40 30 90 / .12);
+  --ax-glass-shadow: rgb(60 40 120 / .25);
+  --ax-ambient: 0.5;
+  --ax-ambient-spread: 320px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.4;
+  --ax-ambient-lift: 0.75;
+  --ax-glass-wall:
+    radial-gradient(58% 75% at 6% 8%, #ffd2c0 0%, transparent 72%),
+    radial-gradient(52% 70% at 96% 14%, #cdd6ff 0%, transparent 72%),
+    radial-gradient(60% 72% at 80% 100%, #f6c8ea 0%, transparent 72%),
+    radial-gradient(48% 62% at 16% 96%, #c4eee3 0%, transparent 72%),
+    linear-gradient(160deg, #f6f3fb, #eeeaf7);
+  --ax-glass-card: rgb(255 255 255 / .5);
+  --ax-glass-card-edge: rgb(255 255 255 / .85);
+  --ax-glass-card-hi: rgb(255 255 255 / 1);
+  --ax-glass-card-shadow: rgb(70 50 140 / .18);
+  --ax-glass-track: rgb(40 30 90 / .12);
+  color-scheme: light;
+}
+
+/* --- Texture ramps: violet glass and night blue ------------------------- */
+:root {
+  --ax-texture-accent: #1d135a, #3a2aa8, #4a3ac2, #a091ff;
+  --ax-texture-neutral: #0b0d1c, #1e2242, #3a3f66, #7e83ad;
+  --ax-texture-params: "kind css";
+  --ax-glass-tex-warm: #b0479a;   /* plum and teal: light behind the glass of the section texture */
+  --ax-glass-tex-teal: #2f8fb0;
+}
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #f1eeff; --ax-line: #ffffff; --ax-faint: #8f80f0;
+  --ax-accent: #ffffff; --ax-accent-2: #13162e; color: var(--ax-fg);
+}
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #cfcbef; --ax-line: #ffffff; --ax-faint: #4a4b78;
+  --ax-accent: #8fd8ff; --ax-accent-2: #f0b0ff; color: var(--ax-fg);
+}
+
+/* --- Structure ------------------------------------------------------------ */
+/* The wall behind everything. On screen it hangs on <deck> and stays put
+   while the slides travel; on paper and in the overview each slide carries
+   its own copy (the overview rule in alexplain.css is overridden by load
+   order, same specificity). */
+deck { background: var(--ax-glass-wall); }
+html.ax-print slide { background: var(--ax-glass-wall); }
+
+/* Cards: lists and hand-written tables that sit directly on a slide. The
+   padding is taken back by a negative margin, so the text stays where it
+   would be without the card. Not on placed elements (at=), whose box is
+   fixed. The rules also match a list's or table's stand-in in a morph (a
+   direct child of .ax-morph, margin 0 and the card's own box; a placed
+   one is told by data-ax-at). */
+:is(slide > :is(ul, ol, table):not([at]), .ax-morph > :is(ul, ol, table):not([data-ax-at])) {
+  background: var(--ax-glass-card);
+  backdrop-filter: blur(16px) saturate(1.5);
+  border: 1px solid var(--ax-glass-card-edge);
+  box-shadow: inset 0 1px 0 var(--ax-glass-card-hi), 0 24px 60px -24px var(--ax-glass-card-shadow);
+  border-radius: 32px;
+}
+:is(slide > :is(ul, ol):not([at]), .ax-morph > :is(ul, ol):not([data-ax-at])) { padding: 0.5em 1em 0.5em 2.2em; margin: -0.5em -1em; }
+:is(slide > table:not([at]), .ax-morph > table:not([data-ax-at])) { border-collapse: separate; border-spacing: 0; padding: 0.6em 0.9em; margin: -0.6em -0.9em; }
+
+/* Diagram boxes: glass tiles. Plain rectangles get a small radius (round
+   boxes keep their larger one, so the two shapes stay distinct). */
+diagram > box:not([fill], [shape="none"]) {
+  background: var(--ax-glass-card);
+  backdrop-filter: blur(12px) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--ax-glass-card-hi), 0 16px 40px -18px var(--ax-glass-card-shadow);
+}
+diagram > box:not([shape]) { border-radius: 0.3em; }
+
+/* Glass panels over pictures: rounder. */
+:is(slide, .ax-morph) :is(.glass, .frost) { border-radius: 36px; }
+
+/* Progress: a rounded bar on a translucent track, aligned with the footer
+   text and, like the footer, placed from the window's foot (on a 16:10
+   screen it does not float above the footer). */
+.ax-progress { left: var(--ax-pad-x); right: var(--ax-pad-x); bottom: calc(14px - var(--ax-bleed-y)); height: 6px; border-radius: 3px;
+  background: var(--ax-glass-track); overflow: hidden; }
+.ax-progress > div { background: var(--ax-accent); border-radius: 3px; }
+
+/* --- Texture: layered sheets of glass (kind css) ------------------------ */
+/* Generated by a build script (build_glass.py in the skin work folder; rerun
+   it after a change of the texture ramps or of --ax-glass-tex-*, whose
+   colours it mixes into the --g-* values below). Section slides show the
+   ground, a gradient of the ramp, and sheets of glass stacked from the
+   edges with offset edges: three hang from the top (lower edges at y
+   150, 225, 300), three stand on the bottom (upper edges at y
+   780, 855, 930). Each sheet adds a little frost, so the stack grows
+   lighter towards the edge; the back sheet is a touch cooler, the front one
+   a touch warmer. Each edge is a bright lip with a bevel and a soft sheen
+   fading into the sheet, a thin dark line and a faint shadow beyond it,
+   and long glints along the lips. The sheets stand still on their window
+   (::after, a layer of its own, painted once; the top ones start at the
+   window's top edge, the bottom ones run to its foot). Behind them soft
+   streaks of light (::before) drift with the parallax: one strip a tile
+   (2400 px) wider than the window, moved by a transform with the pattern
+   origin (--ax-texture-x modulo the tile), so paging only composites. The
+   colours are plain values and the stops plain px (in a tile reaching
+   1200 px beyond the slide, anchored by background-position), because both
+   layers are restyled on every frame of a travel. The title zone (up to
+   three lines, y 412 to 668) stays free by placement: nothing reaches into
+   y 330 to 750. In a column the sheets and streaks repeat per slide pitch,
+   so they ride with their slide. */
+.ax-texture-css {
+  --g-lip: rgb(255 255 255 / 0.5);
+  --g-glint: rgb(255 255 255 / 0.9);
+  --g-bevel: rgb(255 255 255 / 0.13);
+  --g-sheen: rgb(255 255 255 / 0.07);
+  overflow: hidden;
+  background: linear-gradient(150deg, var(--ax-ramp-1), var(--ax-ramp-0));
+}
+.ax-texture-css[data-ax-texture="accent"] {
+  --g-s0-hi: rgb(160 145 255 / 0.75);
+  --g-s1-hi: rgb(176 71 154 / 0.75);
+  --g-s2-hi: rgb(47 143 176 / 0.75);
+  --g-s0-lo: rgb(160 145 255 / 0.3);
+  --g-s1-lo: rgb(176 71 154 / 0.3);
+  --g-s2-lo: rgb(47 143 176 / 0.3);
+  --g-sheet: rgb(160 145 255 / 0.09);
+  --g-line: rgb(29 19 90 / 0.6);
+  --g-sheet-cool: rgb(115 144 223 / 0.12);
+  --g-sheet-warm: rgb(165 123 225 / 0.11);
+  --g-shade: rgb(29 19 90 / 0.22);
+}
+.ax-texture-css[data-ax-texture="neutral"] {
+  --g-s0-hi: rgb(126 131 173 / 0.75);
+  --g-s1-hi: rgb(176 71 154 / 0.75);
+  --g-s2-hi: rgb(47 143 176 / 0.75);
+  --g-s0-lo: rgb(126 131 173 / 0.3);
+  --g-s1-lo: rgb(176 71 154 / 0.3);
+  --g-s2-lo: rgb(47 143 176 / 0.3);
+  --g-sheet: rgb(126 131 173 / 0.09);
+  --g-line: rgb(11 13 28 / 0.6);
+  --g-sheet-cool: rgb(94 136 174 / 0.12);
+  --g-sheet-warm: rgb(141 113 167 / 0.11);
+  --g-shade: rgb(11 13 28 / 0.22);
+}
+.ax-texture-css::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% + 2400px);
+  transform: translateX(calc(mod(var(--ax-texture-x), 2400px) - 2400px)); will-change: transform; pointer-events: none;
+  background-image:
+    radial-gradient(520px 120px at 300px 190px, var(--g-s1-hi), var(--g-s1-lo) 55%, transparent),
+    radial-gradient(520px 120px at 2700px 190px, var(--g-s1-hi), var(--g-s1-lo) 55%, transparent),
+    radial-gradient(600px 110px at 1250px 210px, var(--g-s0-hi), var(--g-s0-lo) 55%, transparent),
+    radial-gradient(420px 120px at 2050px 180px, var(--g-s2-hi), var(--g-s2-lo) 55%, transparent),
+    radial-gradient(420px 120px at -350px 180px, var(--g-s2-hi), var(--g-s2-lo) 55%, transparent),
+    radial-gradient(560px 120px at 700px 890px, var(--g-s2-hi), var(--g-s2-lo) 55%, transparent),
+    radial-gradient(520px 110px at 1600px 870px, var(--g-s1-hi), var(--g-s1-lo) 55%, transparent),
+    radial-gradient(380px 110px at 2300px 900px, var(--g-s0-hi), var(--g-s0-lo) 55%, transparent),
+    radial-gradient(380px 110px at -100px 900px, var(--g-s0-hi), var(--g-s0-lo) 55%, transparent);
+  background-position: 0 var(--ax-texture-y); background-size: 2400px 1080px; background-repeat: repeat-x;
+}
+.ax-texture-css::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; will-change: transform;
+  background-image:
+    radial-gradient(420px 3px at 520px 1348.5px, var(--g-glint), transparent),
+    radial-gradient(420px 3px at 700px 1423.5px, var(--g-glint), transparent),
+    radial-gradient(420px 3px at 880px 1498.5px, var(--g-glint), transparent),
+    radial-gradient(420px 3px at 1400px 2131.5px, var(--g-glint), transparent),
+    radial-gradient(420px 3px at 1220px 2056.5px, var(--g-glint), transparent),
+    radial-gradient(420px 3px at 1040px 1981.5px, var(--g-glint), transparent),
+    linear-gradient(180deg, transparent 1310px, var(--g-sheen) 1342px, var(--g-bevel) 0 1348px, var(--g-lip) 0 1350px, var(--g-line) 0 1352px, var(--g-shade) 0, transparent 1364px, transparent 1385px, var(--g-sheen) 1417px, var(--g-bevel) 0 1423px, var(--g-lip) 0 1425px, var(--g-line) 0 1427px, var(--g-shade) 0, transparent 1439px, transparent 1460px, var(--g-sheen) 1492px, var(--g-bevel) 0 1498px, var(--g-lip) 0 1500px, var(--g-line) 0 1502px, var(--g-shade) 0, transparent 1514px, transparent 1966px, var(--g-shade) 1978px, var(--g-line) 0 1980px, var(--g-lip) 0 1982px, var(--g-bevel) 0 1988px, var(--g-sheen) 0, transparent 2020px, transparent 2041px, var(--g-shade) 2053px, var(--g-line) 0 2055px, var(--g-lip) 0 2057px, var(--g-bevel) 0 2063px, var(--g-sheen) 0, transparent 2095px, transparent 2116px, var(--g-shade) 2128px, var(--g-line) 0 2130px, var(--g-lip) 0 2132px, var(--g-bevel) 0 2138px, var(--g-sheen) 0, transparent 2170px),
+    linear-gradient(180deg, var(--g-sheet-warm) 0 1350px, transparent 0),
+    linear-gradient(180deg, var(--g-sheet) 0 1425px, transparent 0),
+    linear-gradient(180deg, var(--g-sheet-cool) 0 1500px, transparent 0),
+    linear-gradient(180deg, transparent 2130px, var(--g-sheet-warm) 0),
+    linear-gradient(180deg, transparent 2055px, var(--g-sheet) 0),
+    linear-gradient(180deg, transparent 1980px, var(--g-sheet-cool) 0);
+  background-position: 0 calc(var(--ax-bleed-y, 0px) - 1200px);
+  background-size: 1920px 3480px, 1920px 3480px, 1920px 3480px, 1920px 3480px, 1920px 3480px, 1920px 3480px, 100% 3480px, 100% 3480px, 100% 3480px, 100% 3480px, 100% 3480px, 100% 3480px, 100% 3480px;
+  background-repeat: repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}
+html[data-ax-flow="column"] .ax-texture-css::before { background-size: 2400px var(--ax-texture-period); background-repeat: repeat; }
+html[data-ax-flow="column"] .ax-texture-css::after {
+  background-image:
+    radial-gradient(420px 3px at 520px calc(var(--ax-bleed-y, 0px) + 148.5px), var(--g-glint), transparent),
+    radial-gradient(420px 3px at 700px calc(var(--ax-bleed-y, 0px) + 223.5px), var(--g-glint), transparent),
+    radial-gradient(420px 3px at 880px calc(var(--ax-bleed-y, 0px) + 298.5px), var(--g-glint), transparent),
+    radial-gradient(420px 3px at 1400px calc(var(--ax-bleed-y, 0px) + 931.5px), var(--g-glint), transparent),
+    radial-gradient(420px 3px at 1220px calc(var(--ax-bleed-y, 0px) + 856.5px), var(--g-glint), transparent),
+    radial-gradient(420px 3px at 1040px calc(var(--ax-bleed-y, 0px) + 781.5px), var(--g-glint), transparent),
+    linear-gradient(180deg, transparent calc(var(--ax-bleed-y, 0px) + 110px), var(--g-sheen) calc(var(--ax-bleed-y, 0px) + 142px), var(--g-bevel) 0 calc(var(--ax-bleed-y, 0px) + 148px), var(--g-lip) 0 calc(var(--ax-bleed-y, 0px) + 150px), var(--g-line) 0 calc(var(--ax-bleed-y, 0px) + 152px), var(--g-shade) 0, transparent calc(var(--ax-bleed-y, 0px) + 164px), transparent calc(var(--ax-bleed-y, 0px) + 185px), var(--g-sheen) calc(var(--ax-bleed-y, 0px) + 217px), var(--g-bevel) 0 calc(var(--ax-bleed-y, 0px) + 223px), var(--g-lip) 0 calc(var(--ax-bleed-y, 0px) + 225px), var(--g-line) 0 calc(var(--ax-bleed-y, 0px) + 227px), var(--g-shade) 0, transparent calc(var(--ax-bleed-y, 0px) + 239px), transparent calc(var(--ax-bleed-y, 0px) + 260px), var(--g-sheen) calc(var(--ax-bleed-y, 0px) + 292px), var(--g-bevel) 0 calc(var(--ax-bleed-y, 0px) + 298px), var(--g-lip) 0 calc(var(--ax-bleed-y, 0px) + 300px), var(--g-line) 0 calc(var(--ax-bleed-y, 0px) + 302px), var(--g-shade) 0, transparent calc(var(--ax-bleed-y, 0px) + 314px), transparent calc(var(--ax-bleed-y, 0px) + 766px), var(--g-shade) calc(var(--ax-bleed-y, 0px) + 778px), var(--g-line) 0 calc(var(--ax-bleed-y, 0px) + 780px), var(--g-lip) 0 calc(var(--ax-bleed-y, 0px) + 782px), var(--g-bevel) 0 calc(var(--ax-bleed-y, 0px) + 788px), var(--g-sheen) 0, transparent calc(var(--ax-bleed-y, 0px) + 820px), transparent calc(var(--ax-bleed-y, 0px) + 841px), var(--g-shade) calc(var(--ax-bleed-y, 0px) + 853px), var(--g-line) 0 calc(var(--ax-bleed-y, 0px) + 855px), var(--g-lip) 0 calc(var(--ax-bleed-y, 0px) + 857px), var(--g-bevel) 0 calc(var(--ax-bleed-y, 0px) + 863px), var(--g-sheen) 0, transparent calc(var(--ax-bleed-y, 0px) + 895px), transparent calc(var(--ax-bleed-y, 0px) + 916px), var(--g-shade) calc(var(--ax-bleed-y, 0px) + 928px), var(--g-line) 0 calc(var(--ax-bleed-y, 0px) + 930px), var(--g-lip) 0 calc(var(--ax-bleed-y, 0px) + 932px), var(--g-bevel) 0 calc(var(--ax-bleed-y, 0px) + 938px), var(--g-sheen) 0, transparent calc(var(--ax-bleed-y, 0px) + 970px)),
+    linear-gradient(180deg, var(--g-sheet-warm) 0 calc(var(--ax-bleed-y, 0px) + 150px), transparent 0),
+    linear-gradient(180deg, var(--g-sheet) 0 calc(var(--ax-bleed-y, 0px) + 225px), transparent 0),
+    linear-gradient(180deg, var(--g-sheet-cool) 0 calc(var(--ax-bleed-y, 0px) + 300px), transparent 0),
+    linear-gradient(180deg, transparent calc(var(--ax-bleed-y, 0px) + 930px), var(--g-sheet-warm) 0),
+    linear-gradient(180deg, transparent calc(var(--ax-bleed-y, 0px) + 855px), var(--g-sheet) 0),
+    linear-gradient(180deg, transparent calc(var(--ax-bleed-y, 0px) + 780px), var(--g-sheet-cool) 0);
+  background-position: 0 calc(var(--ax-texture-slide-y) - var(--ax-bleed-y, 0px));
+  background-size: 1920px var(--ax-texture-period), 1920px var(--ax-texture-period), 1920px var(--ax-texture-period), 1920px var(--ax-texture-period), 1920px var(--ax-texture-period), 1920px var(--ax-texture-period), 100% var(--ax-texture-period), 100% var(--ax-texture-period), 100% var(--ax-texture-period), 100% var(--ax-texture-period), 100% var(--ax-texture-period), 100% var(--ax-texture-period), 100% var(--ax-texture-period);
+  background-repeat: repeat, repeat, repeat, repeat, repeat, repeat, repeat-y, repeat-y, repeat-y, repeat-y, repeat-y, repeat-y, repeat-y;
+}

@@ -42,11 +42,13 @@ export function setupGrading(deck) {
   }
 
   // What the pictures need in the current theme: [{img, src, spec, text, palette, key}].
-  function plan() {
+  // palette: another --ax-grade text instead of the one in force (deck.js
+  // grades ahead for the next skin with it).
+  function plan(palette = null) {
     return [...deck.querySelectorAll('img[grade]')].map(img => {
       const src = img.dataset.axSrc || (img.dataset.axSrc = img.getAttribute('src'));
       const spec = parseGrade(img.getAttribute('grade'));
-      const text = getComputedStyle(img).getPropertyValue('--ax-grade').trim();
+      const text = palette ?? getComputedStyle(img).getPropertyValue('--ax-grade').trim();
       return { img, src, spec, text, palette: parsePalette(text), key: [src, spec?.mode, spec?.strength, text].join('|') };
     });
   }

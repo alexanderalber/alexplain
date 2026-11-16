@@ -225,3 +225,82 @@ Engine version: `engine/VERSION`.
   with a formula and writes the author's source. DOM-free part in `engine/core/tex.js`. Reference: new section
   "Formulas". Fixture `tests/fixtures/tex/`, browser section `tex` (in the quick set), tour section "Formulas"
   (`#formulas` to `#formula-sum-2`, 161 slides now).
+- 0.48.0 done: skins. **Breaking** (no aliases; old talks keep their engine copy): themes are only `dark` and
+  `light` (`<deck themes>` default `dark light`, `?theme=dark|light`); `grey` is gone, its look is now `slate`
+  dark. `<slide texture="accent|neutral">` replaces `red`/`black`, likewise `--ax-texture: accent|neutral` and the
+  ramps `--ax-texture-accent`/`--ax-texture-neutral`. The colormap `ax-red` is removed (`cmap=` with it warns and
+  falls back to `viridis`). The linter reports the old names and checks `skin`, `skins` and `themes`.
+  A skin is the look of both themes: one CSS file loaded right after `alexplain.css`. `<deck skin="paper">` loads
+  `engine/skins/paper.css`, a value with `/` or ending in `.css` is a file of the talk's own (as `fx`), `?skin=NAME`
+  overrides with shipped names only; an unknown name or a missing file warns and keeps `slate`. The default skin
+  `slate` stays inline in `alexplain.css`, so every variable is always defined and a skin may be partial; its light
+  mode is new (slate text on white, dark teal accent). `engine/skins/red.css` is the commented reference skin.
+  Skins are pure CSS: `--ax-cmap` takes hex stops besides a colormap name; text colours on textured slides via
+  `:is(slide, .ax-hud)[data-ax-texture="accent|neutral"]`; contrast targets checked by the selftest for every skin.
+  Shipped, 16 in all: `slate` (default), `red` (vermilion, pleated texture), `aurora` (night blue, curtains of light
+  on section slides), `blueprint` (line work on blueprint blue or drafting paper, a 24 px grid charts snap to),
+  `brutal` (neo-brutalism: lime title band, hard borders and shadows), `comic` (caption boxes, halftone, speech
+  bubbles), `deco` (Art Deco double frame, a rising sun on bare title slides), `fjord` and `forest` (colours
+  only, with a relief pattern of their own), `glass` (frosted cards, sheets of glass on section slides), `paper`
+  (editorial, serif titles), `riso` (risograph blue and pink with grain; the tour uses it), `scholar` (for an
+  audience used to LaTeX beamer: one sans, booktabs tables, cuts), `sketch` (handwriting, marker swipes, chalk board
+  in dark; bundles the OFL font Architects Daughter), `soft` (recessed fields, channels on section slides),
+  `terminal` (monospace in a column: phosphor that scrolls in dark, green-bar fan-fold paper in light).
+  Switching: Shift+T goes to the next skin during the talk, with the theme's sweep (T still switches only the
+  theme; caps lock does not matter); the cycle is `<deck skins="slate comic deco">`, without it every shipped skin,
+  the start skin always in it. The skin in force survives a reload in the tab (`sessionStorage`), `?skin=` over the
+  stored skin over `<deck skin>`. The cycle's stylesheets are fetched in idle time and the pictures graded ahead
+  for the next skin, so a switch takes about a tenth of a second. Run time: `alexplain.setSkin(value)` (Promise),
+  `alexplain.skin`, `alexplain.skins`, `alexplain.nextSkin()`, event `alexplain:skin`; effect modules get `api.skin`
+  and the hook `skin`, and the hook `slide` gets the transition `kind`.
+  `?edit`: a Skin row in the deck panel. Its select only previews (as Shift+T: shown at once, kept for a reload,
+  nothing written, also read-only); the button Write to deck is the only thing that writes `<deck skin>` (the skin in
+  view, `slate` as no attribute, nothing else in the file), on only while view and file differ, and the line under
+  it names the file's skin. Ctrl+Z undoes a write. Themes are two checkboxes, Texture segments none, theme, accent,
+  neutral. `export.py`: `--theme {dark,light}`, new `--skin NAME`. `pptx_import.py` writes `themes="dark light"`.
+  Hooks for skins (Reference: Skins, variables table):
+  - Texture per skin: `--ax-texture-params` (the syntax of `<deck texture-params>`, which wins over it), new patterns
+    `kind` `folds` (default, unchanged), `pleats`, `rings`, `rays`, `dots`, `contours`, and `kind css`: no relief,
+    the skin paints `.ax-texture-css` elements behind the slides (per window or, with `window slide`, per slide),
+    given the ramp `--ax-ramp-0..3`, the parallax origin `--ax-texture-x/-y`, `--ax-texture-period` and
+    `--ax-texture-slide-x/-y`. `examples/tour/tune.html` has a pattern select.
+  - How slides change: `--ax-transition: travel | stay | cut` as the default for slides without `transition`
+    (morph pairs keep `stay`). While a change runs, `<html data-ax-turn="<kind> <direction>">` with `--ax-turn-ms`
+    and `--ax-turn-seed`, the slides `data-ax-turn="out|in"`; `--ax-turn-out` (wait before a cut, at most 300 ms)
+    and `--ax-turn-hold` (at most 1 s). A CSS effect on these marks is the one exception to "skins are still"; never
+    with reduced motion, in print, export or `?edit`, nor for changes less than a third of a second apart.
+  - Vertical flow: `--ax-flow: column` lays the slides top to bottom and pages down (re-laid out live on a switch);
+    the HUD carries `--ax-progress` for a progress bar drawn as a scrollbar, `<html data-ax-flow>` marks the flow.
+  - A drawing grid: `--ax-snap: 24px` puts plot edges, ticks and gridlines of `<bars>`, `<lines>`, `<histogram>`,
+    `<scatter>`, bars and bins, `<matrix>` cells, `<diagram>` boxes and `at=` elements on the grid;
+    `--ax-slide-spacing: grid` rounds the slide spacing to whole steps.
+  - The bleed: `--ax-bleed-x/-y`, `--ax-bleed` and `--ax-slide-period` on the stage, and the opt-in
+    `--ax-slide-clip: window` (slides clip at the window edge on screen).
+  - Morph stand-ins carry their slide's context (`data-ax-layout`, `data-ax-bare`, `data-ax-texture`, `data-ax-at`,
+    `data-ax-first`, the text colours); a single stand-in switches from the old slide's to the new one's at the
+    middle. The HUD carries the current slide's `data-ax-layout`, `data-ax-bare`, `data-ax-demo-only`,
+    `data-ax-picture` and its ramp. Every slide that holds just one `<demo>` gets `data-ax-demo-only`.
+  Blocks as in beamer: `<div class="definition">`, `"theorem"`, `"proof"`, a leading `<b>` as the title line, the
+  body in `<p>`, lists or `<tex block>`; three looks, any title (a lemma is a `theorem`, a remark a `definition`),
+  the proof's end mark drawn by the engine. 1500 px wide, left-aligned, a full column in `layout="split"`. CSS only,
+  skin variables `--ax-block-rule`, `--ax-definition-rule`, `--ax-theorem-rule`, `--ax-proof-rule`, `--ax-block-bg`,
+  `--ax-theorem-style`, `--ax-qed`. No lint and no `?edit` template for them.
+  Single file for conferences that take a file, not a laptop: `python standalone.py` (`engine/standalone.py`, added
+  to older decks by `update_deck.py`) bundles a deck into one HTML file that runs from a double click (`file://`)
+  in Chrome and Edge: engine, skin, KaTeX, fonts, pictures, data, sounds and demos inside, HTML comments (speaker
+  notes) removed unless `--keep-comments`, the build stops above `--max-inline-mb` (default 100). In the file
+  `<html data-ax-standalone>` switches off `?edit`, E, Shift+T and `?skin=`. Reference: new section "Single file".
+  `template/serve.py` answers with keep-alive (HTTP/1.1, idle connections close after 60 s) and a listen backlog of
+  128: a deck loads over a few connections instead of one per file. `update_deck.py` notes a `serve.py` that keeps
+  the default backlog.
+  Fixes: chart and scatter layouts are redone when a skin changes the font (stale label widths before); slides that
+  hold just one demo kept their padding on paper and in `?edit`; a deck opened from `file://`
+  now posts its theme messages to the demo frames it can read; a skin sheet that fails to load is fetched once, not
+  again by the preload.
+  Tour in `riso`, new slides `#blocks` and `#blocks-proof` (164 slides now); Reference: new sections "Skins", "Blocks"
+  and "Single file". Tests: DOM-free parts in `core/skins.js`, `scene.js`, `snap.js`, `turn.js`, `nav.js` with
+  selftests; new browser sections `skins`, `skin-textures`, `turn`, `flow`, `blocks`; new
+  `tests/standalone_selftest.py`.
+  Known limit: exporting a deck in a texture-rich skin (`riso`, `sketch`, `aurora`) makes a very large PDF or fails;
+  export in the default look with `python export.py --skin slate` (in the browser: `?skin=slate`, then
+  Ctrl+P).

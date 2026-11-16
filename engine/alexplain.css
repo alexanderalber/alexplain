@@ -15,16 +15,42 @@
 @font-face { font-family: 'AX Modern Serif'; font-style: italic; font-weight: 400; font-display: block; src: url('fonts/modern-serif-italic.woff') format('woff'); }
 @font-face { font-family: 'AX Modern Serif'; font-style: italic; font-weight: 700; font-display: block; src: url('fonts/modern-serif-bolditalic.woff') format('woff'); }
 
-/* --- Themes ------------------------------------------------------------ */
-/* Beyond the text colours a theme sets the defaults for data and pictures:
-   --ax-cmap     colormap of <scatter> without cmap=
+/* --- Themes and skins ----------------------------------------------------- */
+/* Two themes, dark and light (T switches between them, <deck themes>). A skin
+   is the look of both: one CSS file loaded after this one (<deck skin>,
+   engine/core/skins.js) that sets the variables below in
+   :root[data-ax-theme="dark"] and :root[data-ax-theme="light"], with the same
+   selectors as here, so it wins by load order alone. A skin may also set the
+   texture ramps in a plain :root block and the text colours on textured slides
+   (:is(slide, .ax-hud)[data-ax-texture="accent"] and "neutral", further down).
+   It may be partial: what it leaves out comes from the default skin, slate,
+   which lives here and is always loaded. engine/skins/red.css is the
+   commented example to copy.
+   Beyond the text colours a theme sets the defaults for data and pictures:
+   --ax-cmap     colormap of <scatter> and <matrix> without cmap=: a name
+                 (plasma, ax-teal, with _r reversed) or a list of hex stops,
+                 low to high ("#c4efe8, #2fae9d, #123c37")
    --ax-series   colours of the series in <bars> and the slices of <pie>, in
                  order: accent, darker accent, then greys (ordinal)
    --ax-grade    palette that <img grade> is graded toward: "#hex share, ..."
-   --ax-texture  colour of <slide texture> without a value: red or black
+   --ax-texture  colour of <slide texture> without a value: accent or neutral
                  (engine/texture.js). The ramps themselves are below the themes.
+   --ax-texture-params  the skin's texture scene, "kind pleats, cell 120"
+                 (engine/core/scene.js), per theme or in :root; unset: folds.
    --ax-shadow   drop shadow under scatter points, or none (then only with
                  <scatter shadow>, in a default colour).
+   --ax-transition  default kind of slide change: travel (unset), stay or cut;
+                 --ax-turn-out, --ax-turn-hold the wait before a cut and the
+                 hold for the skin's own effect during a change, which the
+                 engine marks with data-ax-turn on <html> and the two slides
+                 (engine/core/turn.js; this file has no rule for the mark).
+   --ax-slide-clip  slide (unset) or window: where slides clip on screen, at
+                 their edge or at the window edge (see slide.ax-far below).
+   --ax-flow     row (unset) or column: the slides left to right or top to
+                 bottom; the engine marks <html data-ax-flow> (deck.js). The
+                 HUD carries the deck's progress as --ax-progress, 0 to 1;
+                 the stage the slide pitch along the flow (slide, gap and
+                 both bleeds) as --ax-slide-period (on paper the slide's length).
    --ax-glass, --ax-frost   share of --ax-glass-tint in the background of
                  .glass and .frost panels; --ax-glass-blur their blur (.frost
                  blurs more). The rest of the glass look, per theme:
@@ -35,6 +61,10 @@
      --ax-glass-edge    the thin border; --ax-glass-hi, --ax-glass-lo the
                         light edge at the top and the darker one at the bottom
      --ax-glass-shadow  the soft drop shadow under the floating panel
+   --ax-block-rule, --ax-definition-rule, --ax-theorem-rule, --ax-proof-rule,
+   --ax-block-bg, --ax-theorem-style, --ax-qed   the look of the blocks
+                 definition, theorem and proof (see "Blocks" below); unset,
+                 they follow the colours of the slide.
    --ax-ambient  opacity of the glow of <img ambient> right at the picture's
                  edge (engine/ambient.js); --ax-ambient-spread how far it
                  reaches into the background, --ax-ambient-blur how much its
@@ -42,10 +72,12 @@
                  colour boost, --ax-ambient-lift 0..1 how far its colours move
                  toward the lightness of --ax-bg (on white a dark glow looks
                  like dirt, so light lifts them to pastel).
-   Elements that need an opaque backing (tooltips, table headers) use --ax-bg. */
+   Elements that need an opaque backing (tooltips, table headers) use --ax-bg.
+   Contrast targets for a skin (WCAG): fg on bg at least 7, muted on bg 4.5,
+   accent on bg 3; white text on the middle colours of the texture ramps 4.5. */
 
-/* grey: white on mid grey, one turquoise accent. */
-:root, :root[data-ax-theme="grey"] {
+/* slate, dark: white on mid slate grey, one turquoise accent. */
+:root, :root[data-ax-theme="dark"] {
   --ax-bg: #55595f;
   --ax-fg: #ffffff;
   --ax-muted: #c9cfd2;
@@ -56,7 +88,7 @@
   --ax-cmap: ax-teal;
   --ax-series: #6fe3d2, #629e98, #c9cfd2, #9aa1a6, #7b8086;
   --ax-grade: #ffffff 2, #c9cfd2 2, #9aa1a6 2, #7b8187 2, #55595f 3, #3a3d41 2, #22262b 2, #6fe3d2 1;
-  --ax-texture: red;
+  --ax-texture: accent;
   --ax-shadow: rgb(0 0 0 / .45);
   --ax-glass: 66%;
   --ax-frost: 84%;
@@ -76,58 +108,26 @@
   --ax-ambient-lift: 0.2;
   color-scheme: dark;
 }
-/* dark: white on black, red accents. */
-:root[data-ax-theme="dark"] {
-  --ax-bg: #0c0c0c;
-  --ax-fg: #ffffff;
-  --ax-muted: #b3b3b3;
-  --ax-line: #ffffff;
-  --ax-faint: #4d4d4d;
-  --ax-accent: #fa000f;
-  --ax-accent-2: #cc0000;
-  --ax-cmap: plasma;
-  --ax-series: #fa000f, #a3000a, #b3b3b3, #737373, #4d4d4d;
-  --ax-grade: #ffffff 1, #b3b3b3 2, #737373 2, #4d4d4d 2, #262626 3, #0c0c0c 3, #fa000f 1;
-  --ax-texture: black;
-  --ax-shadow: none;
-  --ax-glass: 60%;
-  --ax-frost: 82%;
-  --ax-glass-blur: 12px;
-  --ax-glass-tint: #0c0c0c;
-  --ax-glass-fg: #ffffff;
-  --ax-glass-muted: #dedede;
-  --ax-glass-sheen: rgb(12 12 12 / .3);
-  --ax-glass-edge: rgb(255 255 255 / .16);
-  --ax-glass-hi: rgb(255 255 255 / .35);
-  --ax-glass-lo: rgb(0 0 0 / .5);
-  --ax-glass-shadow: rgb(0 0 0 / .65);
-  --ax-ambient: 0.45;
-  --ax-ambient-spread: 320px;
-  --ax-ambient-blur: 120px;
-  --ax-ambient-saturate: 1.3;
-  --ax-ambient-lift: 0;
-  color-scheme: dark;
-}
-/* light: black on white, red accents, neutral greys. */
+/* slate, light: slate text on white, a dark teal accent, slate greys. */
 :root[data-ax-theme="light"] {
   --ax-bg: #ffffff;
-  --ax-fg: #0c0c0c;
-  --ax-muted: #737373;
-  --ax-line: #0c0c0c;
-  --ax-faint: #d9d9d9;
-  --ax-accent: #fa000f;
-  --ax-accent-2: #cc0000;
-  --ax-cmap: ax-red;
-  --ax-series: #fa000f, #cc0000, #b3b3b3, #737373, #4d4d4d;
-  --ax-grade: #ffffff 4, #f4f4f4 2, #d9d9d9 2, #b3b3b3 2, #737373 2, #4d4d4d 2, #222222 1, #0c0c0c 2, #fa000f 1, #cc0000 1;
-  --ax-texture: red;
+  --ax-fg: #22262b;
+  --ax-muted: #646b72;
+  --ax-line: #22262b;
+  --ax-faint: #d5dadd;
+  --ax-accent: #0f8f80;
+  --ax-accent-2: #0a6b60;
+  --ax-cmap: #8fd9cd, #4fc0b0, #23a392, #0f8f80, #0b5f56, #123c37;
+  --ax-series: #0f8f80, #0a5f56, #b8bec2, #858c92, #555b61;
+  --ax-grade: #ffffff 4, #f1f3f4 2, #d5dadd 2, #b8bec2 2, #858c92 2, #55595f 2, #33373c 1, #22262b 2, #0f8f80 1, #0a6b60 1;
+  --ax-texture: accent;
   --ax-shadow: none;
   --ax-glass: 62%;
   --ax-frost: 82%;
   --ax-glass-blur: 12px;
   --ax-glass-tint: #ffffff;
-  --ax-glass-fg: #0c0c0c;
-  --ax-glass-muted: #3a3a3a;
+  --ax-glass-fg: #22262b;
+  --ax-glass-muted: #33393f;
   --ax-glass-sheen: rgb(255 255 255 / .45);
   --ax-glass-edge: rgb(255 255 255 / .6);
   --ax-glass-hi: rgb(255 255 255 / .95);
@@ -142,9 +142,10 @@
 }
 
 :root {
-  /* Textured slides (engine/texture.js): four colours from shadow to highlight. */
-  --ax-texture-red: #3a0000, #a80000, #e3200f, #ff7a68;
-  --ax-texture-black: #000000, #1f1f1f, #474747, #8a8a8a;
+  /* Textured slides (engine/texture.js): four colours from shadow to highlight,
+     the same in both themes. slate: deep teal and slate greys. */
+  --ax-texture-accent: #0d3a35, #11655b, #178574, #5dbfb0;
+  --ax-texture-neutral: #16191c, #2a2e33, #464b51, #868d93;
   --ax-sans: 'Inter', system-ui, 'Segoe UI', sans-serif;
   --ax-serif: 'AX Modern Serif', 'Latin Modern Roman', Georgia, serif;
   --ax-font: var(--ax-sans);
@@ -173,7 +174,7 @@
   --ax-edit-backup-opacity: 0.45;           /* backup slides are dimmed */
   --ax-edit-panel-w: 400px;                 /* the inspector panel; edit.js reads it */
   /* Fields sit a little below the panel: near white in light, a shade darker
-     than the slide background in grey and dark. */
+     than the slide background in dark. */
   --ax-edit-field-bg: color-mix(in srgb, var(--ax-bg) 85%, var(--ax-edit-bg));
   --ax-edit-active-bg: color-mix(in srgb, var(--ax-edit-marker) 14%, transparent);
   --ax-edit-mono: ui-monospace, Consolas, 'Cascadia Mono', monospace;
@@ -195,7 +196,8 @@ deck > slide[hidden] { display: none; }
 .ax-stage {
   position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
   transform-origin: 0 0; overflow: visible;   /* <deck> clips at the screen edge */
-  --ax-bleed-x: 0px; --ax-bleed-y: 0px;        /* set by the engine, see fit() */
+  --ax-bleed-x: 0px; --ax-bleed-y: 0px; --ax-bleed: 0px;   /* set by the engine, see fit(); --ax-bleed the larger */
+  --ax-slide-period: 1920px;   /* set by the engine (layoutAll): slide pitch along the flow, gap and bleed included */
   font-family: var(--ax-font); font-size: var(--ax-fs); line-height: 1.25;
 }
 .ax-world, .ax-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
@@ -225,14 +227,38 @@ deck > slide[hidden] { display: none; }
 .ax-texture { position: absolute; inset: 0; pointer-events: none; display: none; }
 .ax-texture.ax-on { display: block; }
 .ax-texture > canvas { display: block; width: 100%; height: 100%; }
-:is(slide, .ax-hud)[data-ax-texture="red"] {
-  --ax-fg: #ffffff; --ax-muted: #ffc9c2; --ax-line: #ffffff; --ax-faint: #ff8a7a;
-  --ax-accent: #ffffff; --ax-accent-2: #0c0c0c; color: var(--ax-fg);
+/* Text colours on the two ramps (slate). A skin with other ramps sets these
+   blocks too, with the same selectors. */
+:is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #dcf5f0; --ax-line: #ffffff; --ax-faint: #7dd9cb;
+  --ax-accent: #ffffff; --ax-accent-2: #0a2e2a; color: var(--ax-fg);
 }
-:is(slide, .ax-hud)[data-ax-texture="black"] {
-  --ax-fg: #ffffff; --ax-muted: #b3b3b3; --ax-line: #ffffff; --ax-faint: #4d4d4d;
-  --ax-accent: #fa000f; --ax-accent-2: #cc0000; color: var(--ax-fg);
+:is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #c9cfd2; --ax-line: #ffffff; --ax-faint: #5d636a;
+  --ax-accent: #6fe3d2; --ax-accent-2: #b4f2e9; color: var(--ax-fg);
 }
+/* A texture the skin draws itself (--ax-texture-params: kind css, see
+   engine/texture.js): no canvas. On screen the engine puts one .ax-texture-css
+   per window (a run of neighbouring slides of one colour) into
+   .ax-texture-windows, first in the world, behind every layer, moved with
+   the camera; it covers the slides of the run, the gaps between them and the
+   bleed. On paper and in ?edit each textured slide has one of its own
+   (.ax-print-texture.ax-texture-css, the page). On both: data-ax-texture
+   (accent, neutral), the ramp of that colour as --ax-ramp-0..3 (shadow to
+   highlight), the pattern origin as --ax-texture-x/-y, which follows the
+   parallax: background-position: var(--ax-texture-x) var(--ax-texture-y)
+   makes a pattern travel like the relief; the slide spacing as
+   --ax-texture-period and the left edge of the first slide in it as
+   --ax-texture-slide-x (the top as --ax-texture-slide-y), for patterns
+   composed per slide (with "window slide" in the params one element per
+   slide). In a column (--ax-flow) a window is a run along y, texture.js sets
+   its box inline, the period is vertical and the pattern origin sticks to
+   the slides. Without the skin's own rules the second ramp colour, flat. */
+.ax-texture-windows { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; display: none; }
+.ax-texture-windows.ax-on { display: block; }
+.ax-texture-windows > .ax-texture-css { position: absolute; top: calc(-1 * var(--ax-bleed-y)); height: calc(1080px + 2 * var(--ax-bleed-y)); }
+.ax-texture-css { --ax-texture-y: var(--ax-bleed-y, 0px); --ax-texture-slide-y: var(--ax-bleed-y, 0px); pointer-events: none; }
+:where(.ax-texture-css) { background-color: var(--ax-ramp-1); }
 /* texture="assets/x.jpg": the picture behind the content, into the bleed. */
 slide[data-ax-texture="picture"] { overflow: visible; }
 slide > img.ax-texture-picture {
@@ -261,6 +287,15 @@ slide {
   gap: 48px; text-align: center; overflow: hidden;
 }
 slide.ax-far { content-visibility: hidden; }
+/* --ax-slide-clip: window (a skin's choice; deck.js marks the stage): on
+   screen every slide clips at the window edge instead of its own, on each
+   axis by that axis's bleed. Neighbours lie gap plus twice the bleed apart,
+   so a slide's decoration reaches the window edge and never paints over the
+   next slide (one value for both axes, as overflow-clip-margin takes, would
+   at 4:3). The slide becomes a stacking context. Not on paper or in ?edit. */
+html:not(.ax-print, .ax-edit, .ax-edit-loading) .ax-stage[data-ax-slide-clip="window"] slide {
+  overflow: visible; clip-path: inset(calc(-1 * var(--ax-bleed-y)) calc(-1 * var(--ax-bleed-x)));
+}
 
 :is(slide, .ax-morph) :is(h1, h2, h3, p, ul, ol) { margin: 0; font-size: 1em; }
 /* <deck font="serif"> switches the whole deck; .serif / .sans switch one element. */
@@ -452,6 +487,44 @@ deck[font="serif"], :is(slide, .ax-morph) .serif { --ax-tex-scale: 1; }
 tex.ax-tex-error { font-family: ui-monospace, Consolas, monospace; font-size: 0.7em; white-space: pre-wrap;
   color: var(--ax-accent); text-decoration: underline wavy; text-underline-offset: 0.2em; }
 
+/* --- Blocks: definition, theorem, proof ------------------------------ */
+/* <div class="definition">, "theorem", "proof", as in beamer. A leading <b>
+   is the title line ("Theorem 2", a note may follow it: "(Emptiness)"), the
+   body is the <p>, list or <tex block> after it. Three looks, any title:
+   definition (also example, remark) upright with a quiet rule, theorem (also
+   lemma, corollary, proposition) with the rule in the accent and the body
+   in italic, proof without a rule, its title in italic, an end mark drawn
+   in CSS after the last line (a filled box, the tombstone). The block is
+   1500 px wide (at most the space it has), its text left-aligned, so
+   stacked blocks line up. Unset, the variables follow the colours of the
+   slide (the fallbacks below); a skin may set them per theme:
+     --ax-block-rule      width of the rule at the left (--ax-stroke)
+     --ax-definition-rule, --ax-theorem-rule, --ax-proof-rule   its colour
+                          (--ax-muted, --ax-accent, transparent)
+     --ax-block-bg        background of the three (transparent)
+     --ax-theorem-style   font-style of a theorem's body (italic)
+     --ax-qed             fill of the end mark (currentColor; transparent
+                          with its outline gives an open box) */
+:is(slide, .ax-morph) :is(.definition, .theorem, .proof) {
+  display: flow-root; box-sizing: border-box; width: min(100%, 1500px); text-align: left;
+  padding: 0.15em 0 0.15em 0.75em; background: var(--ax-block-bg, transparent);
+  border-left: var(--ax-block-rule, var(--ax-stroke)) solid var(--ax-definition-rule, var(--ax-muted));
+}
+slide[layout="split"] > :is(.definition, .theorem, .proof) { justify-self: stretch; width: auto; }
+:is(slide, .ax-morph) .theorem { border-left-color: var(--ax-theorem-rule, var(--ax-accent)); }
+:is(slide, .ax-morph) .proof { border-left-color: var(--ax-proof-rule, transparent); }
+:is(slide, .ax-morph) :is(.definition, .theorem, .proof) > :is(p, ul, ol, div, table, tex[block]):not(:first-child) { margin-top: 0.3em; }
+:is(slide, .ax-morph) .theorem > :is(p, ul, ol, div) { font-style: var(--ax-theorem-style, italic); }
+:is(slide, .ax-morph) .proof > b:first-child { font-weight: 400; font-style: italic; }
+/* The end mark: floated to the right end of the last line, or onto a line
+   of its own when that line is full or the proof ends in a display formula. */
+:is(slide, .ax-morph) .proof > p:last-child::after,
+:is(slide, .ax-morph) .proof > :is(ul, ol):last-child > li:last-child::after,
+:is(slide, .ax-morph) .proof:not(:has(> :is(p, ul, ol):last-child))::after {
+  content: ""; float: right; width: 0.4em; height: 0.52em; margin: 0.47em 0 0 0.8em; box-sizing: border-box;
+  background: var(--ax-qed, currentColor); border: 0.06em solid currentColor; font-style: normal;
+}
+
 /* --- Demos --------------------------------------------------------- */
 demo { display: block; position: relative; align-self: stretch; flex: 1 1 auto; min-height: 0; }
 demo > iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--ax-bg); }
@@ -461,7 +534,9 @@ demo > .ax-still { display: none; }
 demo::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   border: var(--ax-stroke) solid transparent; transition: border-color 0.2s; }
 demo.ax-has-keys::after { border-color: var(--ax-accent); }
-slide:has(> demo:only-child) { padding: 0; }
+/* A slide that holds just one <demo> (marked by deck.js; its own children
+   such as the print HUD do not count): the demo fills it. */
+slide[data-ax-demo-only] { padding: 0; }
 
 /* --- Scatter plots ------------------------------------------------------ */
 /* Points on a canvas, axes and labels in an SVG on top (engine/scatter.js).
@@ -639,9 +714,11 @@ html.ax-muted .ax-stage > .ax-hud::after { content: ""; position: absolute; righ
 html.ax-print, html.ax-print body { height: auto; overflow: visible; }
 html.ax-print deck { position: static; overflow: visible; }
 html.ax-print .ax-stage { position: static; transform: none !important; height: auto;
-  --ax-bleed-x: 0px !important; --ax-bleed-y: 0px !important; }
+  --ax-bleed-x: 0px !important; --ax-bleed-y: 0px !important; --ax-bleed: 0px !important;
+  --ax-slide-period: 1920px !important; }   /* pages have no spacing: the slide's own length */
+html.ax-print[data-ax-flow="column"] .ax-stage { --ax-slide-period: 1080px !important; }
 html.ax-print :is(.ax-world, .ax-main) { position: static; transform: none !important; }
-html.ax-print :is(.ax-layer:not(.ax-main), .ax-morph, .ax-stage > .ax-hud, .ax-scatter-tip, .ax-texture) { display: none !important; }
+html.ax-print :is(.ax-layer:not(.ax-main), .ax-morph, .ax-stage > .ax-hud, .ax-scatter-tip, .ax-texture, .ax-texture-windows) { display: none !important; }
 html.ax-print slide { position: relative; left: 0 !important; top: 0 !important; isolation: isolate;
   overflow: hidden; break-after: page; break-inside: avoid; }
 /* printOnly (export.py): the other slides stay rendered but invisible, out of
@@ -652,7 +729,8 @@ html.ax-print slide { position: relative; left: 0 !important; top: 0 !important;
 html.ax-print slide.ax-print-hidden { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; }
 .ax-print-back, .ax-print-front { position: absolute; inset: 0; pointer-events: none; }
 .ax-print-back { z-index: -1; }
-.ax-print-texture { position: absolute; inset: 0; z-index: -2; pointer-events: none; background: center / cover no-repeat; }
+.ax-print-texture { position: absolute; inset: 0; z-index: -2; pointer-events: none; }
+.ax-print-texture:not(.ax-texture-css) { background: center / cover no-repeat; }
 .ax-print-front { z-index: 3; }
 .ax-print-hud { z-index: 4; }
 html.ax-print scatter > canvas { display: none; }
@@ -810,6 +888,13 @@ details[open] > .ax-edit-sec-h { margin-bottom: 12px; }
 .ax-edit-inline { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .ax-edit-inline.ax-edit-tight { gap: 6px; }
 .ax-edit-note { color: var(--ax-muted); font-size: 12px; overflow-wrap: anywhere; }
+/* Skin: the preview select, Write to deck next to it (marked while the view
+   is not the file's skin), the file's skin named below while they differ. */
+.ax-edit-skin { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 6px; min-width: 0; }
+.ax-edit-skin > .ax-edit-skin-file { grid-column: 1 / -1; }
+.ax-edit-row:has(> .ax-edit-skin) > :is(.ax-edit-label, .ax-edit-info) { align-self: start; margin-top: 5px; }
+.ax-edit-btn-write { padding: 4px 8px; white-space: nowrap; }
+.ax-edit-btn-write.ax-on:not(:disabled) { border-color: var(--ax-edit-marker); background: var(--ax-edit-active-bg); }
 .ax-edit-switches { display: flex; gap: 28px; }
 .ax-edit-switches > .ax-edit-row { grid-template-columns: 92px auto 14px; }
 .ax-edit-switches > .ax-edit-row + .ax-edit-row { grid-template-columns: auto auto 14px; }
@@ -890,7 +975,9 @@ details[open] > .ax-edit-sec-h { margin-bottom: 12px; }
 .ax-edit-tpl.ax-edit-tpl-active { border-color: var(--ax-edit-marker); background: var(--ax-edit-active-bg); }
 .ax-edit-tpl-view { position: relative; width: calc(var(--ax-edit-tpl-w) - 10px); aspect-ratio: 16 / 9; overflow: hidden;
   background: var(--ax-bg); outline: 1px solid var(--ax-edit-border); font-family: var(--ax-font); font-size: var(--ax-fs);
-  line-height: 1.25; color: var(--ax-fg); text-align: center; --ax-bleed-x: 0px; --ax-bleed-y: 0px; }
+  line-height: 1.25; color: var(--ax-fg); text-align: center; --ax-bleed-x: 0px; --ax-bleed-y: 0px; --ax-bleed: 0px;
+  --ax-slide-period: 1920px; }
+html[data-ax-flow="column"] .ax-edit-tpl-view { --ax-slide-period: 1080px; }
 html.ax-edit .ax-edit-tpl-view > slide { position: absolute; left: 0 !important; top: 0 !important;
   zoom: var(--ax-edit-tpl-scale); clip-path: none; outline: none; cursor: inherit; pointer-events: none; }
 /* Demos are not loaded in the overview: the miniature shows where the page goes. */

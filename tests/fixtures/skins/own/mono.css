@@ -1,0 +1,4 @@
+/* A skin of the deck's own that only changes the typeface, for
+   tests/browser_check.mjs: setSkin to it must lay the charts out anew with
+   the label widths of the new font. */
+:root { --ax-font: 'Courier New', monospace; }

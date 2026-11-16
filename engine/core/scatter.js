@@ -5,6 +5,7 @@ import { DEFAULT_LOCALE } from './locale.js';
 import { lerp } from './tween.js';
 import { sampleColormap } from './colormaps.js';
 import { bandwidth, violinBandwidth, densityLine } from './density.js';
+import { snapRect, snapScale, snapBands, shrinkPlot, gridRound } from './snap.js';
 
 // --- Attributes -------------------------------------------------------------
 
@@ -160,7 +161,9 @@ export function beeswarm(values, d, window = 120) {
 //   where: [...]; highlight, label: [keys]; key: column | null; r; stops;
 //   mark: 'points' | 'density'; bandwidth: factor;
 //   shadow: true | false | null (null = as the theme says) }
-// box: { w, h }. opts: { fs (tick font px), measure(text) -> px, locale }.
+// box: { w, h }. opts: { fs (tick font px), measure(text) -> px, locale,
+// snap }. snap (core/snap.js): the axis lines, the padding inside them and,
+// on linear axes where the scale allows, the ticks on the skin's grid.
 // Throws on unknown columns; the caller reports it.
 export function layoutScatter(table, spec, box, opts = {}) {
   const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
@@ -265,8 +268,21 @@ export function layoutScatter(table, spec, box, opts = {}) {
     right = gap * 3 + 2 * r + gap + Math.max(maxW(legend.items), legend.title ? measure(legend.title) : 0);
   }
   const top = fs * 0.6;
-  const plot = { x: left, y: top, w: Math.max(10, box.w - left - right), h: Math.max(10, box.h - top - bottom) };
-  const pad = rMax + 4;
+  let plot = { x: left, y: top, w: Math.max(10, box.w - left - right), h: Math.max(10, box.h - top - bottom) };
+  let pad = rMax + 4;
+  if (opts.snap) {
+    const S = opts.snap.step;
+    plot = snapRect(plot, opts.snap);
+    pad = Math.ceil(pad / S - 1e-6) * S;
+    for (const [a, k, fixed] of [[ax, 'x', spec.xRange], [ay, 'y', spec.yRange]]) {
+      const len = k === 'x' ? plot.w : plot.h;
+      // Ticks of a band axis sit at the bands' centres: bands of whole double cells.
+      if (a.kind === 'band') { plot = shrinkPlot(plot, k, snapBands(len, a.cats.length, 2 * S)); continue; }
+      if (a.kind !== 'linear') continue;
+      const sc = snapScale(len - 2 * pad, a.domain, a.step, S, { fixed: !!fixed });
+      if (sc) { a.domain = sc.domain; plot = shrinkPlot(plot, k, { len: sc.len + 2 * pad }); }
+    }
+  }
   const place = (a, p0, p1, padded) => {
     a.range = padded ? [p0 + pad * Math.sign(p1 - p0), p1 - pad * Math.sign(p1 - p0)] : [p0, p1];
     if (a.kind === 'band') {
@@ -282,6 +298,8 @@ export function layoutScatter(table, spec, box, opts = {}) {
   ay.titlePos = { x: fs * 1.05, y: plot.y + plot.h / 2 };
   if (legend?.kind === 'bar') {
     Object.assign(legend, { x: plot.x + plot.w + gap * 3, y: plot.y, h: plot.h });
+    // On a grid the colour bar is one cell wide, its edges on lines.
+    if (opts.snap) Object.assign(legend, { x: gridRound(legend.x, opts.snap.step, opts.snap.x), w: opts.snap.step });
     legend.titlePos = { x: box.w - fs * 0.3, y: plot.y + plot.h / 2 };
   } else if (legend) {
     const lh = fs * 1.3;

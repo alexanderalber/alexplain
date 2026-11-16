@@ -1,0 +1,433 @@
+/* sketch: an ink sketch on paper. Light: ink on warm paper with grain and a
+   vignette, everything written by hand, titles with a yellow marker swipe
+   offset behind them, red and blue inks, outlines that tremble like a pen line. Dark: the
+   same hand in chalk on a green-black board, chalk dust instead of grain.
+
+   Type: all slide text is handwriting, set through --ax-font (Architects
+   Daughter, bundled in skins/sketch/, OFL; Latin with umlauts, no Greek or
+   arrows, see the second face below; the digit 1 reads like a lowercase l
+   in Architects Daughter, W127 looks like Wl27), so body text, lists, tables, diagram
+   labels, chart labels (the chart layout measures with the same font) and
+   the footer follow. The ?edit panel keeps its own sans, <tex> keeps KaTeX,
+   .serif and .sans keep their fonts, <code> stays the browser's monospace.
+   The hand has one weight: <b> gets a firmer pen instead of a synthetic bold.
+
+   Structural CSS: paper or board ground (grain, mottling, vignette on the
+   deck pseudo-elements on screen, on slide::before on paper and in the
+   overview), a marker swipe behind h1, a scribbled underline under
+   section titles, marker highlights behind inline .accent text, scribbled
+   dots as list bullets, trembling outlines on panels and diagram boxes and
+   trembling arrow lines (an SVG displacement filter from a data URI, never
+   on text), hand-ruled table lines, a pencil-line progress bar.
+
+   Contrast (WCAG) on the plain ground: dark fg 13.3, muted 8.5, accent
+   10.4; light fg 15.1, muted 7.4, accent 5.5. Worst case on a full grain
+   speck under the vignette: dark fg 7.3, muted 4.6, accent 5.7; light fg
+   9.6, muted 4.7, accent 3.5. Accent on its highlight 6.2 / 4.7. Section
+   sheets (lightest / darkest ground behind text): light accent, white on
+   the red marker, fg 5.7 / 7.4, muted 5.2 / 6.7, accent 4.6 / 5.9; light
+   neutral, ink on the hatching, fg 13.2 / 15.1, muted 8.2, accent 5.4;
+   dark accent, board-coloured letters on the chalk (which covers densely
+   in the band behind title and subtitle),
+   fg 6.6 / 9.0, muted and accent 5.0; dark neutral fg 10.8 / 15.3, muted
+   6.8, accent 6.7. */
+
+@font-face { font-family: 'AX Sketch Hand'; font-style: normal; font-weight: 400; font-display: block;
+  src: url('sketch/architects-daughter-latin.woff2') format('woff2'); }
+/* What the bundled face lacks (Latin Extended-A, Greek, arrows, most math
+   operators such as the infinity sign, approximately and not equal, per mille,
+   dagger) comes from a handwriting face installed on the machine if there is
+   one (Segoe Print on Windows); without it this face fails and those
+   characters fall through to the bundled sans. The minus sign (U+2212, used
+   for negative numbers in charts) is in the bundled face and stays there. */
+@font-face { font-family: 'AX Sketch Hand'; font-style: normal; font-weight: 400; font-display: block;
+  src: local('Segoe Print'), local('SegoePrint');
+  unicode-range: U+0100-017F, U+0370-03FF, U+2020-2021, U+2030, U+2032-2033, U+2190-21FF, U+2200-2211, U+2213-22FF; }
+
+/* --- dark: chalk on a green-black board ------------------------------------ */
+:root[data-ax-theme="dark"] {
+  --ax-bg: #1f2724;
+  --ax-fg: #f1efe6;
+  --ax-muted: #bcc3b8;
+  --ax-line: #f1efe6;
+  --ax-faint: #4b5650;
+  --ax-accent: #f5d257;
+  --ax-accent-2: #93bdf0;
+  --ax-cmap: #2f4a7a, #4f86c9, #9cc7a0, #f5d257, #fff3c4;
+  --ax-series: #f5d257, #93bdf0, #f29b7e, #9fd08a, #bcc3b8;
+  --ax-grade: #f1efe6 1, #bcc3b8 2, #7f8a83 2, #4b5650 2, #2a3430 3, #1f2724 3, #f5d257 1, #93bdf0 1;
+  --ax-texture: neutral;
+  --ax-shadow: none;
+  --ax-glass: 86%;
+  --ax-frost: 95%;
+  --ax-glass-blur: 6px;
+  --ax-glass-tint: #1f2724;
+  --ax-glass-fg: #f1efe6;
+  --ax-glass-muted: #dde2d8;
+  --ax-glass-sheen: transparent;
+  --ax-glass-edge: transparent;
+  --ax-glass-hi: transparent;
+  --ax-glass-lo: transparent;
+  --ax-glass-shadow: rgb(0 0 0 / .5);
+  --ax-ambient: 0.4;
+  --ax-ambient-spread: 300px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.1;
+  --ax-ambient-lift: 0.1;
+  /* Skin-private. */
+  --ax-sketch-grain: rgb(241 239 230 / .2);     /* chalk dust */
+  --ax-sketch-vignette: rgb(0 0 0 / .42);
+  --ax-sketch-marker: rgb(245 210 87 / .3);     /* swipe behind titles */
+  --ax-sketch-hl: rgb(245 210 87 / .2);         /* behind inline .accent */
+  --ax-sketch-tape: rgb(241 239 230 / .22);
+  --ax-sketch-fill-echo: rgb(245 210 87 / .3);  /* second pass beside filled boxes */
+  color-scheme: dark;
+}
+
+/* --- light: ink on warm paper ------------------------------------------- */
+:root[data-ax-theme="light"] {
+  --ax-bg: #f4f1e8;
+  --ax-fg: #1c1b22;
+  --ax-muted: #4f4c56;
+  --ax-line: #1c1b22;
+  --ax-faint: #cfc8b8;
+  --ax-accent: #b52d1a;
+  --ax-accent-2: #2f6fc0;
+  --ax-cmap: #f7c600, #f08a24, #e0402a, #9a2a1a, #3b1712;
+  --ax-series: #e0402a, #2f6fc0, #f7c600, #6fb34f, #8a8790;
+  --ax-grade: #f4f1e8 4, #e6e0d0 2, #cfc8b8 2, #8a8790 2, #4f4c56 2, #1c1b22 2, #e0402a 1, #2f6fc0 1, #f7c600 1;
+  --ax-texture: accent;
+  --ax-shadow: none;
+  --ax-glass: 90%;
+  --ax-frost: 97%;
+  --ax-glass-blur: 6px;
+  --ax-glass-tint: #f8f6ef;
+  --ax-glass-fg: #1c1b22;
+  --ax-glass-muted: #3d3b44;
+  --ax-glass-sheen: transparent;
+  --ax-glass-edge: transparent;
+  --ax-glass-hi: transparent;
+  --ax-glass-lo: transparent;
+  --ax-glass-shadow: rgb(70 55 30 / .35);
+  --ax-ambient: 0.45;
+  --ax-ambient-spread: 300px;
+  --ax-ambient-blur: 120px;
+  --ax-ambient-saturate: 1.2;
+  --ax-ambient-lift: 0.7;
+  --ax-sketch-grain: rgb(120 100 70 / .22);
+  --ax-sketch-vignette: rgb(120 100 70 / .15);
+  --ax-sketch-marker: rgb(247 198 0 / .55);
+  --ax-sketch-hl: rgb(247 198 0 / .4);
+  --ax-sketch-tape: rgb(240 225 170 / .7);
+  --ax-sketch-fill-echo: rgb(247 198 0 / .5);
+  color-scheme: light;
+}
+
+/* --- Texture ramps, per mode (the sheets are drawn in CSS, see the end) ------
+   ramp-1 is the colour that fills the sheet: light accent a red marker,
+   light neutral graphite, dark accent yellow chalk, dark neutral the chalk
+   dust of the wiped board; the other stops are its shades. */
+:root[data-ax-theme="light"] {
+  --ax-texture-accent: #5e170b, #982a16, #c2402a, #f08a6e;
+  --ax-texture-neutral: #2a2930, #5e5b66, #8a8790, #cfc8b8;
+}
+:root[data-ax-theme="dark"] {
+  --ax-texture-accent: #6b5a1e, #e6cb63, #efd98a, #fff3c4;
+  --ax-texture-neutral: #1f2724, #c9cfc4, #dde2d8, #f1efe6;
+}
+:root {
+  --ax-sketch-hand: 'AX Sketch Hand', var(--ax-sans);
+  --ax-font: var(--ax-sketch-hand);
+  --ax-stroke: 3px;
+  /* The trembling pen: noise displaces the outline a few pixels, never text.
+     Three seeds, so neighbouring boxes do not tremble in step. */
+  --ax-sketch-rough-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='r'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.022' numOctaves='2' seed='3'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='7' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#r");
+  --ax-sketch-rough-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='r'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.025' numOctaves='2' seed='11'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='7' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#r");
+  --ax-sketch-rough-3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='r'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02' numOctaves='2' seed='27'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='7' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/svg%3E#r");
+  /* Masks (only their alpha counts; the colour comes from a variable). */
+  --ax-sketch-grain-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.2 0 0 0 -1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --ax-sketch-cloud-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='960' height='540' preserveAspectRatio='none'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .009' numOctaves='3' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0 0 0 -.23'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* A marker swipe: a dense pass and a fainter second one, slightly off. */
+  --ax-sketch-swipe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cpath d='M3 9C40 6 90 8 140 5S190 4 197 7L198 33C160 36 110 33 60 36S12 37 2 34Z' fill-opacity='.85'/%3E%3Cpath d='M1 4C50 2 110 3 160 1L196 2 194 27C140 30 80 28 30 31L4 31Z' fill-opacity='.3'/%3E%3C/svg%3E");
+  /* A scribbled underline, two strokes. */
+  --ax-sketch-under: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 24' preserveAspectRatio='none'%3E%3Cpath d='M4 13C60 9 120 15 180 10S270 8 296 11' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M20 18C80 15 150 19 210 15S280 14 290 16' fill='none' stroke='black' stroke-opacity='.45' stroke-width='2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  /* A hand-ruled line for tables: a slight wobble, a thin second stroke. */
+  --ax-sketch-rule: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 8' preserveAspectRatio='none'%3E%3Cpath d='M1 4C60 3 120 5 200 4S330 3 399 5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M3 5.5C90 5 180 6.5 260 5.5S370 5 397 6' fill='none' stroke='black' stroke-opacity='.35' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  /* A dab of marker as a list bullet. */
+  --ax-sketch-dab: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 2.5C14.8 2.2 17.6 5.8 17.3 10.4 17 14.6 13.6 17.6 9.4 17.3 5 17 2.4 13.4 2.8 9.4 3.2 5.2 6 2.8 10 2.5Z' fill-opacity='.9'/%3E%3Cpath d='M8.6 4.4C12.6 3.6 16 6.5 15.4 11 14.8 15 11 16.4 7.6 15.2' fill='none' stroke='black' stroke-opacity='.5' stroke-width='1.2'/%3E%3C/svg%3E");
+}
+
+/* --- Text on textured slides ----------------------------------------------- */
+/* Paper-white on the red marker (light accent) and on the wiped board (dark
+   neutral); ink on the pencil hatching (light neutral); board-coloured
+   letters on the yellow chalk fill (dark accent), as if written into it. */
+/* .ax-morph > [data-ax-texture]: a morph stand-in from a textured slide. The
+   engine gives it the slide's text colours; the marker and highlight
+   colours, the skin's own, follow here. */
+:is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="accent"] {
+  --ax-fg: #ffffff; --ax-muted: #fff0ea; --ax-line: #ffffff; --ax-faint: #f08a6e;
+  --ax-accent: #ffe58a; --ax-accent-2: #1c1b22; color: var(--ax-fg);
+  --ax-sketch-marker: rgb(255 214 120 / .28); --ax-sketch-hl: rgb(255 255 255 / .16);
+}
+:is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="neutral"] {
+  --ax-fg: #ffffff; --ax-muted: #cfccd6; --ax-line: #ffffff; --ax-faint: #57545e;
+  --ax-accent: #f7c600; --ax-accent-2: #93bdf0; color: var(--ax-fg);
+  --ax-sketch-marker: rgb(247 198 0 / .3); --ax-sketch-hl: rgb(247 198 0 / .2);
+}
+:root[data-ax-theme="light"] :is(slide, .ax-morph > *)[data-ax-texture="neutral"] {
+  --ax-fg: #1c1b22; --ax-muted: #403d47; --ax-line: #1c1b22; --ax-faint: #8a8790;
+  --ax-accent: #a8291a; --ax-accent-2: #2a64ad;
+  --ax-sketch-marker: rgb(247 198 0 / .55); --ax-sketch-hl: rgb(247 198 0 / .45);
+}
+:root[data-ax-theme="dark"] :is(slide, .ax-morph > *)[data-ax-texture="accent"] {
+  --ax-fg: #1f2724; --ax-muted: #3d3a26; --ax-line: #1f2724; --ax-faint: #9a8740;
+  --ax-accent: #6e1a0a; --ax-accent-2: #1d4f8f;
+  --ax-sketch-marker: rgb(31 39 36 / .16); --ax-sketch-hl: rgb(31 39 36 / .14);
+}
+/* The footer and progress bar lie outside the filled field, on the bare
+   paper or board: they keep the plain colours of the theme. */
+:root[data-ax-theme="light"] .ax-hud[data-ax-texture] {
+  --ax-fg: #1c1b22; --ax-muted: #4f4c56; --ax-line: #1c1b22; --ax-faint: #cfc8b8;
+  --ax-accent: #b52d1a; --ax-accent-2: #2f6fc0;
+}
+:root[data-ax-theme="dark"] .ax-hud[data-ax-texture] {
+  --ax-fg: #f1efe6; --ax-muted: #bcc3b8; --ax-line: #f1efe6; --ax-faint: #4b5650;
+  --ax-accent: #f5d257; --ax-accent-2: #93bdf0;
+}
+
+/* --- Ground: paper grain, mottling, vignette --------------------------------- */
+/* On screen on <deck>, behind the stage and the texture canvas (the glow of
+   <img ambient> stays visible); a grain mask filled with a variable colour. */
+deck::before, deck::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+}
+deck::before {
+  background: var(--ax-sketch-grain);
+  -webkit-mask: var(--ax-sketch-grain-mask) 0 0 / 300px 300px, var(--ax-sketch-cloud-mask) 0 0 / 100% 100% no-repeat;
+  mask: var(--ax-sketch-grain-mask) 0 0 / 300px 300px, var(--ax-sketch-cloud-mask) 0 0 / 100% 100% no-repeat;
+}
+deck::after { background: radial-gradient(ellipse 75% 75% at 50% 50%, transparent 55%, var(--ax-sketch-vignette)); }
+html:is(.ax-print, .ax-edit, .ax-edit-loading) deck::before, html:is(.ax-print, .ax-edit, .ax-edit-loading) deck::after { display: none; }
+/* On paper and in the overview each slide carries its own vignette and, in a
+   pseudo-element before all content, its grain (an ambient glow, also at
+   z-index -1 but later in the slide, still lies above it). */
+html:is(.ax-print, .ax-edit) slide:not([data-ax-texture]) {
+  background-image: radial-gradient(ellipse 75% 75% at 50% 50%, transparent 55%, var(--ax-sketch-vignette));
+}
+html:is(.ax-print, .ax-edit) slide:not([data-ax-texture])::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--ax-sketch-grain);
+  -webkit-mask: var(--ax-sketch-grain-mask) 0 0 / 300px 300px, var(--ax-sketch-cloud-mask) 0 0 / 100% 100% no-repeat;
+  mask: var(--ax-sketch-grain-mask) 0 0 / 300px 300px, var(--ax-sketch-cloud-mask) 0 0 / 100% 100% no-repeat;
+}
+
+/* --- Titles ------------------------------------------------------------------- */
+:is(slide, .ax-morph) > :is(h1, h2) { -webkit-text-stroke: 0.012em currentColor; }
+/* h1: a marker swipe behind the lower part of the words, pushed right and up
+   as in the drawings. The title keeps its place; only its width shrinks to
+   the text so the swipe ends with it. Not on titles that hold a panel.
+   .ax-morph > h1 is the stand-in of a title in a morph (a clone in the
+   overlay, as wide as the original's box): it keeps the swipe. */
+slide > h1:not(:has(> :is(.glass, .frost, .smoke, .milk))) { width: fit-content; }
+.ax-morph > h1 { isolation: isolate; }
+:is(slide, .ax-morph) > h1:not(:has(> :is(.glass, .frost, .smoke, .milk)))::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  left: -0.18em; right: -0.42em; top: 0.38em; bottom: -0.04em;
+  background: var(--ax-sketch-marker);
+  -webkit-mask: var(--ax-sketch-swipe) 0 0 / 100% 100% no-repeat;
+  mask: var(--ax-sketch-swipe) 0 0 / 100% 100% no-repeat;
+  transform: translate(0.14em, -0.06em) rotate(-0.4deg);
+}
+/* h2 (title and chapter slides): a scribbled underline in the accent. */
+:is(slide, .ax-morph) > h2 { position: relative; }
+:is(slide, .ax-morph) > h2::after {
+  content: ""; position: absolute; left: -0.25em; right: -0.25em; bottom: -0.32em; height: 0.36em; pointer-events: none;
+  background: var(--ax-accent);
+  -webkit-mask: var(--ax-sketch-under) 0 0 / 100% 100% no-repeat;
+  mask: var(--ax-sketch-under) 0 0 / 100% 100% no-repeat;
+}
+
+/* --- Accent text: a marker highlight, swiped at a slight angle ---------------- */
+:is(slide, .ax-morph) :is(span, b, strong, em, i, a, p, li).accent {
+  background: linear-gradient(-1.5deg, transparent 6%, var(--ax-sketch-hl) 9% 90%, transparent 93%) 0.12em 92% / 100% 0.62em no-repeat;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+:is(slide, .ax-morph) li.accent { width: fit-content; }
+/* On smoked glass the yellow wash turns to mud; the accent colour alone carries it. */
+:is(slide, .ax-morph) .smoke { --ax-sketch-hl: transparent; }
+
+/* --- Bold: a firmer pen, not a smeared synthetic bold ------------------------- */
+/* The hand has one weight. Chrome would embolden it by smearing the outline;
+   instead <b> is written with more pressure: a thin stroke around the
+   glyphs, the way a pen pressed harder widens the line. Serif and sans text
+   keep their real bold. */
+:is(slide, .ax-morph) :is(b, strong):not(.serif, .serif *, .sans, .sans *) {
+  font-weight: 400; font-synthesis: none; -webkit-text-stroke: 0.025em currentColor;
+}
+/* Italic: the hand has no italic either; a synthetic slant of handwriting
+   reads as handwriting leaning forward, so it stays. */
+
+/* --- Lists: a dab of marker as the bullet --------------------------------------- */
+:is(slide, .ax-morph) ul > li { list-style: none; position: relative; }
+:is(slide, .ax-morph) ul > li::before {
+  content: ""; position: absolute; left: -0.95em; top: 0.36em; width: 0.5em; height: 0.5em;
+  background: var(--ax-accent);
+  -webkit-mask: var(--ax-sketch-dab) center / contain no-repeat;
+  mask: var(--ax-sketch-dab) center / contain no-repeat;
+}
+
+/* --- Panels: a sheet of paper taped over the picture ---------------------------- */
+/* The outline is a pseudo-element with the trembling filter, so the text on
+   the panel stays crisp. The tape holds placed panels (at=). In a morph the
+   stand-in (a copy, a direct child of .ax-morph) keeps outline and tape; the
+   engine marks it with the original's at= as data-ax-at. */
+:is(slide, .ax-morph) :where(.glass, .frost) { position: relative; }
+:is(slide, .ax-morph) :is(.glass, .frost) { border-radius: 4px; }
+:is(slide, .ax-morph) :is(.glass, .frost)::before {
+  content: ""; position: absolute; inset: 2px; pointer-events: none; border-radius: 4px;
+  border: var(--ax-stroke) solid var(--ax-glass-fg); filter: var(--ax-sketch-rough-2);
+}
+slide :is(.glass, .frost)[at]::after, .ax-morph > :is(.glass, .frost)[data-ax-at]::after {
+  content: ""; position: absolute; left: 50%; top: -0.32em; width: 3.2em; height: 0.62em; pointer-events: none;
+  background: var(--ax-sketch-tape); transform: translateX(-50%) rotate(-3deg);
+}
+
+/* --- Diagrams: pen outlines that tremble ------------------------------------------- */
+/* The box keeps its size; its own border is hidden and drawn again, a little
+   inside (the box clips), on a filtered pseudo-element. border-color still
+   holds the colour of .accent, .muted and friends, so the copy inherits it. */
+/* The hand runs a little wider in its capitals than the sans, and the redrawn
+   outline sits inside the box: box text is written a touch smaller, so a
+   long word keeps clear of the line (the box geometry is the engine's). */
+diagram > box { border-style: hidden; font-size: 0.92em; }
+diagram > box::before {
+  content: ""; position: absolute; inset: 3px; pointer-events: none; border-radius: inherit;
+  border: var(--ax-stroke) solid; border-color: inherit; filter: var(--ax-sketch-rough-1);
+}
+diagram > box:nth-of-type(3n+2)::before { filter: var(--ax-sketch-rough-2); }
+diagram > box:nth-of-type(3n)::before { filter: var(--ax-sketch-rough-3); }
+diagram > box[double]::after { filter: var(--ax-sketch-rough-3); }
+/* Filled boxes: the marker, with a fainter second pass off to one side. */
+diagram > box[fill] { box-shadow: 9px -7px 0 0 var(--ax-sketch-fill-echo); }
+diagram > box[shape="circle"][fill] { box-shadow: none; }
+/* Arrow lines and heads: one filter over the whole line layer (labels are HTML, unfiltered). */
+.ax-diagram-lines { filter: var(--ax-sketch-rough-1); }
+
+/* --- Tables: hand-ruled lines ---------------------------------------------------- */
+/* The rules are masks on pseudo-elements, so the cells keep their metrics
+   (also in <datatable>, which measures its own column widths). ::before,
+   because ::after of a sorted <datatable> header holds the engine's arrow. */
+:is(slide, .ax-morph) :is(th, td) { border-bottom-color: transparent; position: relative; }
+:is(slide, .ax-morph) :is(th, td)::before {
+  content: ""; position: absolute; left: -2px; right: -2px; bottom: -3px; height: 7px; pointer-events: none;
+  background: var(--ax-faint);
+  -webkit-mask: var(--ax-sketch-rule) 0 0 / 100% 100% no-repeat;
+  mask: var(--ax-sketch-rule) 0 0 / 100% 100% no-repeat;
+}
+:is(slide, .ax-morph) th::before { background: var(--ax-line); }
+:is(slide, .ax-morph) tbody tr:last-child td::before { display: none; }
+:is(slide, .ax-morph) datatable th { position: sticky; }
+:is(slide, .ax-morph) datatable :is(th, td)::before { bottom: 0; }
+/* <datatable> sizes each column for its widest entry with every digit
+   measured as a 0, assuming tabular figures; the hand has none, and its 4, 5
+   and 8 are wider than its 0. Narrower side padding (the engine reserves
+   0.9em a side) gives that slack back, so codes like W255 keep their last
+   digit instead of an ellipsis. */
+:is(slide, .ax-morph) datatable :is(th, td) { padding-left: 0.6em; padding-right: 0.6em; }
+
+/* --- HUD ------------------------------------------------------------------------ */
+.ax-progress { left: var(--ax-pad-x); right: var(--ax-pad-x); bottom: 10px; height: 8px; background: none; }
+.ax-progress::before { content: ""; position: absolute; inset: 0; background: var(--ax-faint);
+  -webkit-mask: var(--ax-sketch-rule) 0 0 / 100% 100% no-repeat; mask: var(--ax-sketch-rule) 0 0 / 100% 100% no-repeat; }
+.ax-progress > div { position: relative; background: var(--ax-accent);
+  -webkit-mask: var(--ax-sketch-under) 0 0 / 100% 100% no-repeat; mask: var(--ax-sketch-under) 0 0 / 100% 100% no-repeat; }
+
+/* --- Section slides: a filled sheet (kind css) --------------------------------
+   The window is the bare paper or board (ground colour, grain, mottling and
+   vignette, as the deck draws them behind plain slides), with one filled
+   field per slide: broad marker swipes that stop short of the edges, made of
+   streaky bands with ragged ends that darken where they overlap (light
+   accent, red); pencil hatching, crossed toward the edges and open behind
+   the title (light neutral); the same swipes in yellow chalk, broken by the
+   board's grain (dark accent); eraser wipes of chalk dust (dark neutral).
+   The field belongs to its slide and moves with it: a tile of the slide
+   spacing (--ax-texture-period: slide, gap and bleed) from the slide's
+   left edge in its window (--ax-texture-slide-x); parallax 1 keeps the
+   grain and the chalk (patterns at --ax-texture-x) on the slides too.
+   Every field stays inside the slide's 1920 px (the wipes are drawn
+   narrower for that), as a tile ends at the slide's left edge. The wobble of the
+   hand is in the drawn geometry, no displacement filter (a page turn stays
+   cheap). Masks generated, alpha only. */
+:root {
+  --ax-texture-params: "kind css, parallax 1";
+  --ax-sketch-tex-strokes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='black' stroke-linecap='round'%3E%3Cpath d='M127 179Q127 179 223 180Q320 181 429 180Q538 178 632 181Q727 183 875 183Q1024 184 1163 181Q1302 179 1419 181Q1535 183 1635 184Q1735 186 1774 184L1813 182' stroke-width='56.4' stroke-opacity='0.89'/%3E%3Cpath d='M113 225Q113 225 248 225Q382 225 510 225Q639 225 733 227Q827 229 936 229Q1046 229 1153 230Q1260 231 1421 231Q1582 231 1695 230L1808 230' stroke-width='56.4' stroke-opacity='0.88'/%3E%3Cpath d='M98 273Q98 273 204 274Q311 274 471 273Q631 272 751 273Q870 273 992 275Q1113 277 1234 274Q1355 272 1453 274Q1551 277 1667 276L1783 276' stroke-width='56.4' stroke-opacity='0.87'/%3E%3Cpath d='M356 241Q356 241 490 241Q624 242 729 241Q835 241 953 242Q1071 244 1189 244Q1307 244 1422 243Q1537 243 1619 244L1702 245' stroke-width='6.1' stroke-opacity='.35'/%3E%3Cpath d='M339 225Q339 225 504 224Q670 224 838 225Q1006 227 1144 227Q1281 227 1410 227Q1539 227 1562 227L1584 228' stroke-width='3.6' stroke-opacity='.35'/%3E%3Cpath d='M152 307Q152 307 266 307Q379 306 484 304Q588 302 705 304Q823 305 990 303Q1158 301 1287 299Q1415 296 1581 295Q1746 295 1758 293L1770 292' stroke-width='60.7' stroke-opacity='0.85'/%3E%3Cpath d='M151 361Q151 361 289 358Q427 356 563 356Q700 356 815 354Q930 352 1042 351Q1155 351 1247 350Q1338 349 1504 346Q1669 342 1727 343L1784 345' stroke-width='60.7' stroke-opacity='0.89'/%3E%3Cpath d='M145 408Q145 408 311 408Q477 408 578 404Q679 401 778 400Q876 399 1002 398Q1128 397 1287 398Q1445 398 1546 396Q1647 395 1710 394L1772 394' stroke-width='60.7' stroke-opacity='0.85'/%3E%3Cpath d='M232 334Q232 334 366 331Q500 329 647 329Q793 329 944 328Q1096 326 1187 325Q1279 323 1375 323Q1471 323 1555 322L1640 321' stroke-width='4.0' stroke-opacity='.35'/%3E%3Cpath d='M266 388Q266 388 381 387Q496 387 610 386Q724 384 858 383Q992 383 1091 382Q1189 380 1320 379Q1451 378 1589 376L1727 374' stroke-width='5.8' stroke-opacity='.35'/%3E%3Cpath d='M116 431Q116 431 284 430Q452 429 549 429Q646 429 801 430Q955 432 1081 432Q1207 431 1300 431Q1392 431 1518 430Q1643 430 1728 429L1813 429' stroke-width='60.2' stroke-opacity='0.85'/%3E%3Cpath d='M116 480Q116 480 262 481Q408 483 555 481Q703 480 812 480Q921 479 1050 480Q1179 480 1346 479Q1512 477 1640 478Q1768 479 1801 480L1834 481' stroke-width='60.2' stroke-opacity='0.89'/%3E%3Cpath d='M146 532Q146 532 304 531Q462 531 607 530Q751 528 913 528Q1076 528 1215 530Q1354 531 1520 531Q1686 531 1772 529L1859 527' stroke-width='60.2' stroke-opacity='0.86'/%3E%3Cpath d='M203 479Q203 479 317 480Q432 481 581 480Q730 479 829 480Q929 480 1074 479Q1220 477 1338 478Q1455 478 1553 478L1651 477' stroke-width='6.8' stroke-opacity='.35'/%3E%3Cpath d='M231 472Q231 472 375 471Q519 471 657 471Q795 471 915 472Q1036 473 1163 472Q1290 471 1430 470Q1569 470 1572 470L1575 470' stroke-width='4.1' stroke-opacity='.35'/%3E%3Cpath d='M147 561Q147 561 277 560Q407 559 546 560Q684 561 794 558Q903 556 1037 555Q1170 554 1285 555Q1401 555 1561 553Q1722 552 1772 553L1823 554' stroke-width='59.0' stroke-opacity='0.89'/%3E%3Cpath d='M157 610Q157 610 280 610Q402 611 511 611Q619 611 776 610Q933 609 1093 605Q1253 602 1389 601Q1526 600 1677 601L1828 602' stroke-width='59.0' stroke-opacity='0.89'/%3E%3Cpath d='M169 662Q169 662 308 661Q446 659 574 659Q701 658 819 656Q936 654 1055 653Q1173 652 1313 653Q1453 654 1550 651Q1646 647 1747 649L1847 650' stroke-width='59.0' stroke-opacity='0.85'/%3E%3Cpath d='M212 598Q212 598 356 598Q500 597 604 595Q707 594 871 593Q1034 593 1157 592Q1280 591 1428 590Q1575 589 1673 589Q1770 588 1779 587L1788 586' stroke-width='4.4' stroke-opacity='.35'/%3E%3Cpath d='M360 625Q360 625 490 623Q619 621 777 621Q934 621 1096 620Q1257 618 1365 618Q1473 617 1613 616L1752 614' stroke-width='6.6' stroke-opacity='.35'/%3E%3Cpath d='M91 677Q91 677 230 678Q369 680 519 681Q668 682 772 683Q876 684 1009 685Q1141 686 1248 687Q1356 687 1490 688Q1624 688 1676 688L1729 689' stroke-width='56.8' stroke-opacity='0.86'/%3E%3Cpath d='M103 722Q103 722 236 725Q369 727 488 726Q608 725 701 726Q794 727 930 727Q1066 727 1209 728Q1352 729 1452 732Q1551 735 1657 735L1763 736' stroke-width='56.8' stroke-opacity='0.87'/%3E%3Cpath d='M130 770Q130 770 271 772Q412 774 561 774Q711 775 822 775Q933 775 1053 776Q1174 777 1285 777Q1397 778 1524 777Q1650 776 1718 778L1786 781' stroke-width='56.8' stroke-opacity='0.89'/%3E%3Cpath d='M341 758Q341 758 463 758Q585 758 727 760Q870 762 1006 763Q1142 764 1249 764Q1355 763 1411 765L1466 766' stroke-width='4.9' stroke-opacity='.35'/%3E%3Cpath d='M248 691Q248 691 375 692Q502 692 642 694Q782 695 927 696Q1072 697 1221 697Q1371 697 1440 698L1510 699' stroke-width='6.2' stroke-opacity='.35'/%3E%3Cpath d='M64 800Q64 800 166 801Q269 803 380 803Q492 803 606 802Q720 801 827 802Q935 804 1081 804Q1228 804 1372 805Q1517 806 1631 806L1745 807' stroke-width='61.5' stroke-opacity='0.85'/%3E%3Cpath d='M89 851Q89 851 212 850Q335 849 495 851Q655 854 747 854Q840 855 977 855Q1115 855 1245 857Q1375 859 1495 859Q1615 858 1689 858L1763 857' stroke-width='61.5' stroke-opacity='0.86'/%3E%3Cpath d='M124 900Q124 900 256 900Q387 900 539 900Q692 901 833 903Q974 905 1082 906Q1191 906 1327 906Q1464 905 1593 906Q1722 906 1760 907L1798 908' stroke-width='61.5' stroke-opacity='0.86'/%3E%3Cpath d='M148 829Q148 829 288 831Q428 833 536 832Q644 832 777 832Q910 833 1032 834Q1155 836 1262 836Q1369 837 1502 837Q1635 836 1659 837L1684 838' stroke-width='3.4' stroke-opacity='.35'/%3E%3Cpath d='M286 830Q286 830 429 830Q571 830 686 831Q801 832 963 833Q1125 833 1277 834Q1429 834 1474 835L1519 837' stroke-width='6.1' stroke-opacity='.35'/%3E%3C/g%3E%3C/svg%3E");
+  --ax-sketch-tex-hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3Cfilter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='70'/%3E%3C/filter%3E%3Cmask id='p'%3E%3Cpath d='M150 152L180 141L210 162L240 138L270 163L300 158L330 156L360 151L390 141L420 146L450 155L480 154L510 147L540 158L570 137L600 144L630 139L660 145L690 158L720 157L750 140L780 145L810 139L840 155L870 148L900 142L930 146L960 160L990 148L1020 155L1050 154L1080 149L1110 152L1140 146L1170 142L1200 150L1230 145L1260 145L1290 141L1320 162L1350 148L1380 142L1410 137L1440 142L1470 160L1500 145L1530 155L1560 142L1590 154L1620 149L1650 157L1680 151L1710 147L1740 144L1770 153L1779 150L1775 180L1769 210L1765 240L1781 270L1780 300L1760 330L1775 360L1778 390L1775 420L1783 450L1781 480L1763 510L1784 540L1765 570L1767 600L1783 630L1761 660L1767 690L1774 720L1764 750L1763 780L1778 810L1773 840L1777 870L1778 900L1780 930L1770 941L1740 939L1710 943L1680 930L1650 936L1620 930L1590 943L1560 934L1530 928L1500 935L1470 924L1440 920L1410 927L1380 920L1350 916L1320 919L1290 929L1260 937L1230 917L1200 934L1170 919L1140 930L1110 924L1080 928L1050 936L1020 928L990 927L960 936L930 919L900 926L870 936L840 939L810 943L780 923L750 934L720 925L690 936L660 940L630 920L600 926L570 942L540 926L510 934L480 939L450 924L420 938L390 916L360 926L330 921L300 926L270 922L240 917L210 938L180 921L150 932L152 930L160 900L160 870L153 840L141 810L157 780L139 750L162 720L145 690L143 660L142 630L147 600L158 570L160 540L157 510L156 480L143 450L145 420L145 390L148 360L160 330L164 300L138 270L163 240L162 210L149 180L155 150Z' fill='white'/%3E%3C/mask%3E%3Cmask id='e'%3E%3Crect width='1920' height='1080' fill='white'/%3E%3Cellipse cx='960' cy='545' rx='760' ry='260' fill='black' filter='url(%23b)'/%3E%3C/mask%3E%3Cmask id='e2'%3E%3Crect width='1920' height='1080' fill='white'/%3E%3Cellipse cx='960' cy='545' rx='620' ry='190' fill='black' fill-opacity='.8' filter='url(%23b)'/%3E%3C/mask%3E%3Cpattern id='h1' width='176' height='176' patternUnits='userSpaceOnUse' patternTransform='rotate(-58)'%3E%3Cg fill='none' stroke='black'%3E%3Cpath d='M-4 0.9L180 0.2' stroke-opacity='0.42' stroke-width='2.2'/%3E%3Cpath d='M-4 15.1L180 14.2' stroke-opacity='0.45' stroke-width='1.7'/%3E%3Cpath d='M-4 26.8L180 26.9' stroke-opacity='0.24' stroke-width='2.0'/%3E%3Cpath d='M-4 39.5L180 39.1' stroke-opacity='0.25' stroke-width='1.8'/%3E%3Cpath d='M-4 52.2L180 53.1' stroke-opacity='0.54' stroke-width='1.6'/%3E%3Cpath d='M-4 65.4L180 65.6' stroke-opacity='0.34' stroke-width='1.6'/%3E%3Cpath d='M-4 78.1L180 77.7' stroke-opacity='0.47' stroke-width='1.4'/%3E%3Cpath d='M-4 90.2L180 89.5' stroke-opacity='0.34' stroke-width='1.5'/%3E%3Cpath d='M-4 99.4L180 99.5' stroke-opacity='0.24' stroke-width='1.7'/%3E%3Cpath d='M-4 108.4L180 107.8' stroke-opacity='0.28' stroke-width='1.5'/%3E%3Cpath d='M-4 121.7L180 122.0' stroke-opacity='0.37' stroke-width='2.0'/%3E%3Cpath d='M-4 133.0L180 133.2' stroke-opacity='0.46' stroke-width='1.7'/%3E%3Cpath d='M-4 147.2L180 148.0' stroke-opacity='0.29' stroke-width='1.9'/%3E%3Cpath d='M-4 161.1L180 162.0' stroke-opacity='0.23' stroke-width='1.9'/%3E%3C/g%3E%3C/pattern%3E%3Cpattern id='h2' width='176' height='176' patternUnits='userSpaceOnUse' patternTransform='rotate(34)'%3E%3Cg fill='none' stroke='black'%3E%3Cpath d='M-4 0.8L180 0.6' stroke-opacity='0.27' stroke-width='1.4'/%3E%3Cpath d='M-4 16.4L180 16.7' stroke-opacity='0.30' stroke-width='1.3'/%3E%3Cpath d='M-4 32.3L180 31.8' stroke-opacity='0.27' stroke-width='1.9'/%3E%3Cpath d='M-4 48.2L180 49.1' stroke-opacity='0.34' stroke-width='1.4'/%3E%3Cpath d='M-4 64.3L180 64.7' stroke-opacity='0.31' stroke-width='1.5'/%3E%3Cpath d='M-4 82.6L180 81.7' stroke-opacity='0.20' stroke-width='1.6'/%3E%3Cpath d='M-4 98.3L180 99.3' stroke-opacity='0.38' stroke-width='1.8'/%3E%3Cpath d='M-4 117.2L180 117.4' stroke-opacity='0.37' stroke-width='1.3'/%3E%3Cpath d='M-4 132.9L180 132.6' stroke-opacity='0.24' stroke-width='1.3'/%3E%3Cpath d='M-4 152.9L180 152.3' stroke-opacity='0.17' stroke-width='1.5'/%3E%3C/g%3E%3C/pattern%3E%3C/defs%3E%3Cg mask='url(%23p)'%3E%3Crect width='1920' height='1080' fill='url(%23h1)' mask='url(%23e2)'/%3E%3Crect width='1920' height='1080' fill='url(%23h2)' mask='url(%23e)'/%3E%3C/g%3E%3C/svg%3E");
+  --ax-sketch-tex-smudge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3Cfilter id='b' filterUnits='userSpaceOnUse' x='-300' y='-300' width='2520' height='1680'%3E%3CfeGaussianBlur stdDeviation='14'/%3E%3C/filter%3E%3C/defs%3E%3Cg transform='translate(960 0) scale(.86 1) translate(-960 0)'%3E%3Cg fill='none' stroke='black' stroke-linecap='round' filter='url(%23b)'%3E%3Cpath d='M121 396A1500 1500 0 0 1 1799 396' stroke-width='200' stroke-opacity='0.5'/%3E%3Cpath d='M121 396A1500 1500 0 0 1 1799 396' stroke-width='226' stroke-opacity='0.25' stroke-dasharray='3 9'/%3E%3Cpath d='M30 563A1480 1480 0 0 1 1640 478' stroke-width='170' stroke-opacity='0.4'/%3E%3Cpath d='M30 563A1480 1480 0 0 1 1640 478' stroke-width='196' stroke-opacity='0.20' stroke-dasharray='3 9'/%3E%3Cpath d='M246 642A1460 1460 0 0 1 1878 699' stroke-width='190' stroke-opacity='0.45'/%3E%3Cpath d='M246 642A1460 1460 0 0 1 1878 699' stroke-width='216' stroke-opacity='0.23' stroke-dasharray='3 9'/%3E%3Cpath d='M129 808A1450 1450 0 0 1 1708 780' stroke-width='160' stroke-opacity='0.35'/%3E%3Cpath d='M129 808A1450 1450 0 0 1 1708 780' stroke-width='186' stroke-opacity='0.17' stroke-dasharray='3 9'/%3E%3Cpath d='M260 893A1440 1440 0 0 1 1700 893' stroke-width='150' stroke-opacity='0.3'/%3E%3Cpath d='M260 893A1440 1440 0 0 1 1700 893' stroke-width='176' stroke-opacity='0.15' stroke-dasharray='3 9'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  --ax-sketch-tex-chalk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='240'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .42' numOctaves='3' stitchTiles='stitch' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4 0 0 0 -.78'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.ax-texture-css {
+  --ax-sketch-tile: var(--ax-texture-period, 1920px) 1080px;
+  --ax-sketch-slide: var(--ax-texture-slide-x, 0px) var(--ax-texture-y);
+  --ax-sketch-at: var(--ax-texture-x) var(--ax-texture-y);
+  --ax-sketch-sheet: var(--ax-sketch-tex-strokes);
+  --ax-sketch-sheet-alpha: 1;
+  background:
+    radial-gradient(ellipse 75% 75% at 50% 50%, transparent 55%, var(--ax-sketch-vignette)) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x,
+    var(--ax-bg);
+}
+/* On screen the window draws only the field: the ground (paper or board,
+   grain, mottling, vignette) is the deck's, fixed to the window behind the
+   whole stage, so a textured slide has the same ground as a plain one up to
+   the window's edges, at rest, mid-ride and in every aspect ratio, with no
+   second vignette that could leave an edge. The grain over the field is
+   cut to the field. On paper and in the overview each page keeps its own
+   ground (above). */
+.ax-texture-windows > .ax-texture-css { background: none; }
+.ax-texture-css::before, .ax-texture-css::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+}
+.ax-texture-css::before {
+  background: var(--ax-ramp-1); opacity: var(--ax-sketch-sheet-alpha);
+  -webkit-mask: var(--ax-sketch-sheet) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x;
+  mask: var(--ax-sketch-sheet) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x;
+}
+/* The grain over everything, the field included. */
+.ax-texture-css::after {
+  background: var(--ax-sketch-grain);
+  -webkit-mask: var(--ax-sketch-grain-mask) var(--ax-sketch-at) / 300px 300px, var(--ax-sketch-cloud-mask) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x;
+  mask: var(--ax-sketch-grain-mask) var(--ax-sketch-at) / 300px 300px, var(--ax-sketch-cloud-mask) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x;
+}
+.ax-texture-windows > .ax-texture-css::after {
+  -webkit-mask: var(--ax-sketch-grain-mask) var(--ax-sketch-at) / 300px 300px, var(--ax-sketch-sheet) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--ax-sketch-grain-mask) var(--ax-sketch-at) / 300px 300px, var(--ax-sketch-sheet) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x;
+  mask-composite: intersect;
+}
+:root[data-ax-theme="light"] .ax-texture-css[data-ax-texture="neutral"] { --ax-sketch-sheet: var(--ax-sketch-tex-hatch); }
+:root[data-ax-theme="dark"] .ax-texture-css[data-ax-texture="neutral"] { --ax-sketch-sheet: var(--ax-sketch-tex-smudge); --ax-sketch-sheet-alpha: .24; }
+/* Chalk: the swipes broken up by the board where the chalk skipped, except
+   in a calm band behind the title and its subtitle, where the chalk was
+   pressed on and covers (the dark letters need it under them). */
+:root[data-ax-theme="dark"] .ax-texture-css[data-ax-texture="accent"] {
+  --ax-sketch-dense: radial-gradient(ellipse 820px 190px at 960px 545px, rgb(0 0 0 / .96) 60%, transparent 100%);
+}
+:root[data-ax-theme="dark"] .ax-texture-css[data-ax-texture="accent"]::before {
+  -webkit-mask: var(--ax-sketch-sheet) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x,
+    var(--ax-sketch-dense) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x,
+    var(--ax-sketch-tex-chalk) var(--ax-sketch-at) / 480px 240px;
+  -webkit-mask-composite: source-in, source-over;
+  mask: var(--ax-sketch-sheet) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x,
+    var(--ax-sketch-dense) var(--ax-sketch-slide) / var(--ax-sketch-tile) repeat-x,
+    var(--ax-sketch-tex-chalk) var(--ax-sketch-at) / 480px 240px;
+  mask-composite: intersect, add;
+}
+
+/* --- Blocks: a pen stroke at the left ------------------------------------------- */
+/* The rule of definition and theorem is drawn again on a trembling
+   pseudo-element (the text stays crisp), in the colour of the block's rule. */
+:is(slide, .ax-morph) :is(.definition, .theorem) { position: relative; border-left-style: hidden; }
+:is(slide, .ax-morph) :is(.definition, .theorem)::before {
+  content: ""; position: absolute; left: 0; top: -0.1em; bottom: -0.1em; pointer-events: none;
+  border-left: var(--ax-stroke) solid; border-color: inherit; filter: var(--ax-sketch-rough-2);
+}
+:is(slide, .ax-morph) .theorem::before { filter: var(--ax-sketch-rough-3); }

@@ -10,7 +10,7 @@
 //
 // Configuration (JSON, written by demo_import.py from a profile in
 // engine/demo_profiles.json):
-//   attrs   {"data-skin": "theme", "data-theme": "polarity", "data-x": {"grey": "a", "light": "b"}}
+//   attrs   {"data-skin": "theme", "data-theme": "polarity", "data-x": {"dark": "a", "light": "b"}}
 //           attributes set on <html>: "theme" is the deck's theme name, "polarity"
 //           "light" or "dark" (from the background), an object maps theme name
 //           first, then polarity, to a value (no match: attribute left alone)
@@ -18,7 +18,7 @@
 //   vars    {"--page-bg": "bg", "--panel": "fg 8% bg", "--on": "on accent", "--x": {"css": "none"}}
 //           CSS variables set inline on <html>; see evalColor for the colour
 //           expressions, {"css": "..."} is a literal value
-//   themes  {"light": {"vars": {...}}, "grey": {"vars": {...}}}  overrides per
+//   themes  {"light": {"vars": {...}}, "dark": {"vars": {...}}}  overrides per
 //           polarity, then per theme name (null as a value unsets a variable)
 //   font    ["--font-var", ...]  variables that get the deck's font-family
 //   hide    ["body > header", ...]  selectors hidden while in a deck
@@ -29,12 +29,12 @@
 (function () {
   'use strict';
 
-  // The palettes of engine/alexplain.css, for theme messages without colours
-  // (engines before 0.44.0). tests/_selftest.mjs compares them with the CSS.
+  // The palettes of the default skin (slate) in engine/alexplain.css, for
+  // theme messages without colours (engines before 0.44.0) and for "only".
+  // tests/_selftest.mjs compares them with the CSS.
   var PALETTES = {
-    grey: { bg: '#55595f', fg: '#ffffff', muted: '#c9cfd2', line: '#ffffff', faint: '#7b8187', accent: '#6fe3d2', accent2: '#b4f2e9' },
-    dark: { bg: '#0c0c0c', fg: '#ffffff', muted: '#b3b3b3', line: '#ffffff', faint: '#4d4d4d', accent: '#fa000f', accent2: '#cc0000' },
-    light: { bg: '#ffffff', fg: '#0c0c0c', muted: '#737373', line: '#0c0c0c', faint: '#d9d9d9', accent: '#fa000f', accent2: '#cc0000' },
+    dark: { bg: '#55595f', fg: '#ffffff', muted: '#c9cfd2', line: '#ffffff', faint: '#7b8187', accent: '#6fe3d2', accent2: '#b4f2e9' },
+    light: { bg: '#ffffff', fg: '#22262b', muted: '#646b72', line: '#22262b', faint: '#d5dadd', accent: '#0f8f80', accent2: '#0a6b60' },
   };
   var NAMES = ['bg', 'fg', 'muted', 'line', 'faint', 'accent', 'accent2'];
   var KEYWORDS = { transparent: [0, 0, 0, 0], black: [0, 0, 0, 1], white: [255, 255, 255, 1] };
@@ -101,9 +101,9 @@
   }
 
   // The seven deck colours of a theme message: its colours where valid, the
-  // rest from the palette of its theme (grey if unknown). Values are [r,g,b,a].
+  // rest from the palette of its theme (dark if unknown). Values are [r,g,b,a].
   function themeColors(msg) {
-    var base = PALETTES[msg && msg.theme] || PALETTES.grey;
+    var base = PALETTES[msg && msg.theme] || PALETTES.dark;
     var given = (msg && msg.colors) || {};
     var out = {};
     NAMES.forEach(function (k) { out[k] = parseColor(given[k]) || parseColor(base[k]); });
@@ -167,7 +167,7 @@
   // scheme: 'light'|'dark'|null, vars: {name: value or null}, problems }.
   function resolve(config, msg) {
     var colors = themeColors(msg);
-    var theme = (msg && msg.theme) || 'grey';
+    var theme = (msg && msg.theme) || 'dark';
     var pol = polarity(colors.bg);
     // A page that exists in one polarity only keeps it: in a deck theme of the
     // other polarity it takes the deck's palette of its own (dark or light).

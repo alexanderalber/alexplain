@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>skin turn</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for the turn hook: own/turn.css sets --ax-transition: cut in
+     dark (travel in light) and a short CRT redraw on the marked slides.
+     "travel" has its own transition attribute, which wins over the skin;
+     "box-a" and "box-b" share a morph pair, which stays; "lone-a" and
+     "lone-b" share only a title pair, which follows the skin. hook.js
+     records the effect hook slide with its kind. Driven by
+     tests/browser_check.mjs, section "turn". -->
+<deck themes="dark light" skin="own/turn.css" fx="hook.js" footer="turn | {n} / {total}">
+  <slide id="one">
+    <h1>A tube screen</h1>
+    <p>Slides are not moved, the picture is redrawn.</p>
+    <ul>
+      <li>The old picture collapses for a moment</li>
+      <li>The new one is drawn from the top</li>
+      <li>Torn along its blocks, then still</li>
+    </ul>
+  </slide>
+  <slide id="two">
+    <h1>Second picture</h1>
+    <p class="accent">A line in the accent colour</p>
+    <p>And a longer line of ordinary text underneath it, to see the tear.</p>
+  </slide>
+  <slide id="travel" transition="travel">
+    <h1>This one travels</h1>
+    <p>Its transition attribute wins over the skin.</p>
+  </slide>
+  <slide id="box-a">
+    <h1>Morph</h1>
+    <div morph="box" at="200 380 300 300" style="background: var(--ax-accent)"></div>
+  </slide>
+  <slide id="box-b">
+    <h1>Morph</h1>
+    <div morph="box" at="1120 260 560 560" style="background: var(--ax-accent)"></div>
+  </slide>
+  <slide id="lone-a">
+    <h1 morph="t">Title pair</h1>
+    <p>Only the title morphs.</p>
+  </slide>
+  <slide id="lone-b">
+    <h1 morph="t">Title pair</h1>
+    <p>So the skin decides.</p>
+  </slide>
+  <slide id="chapter" texture>
+    <h2>Textured</h2>
+  </slide>
+  <slide id="last">
+    <h1>Last</h1>
+    <p>The end.</p>
+  </slide>
+</deck>
+</body>
+</html>

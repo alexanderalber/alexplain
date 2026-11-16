@@ -10,6 +10,7 @@ import { lerp } from './tween.js';
 import { linearTicks, formatNumber, matchWhere } from './scatter.js';
 import { decimals } from './table.js';
 import { seriesColor, textOn, mixRgb, formatValue, clamp01 } from './chart.js';
+import { snapRect, snapScale, snapBands, shrinkPlot, gridRound } from './snap.js';
 
 const BIG = 1.2;   // text size of highlighted rows, relative
 
@@ -18,8 +19,9 @@ const BIG = 1.2;   // text size of highlighted rows, relative
 //   where: [...], highlight: [names], values: 'auto' | null | digits,
 //   err: [[lo, hi], ...] (one pair per series), range: [a, b] | null,
 //   xLabel: string | null (null: default), orient: 'h' | 'v', legend: bool }
-// box: { w, h }. opts: { fs, measure(text) -> px, locale }.
-// Throws on unknown columns; the caller reports it.
+// box: { w, h }. opts: { fs, measure(text) -> px, locale, snap }.
+// snap (core/snap.js): plot edges, gridlines and the bars' long edges on the
+// skin's grid. Throws on unknown columns; the caller reports it.
 export function layoutBars(table, spec, box, opts = {}) {
   const fs = opts.fs ?? 31, locale = opts.locale ?? DEFAULT_LOCALE;
   const measure = opts.measure ?? (t => String(t).length * fs * 0.56);
@@ -111,6 +113,20 @@ export function layoutBars(table, spec, box, opts = {}) {
     const bottom = gap + fs * (anyHi ? BIG : 1) * 1.2 + nameShift;
     plot = { x: left, y: top, w: Math.max(10, box.w - left - gap), h: Math.max(10, box.h - top - bottom) };
   }
+  // On a grid: the plot's edges on grid lines, the value axis scaled so its
+  // ticks are too, the bands whole cells.
+  const snap = opts.snap || null, S = snap?.step;
+  if (snap) {
+    plot = snapRect(plot, snap);
+    const sc = snapScale(h ? plot.w : plot.h, t.domain, t.step, S, { fixed: !!r });
+    if (sc) { t.domain = sc.domain; plot = shrinkPlot(plot, h ? 'x' : 'y', sc); }
+    // What the bands give up is split before and after them, in whole cells.
+    const sb = snapBands(h ? plot.h : plot.w, Math.max(1, rows.length), S);
+    if (sb) {
+      const shift = Math.floor(((h ? plot.h : plot.w) - sb.len) / 2 / S) * S;
+      plot = h ? { ...plot, y: plot.y + shift, h: sb.len } : { ...plot, x: plot.x + shift, w: sb.len };
+    }
+  }
   const axis = h
     ? { domain: t.domain, p0: plot.x, p1: plot.x + plot.w, ticks, title, titlePos: { x: plot.x + plot.w / 2, y: box.h - fs * 0.45 } }
     : { domain: t.domain, p0: plot.y + plot.h, p1: plot.y, ticks, title, titlePos: { x: fs * 0.75, y: plot.y + plot.h / 2 } };
@@ -120,6 +136,14 @@ export function layoutBars(table, spec, box, opts = {}) {
   const band = (h ? plot.h : plot.w) / n;
   const start = h ? plot.y : plot.x;
   const thick = Math.min(band * 0.7, fs * 2.4);
+  // On a grid, the long edges of a bar lie on grid lines (not those of
+  // grouped bars: whole cells would make them too thin or close the gap).
+  const co = snap ? (h ? snap.y : snap.x) : 0;
+  const edges = (a, b) => {
+    if (!snap || band < 2 * S) return [a, b];
+    const a1 = gridRound(a, S, co);
+    return [a1, Math.max(a1 + S, gridRound(b, S, co))];
+  };
   const bars = [], errs = [], names = [];
   rows.forEach((r, i) => {
     const c = start + (i + 0.5) * band, hl = isHi(r);
@@ -138,9 +162,10 @@ export function layoutBars(table, spec, box, opts = {}) {
     };
     if (mode === 'stack') {
       let acc = 0;
-      series.forEach((col, s) => { const v = Math.max(0, num(r.row, col)); add(col, s, acc, acc + v, c - thick / 2, c + thick / 2); acc += v; });
+      const [e0, e1] = edges(c - thick / 2, c + thick / 2);
+      series.forEach((col, s) => { const v = Math.max(0, num(r.row, col)); add(col, s, acc, acc + v, e0, e1); acc += v; });
     } else if (mode === 'value') {
-      add(series[0], 0, 0, num(r.row, series[0]), c - thick / 2, c + thick / 2);
+      add(series[0], 0, 0, num(r.row, series[0]), ...edges(c - thick / 2, c + thick / 2));
     } else {
       const k = series.length, sub = Math.min(band * 0.8 / (k + 0.15 * (k - 1)), fs * 1.6), g = sub * 0.15;
       const c0 = c - (k * sub + (k - 1) * g) / 2;

@@ -1,13 +1,14 @@
 // Checks the attributes of alexplain's own tags against what the engine reads,
 // so a typo (layuot="split", to="tase") becomes a warning instead of silently
 // doing nothing. No DOM access here; deck.js walks the elements.
+import { skinProblem, skinsProblems } from './skins.js';
 
 // Attributes every element may carry, alexplain tags included.
 const GLOBAL = new Set(['id', 'class', 'style', 'title', 'lang', 'hidden', 'morph', 'at']);
 
 // Tag -> attributes the engine reads. Keep in step with engine/REFERENCE.md.
 export const TAGS = {
-  deck: ['theme', 'themes', 'font', 'sans', 'sans-src', 'footer', 'progress', 'speed', 'gap', 'parallax', 'fx', 'texture-params'],
+  deck: ['theme', 'themes', 'skin', 'skins', 'font', 'sans', 'sans-src', 'footer', 'progress', 'speed', 'gap', 'parallax', 'fx', 'texture-params'],
   slide: ['bare', 'layout', 'transition', 'texture', 'sound', 'sound-volume', 'sound-leave'],
   backdrop: ['layer'],
   demo: ['src', 'still', 'keys'],
@@ -37,7 +38,7 @@ export const TAGS = {
 
 // "tag attr" -> allowed values, for attributes with a fixed set of values.
 const VALUES = {
-  'deck theme': ['grey', 'dark', 'light'],
+  'deck theme': ['dark', 'light'],
   'deck font': ['serif'],
   'slide layout': ['full', 'split'],
   'slide transition': ['travel', 'stay', 'cut'],
@@ -127,6 +128,42 @@ function checkArrow(attrs) {
   return out;
 }
 
+// <deck>: themes lists theme names (dark, light); skin is a shipped skin
+// (core/skins.js) or a path to a .css file of the deck's own, skins a list
+// of those (the Shift+T cycle).
+const THEMES = ['dark', 'light'];
+function checkDeckAttrs(attrs) {
+  const out = [];
+  for (const [name, value] of attrs) {
+    if (name === 'themes') {
+      const bad = String(value ?? '').split(/\s+/).filter(t => t && !THEMES.includes(t));
+      if (bad.length) out.push(`<deck themes="${value}">: unknown theme ${bad.join(', ')}; allowed are ${THEMES.join(', ')}`);
+    }
+    if (name === 'skin') {
+      const p = skinProblem(value);
+      if (p) out.push(p);
+    }
+    if (name === 'skins') out.push(...skinsProblems(value));
+  }
+  return out;
+}
+
+// <slide texture>: no value (the skin's default), accent, neutral, none, or a
+// picture. A bare word that is none of these would be loaded as a picture and
+// only show up as a 404, so it is named here (texture.js takes the value).
+const TEXTURES = ['accent', 'neutral', 'none'];
+function checkSlideTexture(attrs) {
+  const out = [];
+  for (const [name, value] of attrs) {
+    if (name !== 'texture') continue;
+    const v = String(value ?? '').trim();
+    if (v && !TEXTURES.includes(v) && !/[/.]/.test(v)) {
+      out.push(`<slide texture="${v}">: allowed are ${TEXTURES.join(', ')}, no value, or the path of a picture`);
+    }
+  }
+  return out;
+}
+
 // Attributes that moved elsewhere: "tag attr" -> hint.
 const MOVED = {
   'deck texture': 'no longer exists, the texture is now set per slide: <slide texture>',
@@ -152,6 +189,8 @@ export function checkAttrs(tag, attrs) {
     }
   }
   if (tag === 'arrow') out.push(...checkArrow(attrs));
+  if (tag === 'deck') out.push(...checkDeckAttrs(attrs));
+  if (tag === 'slide') out.push(...checkSlideTexture(attrs));
   return out;
 }
 

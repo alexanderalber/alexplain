@@ -1,0 +1,8 @@
+/* A skin of the deck's own that draws its textured slides itself, for
+   tests/browser_check.mjs (section skins): no relief canvas, stripes in the
+   ramp's colours that travel with the parallax. */
+:root { --ax-texture-params: "kind css"; }
+.ax-texture-css {
+  background: repeating-linear-gradient(90deg, var(--ax-ramp-1) 0 60px, var(--ax-ramp-2) 60px 120px)
+    var(--ax-texture-x) var(--ax-texture-y) / 120px 100%;
+}
