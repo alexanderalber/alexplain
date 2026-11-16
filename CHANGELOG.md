@@ -304,47 +304,35 @@ Engine version: `engine/VERSION`.
   Known limit: exporting a deck in a texture-rich skin (`riso`, `sketch`, `aurora`) makes a very large PDF or fails;
   export in the default look with `python export.py --skin slate` (in the browser: `?skin=slate`, then
   Ctrl+P).
-- 0.49.0 in progress: **Breaking: panels over pictures.** `.frost` and the theme-following `.glass` are gone,
-  without aliases; three roles instead, the same in dark and light: `.smoke` (darkens, light text) and `.milk`
-  (lightens, dark text) hold 7 : 1 for text and 4.5 : 1 for `.muted` over any picture, `.glass` is an effect, as
-  clear as the skin can make it, without that promise. Material from the skin, density and text colours from the
-  engine: variables `--ax-panel-<role>-*` in a plain `:root` only, `.accent` on a panel is `--ax-panel-accent`; no
-  density for authors. The old `--ax-glass`, `--ax-frost`, `--ax-glass-*`, `--ax-smoke*` and `--ax-milk*` are no
-  longer read; `--ax-glass-grain` is `--ax-grain`, `--ax-glass-clear` is `--ax-clear`, and `--ax-glass-*` now belongs
-  to the skin `glass` alone (rule: `--ax-<skinname>-*` is private to that skin). Every skin has its own three
-  materials, with the density it needs (smoke: `aurora`, `deco` 76 %, `fjord`, `forest`, `glass`, `scholar` 80 %,
-  `soft` 82 %, `blueprint` 90 %, `terminal` 92 %; milk: `blueprint` 84 %; opaque slabs in `brutal`, `comic`, `riso`,
-  `paper`, `sketch` 94 to 100 %; the rest the engine's 70 %). Lint (`core/check.js` `checkPanel`): `class="frost"`,
-  the old variables inline, panel variables set on one panel, and a `glass` on a slide without a picture. Tour:
-  `#frost` is `#glass-milk`, `#glass-four` is `#panels` (three panels); the `?edit` template "Picture with glass" is
-  "Picture with a panel" (`panel`, on `smoke`). Selftests check per skin the tint at its density over white and
-  black, and that no panel variable sits in a theme block; the browser section `panels` measures the contrast from
-  pixels over a light picture and a hard edge in five skins and both themes (`tests/fixtures/panels/`).
-  A `glass` on a slide without a picture (the slides the lint names, matched in CSS) keeps its panel but takes the
-  slide's text colours, following T, without the halo; the bands of `brutal` and `riso` stay with their light text.
-  `soft` draws no halo on its theme-coloured slabs. The browser section `panel-contrast` checks that CSS and lint
-  pick the same slides.
-  Morph stand-ins carry `data-ax-side` (`in`, `out`, or `both` for the single stand-in of a
-  pair with the same content; `core/morph.js` `standInSides`, also on `<diagram>` boxes); `brutal` and `comic` keep
-  the incoming title solid by that mark instead of by the engine's insertion order (`:has(+ h1)`), with the same
-  pixels; the `!important` stays, it overrides the opacity the engine writes inline.
-  Textures drawn in CSS: `--ax-texture-x` is written only when a stylesheet of the page names it, only on the
-  windows on screen and only when it changed (measured during travels in the tour: `soft` from 5 writes and 0.7 ms
-  style recalculation per frame to none and 0.07 ms, `glass` from 4 writes and 0.8 ms to 1 and 0.3 ms).
-  Lint for blocks: warnings for a `theorem` whose statement is bare text, text after the first `<p>` of a `proof`
-  or `theorem` (after the end mark, or upright), a title as `<strong>` in a proof, as a heading or as a `<b>` inside
-  a `<p>`, a block on a `<p>`, and look-alike classes (`lemma`, `remark`, typos such as `theorm`) without one of
-  the three (`core/check.js` `checkBlock`).
-  `standalone.py` bundles the inline module scripts of a demo from their text and writes nothing into the deck
-  (it wrote and deleted `__inline_module_N.js` there: two builds at once collided, an aborted one left the file).
-  Chrome profiles of the test scripts and of `export.py` are `alexplain-cdp-*` (export: `alexplain-cdp-export-*`,
-  before `alexplain-export-*`) and each has a watchdog (`tests/cdp_profile.mjs`, `export.py` `guard_profile`)
-  that ends the browser and deletes the profile when the run ends in any way, `timeout` and a killed process
-  included; at the start, leftovers older than a day that no browser uses go. `export.py` starts Chrome with
-  `--mute-audio`.
-  Reference: `fjord` and `forest` have a relief pattern of their own (not "colours only").
-  Fixes: `deckedit.py` writes the line breaks of an inserted or replacing source as those of the file (insert) or
-  of the replaced slide (replace), CRLF or LF; before, CRLF in a source stayed CRLF in an LF file (Ctrl+V of slides
-  copied from a CRLF deck), and in a file with mixed line breaks an LF slide became CRLF on saving, so its undo was
-  not byte-identical. CRLF files were already handled. `tests/deckedit_selftest.py` runs every write op on LF, CRLF,
-  CRLF without a final line break and mixed copies of the tour, independent of the checkout's line breaks.
+- 0.49.0 done: panels over pictures. **Breaking** (no aliases; the engine warns about each leftover): `.frost` and
+  the theme-following `.glass` are gone. Three roles instead, the same in dark and light: `.smoke` (darkens, light
+  text) and `.milk` (lightens, dark text) hold 7 : 1 for text and 4.5 : 1 for `.muted` over any picture; `.glass` is
+  an effect, as clear as the skin can make it, with a halo but no contrast promise. The material comes from the skin,
+  density and text colours from the engine: variables `--ax-panel-<role>-*` in a plain `:root` (not in a theme
+  block), `.accent` on a panel is `var(--ax-panel-accent)`; there is no density for authors. Every shipped skin sets
+  its own three materials and densities (opaque slabs in `brutal`, `comic`, `paper`, `riso`, `sketch`). No longer
+  read: `--ax-glass`, `--ax-frost`, the old `--ax-glass-*`, `--ax-smoke*`, `--ax-milk*`. `--ax-glass-grain` is now
+  `--ax-grain`, `--ax-glass-clear` is `--ax-clear`; `--ax-<skinname>-*` is private to that skin, so `--ax-glass-*`
+  belongs to the skin `glass`. Migration: every `frost`, and every `glass` that carries running text, becomes
+  `smoke` or `milk`; density styles go. A `glass` on a slide without a picture keeps its panel but takes the slide's
+  text colours (following T), without the halo; `soft` draws all three panels off `layout="full"` as raised slabs
+  in the theme's colours. Tour: `#frost` is `#glass-milk`, `#glass-four` is `#panels`; the `?edit` template "Picture
+  with glass" is "Picture with a panel" (`panel`, on `smoke`). Reference: "Panels over pictures" rewritten, with
+  "From before 0.49.0".
+  New: lint for blocks (`core/check.js` `checkBlock`): a `theorem` statement as bare text, text after the first `<p>`
+  of a `proof` or `theorem`, a title as heading, as `<strong>` in a proof or as `<b>` inside a `<p>`, a block on a
+  `<p>`, look-alike classes (`lemma`, `remark`, typos such as `theorm`). Lint for panels (`checkPanel`): `frost`, the
+  old variables inline, a panel variable set on one panel, a `glass` on a slide without a picture. Morph stand-ins
+  (also of `<diagram>` boxes) carry `data-ax-side` (`in`, `out`, or `both` for the single stand-in of a pair with the
+  same content); `brutal` and `comic` keep the incoming title solid by it instead of by insertion order.
+  Fixes and internals: `standalone.py` bundles a demo's inline module scripts from their text and writes nothing into
+  the deck folder (two builds at once collided, an aborted one left a file). Textures of `kind css`: `--ax-texture-x`
+  is written only when a stylesheet names it, only on windows on screen and only when it changed (less style work
+  per frame while paging, in `soft` none). `deckedit.py` writes an inserted or replacing slide with the line breaks
+  of the file (insert) or of the replaced slide (replace), so undo is byte-identical in CRLF, LF and mixed files.
+  Chrome profiles of the tests and of `export.py` are `alexplain-cdp-*`, each guarded by a watchdog
+  (`tests/cdp_profile.mjs`, `export.py` `guard_profile`) that ends the browser and deletes the profile however the run
+  ends; leftovers older than a day go at the next start; `export.py` starts Chrome with `--mute-audio`. Reference:
+  `fjord` and `forest` have a relief pattern of their own. README: one morph GIF instead of three, the skins picture
+  as one diagram slide in every skin. Tests: selftests per skin for the panel tint over white and black, browser
+  sections `panels` (contrast measured from pixels) and `panel-contrast`.
