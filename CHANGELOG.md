@@ -361,3 +361,5 @@ Engine version: `engine/VERSION`.
   `standalone.py` bundles them only then. Tour: a new last slide `#written` (165 slides). Tests: selftests for layout, ligatures, timing
   and the glyph tables (`_selftest.mjs`), `tests/glyphs_selftest.py` for the font reader and `glyphs.py --check`,
   browser section `write` on the new fixture `tests/fixtures/write/`.
+  `serve.py` (template and the two examples) no longer prints a traceback when the browser drops a connection in
+  the middle of an answer (`ConnectionAbortedError` on a reload); real errors still print.
