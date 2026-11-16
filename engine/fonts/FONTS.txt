@@ -14,6 +14,12 @@ modern-serif-{regular,bold,italic,bolditalic}.woff
   from OTF to WOFF with fontTools. Renamed to "AX Modern Serif" because
   the OFL reserves the original font name for unmodified versions.
 
+modern-serif-{regular,bold,italic,bolditalic}.glyphs.js
+  The glyph outlines, advance widths and pair kerning of the four files
+  above as JavaScript, for text written by hand (write, engine/write.js).
+  Generated from them by glyphs.py in the framework repo; same font, same
+  licence (SIL Open Font License 1.1).
+
 ../vendor/katex/fonts/KaTeX_*.woff2
   The 20 fonts of KaTeX (formulas, <tex>), by Khan Academy, based on the
   MathJax fonts of Design Science. SIL Open Font License 1.1.

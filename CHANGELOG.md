@@ -349,3 +349,15 @@ Engine version: `engine/VERSION`.
 - 0.50.1 done: `template/serve.py` no longer prints `Request timed out` when it closes a keep-alive connection the
   browser left idle (since 0.48.0); real errors still print. `update_deck.py` does not replace `serve.py`: copy it
   into older decks by hand.
+- 0.51.0 done: text written by hand. `write` on a text element (`<h2 write>`, `write="2500"` for the duration)
+  writes its text glyph after glyph when the slide arrives, as manim's Write: the outline of each glyph is drawn,
+  then it fills and the outline fades, the glyphs overlapping (lag 0.2 of a glyph, 4/n beyond 20 glyphs). Default
+  1.7 s, 3.4 s from 15 glyphs (manim: 1 and 2 s, too quick on a slide), scaled with `<deck speed>`. Starts once the slide stands; a step back, a jump,
+  "reduce motion", print and `?edit` show the text written. Always in Computer Modern (cut from `font-weight` and
+  `font-style`), one line of plain text, f-ligatures, pair kerning from the font's GPOS. The browser cannot hand
+  out glyph outlines, so `glyphs.py` (framework repo, stdlib: WOFF, cmap, hmtx, CFF charstrings, GPOS pair
+  kerning) writes them once from the bundled `.woff` files into `engine/fonts/modern-serif-*.glyphs.js` (about
+  0.2 MB a cut); `engine/write.js` loads only the cuts a deck uses, only for a deck with a `write`, and
+  `standalone.py` bundles them only then. Tour: a new last slide `#written` (165 slides). Tests: selftests for layout, ligatures, timing
+  and the glyph tables (`_selftest.mjs`), `tests/glyphs_selftest.py` for the font reader and `glyphs.py --check`,
+  browser section `write` on the new fixture `tests/fixtures/write/`.

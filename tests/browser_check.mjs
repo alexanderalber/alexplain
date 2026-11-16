@@ -425,7 +425,7 @@ async function mockPlay() {
 }
 
 // ?edit helpers.
-const TOUR = 164;   // slides of examples/tour
+const TOUR = 165;   // slides of examples/tour
 // The overview is up (after a load or reload; cond: this is the new page).
 const waitEdit = async (cond = 'true') => {
   await waitFor(`(${cond}) && window.alexplain && window.alexplain.edit`, `the overview (${cond})`);
@@ -1797,6 +1797,104 @@ section('tex', async () => {
   check('?edit: a duplicated formula slide is the source twice, both typeset', f2.split(quad).length === 3 && f2.split('<tex>ax^2 + bx = -c</tex>').length === 3 && !typesetHtml.test(f2)
     && (await js(`document.querySelectorAll('.ax-main > slide').length`)) === TOUR + 1 && (await cellOf(fi + 1)) === (await cellOf(fi)), await cellOf(fi + 1));
   await shot('tex-edit');
+});
+
+section('write', async () => {
+  // [write]: text written by hand (engine/write.js, outlines from glyphs.py), on tests/fixtures/write.
+  const url = `${base}/tests/fixtures/write/index.html`;
+  await openUrl(url);
+  const first = await js(`(() => { const all = [...document.querySelectorAll('[write]')];
+    return { n: all.length, set: all.every(e => e.hasAttribute('data-ax-write') && e.querySelector(':scope > svg.ax-write')),
+      visible: all.every(e => getComputedStyle(e).visibility === 'visible'),
+      cuts: Object.fromEntries(all.filter(e => e.id).map(e => [e.id, e.getAttribute('data-ax-write')])),
+      label: document.querySelector('#title').getAttribute('aria-label'), glyphs: document.querySelectorAll('#title svg > g').length }; })()`);
+  check('write: every element set as outlines when the deck is ready', first.n === 10 && first.set && first.visible
+    && first.label === '3Blue1Brown' && first.glyphs === 11, JSON.stringify(first));
+  check('write: the cut follows font-weight and font-style (an inner <b> is dropped)', first.cuts.h1 === 'regular' && first.cuts.boldp === 'bold'
+    && first.cuts.italic === 'italic' && first.cuts.bolditalic === 'bolditalic' && first.cuts.bold === 'regular', JSON.stringify(first.cuts));
+  // The start slide writes itself at once (no change to wait for).
+  const startAnims = await js(`document.getAnimations().length`);
+  check('write: the first slide is written on load', startAnims > 11, String(startAnims));
+  await js(`Promise.all(document.getAnimations().map(a => a.finished)).then(() => true)`);
+  await shot('write-start');
+
+  // Size, baseline, colour: the svg is as tall as the font's ascent plus descent (regular: 935 + 250 per 1000), its baseline on the line's.
+  await goId('cuts'); await settle();
+  await js(`Promise.all(document.getAnimations().map(a => a.finished)).then(() => true)`);
+  const size = await js(`(() => { const p = document.querySelector('#regular'), s = p.querySelector('svg'), f = parseFloat(getComputedStyle(p).fontSize);
+    const mark = document.createElement('span'); mark.style.cssText = 'display:inline-block;width:0;height:0'; p.append(mark);
+    const base = mark.getBoundingClientRect().bottom; mark.remove();
+    const r = s.getBoundingClientRect(), fill = getComputedStyle(s.querySelector('.ax-write-fill'));
+    return { h: r.height / f, base: r.bottom - 0.25 * f - base, colour: (q => getComputedStyle(q.querySelector('.ax-write-fill')).fill === getComputedStyle(q).color && getComputedStyle(q).color !== getComputedStyle(p).color)(document.querySelector('#bolditalic')),
+      opacity: fill.fillOpacity, stroke: getComputedStyle(s.querySelector('.ax-write-stroke')).strokeOpacity }; })()`);
+  check('write: the outlines have the text size and sit on the baseline', Math.abs(size.h - 1.185) < 0.01 && Math.abs(size.base) < 1.5, JSON.stringify(size));
+  check('write: written text takes the colour of .accent, at rest filled and without outline', size.colour && size.opacity === '1' && size.stroke === '0', JSON.stringify(size));
+  // Kerning: "AV" sits closer than A plus V alone.
+  const kern = await js(`(() => { const g = [...document.querySelectorAll('#regular svg > g')].map(e => e.transform.baseVal[0].matrix.e);
+    return [g[0], g[1], g[2]]; })()`);
+  check('write: pair kerning (A V A in "AVATAR")', kern[1] - kern[0] < 722 && kern[2] - kern[1] < 750, JSON.stringify(kern));
+  await shot('write-cuts');
+
+  // A step forward: nothing shows during the travel, the writing starts when the slide stands.
+  await goId('start'); await settle();
+  const speed = await deckSpeed();
+  await key('ArrowRight');
+  const early = await js(`(() => { const a = document.getAnimations(), fill = document.querySelector('#h1 .ax-write-fill');
+    return { n: a.length, delay: Math.min(...a.map(x => x.effect.getTiming().delay)), fill: getComputedStyle(fill).fillOpacity }; })()`);
+  check('write: on a step forward the text is blank until the slide stands', early.n > 0 && early.delay >= speed - 1 && early.fill === '0', JSON.stringify(early));
+  await settle();
+  // Midway through the heading (the clock of every animation at that time): the first glyphs filled, the middle ones outlined, the last ones blank.
+  await js(`(() => { const all = document.getAnimations(), h1 = document.querySelector('#h1');
+    const t = all.filter(a => h1.contains(a.effect.target)).map(a => a.effect.getTiming()), start = Math.min(...t.map(x => x.delay));
+    const half = start + (Math.max(...t.map(x => x.delay + x.duration)) - start) / 2;
+    for (const a of all) { a.pause(); a.currentTime = half; } return true; })()`);
+  const mid = await js(`(() => { const g = [...document.querySelectorAll('#h1 svg > g')];
+    const f = e => Number(getComputedStyle(e.querySelector('.ax-write-fill')).fillOpacity), s = e => Number(getComputedStyle(e.querySelector('.ax-write-stroke')).strokeOpacity);
+    return { first: f(g[0]), lastFill: f(g.at(-1)), lastStroke: s(g.at(-1)), some: g.some(e => s(e) > 0.5 && f(e) < 0.5) }; })()`);
+  check('write: midway the line is written from the left', mid.first > 0.9 && mid.lastFill === 0 && mid.some, JSON.stringify(mid));
+  await shot('write-mid');
+  await js(`(() => { for (const a of document.getAnimations()) a.finish(); return true; })()`);
+
+  // A step back and a jump show the text written at once.
+  await key('ArrowLeft'); await sleep(50);
+  check('write: a step back shows the text written, no animation', (await js(`document.getAnimations().length`)) === 0);
+  await settle();
+  await goId('missing'); await sleep(50);
+  check('write: a jump shows the text written, no animation', (await js(`document.getAnimations().length`)) === 0);
+  await settle();
+  // write="3000": the given duration.
+  await goId('cuts'); await settle();
+  await key('ArrowRight'); await sleep(50);
+  const slow = await js(`(() => { const a = document.getAnimations(); return Math.max(...a.map(x => { const t = x.effect.getTiming(); return t.delay + t.duration; })) - Math.min(...a.map(x => x.effect.getTiming().delay)); })()`);
+  check('write="3000": the line takes 3 s', Math.abs(slow - 3000) < 2, String(slow));
+  await settle();
+  await js(`(() => { for (const a of document.getAnimations()) a.finish(); return true; })()`);
+  await shot('write-slow');
+
+  // Warnings: markup inside, a character the font lacks.
+  const want = [/^alexplain: Slide 2: write: only plain text is written/, /^alexplain: Slide 4: write: AX Modern Serif has no glyph for "🙂"/];
+  check('write: warnings for markup and a missing glyph, nothing else warns', want.every(re => warnings.filter(w => re.test(w)).length === 1) && warnings.length === want.length,
+    '\n  ' + warnings.join('\n  '));
+  warnings.length = 0;
+
+  // "Reduce motion": written at once.
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await goId('cuts'); await settle(); await key('ArrowRight'); await sleep(50);
+  check('write: with "reduce motion" the text is written at once', (await js(`document.getAnimations().length`)) === 0);
+  await cdp('Emulation.setEmulatedMedia', { features: [] });
+
+  // ?print: everything written, nothing runs.
+  await openUrl(url + '?print');
+  const pr = await js(`[document.getAnimations().length, [...document.querySelectorAll('.ax-write-fill')].every(p => getComputedStyle(p).fillOpacity === '1')].join()`);
+  check('?print: every [write] stands written', pr === '0,true', pr);
+  await js(`window.alexplain.printOnly(4)`); await sleep(100);
+  await shot('write-print-plain');
+  warnings.length = 0;
+
+  // A deck without [write] loads none of it.
+  await openUrl(`${base}/tests/fixtures/svg-ids/index.html`);
+  const none = await js(`performance.getEntriesByType('resource').filter(r => /write\\.js|glyphs\\.js/.test(r.name)).length`);
+  check('write: a deck without [write] loads neither write.js nor glyphs', none === 0, String(none));
 });
 
 section('blocks', async () => {
@@ -4930,7 +5028,7 @@ section('flow', async () => {
 // --- run ---------------------------------------------------------------------
 // The quick set (the default): navigation, the walk with ?speed, theme, morph,
 // bands, hash, print, every fixture section and the overview. --full runs all.
-const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'tex', 'blocks', 'demo-import', 'skins', 'turn', 'flow', 'edit', 'edit-writable']);
+const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'tex', 'write', 'blocks', 'demo-import', 'skins', 'turn', 'flow', 'edit', 'edit-writable']);
 // Sections run alone at the end, after the parallel ones (none so far).
 const SERIAL = new Set([]);
 // Rough seconds per section (one job): the queue starts with the long ones,
