@@ -4444,5 +4444,98 @@ test("skins: scholar sets its text in one family, the deck's sans (no serif, no 
   assert.ok(!/@font-face|url\(|--ax-serif|font-family|--ax-tex-scale/.test(css), 'scholar leaves type to the deck');
 });
 
+// --- Written text: [write] (core/write.js, glyph modules of glyphs.py) ---------------
+
+const WRITE = await import('../engine/core/write.js');
+const GLYPHS = Object.fromEntries(await Promise.all(WRITE.CUTS.map(async c =>
+  [c, (await import(`../engine/fonts/modern-serif-${c}.glyphs.js`)).default])));
+
+test('write: cut from font-weight and font-style', () => {
+  const { cutOf } = WRITE;
+  assert.equal(cutOf('400', 'normal'), 'regular');
+  assert.equal(cutOf('700', 'normal'), 'bold');
+  assert.equal(cutOf('600', 'normal'), 'bold');
+  assert.equal(cutOf('500', 'italic'), 'italic');
+  assert.equal(cutOf('900', 'oblique 10deg'), 'bolditalic');
+});
+
+test('write: the glyph modules have every cut, the basic Latin set and its widths', () => {
+  for (const c of WRITE.CUTS) {
+    const f = GLYPHS[c];
+    assert.equal(f.em, 1000, c);
+    assert.ok(f.ascent > 700 && f.descent > 150, c);
+    for (let cp = 0x21; cp <= 0x7e; cp++) {
+      const g = f.glyphs[String.fromCharCode(cp)];
+      assert.ok(g && g[0] > 0 && /^M/.test(g[1]), `${c}: ${String.fromCharCode(cp)}`);
+    }
+    for (const ch of 'äöüÄÖÜßéαβπ→ﬁﬀ') assert.ok(f.glyphs[ch]?.[1], `${c}: ${ch}`);
+    assert.ok(f.glyphs[' '][0] > 300 && f.glyphs[' '][1] === '', c);
+  }
+  // CMU Serif (cmr10 metrics): a digit is half an em, "AV" kerns by -0.111 em.
+  assert.equal(GLYPHS.regular.glyphs['0'][0], 500);
+  assert.equal(GLYPHS.regular.kern.AV, -111);
+  assert.ok(GLYPHS.bold.glyphs.A[0] > GLYPHS.regular.glyphs.A[0], 'bold is wider');
+});
+
+test('write: a path of a glyph module parses into closed contours', () => {
+  const d = GLYPHS.regular.glyphs.B[1];
+  const parts = WRITE.contours(d);
+  assert.equal(parts.length, 3, 'B: outline and two counters');
+  assert.ok(parts.every(p => p.startsWith('M') && p.endsWith('z')));
+  assert.equal(parts.join(''), d);
+  assert.equal(WRITE.contours(GLYPHS.regular.glyphs.o[1]).length, 2);
+  assert.deepEqual(WRITE.contours(''), []);
+  // The outline stays within the em box: ascent above, descent below the baseline.
+  const f = GLYPHS.regular;
+  for (const ch of 'AgjQ([') {
+    const ys = [];
+    let x = 0, y = 0;
+    for (const m of f.glyphs[ch][1].matchAll(/([Mlcz])([^Mlcz]*)/g)) {
+      const n = m[2].match(/-?[\d.]+/g)?.map(Number) || [];
+      if (m[1] === 'M') { [x, y] = n; ys.push(y); }
+      for (let k = 0; m[1] !== 'M' && k < n.length; k += 2) ys.push(y + n[k + 1]);
+      if (m[1] !== 'M' && n.length) { x += n.at(-2); y += n.at(-1); }
+    }
+    assert.ok(Math.min(...ys) >= -f.ascent && Math.max(...ys) <= f.descent, ch);
+  }
+});
+
+test('write: layout of a line: advances, pair kerning, ligatures, missing glyphs', () => {
+  const f = GLYPHS.regular, { layoutLine } = WRITE;
+  const av = layoutLine(f, 'AV');
+  assert.deepEqual(av.glyphs.map(g => [g.ch, g.x]), [['A', 0], ['V', f.glyphs.A[0] - 111]]);
+  assert.equal(av.width, f.glyphs.A[0] - 111 + f.glyphs.V[0]);
+  const sp = layoutLine(f, 'a b');
+  assert.deepEqual(sp.glyphs.map(g => g.ch), ['a', 'b'], 'a space has no ink');
+  assert.equal(sp.glyphs[1].x, f.glyphs.a[0] + 333 + (f.kern[' b'] || 0) + (f.kern['a '] || 0));
+  assert.deepEqual(layoutLine(f, 'office fly').glyphs.map(g => g.ch).join(''), 'oﬃce ﬂy'.replace(' ', ''));
+  const miss = layoutLine(f, 'a🙂b🙂');
+  assert.deepEqual(miss.missing, ['🙂']);
+  assert.equal(miss.glyphs[1].x, f.glyphs.a[0] + 333);
+  assert.deepEqual(layoutLine(f, ''), { glyphs: [], width: 0, missing: [] });
+});
+
+test('write: text, attribute and timing', () => {
+  const { writeText, parseWrite, defaultMs, schedule } = WRITE;
+  assert.equal(writeText('\n   3Blue1Brown \n  is   here '), '3Blue1Brown is here');
+  assert.deepEqual(parseWrite(null), { ms: null });
+  assert.deepEqual(parseWrite(''), { ms: null });
+  assert.deepEqual(parseWrite('2500'), { ms: 2500 });
+  assert.deepEqual(parseWrite('800ms'), { ms: 800 });
+  assert.deepEqual(parseWrite('5'), { ms: 100 }, 'at least 100 ms');
+  assert.ok(parseWrite('slow').problem && parseWrite('-1').problem && parseWrite('0').problem);
+  assert.equal(defaultMs(5), 1700);
+  assert.equal(defaultMs(15), 3400);
+  assert.equal(defaultMs(5, 600), 850, 'follows the deck speed');
+  // manim: lag 0.2 of a glyph's duration up to 20 glyphs, 4 / n beyond; the last ends at total.
+  for (const n of [1, 3, 11, 20, 40]) {
+    const s = schedule(n, 1000), last = s.at(-1);
+    assert.ok(Math.abs(last.start + last.ms - 1000) < 1e-9, `n=${n}`);
+    assert.equal(s[0].start, 0);
+    if (n > 1) assert.ok(Math.abs((s[1].start - s[0].start) / s[0].ms - Math.min(4 / n, 0.2)) < 1e-12, `n=${n}`);
+  }
+  assert.deepEqual(schedule(0, 1000), []);
+});
+
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }
 console.log('\nall tests ok');

@@ -20,7 +20,7 @@ python serve.py                      in the talk folder: starts the server and o
 ## Contents
 
 - **Start:** [What alexplain does not do](#what-alexplain-does-not-do) · [Not yet available (do not use)](#not-yet-available-do-not-use)
-- **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Formulas: `<tex>`](#formulas-tex) · [Blocks: definition, theorem, proof](#blocks-definition-theorem-proof) · [Free placement: `at`](#free-placement-at) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
+- **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Written text: `write`](#written-text-write) · [Formulas: `<tex>`](#formulas-tex) · [Blocks: definition, theorem, proof](#blocks-definition-theorem-proof) · [Free placement: `at`](#free-placement-at) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
 - **Live demos:** [Live demos: `<demo>`](#live-demos-demo) · [Importing a web page as a demo](#importing-a-web-page-as-a-demo)
 - **Charts:** [Scatter plots: `<data>` and `<scatter>`](#scatter-plots-data-and-scatter) · [Bars and pies: `<bars>` and `<pie>`](#bars-and-pies-bars-and-pie) · [Curves: `<lines>`](#curves-lines) · [Diagrams: `<diagram>`, `<box>`, `<arrow>`](#diagrams-diagram-box-arrow) · [Tables: `<table>` and `<datatable>`](#tables-table-and-datatable) · [Joining tables: `<join>`](#joining-tables-join) · [Confusion matrix and Sankey: `<matrix>` and `<sankey>`](#confusion-matrix-and-sankey-matrix-and-sankey) · [Sets: `<venn>` and `<upset>`](#sets-venn-and-upset) · [Radar and histogram: `<radar>` and `<histogram>`](#radar-and-histogram-radar-and-histogram) · [Dendrogram: `<dendrogram>`](#dendrogram-dendrogram)
 - **Look:** [Colours and themes](#colours-and-themes) · [Skins](#skins) · [Panels over pictures: smoke, milk, glass](#panels-over-pictures-smoke-milk-glass) · [Parallax: `<backdrop>`](#parallax-backdrop)
@@ -175,6 +175,7 @@ themes.
   with `<b>`. `<small>` or `.small` for sources and footnotes.
 - Classes: `.muted` (toned down), `.accent` (accent colour), `.accent-2` (second accent colour),
   `.serif` (Computer Modern), `.sans` (Inter or the font from `<deck sans>`/`<deck sans-src>`).
+- `write` on a text element: the text is written by hand on arrival (see Written text).
 - Definitions, theorems and proofs: `<div class="definition">`, `"theorem"`, `"proof"` (see Blocks).
 - Formulas: `<tex>\frac{a}{b}</tex>` typesets TeX (see Formulas). For a single symbol or a
   short expression, Unicode in Computer Modern is enough and stays the simpler choice
@@ -213,6 +214,36 @@ typeface, gets into the talk in one of two ways:
   in git, add `assets/fonts/` to `.gitignore` when the repo goes public. The export contains
   the font as an embedded subset (PDF) or only as an image (PPTX); whether that may be passed
   on is governed by the font's licence.
+
+### Written text: `write`
+
+`write` on a text element writes its text by hand when the slide arrives: glyph after glyph,
+first the outline is drawn, then the glyph fills and the outline fades. For a title slide or a
+single big word now and then, not for every heading.
+
+```html
+<slide bare><h2 write>Written by hand</h2></slide>
+<slide><h1 write="2500">A slow title</h1></slide>
+```
+
+- Any text element: `<h1>`, `<h2>`, `<h3>`, `<p>`, `<li>`, `<div>` ... The element keeps its
+  place, size, colour (`.accent`, `.muted`) and alignment.
+- **Always Computer Modern**, also in a deck in Inter: the outlines come from the bundled serif.
+  `font-weight` 600 and more writes the bold cut, `font-style: italic` the italic one (on the
+  element itself; a `<b>` or `<i>` inside does not count).
+- **Plain text, one line:** markup inside (`<b>`, `<br>`, `<tex>`) is dropped with a warning;
+  the line does not wrap. Letters of Latin, Latin-1, Latin Extended-A and Greek, punctuation,
+  arrows and some mathematical operators; ff, fi, fl, ffi and ffl are set as ligatures, as TeX does.
+  A character the font lacks (an emoji, `∞`) warns and leaves a gap.
+- **Duration:** without a value 1.7 s, from 15 glyphs on 3.4 s (it follows `<deck speed>`
+  and `?speed`); `write="2500"` gives the whole line 2.5 s.
+- **When:** on the slide you start on, and after a single step forward, once the slide stands
+  (after the camera's travel). A step back, a jump (number + Enter, Home, End, a link) and
+  "reduce motion" in the system show the text written at once. Print, export and `?edit` show it
+  written.
+- Screen readers read the text (`aria-label`); in the page it is a drawing, so it cannot be
+  selected or found with Ctrl+F.
+- Example: `examples/tour/`, the last slide (`#written`).
 
 ## Formulas: `<tex>`
 
@@ -2209,7 +2240,7 @@ click (`file://`) in Chrome or Edge, without a server and without a network. It 
 step alexplain has, run once per talk when it is finished; the talk folder stays as it is (the
 build writes nothing into it, not even for a moment, except the output file in `export/`).
 
-- **In the file:** the engine, the skin, KaTeX for formulas, all fonts, every picture, data
+- **In the file:** the engine, the skin, KaTeX for formulas, the glyph outlines for `write`, all fonts, every picture, data
   file, colormap, sound and demo the slides name (demos with their stylesheets, scripts, data
   and workers). Backup slides stay in and work with `?backup=`.
 - **What it can do:** everything a talk does on the screen: navigation with the keyboard and a

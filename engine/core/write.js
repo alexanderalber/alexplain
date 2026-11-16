@@ -1,0 +1,83 @@
+// <h2 write>: text written by hand, glyph by glyph (engine/write.js). The
+// pure part: layout of a line from the glyph tables of glyphs.py, the parts
+// of a glyph's path, the timing and the attribute. No DOM access here, so the
+// Node selftests can import this file directly.
+
+// The four cuts of AX Modern Serif with outlines (engine/fonts/*.glyphs.js).
+export const CUTS = ['regular', 'bold', 'italic', 'bolditalic'];
+
+// The cut for a computed font-weight and font-style.
+export function cutOf(weight, style) {
+  const bold = Number(weight) >= 600 || weight === 'bold' || weight === 'bolder';
+  const italic = /italic|oblique/.test(String(style));
+  return (bold ? 'bold' : '') + (italic ? 'italic' : '') || 'regular';
+}
+
+// The text of the element as one line: white space collapsed, ends trimmed.
+export const writeText = text => String(text ?? '').replace(/\s+/g, ' ').trim();
+
+// A line of text set in font ({ em, ascent, descent, glyphs, kern }, see
+// glyphs.py): [{ ch, x, d }] for every glyph with ink, the advance of the
+// whole line and the characters the font lacks (each once, in order; they
+// take the width of a space). Pair kerning between neighbours, f-ligatures.
+export function layoutLine(font, text) {
+  const chars = [...ligatures(font, text)];
+  const space = font.glyphs[' ']?.[0] ?? font.em / 3;
+  const glyphs = [], missing = [];
+  let x = 0;
+  chars.forEach((ch, i) => {
+    const g = font.glyphs[ch];
+    if (!g) {
+      if (!missing.includes(ch)) missing.push(ch);
+      x += space;
+      return;
+    }
+    if (g[1]) glyphs.push({ ch, x, d: g[1] });
+    x += g[0];
+    const next = chars[i + 1];
+    if (next !== undefined) x += font.kern[ch + next] || 0;
+  });
+  return { glyphs, width: x, missing };
+}
+
+// ff, fi, fl, ffi, ffl as one glyph each, where the font has it (TeX sets
+// them so; the font's GSUB is not read, see glyphs.py).
+const LIGATURES = [['ffi', 'ﬃ'], ['ffl', 'ﬄ'], ['ff', 'ﬀ'], ['fi', 'ﬁ'], ['fl', 'ﬂ']];
+export function ligatures(font, text) {
+  let out = String(text);
+  for (const [seq, lig] of LIGATURES) if (font.glyphs[lig]) out = out.split(seq).join(lig);
+  return out;
+}
+
+// The contours of a path as written by glyphs.py: each starts with an
+// absolute M and ends with z. One path per contour lets every contour of a
+// glyph be drawn at once, each along its own length.
+export function contours(d) {
+  return String(d).split(/(?=M)/).map(s => s.trim()).filter(Boolean);
+}
+
+// write="2500": the duration in ms of the whole line; no value: the default.
+// { ms } or { problem }.
+export function parseWrite(value) {
+  const v = String(value ?? '').trim();
+  if (v === '') return { ms: null };
+  const n = Number(v.replace(/ms$/, ''));
+  if (!Number.isFinite(n) || n <= 0) return { problem: `write="${value}": a duration in ms, say write="2000", or no value` };
+  return { ms: Math.min(60000, Math.max(100, n)) };
+}
+
+// The duration of a line of n glyphs without a value, at deck speed
+// `speed` (1200 by default): 1.7 s for a short line, 3.4 s from 15 glyphs
+// on (manim's Write takes 1 and 2 s; on a slide that felt rushed); it
+// follows <deck speed> and ?speed.
+export const defaultMs = (n, speed = 1200) => (n < 15 ? 1700 : 3400) * speed / 1200;
+
+// When each of n glyphs is written within total ms: glyph k starts lag
+// glyph-durations after glyph k-1, lag = min(4 / n, 0.2) as in manim, so a
+// short word overlaps less than a long line. [{ start, ms }].
+export function schedule(n, total) {
+  if (n <= 0) return [];
+  const lag = Math.min(4 / n, 0.2);
+  const ms = total / (1 + (n - 1) * lag);
+  return Array.from({ length: n }, (_, k) => ({ start: k * lag * ms, ms }));
+}

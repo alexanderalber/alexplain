@@ -23,7 +23,7 @@ import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinCycle, nextSkin, startSkin
 import { parseSnap, snapAt, slideSpace, parseSlideSpacing } from './core/snap.js';
 import { readTurnLook, turnPlan, turnDirection, MIN_GAP } from './core/turn.js';
 
-export const VERSION = '0.50.1';
+export const VERSION = '0.51.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -307,6 +307,16 @@ function build(deck, effects) {
       for (const t of deck.querySelectorAll('tex:not([data-ax-tex])')) { t.setAttribute('data-ax-tex', t.textContent.trim()); t.classList.add('ax-tex-error'); }
     })
     : Promise.resolve();
+  // [write]: text written by hand when its slide arrives (engine/write.js).
+  // The module and the glyph outlines are fetched only by a deck that has one.
+  const writing = deck.querySelector('[write]')
+    ? import('./write.js').then(m => m.setupWrite(deck)).catch(e => {
+      // Without the module the text would stay hidden (alexplain.css): show it plain.
+      warn(`write: engine/write.js cannot be loaded (${e.message}); the text stays plain`);
+      for (const n of deck.querySelectorAll('[write]:not([data-ax-write])')) n.setAttribute('data-ax-write', '');
+      return null;
+    })
+    : Promise.resolve(null);
   const charts = setupCharts(deck, tables);
   charts.ready.then(() => chartsDone());
   setupTables(deck, tables);
@@ -818,7 +828,7 @@ function build(deck, effects) {
     lastChange = now;
     if (plan) startTurn(plan, kind, turnDirection(from, i, jump), from, i, move);
     else move();
-    update(from, jump, kind);
+    update(from, jump, kind, kind === 'cut' ? plan?.wait || 0 : time);
   }
 
   // Footer and progress bar take the text colours of a textured slide: of
@@ -847,8 +857,9 @@ function build(deck, effects) {
   }
 
   // from: the slide before (null at the start); jump: not a single step;
-  // kind: the transition that runs (travel, stay, cut; null at the start).
-  function update(from = null, jump = true, kind = null) {
+  // kind: the transition that runs (travel, stay, cut; null at the start);
+  // arrive: ms until the new slide stands (the camera's travel, a crossfade).
+  function update(from = null, jump = true, kind = null, arrive = 0) {
     if (footerTpl !== null) fillFooter(footer, current);
     if (dev) dev.textContent = `${talkNo(current)} / ${talkTotal}` + (ids[current] ? `  #${ids[current]}` : '') + (guest === slides[current] ? '  backup' : '');
     progress.firstChild.style.width = progressWidth(current);
@@ -858,8 +869,21 @@ function build(deck, effects) {
     if (!editParam) demos.prepare(current);
     sounds.prepare(current);
     if (!printed) { sounds.show(current); sounds.arrive(current, jump ? null : from); }
+    if (!printed && !editParam) write(from, jump, arrive);
     document.dispatchEvent(new CustomEvent('alexplain:slide', { detail: { index: current, slide: slides[current] } }));
     emit('slide', { index: current, slide: slides[current], from, step: from === null ? 0 : current - from, jump, kind });
+  }
+
+  // [write] on the new slide is written once it stands: at the start and
+  // after a single step forward. A step back, a jump or "reduce motion" in
+  // the system show it written at once, as on paper.
+  function write(from, jump, arrive) {
+    const i = current;
+    writing.then(w => {
+      if (!w || printed || i !== current) return;
+      if ((from !== null && (jump || i < from)) || reducedMotion.matches) w.finish();
+      else w.play(slides[i], { delay: arrive, speed: duration });
+    });
   }
 
   const demos = setupDemos(slides, { onNav: a => (a === 'next' ? go(current + 1) : go(current - 1)), onKey: moduleKey });
@@ -887,6 +911,7 @@ function build(deck, effects) {
     const before = bands.filter(b => b.f > 1).sort((a, b) => a.f - b.f);
     texture.pause();
     sounds.stop();
+    writing.then(w => w?.finish());
     printTex = [];
     printTextures();
     slides.forEach((slide, i) => printScaffold(slide, i));
@@ -1013,7 +1038,7 @@ function build(deck, effects) {
   // print mode also the demos. Resolves after the next frame has been painted.
   const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const images = [...deck.querySelectorAll('img')].map(img => img.decode().catch(() => {}));
-  const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, charts.ready, ...images, graded, texture.ready(), formulas, ...fxWaits])
+  const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, charts.ready, ...images, graded, texture.ready(), formulas, writing, ...fxWaits])
     .then(() => { glowing = true; return ambient.apply(); })
     .then(() => (printParam !== null ? demos.loadAll() : null))
     .then(() => {

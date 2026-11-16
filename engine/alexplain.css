@@ -477,6 +477,17 @@ deck[font="serif"], :is(slide, .ax-morph) .serif { --ax-tex-scale: 1; }
 tex.ax-tex-error { font-family: ui-monospace, Consolas, monospace; font-size: 0.7em; white-space: pre-wrap;
   color: var(--ax-accent); text-decoration: underline wavy; text-underline-offset: 0.2em; }
 
+/* [write]: text written by hand (engine/write.js), set as glyph outlines in
+   an inline <svg> sized in em, so the element's font size and text-align
+   apply. Invisible until set, so the plain text never flashes. The outline
+   is a dash as long as each contour (pathLength 1); at rest it is hidden and
+   the glyph filled, the animation runs from the other end. */
+[write]:not([data-ax-write]) { visibility: hidden; }
+svg.ax-write { display: inline; overflow: visible; }
+.ax-write-fill { fill: currentColor; stroke: none; }
+.ax-write-stroke { fill: none; stroke: currentColor; stroke-opacity: 0; stroke-dasharray: 1 2;
+  stroke-linejoin: round; stroke-linecap: round; }
+
 /* --- Blocks: definition, theorem, proof ------------------------------ */
 /* <div class="definition">, "theorem", "proof", as in beamer. A leading <b>
    is the title line ("Theorem 2", a note may follow it: "(Emptiness)"), the

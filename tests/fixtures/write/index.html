@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>write</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for [write] (engine/write.js, glyph outlines from glyphs.py).
+     Driven by tests/browser_check.mjs, section "write": size and colour, the
+     cuts, kerning, timing on arrival, back steps and print. The slide
+     "missing" warns on purpose. -->
+<deck themes="dark light">
+  <slide id="start">
+    <h2 write id="title">3Blue1Brown</h2>
+  </slide>
+
+  <slide id="cuts">
+    <h1 write id="h1">Written heading</h1>
+    <p write id="regular">AVATAR To Wa, regular</p>
+    <p write id="bold"><b>stripped</b></p>
+    <p id="boldp" write style="font-weight: 700">Bold Tw</p>
+    <p write id="italic" style="font-style: italic">Italic ff</p>
+    <p write id="bolditalic" class="accent" style="font-weight: 700; font-style: italic">Bold italic, accent</p>
+  </slide>
+
+  <slide id="slow">
+    <h2 write="3000" id="slow-title">Über Größe: α → β, fine office</h2>
+  </slide>
+
+  <slide id="missing">
+    <p write id="miss">Emoji 🙂 here</p>
+  </slide>
+
+  <slide id="plain">
+    <h2>Plain text for comparison: 3Blue1Brown</h2>
+    <h2 class="serif">3Blue1Brown</h2>
+    <h2 write>3Blue1Brown</h2>
+  </slide>
+</deck>
+</body>
+</html>

@@ -131,6 +131,14 @@ class Server(http.server.ThreadingHTTPServer):
     # requests on Windows (a page that loads its engine never boots).
     request_queue_size = 128
 
+    def handle_error(self, request, client_address):
+        # The browser dropped a connection in the middle of an answer (a reload,
+        # a change of page while files were still loading): nothing went wrong,
+        # the file is fetched again. Real errors still print their traceback.
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
 
 def free_port(start):
     for port in range(start, start + 50):

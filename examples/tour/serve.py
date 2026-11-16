@@ -108,6 +108,16 @@ def load_deckedit():
     return _deckedit[0]
 
 
+class Server(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # The browser dropped a connection in the middle of an answer (a reload,
+        # a change of page while files were still loading): nothing went wrong,
+        # the file is fetched again. Real errors still print their traceback.
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def free_port(start):
     for port in range(start, start + 50):
         with socket.socket() as s:
@@ -122,7 +132,7 @@ def free_port(start):
 def main():
     port = free_port(FIRST_PORT)
     handler = functools.partial(Handler, directory=str(ROOT))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server = Server(("127.0.0.1", port), handler)
     rel = (HERE / PAGE).relative_to(ROOT).as_posix()
     url = f"http://127.0.0.1:{port}/{rel}"
     print(f"Talk running at {url}  (quit: Ctrl+C)")

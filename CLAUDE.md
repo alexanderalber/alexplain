@@ -60,6 +60,9 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
 ## Tests
 
 - `node tests/_selftest.mjs`: pure logic.
+- `python tests/glyphs_selftest.py`: the font reader of `glyphs.py` (CFF charstrings, GPOS kerning) and
+  `glyphs.py --check`: the glyph outlines for `write` in `engine/fonts/*.glyphs.js` match the fonts. After
+  changing `glyphs.py` run `python glyphs.py` and commit the modules with it.
 - `python tests/pptx_selftest.py`: PowerPoint import (`engine/pptx_import.py`). Builds
   `tests/fixtures/pptx/source.pptx` by hand and imports it to `tests/fixtures/pptx/pptx-source.html`;
   commit both afterwards. Images to look at: `python engine/export.py tests/fixtures/pptx --pptx --page pptx-source.html`.
@@ -72,6 +75,6 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
   (walk, keys that are off, formula, demo theme bridge, data, player), and ten slides pixel for pixel
   against the served tour in both themes (about 2 min; `--edge`, `--keep DIR`).
 - `node tests/browser_check.mjs`: starts its own static server and headless Chrome/Edge via the
-  DevTools protocol, checks navigation, theme, demo focus, parallax, morph, path morph, scatter plots, bars and pies, diagrams, formulas (`--only tex`, on `tests/fixtures/tex/`), tables, matrix and Sankey, Venn and UpSet, player and sound, print view, slide overview, console errors; screenshots go to
+  DevTools protocol, checks navigation, theme, demo focus, parallax, morph, path morph, written text, scatter plots, bars and pies, diagrams, formulas (`--only tex`, on `tests/fixtures/tex/`), tables, matrix and Sankey, Venn and UpSet, player and sound, print view, slide overview, console errors; screenshots go to
   `tests/_shots/` (gitignored). Look at the screenshots after layout changes.
 - Quick by default (about a minute: nav, walk with `?speed=100`, theme, morph, bands, hash, print, fixtures, edit), `--full` before a release or a commit of engine changes. Sections run side by side in 3 tabs (`--jobs N`). While working on one area run only its sections: `node tests/browser_check.mjs --only edit` (comma list, names from `--list`, quick set marked). By default only section slides, one slide per chart kind and the named shots are screenshotted; `--shots all` shoots every slide.

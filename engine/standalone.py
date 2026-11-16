@@ -676,6 +676,8 @@ def build(deck_dir, out_file, keep_comments=False, max_mb=100.0, log=print):
     deck_attrs = attrs_of(deck_m.group(1))
     skin = deck_attrs.get('skin', '').strip()
     has_tex = bool(re.search(r'<tex\b', RAW.sub('', html)))
+    # [write]: its module and glyph outlines (about 0.2 MB a cut) only for a deck that writes.
+    has_write = bool(re.search(r'<[a-z][\w-]*\b[^>]*?\swrite(?=[\s=/>])', RAW.sub('', html), re.I))
 
     # The mark the engine reads: one skin, no ?edit, no E, no Shift+T, no ?skin=.
     html, n = re.subn(r'<html\b', '<html data-ax-standalone', html, count=1, flags=re.I)
@@ -683,7 +685,7 @@ def build(deck_dir, out_file, keep_comments=False, max_mb=100.0, log=print):
         raise BuildError('index.html has no <html> element')
 
     # JavaScript: the engine (KaTeX only for a deck with formulas), fx modules.
-    bundler = Bundler(deck_dir, exclude=EXCLUDE + (() if has_tex else ('tex.js',)))
+    bundler = Bundler(deck_dir, exclude=EXCLUDE + (() if has_tex else ('tex.js',)) + (() if has_write else ('write.js',)))
     entry_key = bundler.add(entry)
     for fx in re.split(r'[\s,]+', deck_attrs.get('fx', '').strip()):
         if not fx:
