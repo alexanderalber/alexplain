@@ -336,3 +336,13 @@ Engine version: `engine/VERSION`.
   `fjord` and `forest` have a relief pattern of their own. README: one morph GIF instead of three, the skins picture
   as one diagram slide in every skin. Tests: selftests per skin for the panel tint over white and black, browser
   sections `panels` (contrast measured from pixels) and `panel-contrast`.
+- 0.50.0 in progress: several arrows on one side of a `<diagram>` box. Where two or more arrows to different boxes
+  dock on the same side and all of them leave the box (or all arrive), they are spread evenly over that edge in the
+  order of their counterparts, so a fan-out or fan-in no longer mixes level and diagonal arrows that cross; each
+  stays straight or keeps its `bend`. No new attribute. A side with arrows in both directions (a cycle) and a single
+  arrow on a side dock as before; arrows with `via`, `route="hv"`/`"vh"`, a loop or a grid-point end are explicit,
+  never moved and not counted (`core/diagram.js` `spreadArrows`). In a morph an arrow on one side only is routed
+  with the other arrows of its side in every frame, so it lands where its slide has it. Tour and fixtures: no arrow
+  moves. Reference: the spread, and how to dock a single arrow by hand (`via`, a grid-point end, `route`). Tests:
+  selftests for the seven fan-out cases (no crossings), a cycle and single arrows unchanged, explicit arrows left
+  alone, the morph; browser section `diagrams` on the new fixture `tests/fixtures/diagram-spread/`.
