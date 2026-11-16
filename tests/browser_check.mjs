@@ -1808,7 +1808,7 @@ section('write', async () => {
       visible: all.every(e => getComputedStyle(e).visibility === 'visible'),
       cuts: Object.fromEntries(all.filter(e => e.id).map(e => [e.id, e.getAttribute('data-ax-write')])),
       label: document.querySelector('#title').getAttribute('aria-label'), glyphs: document.querySelectorAll('#title svg > g').length }; })()`);
-  check('write: every element set as outlines when the deck is ready', first.n === 10 && first.set && first.visible
+  check('write: every element set as outlines when the deck is ready', first.n === 16 && first.set && first.visible
     && first.label === '3Blue1Brown' && first.glyphs === 11, JSON.stringify(first));
   check('write: the cut follows font-weight and font-style (an inner <b> is dropped)', first.cuts.h1 === 'regular' && first.cuts.boldp === 'bold'
     && first.cuts.italic === 'italic' && first.cuts.bolditalic === 'bolditalic' && first.cuts.bold === 'regular', JSON.stringify(first.cuts));
@@ -1870,6 +1870,61 @@ section('write', async () => {
   await settle();
   await js(`(() => { for (const a of document.getAnimations()) a.finish(); return true; })()`);
   await shot('write-slow');
+
+  // With and without write the same line lies on top of itself: same ink box, the same
+  // pixels but for antialiasing (outline paths against hinted text), also with
+  // letter-spacing (no ligatures then, as in the browser) and the bold cut.
+  await goId('match'); await settle();
+  await js(`(() => { for (const a of document.getAnimations()) a.finish(); return true; })()`);
+  const inkOf = async (show, hide, box) => {
+    await js(`(() => { document.querySelector('#${show}').style.visibility = ''; document.querySelector('#${hide}').style.visibility = 'hidden'; return true; })()`);
+    await sleep(50);
+    const r = await js(`(() => { const r = document.querySelector('#${box}').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })()`);
+    const { data } = await cdp('Page.captureScreenshot', { format: 'png', clip: { x: r[0], y: r[1], width: r[2], height: r[3], scale: 1 } });
+    const img = decodePNG(Buffer.from(data, 'base64'));
+    const at = (x, y) => { const o = (y * img.w + x) * img.bpp; return img.px[o] + img.px[o + 1] + img.px[o + 2]; };
+    const bg = at(0, 0);
+    let x0 = img.w, y0 = img.h, x1 = -1, y1 = -1, sum = 0;
+    for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) {
+      const d = Math.abs(at(x, y) - bg);
+      if (d > 150) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); sum += x * 1e-3 + y; }
+    }
+    return { box: [x0, y0, x1, y1], img, at };
+  };
+  for (const [w, p, label] of [['m-write', 'm-plain', 'bold, letter-spacing, 2.4em'], ['n-write', 'n-plain', 'regular, 1em']]) {
+    const a = await inkOf(w, p, w), b = await inkOf(p, w, w);
+    let diff = 0;
+    for (let y = 0; y < a.img.h; y++) for (let x = 0; x < a.img.w; x++) diff += Math.abs(a.at(x, y) - b.at(x, y)) / 765;
+    const mean = diff / (a.img.w * a.img.h);
+    check(`write: the line lies on the same text without write (${label}): ink box within 1 px`, a.box.every((v, i) => Math.abs(v - b.box[i]) <= 1),
+      JSON.stringify([a.box, b.box]));
+    check(`write: ... and the same pixels but for antialiasing (${label})`, mean < 0.01, mean.toFixed(4));
+    await js(`(() => { for (const id of ['${w}', '${p}']) document.querySelector('#' + id).style.visibility = ''; return true; })()`);
+  }
+  await shot('write-match');
+
+  // A written line stays: its morph partner with the same text on the next slide is not written again,
+  // a new element there is; another text under the same name is written.
+  await goId('keep-a'); await settle();
+  await js(`(() => { for (const a of document.getAnimations()) a.finish(); return true; })()`);
+  await key('ArrowRight'); await sleep(50);
+  const kept = await js(`(() => { const a = document.getAnimations(), on = sel => a.filter(x => document.querySelector(sel).contains(x.effect.target)).length;
+    return [on('slide#keep-b h2'), on('slide#keep-b p') > 0].join(); })()`);
+  check('write + morph: the partner with the same text stands written, a new [write] beside it is written', kept === '0,true', kept);
+  await settle();
+  await js(`(() => { for (const a of document.getAnimations()) a.finish(); return true; })()`);
+  await key('ArrowRight'); await sleep(50);
+  const again = await js(`document.getAnimations().filter(x => document.querySelector('slide#keep-c h2').contains(x.effect.target)).length`);
+  check('write + morph: a partner with another text is written', again > 0, String(again));
+  await settle();
+
+  // Shift+T: another skin may change cut and letter-spacing; the line is set again for it.
+  const before = await js(`document.querySelector('#m-write svg').style.width`);
+  await js(`document.querySelector('#m-write').style.letterSpacing = '0.1em'`);
+  await js(`window.alexplain.setSkin('scholar').then(() => true)`); await sleep(100);
+  const after = await js(`[document.querySelector('#m-write svg').style.width, document.querySelectorAll('#m-write svg').length].join()`);
+  check('write: a skin switch sets the line again in the letter-spacing (and cut) it has now', after !== before + ',1' && after.endsWith(',1'), before + ' -> ' + after);
+  await js(`(document.querySelector('#m-write').style.letterSpacing = '-0.018em', window.alexplain.setSkin('slate').then(() => true))`); await sleep(100);
 
   // Warnings: markup inside, a character the font lacks.
   const want = [/^alexplain: Slide 2: write: only plain text is written/, /^alexplain: Slide 4: write: AX Modern Serif has no glyph for "🙂"/];

@@ -230,10 +230,13 @@ single big word now and then, not for every heading.
   place, size, colour (`.accent`, `.muted`) and alignment.
 - **Always Computer Modern**, also in a deck in Inter: the outlines come from the bundled serif.
   `font-weight` 600 and more writes the bold cut, `font-style: italic` the italic one (on the
-  element itself; a `<b>` or `<i>` inside does not count).
+  element itself; a `<b>` or `<i>` inside does not count). `letter-spacing` (also a skin's on
+  headings) counts as in normal text. Written, the line lies exactly where the same element
+  without `write` but with `class="serif"` would stand.
 - **Plain text, one line:** markup inside (`<b>`, `<br>`, `<tex>`) is dropped with a warning;
   the line does not wrap. Letters of Latin, Latin-1, Latin Extended-A and Greek, punctuation,
-  arrows and some mathematical operators; ff, fi, fl, ffi and ffl are set as ligatures, as TeX does.
+  arrows and some mathematical operators; ff, fi, fl, ffi and ffl are set as ligatures, as TeX does
+  (not with `letter-spacing`, as in the browser).
   A character the font lacks (an emoji, `∞`) warns and leaves a gap.
 - **Duration:** without a value 1.7 s, from 15 glyphs on 3.4 s (it follows `<deck speed>`
   and `?speed`); `write="2500"` gives the whole line 2.5 s.
@@ -241,6 +244,16 @@ single big word now and then, not for every heading.
   (after the camera's travel). A step back, a jump (number + Enter, Home, End, a link) and
   "reduce motion" in the system show the text written at once. Print, export and `?edit` show it
   written.
+- **With `morph`:** a `write` element glides and crossfades like any element. **A written line
+  that stays** on the next slide: give it the same `morph` name and the same text there, with
+  `write` on both. The partner then stands written at once after the step forward instead of
+  being written again; new `write` elements on that slide are written. A partner with another
+  text is written anew (crossfade, then writing).
+
+  ```html
+  <slide><h2 morph="line" write>Written by hand</h2></slide>
+  <slide><h2 morph="line" write>Written by hand</h2><p write>and then this</p></slide>
+  ```
 - Screen readers read the text (`aria-label`); in the page it is a drawing, so it cannot be
   selected or found with Ctrl+F.
 - Example: `examples/tour/`, the last slide (`#written`).

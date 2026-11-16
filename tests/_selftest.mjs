@@ -4515,6 +4515,28 @@ test('write: layout of a line: advances, pair kerning, ligatures, missing glyphs
   assert.deepEqual(layoutLine(f, ''), { glyphs: [], width: 0, missing: [] });
 });
 
+test('write: letter-spacing, as the browser sets it', () => {
+  const f = GLYPHS.regular, { layoutLine, unitsOf } = WRITE;
+  assert.equal(unitsOf('normal', 96, 1000), 0);
+  assert.ok(Math.abs(unitsOf('-1.728px', 96, 1000) + 18) < 1e-9, '-0.018em');
+  assert.equal(unitsOf('2px', 0, 1000), 0);
+  const plain = layoutLine(f, 'office'), spaced = layoutLine(f, 'office', -18);
+  assert.equal(plain.glyphs.length, 4, 'o ffi c e');
+  assert.equal(spaced.glyphs.length, 6, 'with letter-spacing no ligatures (Chrome sets none either)');
+  const sum = [...'office'].reduce((w, ch, i, a) => w + f.glyphs[ch][0] + (f.kern[ch + (a[i + 1] ?? '')] || 0), 0);
+  assert.equal(spaced.width, sum - 6 * 18, 'after every character, the last one too');
+  assert.equal(spaced.glyphs[1].x, f.glyphs.o[0] + (f.kern.of || 0) - 18);
+});
+
+test('write: a morph partner with the same text is carried over, not written again', () => {
+  const { carriedOver } = WRITE, kept = [{ morph: 'line', text: 'Written by hand' }];
+  assert.equal(carriedOver('line', 'Written by hand', kept), true);
+  assert.equal(carriedOver('line', 'Written again', kept), false);
+  assert.equal(carriedOver('other', 'Written by hand', kept), false);
+  assert.equal(carriedOver(null, 'Written by hand', kept), false);
+  assert.equal(carriedOver('line', 'Written by hand', []), false);
+});
+
 test('write: text, attribute and timing', () => {
   const { writeText, parseWrite, defaultMs, schedule } = WRITE;
   assert.equal(writeText('\n   3Blue1Brown \n  is   here '), '3Blue1Brown is here');

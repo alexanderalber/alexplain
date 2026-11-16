@@ -20,8 +20,11 @@ export const writeText = text => String(text ?? '').replace(/\s+/g, ' ').trim();
 // glyphs.py): [{ ch, x, d }] for every glyph with ink, the advance of the
 // whole line and the characters the font lacks (each once, in order; they
 // take the width of a space). Pair kerning between neighbours, f-ligatures.
-export function layoutLine(font, text) {
-  const chars = [...ligatures(font, text)];
+// spacing: letter-spacing in em units of the font, added after every
+// character as the browser does (the last one too); with it the browser sets
+// no ligatures, and neither does this.
+export function layoutLine(font, text, spacing = 0) {
+  const chars = [...(spacing ? String(text) : ligatures(font, text))];
   const space = font.glyphs[' ']?.[0] ?? font.em / 3;
   const glyphs = [], missing = [];
   let x = 0;
@@ -29,11 +32,11 @@ export function layoutLine(font, text) {
     const g = font.glyphs[ch];
     if (!g) {
       if (!missing.includes(ch)) missing.push(ch);
-      x += space;
+      x += space + spacing;
       return;
     }
     if (g[1]) glyphs.push({ ch, x, d: g[1] });
-    x += g[0];
+    x += g[0] + spacing;
     const next = chars[i + 1];
     if (next !== undefined) x += font.kern[ch + next] || 0;
   });
@@ -54,6 +57,20 @@ export function ligatures(font, text) {
 // glyph be drawn at once, each along its own length.
 export function contours(d) {
   return String(d).split(/(?=M)/).map(s => s.trim()).filter(Boolean);
+}
+
+// A computed letter-spacing ('normal', '-1.728px') in em units of a font
+// of em units per em, at font size px.
+export function unitsOf(letterSpacing, px, em) {
+  const v = parseFloat(letterSpacing);
+  return Number.isFinite(v) && px > 0 ? v / px * em : 0;
+}
+
+// True if an element with this morph name and text is the partner of a
+// [write] with the same text on the slide before (kept: [{ morph, text }]):
+// then the line stays written, it is not written a second time.
+export function carriedOver(morph, text, kept) {
+  return !!morph && kept.some(k => k.morph === morph && k.text === text);
 }
 
 // write="2500": the duration in ms of the whole line; no value: the default.
