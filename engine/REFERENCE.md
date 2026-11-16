@@ -970,6 +970,23 @@ a bent arrow and beyond a loop.
 - `straight` is straight: if two boxes sit side by side (their rows overlap), the arrow runs
   horizontally, one above the other vertically, otherwise diagonally from centre to centre.
   For clean right angles put boxes on the same row or column, or use `hv`/`vh`.
+- **Several arrows on one side of a box** (one source, several targets, or the other way round)
+  are spread evenly over that edge, in the order of their counterparts, so they do not cross;
+  each stays straight (or keeps its `bend`). This only happens when all arrows on that side
+  either leave the box or all arrive at it, and lead to at least two different boxes. A side
+  with arrows in both directions (a cycle) and a side with a single arrow dock as described
+  above. Arrows with `via`, `route="hv"`/`"vh"`, a loop or an end on a grid point are never
+  moved and do not count for the spread.
+- **Docking a single arrow by hand.** To take one arrow out of the spread or to fix where it
+  docks, give it something explicit; the other arrows of that side are then spread without it:
+  - `via="x y"` with one waypoint: the arrow leaves the box from its centre towards the
+    waypoint, then runs on to the other end (a waypoint level with the middle of the box
+    makes it leave horizontally).
+  - an end on a grid point instead of the box name, say `from="3 2.25"`: the arrow starts
+    exactly there (put the point on the edge of the box, for example on the grid line beside
+    it). For the morph the arrow is then a different arrow from `from="src"`; use the same
+    point on the neighbouring slide.
+  - `route="hv"` or `route="vh"` for a right-angled elbow.
 - Lines run straight through; they do not avoid other boxes. Where that is needed, use `via`
   or `bend`.
 - **Curved arrows, loops, double outline**, say for a state machine:

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>diagram-spread</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for several arrows on one side of a box (core/diagram.js
+     spreadArrows). Driven by tests/browser_check.mjs, section diagrams:
+     #report is the fan-out that crossed twice before 0.50.0 and must not cross;
+     #grow-1 to #grow-2 morph, the two new arrows exist on one side only and
+     are spread with the others on the way. -->
+<deck>
+  <slide id="report">
+    <h1>Fan-out</h1>
+    <diagram grid="12 5">
+      <box name="src" at="0 1.5 3 2">Source</box>
+      <box name="t0" at="6 0 5 1">Target 1</box>
+      <box name="t1" at="6 1.3 5 1">Target 2</box>
+      <box name="t2" at="6 2.6 5 1">Target 3</box>
+      <box name="t3" at="6 3.9 5 1">Target 4</box>
+      <arrow from="src" to="t0"></arrow>
+      <arrow from="src" to="t1"></arrow>
+      <arrow from="src" to="t2"></arrow>
+      <arrow from="src" to="t3"></arrow>
+    </diagram>
+  </slide>
+  <slide id="grow-1">
+    <h1 morph="title">Growing</h1>
+    <diagram morph="grow" grid="12 5">
+      <box name="src" at="0 1.5 3 2">Source</box>
+      <box name="t0" at="6 0 5 1">Target 1</box>
+      <box name="t1" at="6 1.3 5 1">Target 2</box>
+      <arrow from="src" to="t0"></arrow>
+      <arrow from="src" to="t1"></arrow>
+    </diagram>
+  </slide>
+  <slide id="grow-2">
+    <h1 morph="title">Growing</h1>
+    <diagram morph="grow" grid="12 5">
+      <box name="src" at="0 1.5 3 2">Source</box>
+      <box name="t0" at="6 0 5 1">Target 1</box>
+      <box name="t1" at="6 1.3 5 1">Target 2</box>
+      <box name="t2" at="6 2.6 5 1">Target 3</box>
+      <box name="t3" at="6 3.9 5 1">Target 4</box>
+      <arrow from="src" to="t0"></arrow>
+      <arrow from="src" to="t1"></arrow>
+      <arrow from="src" to="t2"></arrow>
+      <arrow from="src" to="t3"></arrow>
+    </diagram>
+  </slide>
+</deck>
+</body>
+</html>

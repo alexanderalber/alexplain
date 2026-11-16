@@ -1566,6 +1566,34 @@ section('diagrams', async () => {
   await js(`window.alexplain.go(${await diaIdx('lines')})`); await settle(); await sleep(100);
   await shot('diagram-light');
   await themeTo('dark'); await sleep(100);
+
+  // Several arrows on one side (tests/fixtures/diagram-spread): spread over the
+  // edge, no crossings, also in the middle of a morph that adds two of them.
+  const crossingsIn = sel => `(() => { const root = ${sel}; if (!root) return null;
+    const lines = [...root.querySelectorAll('.ax-arrow-line')].map(l => l.getAttribute('d').slice(1).split('L').map(s => s.split(' ').map(Number)));
+    const o = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+    const x = (p, q, r, s) => o(p, q, r) * o(p, q, s) < 0 && o(r, s, p) * o(r, s, q) < 0;
+    let n = 0;
+    for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+      const A = lines[i], B = lines[j];
+      if (A.some((p, k) => k && B.some((q, m) => m && x(A[k - 1], p, B[m - 1], q)))) n++;
+    }
+    const starts = lines.map(l => Math.round(l[0][1]));
+    return { arrows: lines.length, n, distinct: new Set(starts).size }; })()`;
+  await openUrl(`${base}/tests/fixtures/diagram-spread/index.html#report`);
+  await waitFor(`document.querySelectorAll('slide#report .ax-arrow-line').length === 4`, 'the arrows of #report');
+  const rep = await js(crossingsIn(`document.querySelector('slide#report diagram')`));
+  check('diagram spread: fan-out of four arrows leaves the source at four points, no crossings', rep && rep.arrows === 4 && rep.n === 0 && rep.distinct === 4, JSON.stringify(rep));
+  await shot('diagram-spread');
+  await js(`window.alexplain.go(${await idx('grow-1')})`); await settle();
+  await midway(() => key('ArrowRight'), Math.round((await deckSpeed()) * 0.5));
+  await waitFor(`document.querySelectorAll('.ax-diagram-morph .ax-arrow-line').length === 4`, 'the stand-in of grow-1 to grow-2');
+  const grow = await js(crossingsIn(`document.querySelector('.ax-diagram-morph')`));
+  check('diagram spread morph: new arrows on one side spread with the others, no crossings on the way', grow && grow.arrows === 4 && grow.n === 0 && grow.distinct === 4, JSON.stringify(grow));
+  await shot('diagram-spread-morph-mid');
+  await thaw();
+  const grown = await js(crossingsIn(`document.querySelector('slide#grow-2 diagram')`));
+  check('diagram spread morph: lands without crossings', grown && grown.arrows === 4 && grown.n === 0, JSON.stringify(grown));
 });
 
 section('tex', async () => {

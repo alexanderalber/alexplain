@@ -917,6 +917,118 @@ test('arrowPaths on a curve: a full head along the chord, the line stops inside 
   assert.ok(nums(lh.heads[0])[0] > 200);
 });
 
+// Several arrows on one side of a box (spreadArrows): the seven cases of the
+// fan-out study, which cross twice each (case 3: no crossing) under the rule of 0.49.0.
+const spreadCases = (() => {
+  const B = (name, x, y, w, h, shape) => ({ name, text: name, cells: { x, y, w, h }, shape });
+  const fan = (src, ts, extra = {}, out = true) => ts.map(t => ({ from: { name: out ? src : t }, to: { name: out ? t : src }, ...extra }));
+  const report = [B('src', 0, 1.5, 3, 2), B('t0', 6, 0, 5, 1), B('t1', 6, 1.3, 5, 1), B('t2', 6, 2.6, 5, 1), B('t3', 6, 3.9, 5, 1)];
+  const T = ['t0', 't1', 't2', 't3'];
+  return [
+    ['report', { cols: 12, rows: 5 }, report, fan('src', T)],
+    ['fan-in', { cols: 12, rows: 5 }, [B('s0', 0, 0, 4, 1), B('s1', 0, 1.3, 4, 1), B('s2', 0, 2.6, 4, 1), B('s3', 0, 3.9, 4, 1), B('dst', 8, 1.5, 4, 2)],
+      fan('dst', ['s0', 's1', 's2', 's3'], {}, false)],
+    ['left and right', { cols: 14, rows: 5 }, [B('src', 5, 1.5, 4, 2), B('l0', 0, 0.3, 3, 1), B('l1', 0, 2.6, 3, 1), B('r0', 11, 1.2, 3, 1), B('r1', 11, 3.8, 3, 1)],
+      fan('src', ['l0', 'l1', 'r0', 'r1'])],
+    ['below', { cols: 12, rows: 6 }, [B('src', 4, 0, 4, 1.5), B('t0', 0, 4, 2.5, 1), B('t1', 3, 4, 2.5, 1), B('t2', 6.5, 4, 2.5, 1), B('t3', 9.5, 4, 2.5, 1)], fan('src', T)],
+    ['level and offset', { cols: 12, rows: 6 }, [B('src', 0, 2, 3, 2), B('t0', 7, 0, 4, 1), B('t1', 7, 2, 4, 0.9), B('t2', 7, 3.1, 4, 0.9), B('t3', 7, 5, 4, 1)], fan('src', T)],
+    ['bend', { cols: 12, rows: 5 }, report, fan('src', T, { bend: 0.15 })],
+    ['labels', { cols: 12, rows: 5 }, report, fan('src', T, { label: { w: 120, h: 40 } })],
+  ].map(([name, grid, boxes, arrows]) => ({ name, spec: { grid, boxes, arrows } }));
+})();
+function crossingPairs(L) {
+  const o = (a, b, c) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  const x = (p, q, r, s) => o(p, q, r) * o(p, q, s) < 0 && o(r, s, p) * o(r, s, q) < 0;
+  let n = 0;
+  for (let i = 0; i < L.arrows.length; i++) for (let j = i + 1; j < L.arrows.length; j++) {
+    const A = L.arrows[i].points, B = L.arrows[j].points;
+    if (A.some((p, k) => k && B.some((q, m) => m && x(A[k - 1], p, B[m - 1], q)))) n++;
+  }
+  return n;
+}
+const boxOf = (L, name) => L.boxes.get('n:' + name);
+// Where the first segment of a straight arrow, extended back, meets the level x (the slot).
+const slotY = (a, x) => { const [p, q] = a.points; return p.y + (x - p.x) * (q.y - p.y) / (q.x - p.x); };
+
+test('spreadArrows: the seven fan-out cases do not cross, ends spread over the edge in order', () => {
+  for (const { name, spec } of spreadCases) {
+    const L = layoutDiagram(spec, { w: 1680, h: 800 });
+    assert.equal(crossingPairs(L), 0, name);
+    assert.equal(L.arrows.length, 4, name);
+    // Every arrow has its own point on the shared box.
+    const shared = L.arrows.map(a => (name === 'fan-in' ? a.points.at(-1) : a.points[0]));
+    assert.equal(new Set(shared.map(p => `${Math.round(p.x)},${Math.round(p.y)}`)).size, 4, name + ': four docking points');
+  }
+  // The report: slots at 1/5 .. 4/5 of the right edge, the top target on top.
+  const L = layoutDiagram(spreadCases[0].spec, { w: 1680, h: 800 }), src = boxOf(L, 'src');
+  L.arrows.forEach((a, i) => {
+    assert.ok(near1(slotY(a, src.x + src.w), src.y + src.h * (i + 1) / 5, 1e-6), `slot ${i}`);
+    assert.ok(near1(dist(a.points[0], { x: src.x + src.w, y: slotY(a, src.x + src.w) }), 10, 1e-6), 'one gap off the edge');
+  });
+  // bend keeps its arc, between the slots; labels move with their arrows.
+  const bent = layoutDiagram(spreadCases[5].spec, { w: 1680, h: 800 });
+  assert.ok(bent.arrows.every(a => a.curved && a.points.length === CURVE_POINTS));
+  const lab = layoutDiagram(spreadCases[6].spec, { w: 1680, h: 800 });
+  assert.ok(lab.arrows.every((a, i) => a.at && (!i || a.at.y > lab.arrows[i - 1].at.y)), 'labels in the order of the arrows');
+});
+
+test('spreadArrows: a side with arrows in both directions and a single arrow stay as before', () => {
+  // The tour's #cycle: every box has one arrow out and one in.
+  const C = (name, x, y) => ({ name, cells: { x, y, w: 3, h: 2 }, shape: 'circle' });
+  const boxes = [C('sea', 0, 2), C('cloud', 4.5, 0), C('rain', 9, 2), C('river', 4.5, 4)];
+  const label = { w: 120, h: 40 }, arrow = (f, t, flip = false) => ({ from: { name: f }, to: { name: t }, label, flip });
+  const L = layoutDiagram({ grid: { cols: 12, rows: 6 }, boxes,
+    arrows: [arrow('sea', 'cloud'), arrow('cloud', 'rain'), arrow('rain', 'river', true), arrow('river', 'sea', true)] }, { w: 1680, h: 800 });
+  const pair = [['sea', 'cloud'], ['cloud', 'rain'], ['rain', 'river'], ['river', 'sea']];
+  L.arrows.forEach((a, i) => {
+    assert.deepEqual(a.points, route(boxOf(L, pair[i][0]), boxOf(L, pair[i][1]), 'straight', 10), 'cycle ' + i);
+    assert.deepEqual(a.at, labelAt(a.points, label, { flip: i >= 2 }));
+  });
+  // One arrow on a side: a level one stays level, next to another single one on the same box.
+  const one = layoutDiagram({ grid: { cols: 12, rows: 5 }, boxes: spreadCases[0].spec.boxes,
+    arrows: [{ from: { name: 'src' }, to: { name: 't1' } }, { from: { name: 't3' }, to: { name: 't2' } }] }, { w: 1680, h: 800 });
+  assert.deepEqual(one.arrows[0].points, route(boxOf(one, 'src'), boxOf(one, 't1'), 'straight', 10));
+  assert.equal(one.arrows[0].points[0].y, one.arrows[0].points[1].y, 'level');
+  // Two arrows to the same counterpart (a pair of bends) are not a group either.
+  const two = layoutDiagram({ grid: { cols: 12, rows: 5 }, boxes: spreadCases[0].spec.boxes,
+    arrows: [{ from: { name: 'src' }, to: { name: 't1' }, bend: 0.2 }, { from: { name: 'src' }, to: { name: 't1' }, bend: -0.2 }] }, { w: 1680, h: 800 });
+  assert.deepEqual(two.arrows[0].points, bendRoute(boxOf(two, 'src'), boxOf(two, 't1'), 0.2, 10).points);
+});
+
+test('spreadArrows: via, route, grid points and loops are explicit, left alone and not counted', () => {
+  const { boxes } = spreadCases[0].spec, size = { w: 1680, h: 800 }, grid = { cols: 12, rows: 5 };
+  const to = (t, x = {}) => ({ from: { name: 'src' }, to: { name: t }, ...x });
+  const L = layoutDiagram({ grid, boxes, arrows: [to('t0', { via: [{ x: 4.5, y: 0.5 }] }), to('t1', { route: 'hv' }),
+    { from: { point: { x: 3, y: 2.5 } }, to: { name: 't2' } }, to('t3'), { from: { name: 'src' }, to: { name: 'src' }, loop: 'right' }] }, size);
+  const r = n => boxOf(L, n), gp = (x, y) => ({ x: L.origin.x + x * L.unit, y: L.origin.y + y * L.unit });
+  assert.deepEqual(L.arrows[0].points, route(r('src'), r('t0'), 'straight', 10, [gp(4.5, 0.5)]));
+  assert.deepEqual(L.arrows[1].points, route(r('src'), r('t1'), 'hv', 10));
+  assert.deepEqual(L.arrows[2].points[0], gp(3, 2.5), 'a grid point end stays where it is');
+  // The only straight arrow left on that side has no group: as before.
+  assert.deepEqual(L.arrows[3].points, route(r('src'), r('t3'), 'straight', 10));
+  // Two straight ones next to an explicit one: only the two are spread, over the whole edge.
+  const M = layoutDiagram({ grid, boxes, arrows: [to('t0', { via: [{ x: 4.5, y: 0.5 }] }), to('t2'), to('t3')] }, size), src = boxOf(M, 'src');
+  assert.deepEqual(M.arrows[0].points, L.arrows[0].points);
+  const edge = src.x + src.w;
+  assert.ok(near1(slotY(M.arrows[1], edge), src.y + src.h / 3, 1e-6) && near1(slotY(M.arrows[2], edge), src.y + src.h * 2 / 3, 1e-6));
+});
+
+test('spreadArrows in the morph: arrows on one side only are spread with their side', () => {
+  const { boxes } = spreadCases[0].spec, size = { w: 1680, h: 800 }, grid = { cols: 12, rows: 5 }, o = { x: 0, y: 0 };
+  const to = t => ({ from: { name: 'src' }, to: { name: t } });
+  const A = layoutDiagram({ grid, boxes: boxes.slice(0, 3), arrows: [to('t0'), to('t1')] }, size);
+  const B = layoutDiagram({ grid, boxes, arrows: [to('t0'), to('t1'), to('t2'), to('t3')] }, size);
+  for (const [X, Y, e] of [[A, B, 1], [B, A, 0]]) {
+    const blend = makeDiagramBlend(X, Y, o, o);
+    const at = (f, k) => f.arrows.find(x => x.key === k).points;
+    for (const k of ['src>t2', 'src>t3']) assert.deepEqual(at(blend(e), k), B.arrows.find(x => x.key === k).points, `${k} at ${e} as on its slide`);
+    assert.equal(crossingPairs(blend(0.5)), 0, 'no crossings on the way');
+  }
+  // A diagram that moves: the arrows on one side follow the offset of their side.
+  const shifted = makeDiagramBlend(A, B, o, { x: 40, y: 0 })(1).arrows.find(x => x.key === 'src>t3').points;
+  shifted.forEach((p, i) => assert.ok(near1(p.x, B.arrows[3].points[i].x + 40) && near1(p.y, B.arrows[3].points[i].y)));
+});
+
 test('spreadPoints: corners stay, extra points at even steps by length', () => {
   const s = spreadPoints([{ x: 0, y: 0 }, { x: 320, y: 0 }], 33);
   assert.equal(s.length, 33);

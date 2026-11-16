@@ -142,6 +142,7 @@ export function layoutDiagram(spec, size, { gap = 10, snap = null } = {}) {
     placeArrow(arrow, k => boxes.get(k));
     arrows.push(arrow);
   });
+  spreadArrows(arrows, k => boxes.get(k));
 
   return { grid, unit: u, origin: { x: ox, y: oy }, gutter: g, size, boxes, arrows };
 }
@@ -246,8 +247,9 @@ function anchors(a, b) {
 // a lens. The arc is cut where it crosses the outlines, plus the gap.
 // Returns { points, apex, out } (out: unit vector to the outer side at the
 // apex), or null when the ends coincide or the bend is 0.
-export function bendRoute(a, b, bend, gap = 10, n = CURVE_POINTS) {
-  const [pa, pb] = anchors(a, b);
+// ends: the two points to run between instead of the anchors (spreadArrows).
+export function bendRoute(a, b, bend, gap = 10, n = CURVE_POINTS, ends = null) {
+  const [pa, pb] = ends || anchors(a, b);
   const dx = pb.x - pa.x, dy = pb.y - pa.y, c = Math.hypot(dx, dy);
   const s = Math.max(-MAX_BEND, Math.min(MAX_BEND, bend)) * c;
   if (c < 1e-6 || Math.abs(s) < 1e-6) return null;
@@ -303,6 +305,155 @@ function leaveAt(at, r, from, to) {
     return hi;
   }
   return to;
+}
+
+// --- Several arrows on one side ------------------------------------------------
+
+// Runs after every arrow is routed on its own. Where two or more arrows to
+// different counterparts dock on the same side of a box and all of them leave
+// it (or all of them arrive), they are spread evenly over that edge, in the
+// order of their counterparts, so they do not cross; each stays a straight
+// line or its bend. A side with arrows in both directions keeps the rule of a
+// single arrow, and so does a side with one arrow. Only straight or bent
+// arrows between two different boxes take part: via, route hv/vh, a loop or an
+// end on a grid point is an explicit choice and is left alone.
+// rectOf(boxKey) -> rect. Mutates points, at and curved of the arrows it moves.
+
+// Local frame of a side: n points out of the box, t along the edge.
+const FRAMES = {
+  right: { n: { x: 1, y: 0 }, t: { x: 0, y: 1 } },
+  left: { n: { x: -1, y: 0 }, t: { x: 0, y: 1 } },
+  bottom: { n: { x: 0, y: 1 }, t: { x: 1, y: 0 } },
+  top: { n: { x: 0, y: -1 }, t: { x: 1, y: 0 } },
+};
+const dot = (p, d) => p.x * d.x + p.y * d.y;
+const toXY = (F, u, v) => ({ x: u * F.n.x + v * F.t.x, y: u * F.n.y + v * F.t.y });
+
+// u and v ranges of a rect in a frame, and its centre.
+function local(r, F) {
+  const us = [r.x * F.n.x + r.y * F.n.y, (r.x + r.w) * F.n.x + (r.y + r.h) * F.n.y];
+  const vs = [r.x * F.t.x + r.y * F.t.y, (r.x + r.w) * F.t.x + (r.y + r.h) * F.t.y];
+  const c = center(r);
+  return { u0: Math.min(...us), u1: Math.max(...us), v0: Math.min(...vs), v1: Math.max(...vs), cu: dot(c, F.n), cv: dot(c, F.t) };
+}
+
+// The side of box r through which the line from p towards q leaves it, with
+// the box's proportions taken out (a flat box is left through its long side
+// when the counterpart is above it).
+function sideOf(r, p, q) {
+  const c = center(r), e = leave(r, p, q, 0);
+  const dx = (e.x - c.x) / (r.w / 2 || 1), dy = (e.y - c.y) / (r.h / 2 || 1);
+  return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'bottom' : 'top');
+}
+
+// Point on the outline of r on the given side at edge coordinate v.
+function edgePoint(r, side, v) {
+  const F = FRAMES[side], L = local(r, F);
+  let u = L.u1;
+  if (r.shape === 'circle') {
+    const ru = (L.u1 - L.u0) / 2, rv = (L.v1 - L.v0) / 2 || 1, k = (v - L.cv) / rv;
+    u = L.cu + ru * Math.sqrt(Math.max(0, 1 - k * k));
+  }
+  return toXY(F, u, v);
+}
+
+// Slot range along an edge: the whole edge, the middle 60 % on an ellipse.
+function slotRange(r, side) {
+  const L = local(r, FRAMES[side]);
+  if (r.shape === 'circle') { const h = (L.v1 - L.v0) / 2 * 0.6; return [L.cv - h, L.cv + h]; }
+  return [L.v0, L.v1];
+}
+
+const isBox = r => !!r && r.w > 0 && r.h > 0;
+export const spreads = a => !a.loop && !(a.via && a.via.length) && a.route === 'straight'
+  && !!a.ends[0].box && !!a.ends[1].box && a.ends[0].box !== a.ends[1].box;
+
+export function spreadArrows(arrows, rectOf) {
+  // 1. Every arrow end on a box, with the side it leaves through by itself.
+  const byBox = new Map();
+  for (const a of arrows) {
+    if (!spreads(a)) continue;
+    const R = a.ends.map(e => rectOf(e.box));
+    if (!isBox(R[0]) || !isBox(R[1])) continue;
+    const [pa, pb] = anchors(R[0], R[1]);
+    [0, 1].forEach(i => {
+      const box = a.ends[i].box, p = i ? pb : pa, q = i ? pa : pb;
+      const end = { arrow: a, i, box, r: R[i], other: R[1 - i], otherKey: a.ends[1 - i].box, side: sideOf(R[i], p, q) };
+      if (!byBox.has(box)) byBox.set(box, []);
+      byBox.get(box).push(end);
+    });
+  }
+  // 2. Per box and direction (i = 0 leaves, i = 1 arrives): the side most
+  //    counterparts lie on also takes the ends whose counterparts lie beyond
+  //    that edge. Then per side, if every end on it runs the same way and
+  //    there are two or more counterparts: slots over the edge in the order of
+  //    the counterparts (their angle seen from the middle of the edge).
+  const slots = new Map();   // arrow -> [slot of end 0, slot of end 1]
+  for (const ends of byBox.values()) {
+    for (const i of [0, 1]) {
+      const mine = ends.filter(e => e.i === i), count = {};
+      for (const e of mine) (count[e.side] ||= new Set()).add(e.otherKey);
+      const major = Object.keys(count).sort((x, y) => count[y].size - count[x].size)[0];
+      if (!major || count[major].size < 2) continue;
+      const F = FRAMES[major], L = local(mine[0].r, F);
+      for (const e of mine) if (e.side !== major && dot(center(e.other), F.n) > L.u1) e.side = major;
+    }
+    for (const side of Object.keys(FRAMES)) {
+      const list = ends.filter(e => e.side === side);
+      if (new Set(list.map(e => e.i)).size !== 1) continue;
+      const keys = [...new Set(list.map(e => e.otherKey))];
+      if (keys.length < 2) continue;
+      const F = FRAMES[side], r = list[0].r, L = local(r, F);
+      const angle = k => {
+        const o = center(list.find(e => e.otherKey === k).other);
+        return Math.atan2(dot(o, F.t) - L.cv, dot(o, F.n) - L.u1);
+      };
+      keys.sort((x, y) => angle(x) - angle(y));
+      const [v0, v1] = slotRange(r, side);
+      const at = new Map(keys.map((k, j) => [k, v0 + (j + 1) / (keys.length + 1) * (v1 - v0)]));
+      for (const e of list) {
+        if (!slots.has(e.arrow)) slots.set(e.arrow, [null, null]);
+        slots.get(e.arrow)[e.i] = { side, v: at.get(e.otherKey) };
+      }
+    }
+  }
+  // 3. Re-route the arrows with a slot at one end or both.
+  for (const [a, S] of slots) placeSpread(a, a.ends.map(e => rectOf(e.box)), S);
+}
+
+// Inner point of end i: its slot on the edge; else a level (plumb) line onto
+// the other end's slot if this box spans it; else the centre.
+function slotAnchor(R, S, i) {
+  const s = S[i], r = R[i];
+  if (s) return edgePoint(r, s.side, s.v);
+  const t = S[1 - i];
+  if (t) {
+    const F = FRAMES[t.side], L = local(r, F), Lt = local(R[1 - i], F);
+    if (L.u0 >= Lt.u1 && t.v > L.v0 && t.v < L.v1) return toXY(F, L.cu, t.v);
+  }
+  return center(r);
+}
+
+function placeSpread(a, R, S) {
+  const pa = slotAnchor(R, S, 0), pb = slotAnchor(R, S, 1);
+  if (a.bend) {
+    const c = bendRoute(R[0], R[1], a.bend, a.gap, undefined, [pa, pb]);
+    if (c) {
+      a.curved = true;
+      a.points = c.points;
+      a.at = a.label ? beside(c.apex, a.flip ? { x: -c.out.x, y: -c.out.y } : c.out, a.label) : null;
+      return;
+    }
+  }
+  // A slot sits on the outline already: the gap goes along the line.
+  const out = (i, p, q) => {
+    if (!S[i]) return leave(R[i], p, q, a.gap);
+    const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1;
+    return { x: p.x + dx / len * a.gap, y: p.y + dy / len * a.gap };
+  };
+  a.curved = false;
+  a.points = [out(0, pa, pb), out(1, pb, pa)];
+  a.at = a.label ? labelAt(a.points, a.label, { flip: a.flip }) : null;
 }
 
 const f = v => Math.round(v * 10) / 10;
@@ -392,7 +543,9 @@ export function labelAt(points, size, { flip = false, gap = 12 } = {}) {
 // padded first, so a straight line bends smoothly into an elbow; next to a
 // curve it gets the curve's number of points, spread evenly, so it bends
 // smoothly into the arc); an arrow on one side is routed afresh every frame
-// between the gliding boxes, so it stays attached while it fades in or out.
+// between the gliding boxes, together with the other arrows of its side (so
+// spreadArrows treats it as on its own slide), and stays attached while it
+// fades in or out.
 // Returns e => { boxes: [{ key, rect, a, b, alpha }], arrows: [{ key, points, at, a, b, alpha }] }
 // where a / b are the layout entries of each side (or undefined).
 export function makeDiagramBlend(A, B, oa, ob) {
@@ -401,7 +554,16 @@ export function makeDiagramBlend(A, B, oa, ob) {
   const arrowKeysAll = [...arrowsA.keys(), ...[...arrowsB.keys()].filter(k => !arrowsA.has(k))];
 
   return e => {
-    const rects = new Map(), boxes = [];
+    const rects = new Map(), boxes = [], done = new Map();
+    // All arrows of one side between the boxes of this frame (once per frame and side).
+    const fresh = (L, shift, side) => {
+      if (!done.has(side)) {
+        const list = L.arrows.map(x => placeArrow({ ...x }, k => rects.get(k), shift));
+        spreadArrows(list, k => rects.get(k));
+        done.set(side, new Map(list.map(x => [x.key, x])));
+      }
+      return done.get(side);
+    };
     for (const key of keys) {
       const a = A.boxes.get(key), b = B.boxes.get(key);
       const ra = a && moved(a, oa), rb = b && moved(b, ob);
@@ -425,9 +587,9 @@ export function makeDiagramBlend(A, B, oa, ob) {
         arrows.push({ key, points, at, a, b, alpha: 1 });
         continue;
       }
-      // Routed afresh; ends at fixed points belong to the side they come from.
-      const [x, shift] = a ? [a, oa] : [b, ob];
-      const r = placeArrow({ ...x }, k => rects.get(k), shift);
+      // Routed afresh, together with the other arrows of its side, so it is
+      // spread as on its own slide; ends at fixed points belong to that side.
+      const r = (a ? fresh(A, oa, 'a') : fresh(B, ob, 'b')).get(key);
       arrows.push({ key, points: r.points, at: r.at, a, b, alpha: a ? 1 - e : e });
     }
     return { boxes, arrows };
