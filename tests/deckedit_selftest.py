@@ -290,7 +290,7 @@ def bad(html, *op_list):
 
 
 def test_rev_state(html):
-    check("rev is sha1 of the utf-8 bytes", de._rev(html) == hashlib.sha1(TOUR.read_bytes()).hexdigest())
+    check("rev is sha1 of the utf-8 bytes", de._rev(read(TOUR)) == hashlib.sha1(TOUR.read_bytes()).hexdigest())
     check("rev is stable", de._rev(html) == de._rev(str(html)))
     check("rev changes with the content", de._rev(html) != de._rev(html + " "))
     st = de.state(html)
@@ -534,8 +534,96 @@ def test_server_v2(html, tmp):
         server.server_close()
 
 
+def eols(text):
+    """(CRLF count, bare LF count, \\r\\r\\n count) of text."""
+    crlf = text.count("\r\n")
+    return crlf, text.count("\n") - crlf, text.count("\r\r\n")
+
+
+def only_eol(text, eol):
+    crlf, lf, rr = eols(text)
+    return rr == 0 and (lf == 0 if eol == "\r\n" else crlf == 0)
+
+
+def test_eol(lf, tmp):
+    """Every write op on the tour as LF and as CRLF: the line breaks of the file stay
+    as they are, and the CRLF result is the LF result with CRLF line breaks. Run on
+    explicit copies, so the line breaks of the checkout do not matter."""
+    crlf = lf.replace("\n", "\r\n")
+    ids = ids_of(lf)
+    src3 = de.state(lf)["slides"][3]["source"]
+    edited = src3.replace("</li>", " edited</li>", 1)
+    cases = {
+        "replace": [{"op": "replace", "from": [3, 3], "source": edited}],
+        "replace with a CRLF source": [{"op": "replace", "from": [3, 3], "source": edited.replace("\n", "\r\n")}],
+        "set-attr": [{"op": "set-attr", "from": [2, 5], "name": "hidden", "value": True}],
+        "set-attr id": [{"op": "set-attr", "from": [3, 3], "name": "id", "value": "zz"}],
+        "move": [{"op": "move", "from": [2, 4], "to": 20}],
+        "duplicate": [{"op": "insert", "to": 4, "source": src3.replace(' id="list"', "")}],
+        "duplicate of a CRLF source": [{"op": "insert", "to": 4, "source": src3.replace(' id="list"', "").replace("\n", "\r\n")}],
+        "new": [{"op": "insert", "to": 4, "source": '<slide>\n    <h2>New</h2>\n  </slide>'}],
+        "insert at the end": [{"op": "insert", "to": N, "source": '<slide>\n  <h2>End</h2>\n</slide>'}],
+        "delete": [{"op": "delete", "from": [2, 3]}],
+        "deck attr": [{"op": "set-attr", "target": "deck", "name": "skin", "value": "red"}],
+        "deck attr removed": [{"op": "set-attr", "target": "deck", "name": "progress", "value": False}],
+    }
+    page = tmp / "index.html"
+    for name, op_list in cases.items():
+        want = de.apply(lf, ids, op_list)
+        check(f"eol LF {name}: stays LF", want != lf and only_eol(want, "\n"), eols(want))
+        for label, text, eol in (("CRLF", crlf, "\r\n"), ("CRLF without final line break", crlf.rstrip("\r\n"), "\r\n")):
+            write(page, text)
+            st = de.state(text)
+            body = json.dumps({"file": "/index.html", "rev": st["rev"], "slides": ids, "ops": op_list}).encode()
+            status, payload = de.handle("POST", "/_alexplain/edit", body, tmp)
+            out = read(page)
+            expect = want.replace("\n", "\r\n") if label == "CRLF" else want.rstrip("\n").replace("\n", "\r\n")
+            check(f"eol {label} {name}: line breaks kept, same edit as in LF", status == 200 and out == expect
+                  and only_eol(out, eol), (status, eols(out)))
+            check(f"eol {label} {name}: .bak and answer", read(tmp / "index.html.bak") == text
+                  and payload["rev"] == de._rev(out) and payload["slides"] == de.state(out)["slides"])
+    # The panel: the field shows the source with LF; unchanged it sends the source as
+    # the server gave it, edited it sends the file's line break (edit.js toFile).
+    for label, text in (("LF", lf), ("CRLF", crlf)):
+        st = de.state(text)
+        write(page, text)
+        same = [{"op": "replace", "from": [k, k], "source": st["slides"][k]["source"]} for k in (0, 3, 40, N - 1)]
+        status, payload = de.handle("POST", "/_alexplain/edit", json.dumps(
+            {"file": "/index.html", "rev": st["rev"], "slides": ids, "ops": same}).encode(), tmp)
+        check(f"eol {label}: replace with the unchanged sources writes nothing", status == 200
+              and payload["message"].startswith("Nothing changed") and payload["rev"] == st["rev"] and read(page) == text, payload)
+        old = st["slides"][3]["source"]
+        out = de.apply(text, ids, [{"op": "replace", "from": [3, 3], "source": old.replace("</li>", " x</li>", 1)}])
+        check(f"eol {label}: undo of a replace (old source back) is byte-identical",
+              de.apply(out, ids, [{"op": "replace", "from": [3, 3], "source": old}]) == text)
+    # Mixed line breaks: CRLF up to slide 50, LF after it. Every op keeps the line
+    # breaks of the untouched text; a replace takes those of the slide it replaces.
+    cut = de.slide_blocks(lf)[50].start
+    mixed = lf[:cut].replace("\n", "\r\n") + lf[cut:]
+    for name, op_list in cases.items():
+        if name.startswith(("replace", "duplicate", "new", "insert")):
+            continue
+        out = de.apply(mixed, ids, op_list)
+        check(f"eol mixed {name}: line break counts kept", eols(out)[1:] == eols(mixed)[1:]
+              and (name.startswith("delete") or eols(out)[0] == eols(mixed)[0]), eols(out))
+    for k, eol, kind in ((3, "\r\n", "CRLF"), (60, "\n", "LF")):
+        old = de.state(mixed)["slides"][k]["source"]
+        for src in (old.replace(">", "> x", 2), old.replace(">", "> x", 2).replace("\r\n", "\n").replace("\n", "\r\n")):
+            out = de.apply(mixed, ids, [{"op": "replace", "from": [k, k], "source": src}])
+            b = de.slide_blocks(out)[k]
+            check(f"eol mixed: replace of slide {k} keeps its {kind}",
+                  only_eol(out[b.open:b.end], eol) and out[:b.open] == mixed[:b.open] and eols(out)[2] == 0, eols(out[b.open:b.end]))
+            check(f"eol mixed: undo of slide {k} byte-identical", de.apply(out, ids, [{"op": "replace", "from": [k, k], "source": old}]) == mixed)
+        check(f"eol mixed: unchanged slide {k} writes nothing",
+              de.apply(mixed, ids, [{"op": "replace", "from": [k, k], "source": old}]) == mixed)
+    write(page, lf)
+    (tmp / "index.html.bak").unlink()
+
+
 def main():
-    html = read(TOUR)
+    # The tour as LF, whatever the checkout has (core.autocrlf): the checks below
+    # compare against LF text; test_eol runs the write ops on LF and CRLF copies.
+    html = read(TOUR).replace("\r\n", "\n")
     test_apply_move()
     test_set_attr_tags()
     test_set_attr_apply(html)
@@ -554,6 +642,8 @@ def main():
         shutil.copytree(TOUR.parent, tmp, ignore=shutil.ignore_patterns("assets", "*.bak"))
         (tmp / "engine").mkdir()
         shutil.copy2(REPO / "engine" / "deckedit.py", tmp / "engine" / "deckedit.py")   # as in a real deck
+        write(tmp / "index.html", html)
+        test_eol(html, tmp)
         test_errors(html, tmp)
         test_handle(html, tmp)
         write(tmp / "index.html", html)

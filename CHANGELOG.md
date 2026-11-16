@@ -323,3 +323,8 @@ Engine version: `engine/VERSION`.
   included; at the start, leftovers older than a day that no browser uses go. `export.py` starts Chrome with
   `--mute-audio`.
   Reference: `fjord` and `forest` have a relief pattern of their own (not "colours only").
+  Fixes: `deckedit.py` writes the line breaks of an inserted or replacing source as those of the file (insert) or
+  of the replaced slide (replace), CRLF or LF; before, CRLF in a source stayed CRLF in an LF file (Ctrl+V of slides
+  copied from a CRLF deck), and in a file with mixed line breaks an LF slide became CRLF on saving, so its undo was
+  not byte-identical. CRLF files were already handled. `tests/deckedit_selftest.py` runs every write op on LF, CRLF,
+  CRLF without a final line break and mixed copies of the tour, independent of the checkout's line breaks.
