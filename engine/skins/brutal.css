@@ -9,8 +9,8 @@
    slides (a wall of blocks, see below), text on all three block colours:
    accent fg 5.9-15.9, muted 4.5, accent 4.8; neutral fg 12.6-21.0, muted
    7.0, accent 9.3.
-   Structural CSS: full-width title band, sticker section titles, white cards
-   for .glass/.frost, tables and diagram boxes with hard shadows, an inverted
+   Structural CSS: full-width title band, sticker section titles, slabs
+   for .smoke/.milk, tables and diagram boxes with hard shadows, an inverted
    table head, square list markers, a monospace footer with a page tag, a
    heavy progress bar, section slides as a wall of flat blocks with hard
    shadows drawn in CSS, laid on each slide, inside a lime frame. Slides
@@ -32,17 +32,6 @@
   --ax-grade: #f7f7f2 1, #b9b6ad 2, #6e6b64 2, #3d3d3d 2, #151515 4, #ff4fa3 1, #7d87ff 1, #b6f03c 1;
   --ax-texture: neutral;
   --ax-shadow: none;
-  --ax-glass: 94%;
-  --ax-frost: 100%;
-  --ax-glass-blur: 0px;
-  --ax-glass-tint: #232323;
-  --ax-glass-fg: #f7f7f2;
-  --ax-glass-muted: #dcd9d0;
-  --ax-glass-sheen: transparent;
-  --ax-glass-edge: #f7f7f2;
-  --ax-glass-hi: transparent;
-  --ax-glass-lo: transparent;
-  --ax-glass-shadow: #ff4fa3;
   --ax-ambient: 0;
   /* Skin-private. */
   --ax-brutal-edge: #f7f7f2;       /* borders */
@@ -70,17 +59,6 @@
   --ax-grade: #f6f1e7 4, #d6cfbf 2, #9a9384 2, #4a4740 2, #0d0d0d 2, #d4006f 1, #2a36f0 1, #b6f03c 1;
   --ax-texture: accent;
   --ax-shadow: none;
-  --ax-glass: 94%;
-  --ax-frost: 100%;
-  --ax-glass-blur: 0px;
-  --ax-glass-tint: #ffffff;
-  --ax-glass-fg: #0d0d0d;
-  --ax-glass-muted: #36332d;
-  --ax-glass-sheen: transparent;
-  --ax-glass-edge: #0d0d0d;
-  --ax-glass-hi: transparent;
-  --ax-glass-lo: transparent;
-  --ax-glass-shadow: #0d0d0d;
   --ax-ambient: 0;
   --ax-brutal-edge: #0d0d0d;
   --ax-brutal-ink: #0d0d0d;
@@ -135,7 +113,7 @@
    cancel, so the text stays exactly where the engine puts it. On a morph
    stand-in (.ax-morph > h1) the engine sets the box and padding itself,
    from the original's, so the band keeps its size while it travels. */
-:is(slide, .ax-morph) > h1:not(:has(> :is(.glass, .frost, .smoke, .milk))) {
+:is(slide, .ax-morph) > h1:not(:has(> :is(.smoke, .milk, .glass))) {
   margin: calc(-0.28em - var(--ax-brutal-w)) calc(-1 * var(--ax-pad-x) - var(--ax-bleed-x, 0px)) 0;
   padding: 0.28em calc(var(--ax-pad-x) + var(--ax-bleed-x, 0px)) 0.3em;
   background: var(--ax-brutal-head);
@@ -170,16 +148,6 @@
 :is(slide, .ax-morph) b { font-weight: 800; }
 :is(slide, .ax-morph) ul { list-style-type: square; }
 :is(slide, .ax-morph) ul > li::marker { color: var(--ax-accent); }
-
-/* --- Cards: .glass and .frost ------------------------------------------------ */
-:is(slide, .ax-morph) :is(.glass, .frost) {
-  background-image: var(--ax-glass-clear), var(--ax-glass-clear);
-  backdrop-filter: none;
-  border: var(--ax-brutal-w) solid var(--ax-glass-edge);
-  border-radius: 0;
-  box-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent,
-    var(--ax-brutal-off) var(--ax-brutal-off) 0 0 var(--ax-glass-shadow), 0 0 0 0 transparent;
-}
 
 /* --- Diagrams ---------------------------------------------------------------- */
 diagram > box { background: var(--ax-brutal-panel); }
@@ -258,3 +226,43 @@ slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::after {
   box-shadow: var(--ax-brutal-off) var(--ax-brutal-off) 0 var(--ax-brutal-ink);
 }
 :is(slide, .ax-morph) .theorem { border-left: calc(3 * var(--ax-brutal-w)) solid var(--ax-accent); }
+
+/* --- Panels over pictures: .smoke, .milk, .glass ------------------------
+   Opaque slabs, a 6 px border and a hard offset shadow; no blur.
+   smoke  black slab, off-white border, pink shadow.
+   milk   off-white slab, black border, black shadow.
+   glass  a window: the black frame only, the lines of text on black
+          tape (the tape is the glass tint). */
+:root {
+  --ax-panel-smoke-tint: #0d0d0d;
+  --ax-panel-smoke-density: 100%;
+  --ax-panel-smoke-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-smoke-filter: none;
+  --ax-panel-smoke-border: 6px solid #f7f7f2;
+  --ax-panel-smoke-radius: 0;
+  --ax-panel-smoke-fg: #f7f7f2;
+  --ax-panel-smoke-muted: #d6d3ca;
+  --ax-panel-smoke-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 12px 12px 0 0 #ff4fa3, 0 0 0 0 transparent;
+  --ax-panel-milk-tint: #f7f7f2;
+  --ax-panel-milk-density: 100%;
+  --ax-panel-milk-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-milk-filter: none;
+  --ax-panel-milk-border: 6px solid #0d0d0d;
+  --ax-panel-milk-radius: 0;
+  --ax-panel-milk-fg: #0d0d0d;
+  --ax-panel-milk-muted: #36332d;
+  --ax-panel-milk-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 12px 12px 0 0 #0d0d0d, 0 0 0 0 transparent;
+  --ax-panel-glass-tint: #0d0d0d;
+  --ax-panel-glass-density: 0%;
+  --ax-panel-glass-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-glass-filter: none;
+  --ax-panel-glass-border: 6px solid #0d0d0d;
+  --ax-panel-glass-radius: 0;
+  --ax-panel-glass-fg: #f7f7f2;
+  --ax-panel-glass-muted: #e4e1d8;
+  --ax-panel-glass-shadow: inset 0 0 0 2px rgb(247 247 242 / .9), inset 0 0 0 transparent, 0 0 0 0 transparent, 0 0 0 0 transparent;
+  --ax-panel-glass-halo: none;
+}
+:is(slide, .ax-morph) .glass > * { width: fit-content; margin-inline: auto; background: var(--ax-panel-glass-tint); padding: 0 0.25em; }
+/* A glass panel with bare text (no child elements to carry the tape): a hard black outline instead. */
+:is(slide, .ax-morph) .glass:not(:has(> *)) { text-shadow: 3px 3px 0 #0d0d0d, -1px -1px 0 #0d0d0d, 1px -1px 0 #0d0d0d, -1px 1px 0 #0d0d0d; }

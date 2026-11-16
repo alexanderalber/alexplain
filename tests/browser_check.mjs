@@ -252,6 +252,29 @@ async function pixelAt(x, y) {
   const raw = inflateSync(Buffer.concat(idat));
   return [raw[1], raw[2], raw[3]];
 }
+// A whole PNG screenshot as { w, h, bpp, px } (all five row filters).
+function decodePNG(buf) {
+  let o = 8, w, h, ct;
+  const idat = [];
+  while (o < buf.length) {
+    const len = buf.readUInt32BE(o), type = buf.toString('ascii', o + 4, o + 8), d = buf.subarray(o + 8, o + 8 + len);
+    if (type === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); ct = d[9]; }
+    if (type === 'IDAT') idat.push(d);
+    o += 12 + len;
+  }
+  const bpp = ct === 6 ? 4 : 3, raw = inflateSync(Buffer.concat(idat)), stride = w * bpp, px = Buffer.alloc(h * stride);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? px[y * stride + x - bpp] : 0, b = y ? px[(y - 1) * stride + x] : 0, c = x >= bpp && y ? px[(y - 1) * stride + x - bpp] : 0;
+      let v = src[x];
+      if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
+      else if (f === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      px[y * stride + x] = v & 255;
+    }
+  }
+  return { w, h, bpp, px };
+}
 async function click(x, y) {
   for (const type of ['mousePressed', 'mouseReleased'])
     await cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
@@ -858,66 +881,144 @@ section('morph', async () => {
   check('stand-ins: cleaned up afterwards', (await js(clean)) === '0 0 0', await js(clean));
 });
 
-section('glass', async () => {
-  // The default skin's glass values (slate), not the tour's own skin.
+section('panels', async () => {
+  // slate's panels (the engine's defaults), not the tour's own skin.
   await open('tour', '?skin=slate');
-  // Glass: panels over a full picture blur what lies behind them, lie above
-  // the picture, and the morph from .glass to .frost blends the blur.
-  await js(`window.alexplain.go(${await idx('glass')})`); await settle(); await sleep(150);
+  // glass: as clear as possible, an effect: a little blur and tint, a halo
+  // on the text, grain and sheen as background layers, a light edge; above
+  // the full picture.
+  await goId('glass'); await settle();
   const glass = await js(`(() => {
-    const g = document.querySelector('slide#glass .glass'), r = g.getBoundingClientRect();
-    const hit = document.elementFromPoint(r.left + 20, r.top + 20);
-    const cs = getComputedStyle(g);
-    return [cs.backdropFilter, g.contains(hit), cs.backgroundColor].join(' | ');
+    const g = document.querySelector('slide#glass .glass'), r = g.getBoundingClientRect(), cs = getComputedStyle(g);
+    return [cs.backdropFilter, g.contains(document.elementFromPoint(r.left + 20, r.top + 20)), cs.backgroundColor, cs.textShadow !== 'none',
+      cs.backgroundImage.startsWith('url("data:image/svg+xml') && cs.backgroundImage.includes('linear-gradient'), (cs.boxShadow.match(/inset/g) || []).length].join(' | ');
   })()`);
-  check('glass: blur, lies above the full picture', /^blur\(12px\) saturate\(1\.8\) brightness\(1\) \| true \|/.test(glass), glass);
-  // Glass 2: grain and sheen as background images, light edge and drop shadow in one box-shadow,
-  // all on the element itself (a morph clone copies them).
-  const look = await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glass .glass'));
-    return [cs.backgroundImage.startsWith('url("data:image/svg+xml') && cs.backgroundImage.includes('linear-gradient'),
-      (cs.boxShadow.match(/inset/g) || []).length === 2 && cs.boxShadow.split('px').length > 10].join(' '); })()`);
-  check('glass: grain, gradient, light edge and shadow', look === 'true true', look);
-  await key('ArrowRight'); await sleep(500);
-  const glassMid = await js(`(() => {
-    const c = document.querySelector('.ax-morph > div');
-    return c ? [c.style.backdropFilter, c.style.boxShadow.includes('inset'), document.querySelector('slide#glass').style.opacity !== ''].join(' | ') : 'no clone';
-  })()`);
-  const blur = Number((/blur\(([\d.]+)px\)/.exec(glassMid) || [])[1]);
-  check('glass morph: clone mixes the blur, slides cross-fade', blur > 12 && blur < 30 && glassMid.endsWith('true | true'), glassMid);
-  await shot('glass-morph-mid');
-  await settle(); await sleep(100);
-  await shot('glass-frost');
-  await key('ArrowRight'); await settle(); await sleep(150);
-  const titleGlass = await js(`(() => {
-    const p = document.querySelector('slide#glass-title p.frost'), r = p.getBoundingClientRect();
+  check('panels: glass is clear (slate: blur 5px, tint 14 %), lies above the picture, halo, grain and sheen, light edge',
+    /^blur\(5px\) saturate\(1\.25\) \| true \| color\(srgb [\d.e-]+ [\d.e-]+ [\d.e-]+ \/ 0\.14\) \| true \| true \| 2$/.test(glass), glass);
+  // The morph from glass to milk mixes blur and tint; read at half the change on a frozen clock.
+  const half = (await deckSpeed()) / 2;
+  await midway(() => key('ArrowRight'), half);
+  const mid = await js(`(() => { const c = document.querySelector('.ax-morph > div');
+    return c ? [c.style.backdropFilter, c.style.backgroundColor, c.style.boxShadow.includes('inset'), document.querySelector('slide#glass').style.opacity !== ''].join(' | ') : 'no clone'; })()`);
+  const blur = Number((/blur\(([\d.]+)px\)/.exec(mid) || [])[1]), alpha = Number((/rgba\([^)]*, ([\d.]+)\)/.exec(mid) || [])[1]);
+  check('panels morph glass -> milk: the stand-in mixes blur and tint, the slides cross-fade',
+    blur > 5 && blur < 30 && alpha > 0.14 && alpha < 0.7 && /\| true \| true$/.test(mid), mid);
+  await shot('panels-glass-milk-mid');
+  await thaw();
+  check('panels morph glass -> milk: cleaned up afterwards', (await js(clean)) === '0 0 0', await js(clean));
+  await shot('panels-glass-milk');
+  await goId('glass-title'); await settle();
+  check('panels: a child without at lies above the full picture', await js(`(() => {
+    const p = document.querySelector('slide#glass-title p.milk'), r = p.getBoundingClientRect();
     return p.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
-  })()`);
-  check('glass: child without at lies above the full picture', titleGlass);
+  })()`));
 
-  // Glass 3: .smoke and .milk do not follow the theme, and morph into each
-  // other with blur, corners and shadow gliding.
-  await js(`window.alexplain.go(${await idx('smoke')})`); await settle(); await sleep(150);
-  const banner = () => js(`(() => { const s = getComputedStyle(document.querySelector('slide#smoke .smoke')), m = getComputedStyle(document.querySelector('slide#milk .milk'));
-    return [s.backdropFilter, s.borderRadius, s.backgroundColor, s.color, m.backdropFilter, m.borderRadius, m.backgroundColor, m.color].join(' | '); })()`);
-  const bannerDark = await banner();
+  // smoke and milk do not follow the theme: the computed look of all three is the same in both.
+  const look = () => js(`[...document.querySelectorAll('slide#glass-shapes :is(.smoke, .milk, .glass)')].map(e => { const s = getComputedStyle(e);
+    return [e.className, s.backdropFilter, s.borderRadius, s.backgroundColor, s.color, s.boxShadow, s.textShadow].join(' ~ '); }).join(' | ')`);
   const theme0 = await js('document.documentElement.dataset.axTheme || ""');
+  await js(`document.documentElement.dataset.axTheme = 'dark'`);
+  const lookDark = await look();
   await js(`document.documentElement.dataset.axTheme = 'light'`);
-  const bannerLight = await banner();
+  const lookLight = await look();
   await js(`document.documentElement.dataset.axTheme = ${JSON.stringify(theme0)}`);
-  check('glass 3: smoke and milk, independent of the theme', bannerDark === bannerLight && /^blur\(40px\) saturate\(1\.2\) brightness\(0\.85\) \| 12px \| color\(srgb 0 0 0 \/ 0\.4\) \|.*\| blur\(36px\) saturate\(1\.4\) brightness\(1\.1\) \| 20px \| color\(srgb 1 1 1 \/ 0\.65\) \|/.test(bannerDark), bannerDark + ' / ' + bannerLight);
-  const accents = await js(`(() => { const a = document.querySelectorAll('slide#glass-shapes .accent'); return [...a].map(e => getComputedStyle(e).color).join(' | '); })()`);
-  const ownTint = await js(`(() => { const e = document.querySelector('slide#smoke .smoke'); e.style.setProperty('--ax-smoke', '25%');
-    const c = getComputedStyle(e).backgroundColor; e.style.removeProperty('--ax-smoke'); return c; })()`);
-  check('glass 3: opacity per panel via --ax-smoke', ownTint === 'color(srgb 0 0 0 / 0.25)', ownTint);
-  check('glass 3: accent lighter on smoke, darker on milk', (([a, b]) => a && b && a !== b)(accents.split(' | ')), accents);
-  await key('ArrowRight'); await sleep(450);
+  check('panels: smoke, milk and glass the same in dark and light', lookDark === lookLight, lookDark + ' / ' + lookLight);
+  check('panels: slate smoke and milk at the engine density 70 %, blur 30px, corners 24px',
+    /smoke ~ blur\(30px\) saturate\(1\.3\) ~ 24px ~ color\(srgb [^/]+\/ 0\.7\) ~ rgb\(255, 255, 255\)/.test(lookDark)
+    && /milk ~ blur\(30px\) saturate\(1\.4\) ~ 24px ~ color\(srgb 1 1 1 \/ 0\.7\) ~ rgb\(17, 19, 23\)/.test(lookDark), lookDark);
+  const accents = await js(`[...document.querySelectorAll('slide#glass-shapes .accent')].map(e => getComputedStyle(e).color).join(' | ')`);
+  check('panels: accent lighter on smoke, darker on milk', (([a, b]) => a && b && a !== b)(accents.split(' | ')), accents);
+  // smoke -> milk: the tint glides from dark to light at the same blur.
+  await goId('smoke'); await settle();
+  await midway(() => key('ArrowRight'), half);
   const bannerMid = await js(`(() => { const c = document.querySelector('.ax-morph > div');
-    return c ? [c.style.backdropFilter, c.style.borderRadius, c.style.boxShadow].join(' | ') : 'no clone'; })()`);
-  const bBlur = Number((/blur\(([\d.]+)px\)/.exec(bannerMid) || [])[1]), bRad = Number((/\| ([\d.]+)px \|/.exec(bannerMid) || [])[1]);
-  check('glass 3 morph: blur and corners glide', bBlur > 36 && bBlur < 40 && bRad > 12 && bRad < 20 && bannerMid.includes('inset'), bannerMid);
-  await shot('glass-banner-morph-mid');
-  await settle(); await sleep(100);
-  await shot('glass-milk');
+    return c ? [c.style.backdropFilter, c.style.backgroundColor, c.style.boxShadow.includes('inset')].join(' | ') : 'no clone'; })()`);
+  const red = Number((/rgba?\((\d+)/.exec(bannerMid) || [])[1]);
+  check('panels morph smoke -> milk: the tint glides from dark to light, blur and edge stay', /^blur\(30px\)/.test(bannerMid) && red > 30 && red < 225 && bannerMid.endsWith('true'), bannerMid);
+  await shot('panels-smoke-milk-mid');
+  await thaw();
+  await shot('panels-milk');
+});
+
+// The promise of smoke and milk, measured from pixels: text 7:1 and .muted
+// 4.5:1 over a light picture and over a hard light-dark edge under the text
+// (tests/fixtures/panels/), in skins of every material (glass, a coloured
+// tint, a phosphor window, a sticky note, a printed slab), in both themes;
+// and the panel looks the same in dark and light. A pixel counts when the
+// text covers at least half of it (from a shot with and one without the
+// text); its contrast is the text colour against the shot without text.
+section('panel-contrast', async () => {
+  const lum = ([r, g, b]) => [r, g, b].map(c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })
+    .reduce((a, c, k) => a + c * [0.2126, 0.7152, 0.0722][k], 0);
+  const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const probe = id => js(`(() => {
+    const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    return [...document.querySelectorAll('slide#${id} :is(.smoke, .milk)')].map(p => {
+      const group = muted => { const rects = []; let col;
+        for (const el of p.querySelectorAll(muted ? '.muted' : 'p:not(.muted)')) {
+          col = rgb(getComputedStyle(el).color);
+          const rg = document.createRange(); rg.selectNodeContents(el);
+          for (const q of rg.getClientRects()) rects.push([q.x, q.y, q.width, q.height]);
+        }
+        return { col, rects }; };
+      const r = p.getBoundingClientRect();
+      return { role: p.classList.contains('smoke') ? 'smoke' : 'milk', box: [r.x, r.y, r.width, r.height], text: group(false), muted: group(true) };
+    });
+  })()`);
+  const worst = (withT, noT, L) => {
+    const tl = lum(L.col); let min = Infinity, n = 0;
+    for (const [x, y, w, h] of L.rects) for (let yy = Math.max(0, Math.floor(y)); yy < Math.min(noT.h, Math.ceil(y + h)); yy++)
+      for (let xx = Math.max(0, Math.floor(x)); xx < Math.min(noT.w, Math.ceil(x + w)); xx++) {
+        const i = (yy * noT.w + xx) * noT.bpp;
+        let best = 0, cov = 0;
+        for (let k = 0; k < 3; k++) { const d = Math.abs(L.col[k] - noT.px[i + k]); if (d > best) { best = d; cov = Math.abs(withT.px[i + k] - noT.px[i + k]) / d; } }
+        if (best < 12 || cov < 0.5) continue;
+        n++; min = Math.min(min, ratio(tl, lum([noT.px[i], noT.px[i + 1], noT.px[i + 2]])));
+      }
+    return n ? min : 0;
+  };
+  const screen = async () => decodePNG(Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  const grounds = {};
+  for (const skin of ['slate', 'blueprint', 'terminal', 'sketch', 'riso']) for (const theme of ['dark', 'light']) for (const id of ['bright', 'edge']) {
+    // A fresh load each time (the same address with another hash would only travel there).
+    await cdp('Page.navigate', { url: 'about:blank' });
+    await openUrl(`${base}/tests/fixtures/panels/index.html?skin=${skin}&theme=${theme}#${id}`);
+    await settle();
+    await waitFor(`[...document.images].every(i => i.complete) && document.fonts.status === 'loaded' && window.alexplain.skin === '${skin}'`, `panels ${skin} ${theme} ${id}`);
+    await js(frames2);
+    // The lint slides of the fixture warn on purpose, the same on every load:
+    // frost, an old variable and a glass on a plain slide; not the glass over
+    // the texture or over the picture of a split slide.
+    if (skin === 'slate' && theme === 'dark' && id === 'bright') {
+      const w = [...new Set(warnings)];
+      check('panel lint: frost, --ax-smoke inline and glass without a picture warn; glass over a texture or a picture does not',
+        w.length === 3 && w.some(m => /<p class="frost">: frost is gone/.test(m)) && w.some(m => /<p style>: --ax-smoke is no longer read/.test(m))
+        && w.some(m => /Slide 3: <p class="glass">: glass is an effect over a picture; text belongs on smoke or milk/.test(m)), w.join(' / '));
+    }
+    warnings.length = 0;
+    const panels = await probe(id);
+    const withT = await screen();
+    await js(`(() => { const s = document.createElement('style'); s.id = 'ax-hide-text'; s.textContent = 'slide :is(.smoke, .milk), slide :is(.smoke, .milk) * { color: transparent !important; text-shadow: none !important; }'; document.head.append(s); return 1; })()`);
+    await js(frames2);
+    const noT = await screen();
+    const vals = panels.map(p => ({ role: p.role, text: worst(withT, noT, p.text), muted: worst(withT, noT, p.muted), box: p.box }));
+    const fmt = vals.map(v => `${v.role} ${v.text.toFixed(1)}/${v.muted.toFixed(1)}`).join(', ');
+    check(`panel contrast ${skin} ${theme} ${id}: smoke and milk text >= 7, muted >= 4.5 (${fmt})`,
+      vals.length === 2 && vals.every(v => v.text >= 7 && v.muted >= 4.5), JSON.stringify(vals));
+    // The panels' pixels (without text) in this theme, for the comparison of the two themes.
+    const crop = vals.map(v => { const [x, y, w, h] = v.box.map(Math.round), out = [];
+      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) { const i = (yy * noT.w + xx) * noT.bpp; out.push(noT.px[i], noT.px[i + 1], noT.px[i + 2]); }
+      return out; }).flat();
+    const key2 = `${skin} ${id}`;
+    if (theme === 'dark') grounds[key2] = crop;
+    else {
+      const a = grounds[key2]; let max = a && a.length === crop.length ? 0 : Infinity;
+      if (max === 0) for (let k = 0; k < crop.length; k++) max = Math.max(max, Math.abs(crop[k] - a[k]));
+      check(`panel contrast ${skin} ${id}: smoke and milk look the same in dark and light (largest pixel difference ${max})`, max <= 4, String(max));
+    }
+    if (skin === 'riso' || skin === 'sketch') await shot(`panel-contrast-${skin}-${theme}-${id}`);
+  }
 });
 
 section('deeplink', async () => {
@@ -2296,10 +2397,10 @@ section('print', async () => {
 
   await openUrl(`${base}/examples/tour/index.html?print&theme=light&skin=slate`);
   check('?print light: pictures graded', await js(`[...document.querySelectorAll('slide img[grade]')].every(i => i.src.startsWith('blob:'))`));
-  check('?print: glass without blur, tinted denser', await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glass .glass')); return cs.backdropFilter === 'none' && cs.backgroundColor.includes('srgb'); })()`));
+  check('?print: glass without blur, tinted 30 % denser (slate 14 % -> 44 %)', await js(`(() => { const cs = getComputedStyle(document.querySelector('slide#glass .glass')); return cs.backdropFilter === 'none' && / 0\\.44\\)$/.test(cs.backgroundColor); })()`));
   check('?print: smoke and milk without blur', await js(`[...document.querySelectorAll('slide .smoke, slide .milk')].every(e => getComputedStyle(e).backdropFilter === 'none')`));
   const printTint = await js(`[getComputedStyle(document.querySelector('slide#smoke .smoke')).backgroundColor, getComputedStyle(document.querySelector('slide#milk .milk')).backgroundColor].join(' | ')`);
-  check('?print: smoke and milk denser (80 % and 92.5 %)', /[ ,]0\.8\) \|.*[ ,]0\.925\)$/.test(printTint), printTint);
+  check('?print: smoke and milk denser (60 % plus half of 70 %: 95 %)', /[ ,]0\.95\) \|.*[ ,]0\.95\)$/.test(printTint), printTint);
   // Texture slides get a printed texture, a picture texture keeps its <img>.
   const printed = () => js(`[...document.querySelectorAll('slide')].map(s => s.querySelector(':scope > .ax-print-texture') ? 1 : 0).join('')`);
   const textured = await js(`[...document.querySelectorAll('slide')].map(s => ['', 'accent', 'neutral'].includes(s.getAttribute('texture')) ? 1 : 0).join('')`);
@@ -3581,7 +3682,7 @@ section('edit', async () => {
         api: window.alexplain.edit.templates.map(t => t.id).join() }; })()`);
     check('chooser read-only: the chevron (svg) next to New after, disabled; Shift+N in the key list; .templates lists ten',
       tro.b && tro.off && tro.pair && tro.svg && tro.title.includes('Shift+N') && tro.keys
-      && tro.api === 'text,list,statement,split,picture,glass,notes,section,columns,demo', JSON.stringify(tro));
+      && tro.api === 'text,list,statement,split,picture,panel,notes,section,columns,demo', JSON.stringify(tro));
     for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: 'N', code: 'KeyN', windowsVirtualKeyCode: 78, modifiers: 8, text: type === 'keyDown' ? 'N' : undefined });
     await sleep(150);
     const tro2 = await js(`({ open: !document.querySelector('.ax-edit-tpls').hidden, tiles: document.querySelectorAll('.ax-edit-tpl').length,
@@ -4277,7 +4378,7 @@ section('edit-writable', async () => {
       await SHIFT_N(); await sleep(150);
       const c1 = await tp();
       check('chooser: Shift+N opens it next to the panel button (in the window, not over the button): ten tiles with a miniature, number and label each, the first active',
-        c1.open && c1.n === 10 && c1.ids === 'text,list,statement,split,picture,glass,notes,section,columns,demo' && c1.labels === labels
+        c1.open && c1.n === 10 && c1.ids === 'text,list,statement,split,picture,panel,notes,section,columns,demo' && c1.labels === labels
         && c1.keys === '1234567890' && c1.active === 0 && c1.minis === 10 && c1.placed && c1.expanded === 'true' && c1.cells === n0, JSON.stringify(c1));
       await sleep(250);   // the ambient glow of the picture miniature
       check('chooser: the picture miniature glows (ambient), the section miniature has its texture',
@@ -4328,16 +4429,16 @@ section('edit-writable', async () => {
       check('chooser: the placeholder resolves from the deck (../../engine/), the source is indented like the file, the lint line names the placeholder',
         a1.img === '../../engine/placeholder.svg' && a1.drawn && /^<slide layout="split">\r?\n    <h1>Heading<\/h1>\r?\n    <img src="\.\.\/\.\.\/engine\/placeholder\.svg" alt="">/.test(a1.src)
         && /\r?\n  <\/slide>$/.test(a1.src) && a1.lint.includes('placeholder picture'), JSON.stringify(a1));
-      // A click on a tile: Picture with glass.
+      // A click on a tile: Picture with a panel.
       await click(...more); await sleep(150);
-      await js(`document.querySelector('.ax-edit-tpl[data-ax-template="glass"]').scrollIntoView({ block: 'nearest' })`);
-      const gl = await js(`(() => { const r = document.querySelector('.ax-edit-tpl[data-ax-template="glass"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+      await js(`document.querySelector('.ax-edit-tpl[data-ax-template="panel"]').scrollIntoView({ block: 'nearest' })`);
+      const gl = await js(`(() => { const r = document.querySelector('.ax-edit-tpl[data-ax-template="panel"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
       await click(...gl);
       const a2 = { ...(await ins()), layout: await js(`${cellOf(ti + 2)}.getAttribute('layout')`),
-        glass: await js(`(() => { const g = ${cellOf(ti + 2)}.querySelector('.glass'); return g ? g.style.left + ' ' + g.style.width : ''; })()`),
+        panel: await js(`(() => { const g = ${cellOf(ti + 2)}.querySelector('.smoke'); return g ? g.style.left + ' ' + g.style.width : ''; })()`),
         hud: await js(`!!${cellOf(ti + 2)}.querySelector(':scope > .ax-print-hud')`) };
-      check('chooser: a click on a tile inserts "Picture with glass" live (full bleed, glass placed by at, bare)', a2.mark === 1 && a2.ok && a2.n === n0 + 2
-        && a2.sel === ti + 2 && a2.layout === 'full' && a2.glass === '160px ', JSON.stringify(a2));
+      check('chooser: a click on a tile inserts "Picture with a panel" live (full bleed, smoke placed by at, bare)', a2.mark === 1 && a2.ok && a2.n === n0 + 2
+        && a2.sel === ti + 2 && a2.layout === 'full' && a2.panel === '160px ', JSON.stringify(a2));
       // The API: Picture, whose glow appears in the cell right away.
       await js(`${E}.newFrom('picture')`);
       const a3 = { ...(await ins()) };

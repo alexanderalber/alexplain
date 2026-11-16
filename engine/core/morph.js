@@ -48,7 +48,7 @@ export function matchPairs(fromList, toList) {
 
 // "rgb(1, 2, 3)", "rgba(1, 2, 3, 0.5)", "rgb(1 2 3 / 0.5)" -> [r, g, b, a], else null.
 // Also "color(srgb 0.1 0.2 0.3 / 0.5)", which is how browsers report the
-// result of color-mix(in srgb, ...) (the glass panels use it).
+// result of color-mix(in srgb, ...) (the panels .smoke, .milk, .glass use it).
 export function parseColor(str) {
   str = String(str || '').trim();
   const srgb = /^color\(srgb\s+([^)]*)\)$/.exec(str);
@@ -91,8 +91,9 @@ export function mixNumbers(a, b, t) {
 // (rgb() and rgba() count as the same shape), the numbers between them like
 // mixNumbers. A layer whose shape differs, or that holds a url() that
 // changes, switches over halfway; so does the whole value when the number of
-// layers differs. So the panels .glass, .frost, .smoke and .milk morph into
-// each other: shadow, sheen, blur and radius glide, only the grain switches.
+// layers differs. So the panels .smoke, .milk and .glass morph into each
+// other: shadow, sheen, blur and radius glide where the skin gives them the
+// same number of layers, only the grain switches.
 const COLOR = /(?:rgba?|color)\([^()]*\)/g;
 function splitTop(s) {
   const out = []; let depth = 0, from = 0;

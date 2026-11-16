@@ -304,7 +304,23 @@ Engine version: `engine/VERSION`.
   Known limit: exporting a deck in a texture-rich skin (`riso`, `sketch`, `aurora`) makes a very large PDF or fails;
   export in the default look with `python export.py --skin slate` (in the browser: `?skin=slate`, then
   Ctrl+P).
-- 0.49.0 in progress: morph stand-ins carry `data-ax-side` (`in`, `out`, or `both` for the single stand-in of a
+- 0.49.0 in progress: **Breaking: panels over pictures.** `.frost` and the theme-following `.glass` are gone,
+  without aliases; three roles instead, the same in dark and light: `.smoke` (darkens, light text) and `.milk`
+  (lightens, dark text) hold 7 : 1 for text and 4.5 : 1 for `.muted` over any picture, `.glass` is an effect, as
+  clear as the skin can make it, without that promise. Material from the skin, density and text colours from the
+  engine: variables `--ax-panel-<role>-*` in a plain `:root` only, `.accent` on a panel is `--ax-panel-accent`; no
+  density for authors. The old `--ax-glass`, `--ax-frost`, `--ax-glass-*`, `--ax-smoke*` and `--ax-milk*` are no
+  longer read; `--ax-glass-grain` is `--ax-grain`, `--ax-glass-clear` is `--ax-clear`, and `--ax-glass-*` now belongs
+  to the skin `glass` alone (rule: `--ax-<skinname>-*` is private to that skin). Every skin has its own three
+  materials, with the density it needs (smoke: `aurora`, `deco` 76 %, `fjord`, `forest`, `glass`, `scholar` 80 %,
+  `soft` 82 %, `blueprint` 90 %, `terminal` 92 %; milk: `blueprint` 84 %; opaque slabs in `brutal`, `comic`, `riso`,
+  `paper`, `sketch` 94 to 100 %; the rest the engine's 70 %). Lint (`core/check.js` `checkPanel`): `class="frost"`,
+  the old variables inline, panel variables set on one panel, and a `glass` on a slide without a picture. Tour:
+  `#frost` is `#glass-milk`, `#glass-four` is `#panels` (three panels); the `?edit` template "Picture with glass" is
+  "Picture with a panel" (`panel`, on `smoke`). Selftests check per skin the tint at its density over white and
+  black, and that no panel variable sits in a theme block; the browser section `panels` measures the contrast from
+  pixels over a light picture and a hard edge in five skins and both themes (`tests/fixtures/panels/`).
+  Morph stand-ins carry `data-ax-side` (`in`, `out`, or `both` for the single stand-in of a
   pair with the same content; `core/morph.js` `standInSides`, also on `<diagram>` boxes); `brutal` and `comic` keep
   the incoming title solid by that mark instead of by the engine's insertion order (`:has(+ h1)`), with the same
   pixels; the `!important` stays, it overrides the opacity the engine writes inline.

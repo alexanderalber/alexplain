@@ -67,17 +67,6 @@
   /* Blocks: the rule of a definition in a grey that still shows on a projector. */
   --ax-definition-rule: #a9a59c;
   /* Panels: dense paper, no sheen, no light edge, a soft shadow. */
-  --ax-glass: 86%;
-  --ax-frost: 94%;
-  --ax-glass-blur: 10px;
-  --ax-glass-tint: #fbfaf6;
-  --ax-glass-fg: #1b1a17;
-  --ax-glass-muted: #45423c;
-  --ax-glass-sheen: transparent;
-  --ax-glass-edge: rgb(27 26 23 / .16);
-  --ax-glass-hi: transparent;
-  --ax-glass-lo: transparent;
-  --ax-glass-shadow: rgb(27 26 23 / .22);
   --ax-ambient: 0.3;
   --ax-ambient-spread: 280px;
   --ax-ambient-blur: 120px;
@@ -104,17 +93,6 @@
   --ax-texture: accent;
   --ax-shadow: none;
   --ax-definition-rule: #6b6963;
-  --ax-glass: 84%;
-  --ax-frost: 93%;
-  --ax-glass-blur: 10px;
-  --ax-glass-tint: #1c1d21;
-  --ax-glass-fg: #e9e7e1;
-  --ax-glass-muted: #cbc8c0;
-  --ax-glass-sheen: transparent;
-  --ax-glass-edge: rgb(233 231 225 / .18);
-  --ax-glass-hi: transparent;
-  --ax-glass-lo: transparent;
-  --ax-glass-shadow: rgb(0 0 0 / .45);
   --ax-ambient: 0.3;
   --ax-ambient-spread: 280px;
   --ax-ambient-blur: 120px;
@@ -171,7 +149,7 @@ slide, .ax-morph { letter-spacing: -0.006em; }
 :is(slide, .ax-morph) :is(h1, h2, h3) { font-weight: 600; letter-spacing: -0.018em; }
 /* A hairline under the title, like the rule under a running head; not over a
    full picture, not when the title sits on a panel. */
-:is(slide, .ax-morph) > h1:where(:not(:has(> :is(.glass, .frost, .smoke, .milk))))::after {
+:is(slide, .ax-morph) > h1:where(:not(:has(> :is(.smoke, .milk, .glass))))::after {
   content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 14px); height: 2px;
   background: var(--ax-faint);
 }
@@ -210,12 +188,6 @@ diagram > box.muted { border-color: var(--ax-muted); }
 .ax-diagram-lines .ax-arrow.muted { color: var(--ax-muted); }
 
 /* --- Panels: paper cards ----------------------------------------------------------- */
-:is(slide, .ax-morph) :is(.glass, .frost) {
-  background-image: var(--ax-glass-clear), var(--ax-glass-clear);
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent,
-    0 1px 3px -1px var(--ax-glass-shadow), 0 18px 40px -22px var(--ax-glass-shadow);
-}
 
 /* --- HUD ---------------------------------------------------------------------------- */
 .ax-footer { font-size: 0.4em; letter-spacing: 0.01em; }
@@ -227,3 +199,32 @@ diagram > box.muted { border-color: var(--ax-muted); }
    40 % over the hold, so the eye registers the change without movement. */
 :root[data-ax-turn~="cut"] slide[data-ax-turn="in"] > * { animation: scholar-in var(--ax-turn-ms) ease-out both; }
 @keyframes scholar-in { from { opacity: 0.4; } to { opacity: 1; } }
+
+/* --- Panels over pictures: .smoke, .milk, .glass ------------------------
+   Sober cards: small corners, a hairline edge, a short soft shadow, a
+   moderate blur. Nothing to look at but the text. */
+:root {
+  --ax-panel-smoke-density: 80%;
+  --ax-panel-smoke-tint: #1c1d21;
+  --ax-panel-smoke-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-smoke-filter: blur(20px) saturate(1.1);
+  --ax-panel-smoke-border: 1px solid rgb(233 231 225 / .18);
+  --ax-panel-smoke-radius: 3px;
+  --ax-panel-smoke-fg: #f6f4ef;
+  --ax-panel-smoke-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 1px 3px -1px rgb(0 0 0 / .4), 0 18px 40px -22px rgb(0 0 0 / .5);
+  --ax-panel-milk-tint: #fbfaf6;
+  --ax-panel-milk-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-milk-filter: blur(20px) saturate(1.1);
+  --ax-panel-milk-border: 1px solid rgb(27 26 23 / .16);
+  --ax-panel-milk-radius: 3px;
+  --ax-panel-milk-fg: #1b1a17;
+  --ax-panel-milk-muted: #3c3a35;
+  --ax-panel-milk-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 1px 3px -1px rgb(27 26 23 / .25), 0 18px 40px -22px rgb(27 26 23 / .35);
+  --ax-panel-glass-tint: #1c1d21;
+  --ax-panel-glass-density: 12%;
+  --ax-panel-glass-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-glass-filter: blur(4px);
+  --ax-panel-glass-border: 1px solid rgb(255 255 255 / .5);
+  --ax-panel-glass-radius: 3px;
+  --ax-panel-glass-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 1px 3px -1px rgb(0 0 0 / .3), 0 18px 40px -22px rgb(0 0 0 / .35);
+}

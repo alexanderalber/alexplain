@@ -54,10 +54,10 @@ export const TEMPLATES = [
 </slide>`,
   },
   {
-    id: 'glass', label: 'Picture with glass', hint: 'full-bleed picture, one sentence on a glass panel',
+    id: 'panel', label: 'Picture with a panel', hint: 'full-bleed picture, one sentence on a smoke panel',
     source: `<slide layout="full" bare>
   <img src="engine/placeholder.svg" alt="">
-  <div class="glass" at="160 680">
+  <div class="smoke" at="160 680">
     <p>A sentence over the picture</p>
     <p class="muted">and a quieter second line</p>
   </div>

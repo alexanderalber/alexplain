@@ -2,7 +2,7 @@
 // starts with "alexplain:", so the text has to stand on its own; the node goes
 // along as a second argument for the browser's developer tools.
 
-import { TAGS, checkAttrs, checkBlock, closest, duplicateIds, placeholderKind, placeholderWarning } from './core/check.js';
+import { TAGS, checkAttrs, checkBlock, checkPanel, closest, duplicateIds, placeholderKind, placeholderWarning } from './core/check.js';
 
 export function warn(msg, node) {
   if (node) console.warn(`alexplain: ${slideOf(node)}${msg}`, node);
@@ -35,6 +35,13 @@ export function checkDeck(deck) {
         lead: n.firstElementChild && ![...n.childNodes].slice(0, [...n.childNodes].indexOf(n.firstElementChild)).some(t => t.nodeType === 3 && t.data.trim()) ? n.firstElementChild.localName : null }
       : null).filter(Boolean);
     for (const msg of checkBlock({ tag: node.localName, classes: [...node.classList], kids })) warn(msg, node);
+  }
+  // Panels over pictures: frost, the old variables, glass without a picture.
+  for (const node of deck.querySelectorAll('slide :is([class], [style])')) {
+    const slide = node.closest('slide'), tex = slide.getAttribute('texture');
+    const picture = (tex !== null && tex !== 'none') || !!slide.querySelector('img, video, demo');
+    for (const msg of checkPanel({ tag: node.localName, classes: [...node.classList], style: node.getAttribute('style') || '',
+      full: slide.getAttribute('layout') === 'full', picture })) warn(msg, node);
   }
   // Placeholders of the ?edit templates that were never replaced.
   for (const node of deck.querySelectorAll('slide :is(img, demo)[src]')) {

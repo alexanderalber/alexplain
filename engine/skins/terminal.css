@@ -47,17 +47,6 @@
   --ax-shadow: none;
   --ax-stroke: 3px;
   --ax-font: Consolas, 'Cascadia Mono', 'SF Mono', Menlo, 'DejaVu Sans Mono', 'Liberation Mono', var(--ax-sans);
-  --ax-glass: 78%;
-  --ax-frost: 90%;
-  --ax-glass-blur: 8px;
-  --ax-glass-tint: #050806;
-  --ax-glass-fg: #c8ffd2;
-  --ax-glass-muted: #9fdcae;
-  --ax-glass-sheen: rgb(5 8 6 / .2);
-  --ax-glass-edge: rgb(127 196 143 / .8);
-  --ax-glass-hi: rgb(184 245 196 / .25);
-  --ax-glass-lo: rgb(0 0 0 / .4);
-  --ax-glass-shadow: rgb(0 0 0 / .7);
   --ax-ambient: 0.35;
   --ax-ambient-spread: 280px;
   --ax-ambient-blur: 120px;
@@ -91,17 +80,6 @@
   --ax-shadow: none;
   --ax-stroke: 3px;
   --ax-font: Consolas, 'Cascadia Mono', 'SF Mono', Menlo, 'DejaVu Sans Mono', 'Liberation Mono', var(--ax-sans);
-  --ax-glass: 76%;
-  --ax-frost: 90%;
-  --ax-glass-blur: 8px;
-  --ax-glass-tint: #fbfcf8;
-  --ax-glass-fg: #1c241e;
-  --ax-glass-muted: #34443a;
-  --ax-glass-sheen: rgb(251 252 248 / .3);
-  --ax-glass-edge: rgb(28 36 30 / .55);
-  --ax-glass-hi: rgb(255 255 255 / .6);
-  --ax-glass-lo: rgb(0 0 0 / .1);
-  --ax-glass-shadow: rgb(0 0 0 / .22);
   --ax-ambient: 0.45;
   --ax-ambient-spread: 300px;
   --ax-ambient-blur: 120px;
@@ -214,7 +192,6 @@ slide:not([layout]) > h2:first-child::after, .ax-morph > h2[data-ax-first]:not([
 :is(slide, .ax-morph) th { border-bottom: 2px solid var(--ax-line); }
 
 /* Panels: square windows with a phosphor frame. */
-:is(slide, .ax-morph) :is(.glass, .frost) { border-radius: 0; border-width: 2px; }
 diagram > box[shape="round"] { border-radius: 0.25em; }
 
 /* Progress as a row of blocks. */
@@ -605,3 +582,41 @@ html[data-ax-flow="column"][data-ax-theme="dark"][data-ax-turn~="cut"]:is([data-
   62.5% { top: calc(var(--ax-terminal-band-y) + 780px); opacity: 1; }
   75%, 100% { top: 0; opacity: 0; }
 }
+
+/* --- Panels over pictures: .smoke, .milk, .glass ------------------------
+   Square, a 2 px rule, monospace.
+   smoke  a window of the phosphor screen: near black, green rule, green
+          letters with a little glow.
+   milk   a white printout sheet, black ink.
+   glass  scanlines over the picture inside a green rule, phosphor letters. */
+:root {
+  --ax-panel-smoke-density: 92%;
+  --ax-panel-smoke-tint: #050806;
+  --ax-panel-smoke-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-smoke-filter: blur(6px);
+  --ax-panel-smoke-border: 2px solid #7fc48f;
+  --ax-panel-smoke-radius: 0;
+  --ax-panel-smoke-fg: #c8ffd2;
+  --ax-panel-smoke-muted: #9fdcae;
+  --ax-panel-smoke-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 0 24px rgb(127 196 143 / .25), 0 0 0 transparent;
+  --ax-panel-milk-tint: #fbfcf8;
+  --ax-panel-milk-density: 94%;
+  --ax-panel-milk-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-milk-filter: none;
+  --ax-panel-milk-border: 2px solid #1c241e;
+  --ax-panel-milk-radius: 0;
+  --ax-panel-milk-fg: #141a16;
+  --ax-panel-milk-muted: #34443a;
+  --ax-panel-milk-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 0 0 transparent, 0 18px 40px -20px rgb(0 0 0 / .4);
+  --ax-panel-glass-tint: #050806;
+  --ax-panel-glass-density: 8%;
+  --ax-panel-glass-image: repeating-linear-gradient(rgb(0 0 0 / .34) 0 2px, transparent 2px 4px), var(--ax-clear);
+  --ax-panel-glass-filter: none;
+  --ax-panel-glass-border: 2px solid rgb(127 196 143 / .85);
+  --ax-panel-glass-radius: 0;
+  --ax-panel-glass-shadow: none;
+  --ax-panel-glass-fg: #d4ffdc;
+  --ax-panel-glass-muted: #b8f0c4;
+  --ax-panel-glass-halo: 0 0 2px #000000, 0 0 8px rgb(0 0 0 / .8);
+}
+:is(slide, .ax-morph) .smoke { text-shadow: 0 0 6px rgb(127 255 150 / .3); }

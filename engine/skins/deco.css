@@ -38,17 +38,6 @@
   --ax-grade: #f4ecd8 1, #b8ad92 2, #7a7462 2, #3a3d30 2, #18201c 3, #0d1412 3, #ddb866 1, #6fc4a6 1;
   --ax-texture: accent;
   --ax-shadow: none;
-  --ax-glass: 78%;
-  --ax-frost: 92%;
-  --ax-glass-blur: 14px;
-  --ax-glass-tint: #0b100e;
-  --ax-glass-fg: #f4ecd8;
-  --ax-glass-muted: #e0d6bd;
-  --ax-glass-sheen: transparent;
-  --ax-glass-edge: #ddb866;
-  --ax-glass-hi: transparent;
-  --ax-glass-lo: transparent;
-  --ax-glass-shadow: rgb(0 0 0 / .6);
   --ax-ambient: 0.4;
   --ax-ambient-spread: 300px;
   --ax-ambient-blur: 120px;
@@ -75,17 +64,6 @@
   --ax-grade: #f6f0e1 4, #e9dfc6 2, #d8ccae 2, #9a9078 2, #574f3c 2, #15130e 2, #8a6514 1, #1d5c48 1;
   --ax-texture: neutral;
   --ax-shadow: none;
-  --ax-glass: 84%;
-  --ax-frost: 95%;
-  --ax-glass-blur: 14px;
-  --ax-glass-tint: #f6f0e1;
-  --ax-glass-fg: #15130e;
-  --ax-glass-muted: #3b3528;
-  --ax-glass-sheen: transparent;
-  --ax-glass-edge: #8a6514;
-  --ax-glass-hi: transparent;
-  --ax-glass-lo: transparent;
-  --ax-glass-shadow: rgb(40 30 10 / .3);
   --ax-ambient: 0.45;
   --ax-ambient-spread: 300px;
   --ax-ambient-blur: 120px;
@@ -260,7 +238,7 @@ html:is(.ax-print, .ax-edit, .ax-edit-loading) slide[bare]:not([layout], [data-a
   font-size: 0.74em; font-weight: 500; text-transform: uppercase; letter-spacing: 0.16em;
   padding-top: 0.25em;
 }
-:is(slide, .ax-morph) > h1:not(:has(> :is(.glass, .frost, .smoke, .milk)))::after {
+:is(slide, .ax-morph) > h1:not(:has(> :is(.smoke, .milk, .glass)))::after {
   content: ""; display: block; width: 4.2em; height: 10px; margin-top: 0.35em;
   background: var(--ax-deco-gold);
   --m: var(--ax-deco-diamond) 0 0 / 10px 10px no-repeat,
@@ -287,9 +265,6 @@ html:is(.ax-print, .ax-edit, .ax-edit-loading) slide[bare]:not([layout], [data-a
 :is(slide, .ax-morph) ul > li::marker { content: "\25C6\2002"; color: var(--ax-deco-gold); font-size: 0.6em; }
 
 /* --- Panels: square, a gold double rule --------------------------------------------- */
-:is(slide, .ax-morph) :is(.glass, .frost) {
-  border: 5px double var(--ax-glass-edge); border-radius: 0;
-}
 
 /* --- Diagrams: square boxes with a fine inner rule ------------------------------------ */
 diagram > box:not([shape="none"]) { outline: 1px solid; outline-color: inherit; outline-offset: calc(-3 * var(--ax-stroke)); }
@@ -306,3 +281,38 @@ diagram > box[double] { outline: 0; }
 .ax-footer { text-transform: uppercase; letter-spacing: 0.24em; bottom: calc(34px - var(--ax-bleed-y)); }
 .ax-progress { height: 3px; background: var(--ax-faint); }
 .ax-progress > div { background: var(--ax-deco-gold); }
+
+/* --- Panels over pictures: .smoke, .milk, .glass ------------------------
+   Square, a double gold rule, no radius.
+   smoke  black lacquer glass (blurred), gold double rule, ivory text.
+   milk   ivory glass, bronze double rule.
+   glass  clear, a gold double rule. */
+:root {
+  --ax-panel-smoke-density: 76%;
+  --ax-panel-smoke-tint: #0b100e;
+  --ax-panel-smoke-filter: blur(18px) saturate(1.1);
+  --ax-panel-smoke-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-smoke-border: 5px double #ddb866;
+  --ax-panel-smoke-radius: 0;
+  --ax-panel-smoke-fg: #f6eedb;
+  --ax-panel-smoke-muted: #e0d6bd;
+  --ax-panel-smoke-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 0 0 transparent, 0 24px 60px -24px rgb(0 0 0 / .6);
+  --ax-panel-milk-tint: #f6f0e1;
+  --ax-panel-milk-filter: blur(18px) saturate(1.1);
+  --ax-panel-milk-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-milk-border: 5px double #8a6514;
+  --ax-panel-milk-radius: 0;
+  --ax-panel-milk-fg: #15130e;
+  --ax-panel-milk-muted: #3b3528;
+  --ax-panel-milk-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 0 0 transparent, 0 24px 60px -24px rgb(40 30 10 / .4);
+  --ax-panel-glass-tint: #0b100e;
+  --ax-panel-glass-density: 12%;
+  --ax-panel-glass-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-glass-filter: blur(3px);
+  --ax-panel-glass-border: 5px double #ddb866;
+  --ax-panel-glass-radius: 0;
+  --ax-panel-glass-fg: #fbf5e6;
+  --ax-panel-glass-muted: #efe6cf;
+  --ax-panel-glass-shadow: none;
+  --ax-panel-glass-halo: 0 0 1px rgb(11 16 14 / .8), 0 0 6px rgb(11 16 14 / .55), 0 2px 16px rgb(11 16 14 / .4);
+}

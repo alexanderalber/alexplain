@@ -178,7 +178,7 @@ Every item links to its section of the reference. The tour has slides for each.
 - **Pictures and look:** dark and light mode, switched with T
   ([colours and themes](engine/REFERENCE.md#colours-and-themes)); photos matched to the
   palette (`<img grade>`) and a background that takes up a photo's colours (`<img ambient>`);
-  text on frosted glass over photos ([glass](engine/REFERENCE.md#glass-text-over-photos));
+  text over photos on panels that hold their contrast over any picture ([panels](engine/REFERENCE.md#panels-over-pictures-smoke-milk-glass));
   *texture*, a static pattern behind section title slides; your own font from the talk folder
   ([custom font](engine/REFERENCE.md#custom-font-eg-a-corporate-typeface)).
 - **Sound:** a sound on arriving at a slide, a player with play, pause and volume

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>panels</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for the panels over pictures (.smoke, .milk, .glass; alexplain.css,
+     "Panels over pictures"). Driven by tests/browser_check.mjs, section "panels":
+     the contrast of smoke and milk measured from pixels over a light picture and
+     over a hard edge (the text straddles it), in several skins and both themes.
+     The slide "lint" warns on purpose: a frost, an old variable and a glass
+     without a picture; the glass over a texture and over a picture stay quiet. -->
+<deck themes="dark light">
+  <slide id="bright" layout="full" bare>
+    <img src="bright.svg" alt="a light sky">
+    <div class="smoke" at="560 150 800 330">
+      <p><b>Smoke</b></p>
+      <p>text over it, 7:1</p>
+      <p class="muted">quieter, 4.5:1</p>
+    </div>
+    <div class="milk" at="560 600 800 330">
+      <p><b>Milk</b></p>
+      <p>text over it, 7:1</p>
+      <p class="muted">quieter, 4.5:1</p>
+    </div>
+  </slide>
+  <slide id="edge" layout="full" bare>
+    <img src="edge.svg" alt="light left, dark right">
+    <div class="smoke" at="560 150 800 330">
+      <p><b>Smoke</b></p>
+      <p>text over it, 7:1</p>
+      <p class="muted">quieter, 4.5:1</p>
+    </div>
+    <div class="milk" at="560 600 800 330">
+      <p><b>Milk</b></p>
+      <p>text over it, 7:1</p>
+      <p class="muted">quieter, 4.5:1</p>
+    </div>
+  </slide>
+  <slide id="lint">
+    <p class="frost">frost</p>
+    <p class="glass" style="--ax-smoke: 30%">glass on a plain slide</p>
+  </slide>
+  <slide id="lint-texture" texture>
+    <h2 class="glass">glass over the texture</h2>
+  </slide>
+  <slide id="lint-picture" layout="split">
+    <img src="bright.svg" alt="a light sky">
+    <p class="glass" at="200 400 600 200">glass over a picture</p>
+  </slide>
+</deck>
+</body>
+</html>

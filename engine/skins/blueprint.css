@@ -47,17 +47,6 @@
   --ax-texture: neutral;
   --ax-shadow: none;
   --ax-stroke: 2px;
-  --ax-glass: 76%;
-  --ax-frost: 86%;
-  --ax-glass-blur: 10px;
-  --ax-glass-tint: #0e3560;
-  --ax-glass-fg: #ffffff;
-  --ax-glass-muted: #dbe8f6;
-  --ax-glass-sheen: rgb(14 53 96 / .3);
-  --ax-glass-edge: rgb(255 255 255 / .7);
-  --ax-glass-hi: rgb(255 255 255 / 0);
-  --ax-glass-lo: rgb(0 0 0 / 0);
-  --ax-glass-shadow: rgb(4 20 40 / .45);
   --ax-ambient: 0.4;
   --ax-ambient-spread: 300px;
   --ax-ambient-blur: 120px;
@@ -83,17 +72,6 @@
   --ax-texture: accent;
   --ax-shadow: none;
   --ax-stroke: 2px;
-  --ax-glass: 74%;
-  --ax-frost: 86%;
-  --ax-glass-blur: 10px;
-  --ax-glass-tint: #f7f9f6;
-  --ax-glass-fg: #0f2f5c;
-  --ax-glass-muted: #2c4767;
-  --ax-glass-sheen: rgb(247 249 246 / .4);
-  --ax-glass-edge: rgb(15 47 92 / .6);
-  --ax-glass-hi: rgb(255 255 255 / 0);
-  --ax-glass-lo: rgb(0 0 0 / 0);
-  --ax-glass-shadow: rgb(15 47 92 / .25);
   --ax-ambient: 0.45;
   --ax-ambient-spread: 300px;
   --ax-ambient-blur: 120px;
@@ -283,7 +261,6 @@ datatable > .ax-table-scroll { align-self: stretch; }
 :is(slide, .ax-morph) datatable table { min-width: 100%; }
 
 /* Panels: square, a drawn edge. */
-:is(slide, .ax-morph) :is(.glass, .frost) { border-radius: 0; }
 
 /* Footer as a title block caption over the progress bar, a hairline on the
    grid row 24 px above the bottom edge, between the content's margins. */
@@ -369,3 +346,40 @@ datatable > .ax-table-scroll { align-self: stretch; }
    sits on a line (x 216); in a split column the whole column. */
 slide:not([layout]) > :is(.definition, .theorem, .proof):not([at]) { width: min(100%, 1488px); }
 slide[layout="split"] > :is(.definition, .theorem, .proof):not([at]) { width: auto; }
+
+/* --- Panels over pictures: .smoke, .milk, .glass ------------------------
+   Drawing office materials, square, on the grid:
+   smoke  a cyanotype sheet: deep blueprint blue with the white grid, a
+          white rule; barely see-through.
+   milk   drafting vellum: milky, diffusing (blur), the blue grid printed
+          on it, dark blue ink and rule.
+   glass  drafting film: clear, no blur, a thin white rule. */
+:root {
+  --ax-panel-milk-density: 84%;
+  --ax-panel-smoke-density: 90%;
+  --ax-bp-grid-w: linear-gradient(rgb(255 255 255 / .10) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgb(255 255 255 / .10) 1px, transparent 1px) 0 0 / 24px 24px;
+  --ax-panel-smoke-tint: #061a33;
+  --ax-panel-smoke-image: var(--ax-bp-grid-w);
+  --ax-panel-smoke-filter: blur(8px);
+  --ax-panel-smoke-border: 2px solid rgb(255 255 255 / .9);
+  --ax-panel-smoke-radius: 0;
+  --ax-panel-smoke-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 0 0 transparent, 0 18px 40px -20px rgb(4 20 40 / .6);
+  --ax-panel-milk-tint: #f7f9f6;
+  --ax-panel-milk-image: linear-gradient(rgb(15 47 92 / .10) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgb(15 47 92 / .10) 1px, transparent 1px) 0 0 / 24px 24px;
+  --ax-panel-milk-filter: blur(10px) saturate(.6);
+  --ax-panel-milk-border: 2px solid #0f2f5c;
+  --ax-panel-milk-radius: 0;
+  --ax-panel-milk-fg: #0a2240;
+  --ax-panel-milk-muted: #1f3758;
+  --ax-panel-milk-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 0 0 transparent, 0 18px 40px -20px rgb(15 47 92 / .35);
+  --ax-panel-glass-tint: #0b2a4c;
+  --ax-panel-glass-density: 10%;
+  --ax-panel-glass-image: var(--ax-clear), var(--ax-clear);
+  --ax-panel-glass-filter: none;
+  --ax-panel-glass-border: 1.5px solid rgb(255 255 255 / .9);
+  --ax-panel-glass-radius: 0;
+  --ax-panel-glass-shadow: none;
+  --ax-panel-glass-halo: 0 0 1px rgb(8 30 56 / .8), 0 0 6px rgb(8 30 56 / .55), 0 2px 16px rgb(8 30 56 / .4);
+}

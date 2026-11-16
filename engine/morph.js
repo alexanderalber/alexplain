@@ -171,7 +171,7 @@ function prepare(a, b, originA, fromSlide, to, overlay) {
       const r = lerpRect(A, B, e);
       const style = { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' };
       for (const p of MIX) style[p] = mixColor(sa[p], sb[p], e);
-      // Glass panels into each other: blur, shadow, sheen and corners glide.
+      // Panels (.smoke, .milk, .glass) into each other: blur, shadow, sheen and corners glide.
       for (const p of LAYERED) style[p] = mixLayers(sa[p], sb[p], e);
       const op = lerp(sa.opacity, sb.opacity, e);
       clones.forEach((c, k) => {

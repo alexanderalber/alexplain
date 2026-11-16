@@ -297,3 +297,35 @@ export function checkBlock({ tag, classes, kids = [] }) {
   }
   return out;
 }
+
+// Panels over pictures (alexplain.css, "Panels over pictures"; 0.49.0):
+// .smoke and .milk carry text, .glass is a clear effect. panel: { tag,
+// classes, style, full, picture } with style the style attribute, full: its
+// slide has layout="full", picture: the slide holds a picture of its own (an
+// <img>, <video>, <demo> or a texture), something a glass can lie over.
+// Returns warnings (strings).
+export const PANELS = ['smoke', 'milk', 'glass'];
+// Variables of the panels before 0.49.0; none of them is read any more.
+// --ax-glass-* is now the private namespace of the skin glass, so only the
+// old names count, not every --ax-glass-*.
+const OLD_PANEL_VARS = /--ax-(?:frost|smoke|milk)(?:-[\w-]*)?(?![\w-])|--ax-glass(?:-(?:blur|tint|fg|muted|sheen|edge|hi|lo|shadow|grain|clear|accent))?(?![\w-])/g;
+export function checkPanel({ tag, classes = [], style = '', full = false, picture = false }) {
+  const out = [];
+  if (classes.includes('frost')) {
+    out.push(`<${tag} class="frost">: frost is gone (0.49.0); text over a picture goes on class="smoke" (darkens, light text) or class="milk" (lightens, dark text); class="glass" is the clear effect`);
+  }
+  if (classes.includes('glass') && !full && !picture) {
+    out.push(`<${tag} class="glass">: glass is an effect over a picture; text belongs on smoke or milk`);
+  }
+  for (const name of new Set(String(style).match(OLD_PANEL_VARS) || [])) {
+    const now = { '--ax-glass-grain': '--ax-grain', '--ax-glass-clear': '--ax-clear' }[name]
+      || (name.endsWith('-accent') ? '--ax-panel-accent' : null);
+    out.push(now ? `<${tag} style>: ${name} is gone (0.49.0); use ${now}`
+      : `<${tag} style>: ${name} is no longer read (0.49.0): the panels take their look from the skin and have no density of their own; remove it`);
+  }
+  // Reading them (var(--ax-panel-milk-tint)) is fine; setting one on an element is not.
+  for (const name of new Set([...String(style).matchAll(/(--ax-panel-(?:smoke|milk|glass)-[\w-]+)\s*:/g)].map(m => m[1]))) {
+    out.push(`<${tag} style>: ${name} belongs to the skin, not to one panel (it would break the 7:1 of smoke and milk); remove it`);
+  }
+  return out;
+}
