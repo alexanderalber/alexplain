@@ -336,7 +336,7 @@ Engine version: `engine/VERSION`.
   `fjord` and `forest` have a relief pattern of their own. README: one morph GIF instead of three, the skins picture
   as one diagram slide in every skin. Tests: selftests per skin for the panel tint over white and black, browser
   sections `panels` (contrast measured from pixels) and `panel-contrast`.
-- 0.50.0 in progress: several arrows on one side of a `<diagram>` box. Where two or more arrows to different boxes
+- 0.50.0 done: several arrows on one side of a `<diagram>` box. Where two or more arrows to different boxes
   dock on the same side and all of them leave the box (or all arrive), they are spread evenly over that edge in the
   order of their counterparts, so a fan-out or fan-in no longer mixes level and diagonal arrows that cross; each
   stays straight or keeps its `bend`. No new attribute. A side with arrows in both directions (a cycle) and a single
