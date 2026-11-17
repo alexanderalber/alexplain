@@ -10,8 +10,9 @@ description: Build talks and slides with alexplain (HTML presentation framework,
    **For a new deck, settle the font first**, before any slides exist: if a house font applies
    (for example on a company machine), embed it as described under "House font" in the
    deck folder's `AGENTS.md`.
-2. **Read `engine/REFERENCE.md` in the deck folder in full** before writing slides. It is the
-   only documentation, matches the deck's engine version and defines tags, attributes and
+2. **Read `engine/REFERENCE.md` in the deck folder** before writing slides: from the top
+   through "Layout recipes", then the sections for what you use. It is the only
+   documentation, matches the deck's engine version and defines tags, attributes and
    style. Do not invent anything that is not in there.
 3. Edit only `index.html`, `assets/` and `demos/`. **Never change `engine/`**: if the engine
    lacks something, tell the user (it belongs in the alexplain repo) instead of rebuilding it
@@ -20,7 +21,7 @@ description: Build talks and slides with alexplain (HTML presentation framework,
    `python demo_import.py <address or file>` in the deck folder; details in REFERENCE.md,
    "Importing a web page as a demo".
 4. **Check:** `python export.py --pptx` in the deck folder. It reports errors and warnings
-   (typos in tags and attributes, arrows pointing nowhere) with slide numbers and writes every
+   (typos in tags and attributes, arrows pointing nowhere, text that does not fit) with slide numbers and writes every
    slide as an image to `export/png/`. Look at these images before reporting slides as done.
    `serve.py` is for humans: it opens a browser and runs until stopped, so do not start it in
    the foreground. Morph and transitions can only be judged by the user in the browser.

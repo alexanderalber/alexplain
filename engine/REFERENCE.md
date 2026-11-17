@@ -20,7 +20,7 @@ python serve.py                      in the talk folder: starts the server and o
 ## Contents
 
 - **Start:** [What alexplain does not do](#what-alexplain-does-not-do) · [Not yet available (do not use)](#not-yet-available-do-not-use)
-- **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Written text: `write`](#written-text-write) · [Formulas: `<tex>`](#formulas-tex) · [Blocks: definition, theorem, proof](#blocks-definition-theorem-proof) · [Free placement: `at`](#free-placement-at) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
+- **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Written text: `write`](#written-text-write) · [Formulas: `<tex>`](#formulas-tex) · [Blocks: definition, theorem, proof](#blocks-definition-theorem-proof) · [Free placement: `at`](#free-placement-at) · [Layout recipes](#layout-recipes) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
 - **Live demos:** [Live demos: `<demo>`](#live-demos-demo) · [Importing a web page as a demo](#importing-a-web-page-as-a-demo)
 - **Charts:** [Scatter plots: `<data>` and `<scatter>`](#scatter-plots-data-and-scatter) · [Bars and pies: `<bars>` and `<pie>`](#bars-and-pies-bars-and-pie) · [Curves: `<lines>`](#curves-lines) · [Diagrams: `<diagram>`, `<box>`, `<arrow>`](#diagrams-diagram-box-arrow) · [Tables: `<table>` and `<datatable>`](#tables-table-and-datatable) · [Joining tables: `<join>`](#joining-tables-join) · [Confusion matrix and Sankey: `<matrix>` and `<sankey>`](#confusion-matrix-and-sankey-matrix-and-sankey) · [Sets: `<venn>` and `<upset>`](#sets-venn-and-upset) · [Radar and histogram: `<radar>` and `<histogram>`](#radar-and-histogram-radar-and-histogram) · [Dendrogram: `<dendrogram>`](#dendrogram-dendrogram)
 - **Look:** [Colours and themes](#colours-and-themes) · [Skins](#skins) · [Panels over pictures: smoke, milk, glass](#panels-over-pictures-smoke-milk-glass) · [Parallax: `<backdrop>`](#parallax-backdrop)
@@ -147,7 +147,7 @@ Images with `layout="full"` and the progress bar extend to the screen edge.
 | `bare` | hide footer and progress bar on this slide (title and closing slide) |
 | `hidden` | backup slide: kept in the file, left out of the talk, print and export; shown dimmed in `?edit` (see Slide overview) |
 | `layout="full"` | the first `<img>`/`<video>` fills the whole slide (bleed); an `<h1>` sits on top |
-| `layout="split"` | two columns side by side, one child element each; an `<h1>` sits above |
+| `layout="split"` | two columns side by side, one child element each (any: text, `<img>`, `<diagram>`, a chart, a `<demo>`); an `<h1>` sits above, a `<small>` after the two columns sits below both (see Layout recipes) |
 | `transition="stay"` | transition from the previous slide to this one: `travel`, `stay` or `cut` (see Transitions) |
 | `texture`, `texture="accent"` | section slide with texture: without a value the colour the skin picks for the theme, otherwise `accent`, `neutral` or an image such as `assets/ground.jpg` (see Texture) |
 | `sound="assets/sound.mp3"` | plays the file when you arrive on the slide with a forward step (see Sound) |
@@ -441,6 +441,66 @@ Mixing free placement with normal flow on the same slide works, but is rarely ne
 Exception: for boxes in a `<diagram>`, `at` counts in grid cells, not in pixels
 (see Diagrams).
 
+## Layout recipes
+
+The common layouts without pixel arithmetic. Reach for `at` only when none of these fits.
+
+**Text and picture side by side:** `layout="split"`, one child per column.
+
+```html
+<slide layout="split">
+  <h1>Title</h1>
+  <img src="assets/photo.jpg">
+  <p>A sentence next to the picture.</p>
+</slide>
+```
+
+**Diagram and picture side by side:** the same; a `<diagram>` (or any chart) fills its column
+like a picture does. A `<small>` after the two columns becomes a line across both, below
+them (source, caption); no `at` needed.
+
+```html
+<slide layout="split">
+  <h1>Title</h1>
+  <diagram grid="6 3">
+    <box name="a" at="0 1 2 1">grain</box>
+    <box name="b" at="4 1 2 1">flour</box>
+    <arrow from="a" to="b">mill</arrow>
+  </diagram>
+  <img src="assets/mill.jpg">
+  <small>Source: …</small>
+</slide>
+```
+
+**Picture with a caption:** the default layout stacks and centres; the picture shrinks so the
+caption fits below.
+
+```html
+<slide>
+  <h1>Title</h1>
+  <img src="assets/photo.jpg">
+  <small>Caption or source</small>
+</slide>
+```
+
+**Picture filling the slide with a sentence on it:** `layout="full" bare` and a panel
+(see Panels over pictures).
+
+**Sizes to keep in mind** (slide pixels, the slide is 1920 × 1080):
+
+- Slide text is 56 px, `<small>` about 31 px, text in diagram boxes 42 px. None of them
+  shrinks with its container: a smaller diagram has smaller boxes around text of the same size.
+- A diagram box one cell high needs a cell of about 100 px. In width a word needs about
+  22 px per letter plus 70 px: a box for a word of six letters about 200 px (two cells of
+  100 px), for ten letters about 290 px. The cell size is the width of the diagram divided by
+  its grid columns (or the height by its rows, whichever is smaller).
+- One line of slide text needs about 70 px of height, so an `at` box for two lines about 140 px.
+
+**Text that does not fit is reported.** `export.py` (and `?print` in the browser console)
+warns with the slide number when text is cut off in a diagram box, reaches far past a
+frameless box (`shape="none"`), runs out of its `at` box, off the slide or into the footer.
+Fix those before looking at the pictures.
+
 ## Transitions and morph
 
 Between two consecutive slides there are three transitions. The `transition` attribute goes
@@ -545,7 +605,10 @@ a triangle becomes a circle, a star becomes a ring. Shapes are `<path>`, `<circl
 - **Keyboard:** arrows and Space belong to the demo while a control (button, slider, input
   field) there has focus; a border in the accent colour shows this. A click on empty demo
   background, **Esc** or moving the mouse out of the demo gives them back to the talk.
-  **PgUp/PgDn** (presenter clicker) always page.
+  **PgUp/PgDn** (presenter clicker) always page. On every slide with a `<demo>` two arrow
+  buttons sit in the bottom corners of the screen: a click pages back or on, whoever has the
+  keys. They never take the focus, are not in the export or on paper, and look faded on the
+  first and last slide.
   Demos that handle arrow keys on the whole page (say a canvas game) get `keys="demo"`: then
   all keys belong to them until Esc or mouse out. Keys of effects modules (see "Keys during
   the talk") apply in the demo by the same rule.
@@ -981,7 +1044,12 @@ square.
 | `show-grid` | shows grid lines with numbers, as an aid for placement. Remove before the talk. |
 
 **`<box>`**: a box, direct child of `<diagram>`. Content is arbitrary HTML, usually a word.
-The text is slightly smaller than the slide text and wraps inside the box.
+The text is 42 px (three quarters of the slide text) and wraps inside the box. **It keeps that
+size when the diagram is scaled down** (in an `at` box, a `split` column, a large `grid`):
+only the boxes shrink. Text that no longer fits is cut off at the box edge, and the export
+warns about it. Rule of thumb: cells of at least about 110 px (the diagram's width divided by
+its grid columns); see Layout recipes. A box with `shape="none"` has no frame and does not cut
+its text off; text reaching far past it is reported too, since it may run into arrows.
 
 | Attribute | Effect |
 |---|---|
@@ -1566,6 +1634,14 @@ about 300 slide pixels.
 - Meant for photos and other opaque pictures: a transparent PNG glows like its rectangle.
 - No effect on `<video>`, on pictures in a `<backdrop>` or on a `layout="full"` slide (no
   background is left there); the engine warns. Example: `examples/tour/`, slide `#ambient`.
+
+**Cutout photos on a white background** (product shots, people cut out): on a dark skin the
+white becomes a bright card. Neither `grade` nor `ambient` takes it away, both treat the white
+as part of the picture. Use the cutout with a transparent background (PNG or WebP with an
+alpha channel): then it stands directly on the slide. Without `ambient` on it, since a
+transparent picture glows like its rectangle. If only the white version exists, show it as a
+card on purpose, with rounded corners (`<img style="border-radius: 0.5em">`) and some room
+around it, or present that part in the light theme.
 
 ## Skins
 
@@ -2227,8 +2303,10 @@ python export.py --log --json    messages additionally to export/<talk>.log and 
 - **Messages:** at the end `export.py` lists errors and warnings from the talk, with slide
   number: unknown tags, unknown or misspelt attributes on alexplain tags, invalid values
   (`layout="splt"`), arrows to boxes that do not exist, formulas that cannot be typeset,
-  missing data columns. The same
-  messages appear in the browser console. `--log` writes them one per line into a file
+  missing data columns, and text that does not fit (cut off in a diagram box, out of its `at`
+  box, off the slide, into the footer; see Layout recipes). The same
+  messages appear in the browser console (the layout ones with `?print` only, where every
+  slide is laid out). `--log` writes them one per line into a file
   (without the terminal's line breaks), `--json` additionally title, slide count and output
   paths as JSON; both optionally with a custom file name (`--log messages.txt`). The output
   is always UTF-8, also in PowerShell.

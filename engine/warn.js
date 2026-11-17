@@ -2,6 +2,7 @@
 // starts with "alexplain:", so the text has to stand on its own; the node goes
 // along as a second argument for the browser's developer tools.
 
+import { checkText, overflowMessage, union } from './core/overflow.js';
 import { TAGS, checkAttrs, checkBlock, checkPanel, closest, duplicateIds, placeholderKind, placeholderWarning } from './core/check.js';
 
 export function warn(msg, node) {
@@ -52,5 +53,63 @@ export function checkDeck(deck) {
   const items = slides.flatMap((s, i) => [...s.querySelectorAll('[id]')].map(n => ({ id: n.id, html: n.outerHTML, slide: i })));
   for (const { id, slides: on } of duplicateIds(items)) {
     warn(`id "${id}" is used for different elements on slides ${on.map(i => i + 1).join(', ')}: url(#${id}) and href="#${id}" always find the first one; give them different ids`);
+  }
+}
+
+// Text that does not fit: cut off in a diagram box, out of its at= box, off
+// the slide, into the footer. Measured on paper (?print, which export.py
+// loads), where every slide is laid out with a footer of its own; on screen
+// the far slides are not laid out at all. One warning per element.
+const GROUP = 'diagram > box, diagram > arrow, [at], p, li, h1, h2, h3, h4, h5, h6, td, th, figcaption, blockquote, small, .small, dt, dd, div, slide';
+const SKIP = 'svg, demo, script, style, template, .katex-mathml, .ax-print-back, .ax-print-front, .ax-print-hud, [layer]';
+
+export function checkLayout(slides) {
+  const range = document.createRange();
+  for (const slide of slides) {
+    const sr = slide.getBoundingClientRect(), k = sr.width / slide.offsetWidth;
+    if (!k || !sr.height) continue;
+    const local = r => ({ l: (r.left - sr.left) / k, t: (r.top - sr.top) / k, r: (r.right - sr.left) / k, b: (r.bottom - sr.top) / k });
+    const foot = slide.querySelector(':scope > .ax-print-hud > .ax-footer');
+    const footer = foot && foot.textContent.trim() ? local(foot.getBoundingClientRect()) : null;
+    const frame = { l: 0, t: 0, r: slide.offsetWidth, b: slide.offsetHeight };
+    const groups = new Map();
+    const walk = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      if (!t.data.trim()) continue;
+      const p = t.parentElement;
+      if (!p || p.closest(SKIP)) continue;
+      range.selectNodeContents(t);
+      const rects = [...range.getClientRects()].map(local);
+      if (!rects.length) continue;
+      const g = p.closest(GROUP) || slide;
+      const e = groups.get(g);
+      if (e) e.rects.push(...rects); else groups.set(g, { rects });
+    }
+    // A scrolling or clipping element (a <datatable>, a demo-like widget)
+    // hides its overflow on purpose; only the diagram box is checked.
+    const clips = new Map();
+    const clipped = el => {
+      if (!el || el === slide) return false;
+      if (clips.has(el)) return clips.get(el);
+      const o = getComputedStyle(el);
+      const v = (!el.matches('diagram > box') && (o.overflowX !== 'visible' || o.overflowY !== 'visible')) || clipped(el.parentElement);
+      clips.set(el, v);
+      return v;
+    };
+    for (const [el, { rects }] of groups) {
+      if (clipped(el)) continue;
+      const u = union(rects);
+      const box = el.closest('diagram > box');
+      let inner = null;
+      if (box) {
+        const b = local(box.getBoundingClientRect()), cl = box.clientLeft, ct = box.clientTop;
+        inner = { l: b.l + cl, t: b.t + ct, r: b.l + cl + box.clientWidth, b: b.t + ct + box.clientHeight };
+      }
+      const label = box?.getAttribute('shape') === 'none';
+      const at = el.closest('[at]:not(diagram > box)');
+      const hit = checkText(u, { box: label ? null : inner, label: label ? inner : null,
+        at: at && at !== slide ? local(at.getBoundingClientRect()) : null, slide: frame, footer });
+      if (hit) warn(overflowMessage(hit.kind, el.textContent, hit.s), el);
+    }
   }
 }

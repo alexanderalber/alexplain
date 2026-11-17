@@ -16,14 +16,14 @@ import { setupTexture, setRamp } from './texture.js';
 import { setupGrading } from './grade.js';
 import { setupAmbient } from './ambient.js';
 import { setupSounds } from './sound.js';
-import { warn, checkDeck } from './warn.js';
+import { warn, checkDeck, checkLayout } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
 import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinCycle, nextSkin, startSkinOf, storeSkin, storedSkin, parseSlideClip } from './core/skins.js';
 import { parseSnap, snapAt, slideSpace, parseSlideSpacing } from './core/snap.js';
 import { readTurnLook, turnPlan, turnDirection, MIN_GAP } from './core/turn.js';
 
-export const VERSION = '0.52.0';
+export const VERSION = '0.53.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -484,6 +484,19 @@ function build(deck, effects) {
     corner.addEventListener('click', openEdit);
     hud.append(corner);
   }
+  // Slides with a <demo>: arrows in the bottom corners, always shown, to
+  // page on with the mouse while the demo holds the keyboard. The button
+  // never takes focus, so the keys stay where they were.
+  const pager = printParam === null && !editParam ? ['prev', 'next'].map(dir => {
+    const b = el('button', 'ax-pager ax-pager-' + dir);
+    b.type = 'button';
+    b.tabIndex = -1;
+    b.setAttribute('aria-label', dir === 'prev' ? 'Previous slide' : 'Next slide');
+    b.addEventListener('mousedown', e => e.preventDefault());
+    b.addEventListener('click', e => { e.stopPropagation(); go(current + (dir === 'prev' ? -1 : 1)); });
+    hud.append(b);
+    return b;
+  }) : null;
   const progress = el('div', 'ax-progress');
   progress.append(el('div'));
   // The share of the talk done at slide i, 0..1: the bar's width, and
@@ -867,6 +880,11 @@ function build(deck, effects) {
     progress.firstChild.style.width = progressWidth(current);
     markProgress(hud, current);
     hud.classList.toggle('ax-bare', slides[current].hasAttribute('bare'));
+    if (pager) {
+      hud.toggleAttribute('data-ax-has-demo', !!slides[current].querySelector('demo'));
+      pager[0].disabled = current <= 0;
+      pager[1].disabled = current >= total - 1;
+    }
     history.replaceState(null, '', hashOf(current) || location.pathname + location.search);
     if (!editParam) demos.prepare(current);
     sounds.prepare(current);
@@ -1065,7 +1083,10 @@ function build(deck, effects) {
       const n = Number(printParam);
       if (printParam && n >= 1 && n <= total) printOnly(n - 1);
     })
-    .then(frame).then(() => true);
+    .then(frame)
+    // Text that does not fit, on paper only: there every slide is laid out
+    // (export.py loads ?print and reports the warnings).
+    .then(() => { if (printParam !== null && !editParam) checkLayout(slides); return true; });
   // The stylesheets of the other skins of the Shift+T cycle, once the
   // browser is idle, so a switch does not wait for the network.
   if (printParam === null) ready.then(() => (window.requestIdleCallback || (f => setTimeout(f, 200)))(() => {

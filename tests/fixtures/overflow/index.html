@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>overflow</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../../engine/alexplain.css">
+  <script type="module" src="../../../engine/alexplain.js"></script>
+</head>
+<body>
+<!-- Test deck for the overflow warnings on paper (engine/warn.js,
+     checkLayout) and for layout="split" with a diagram, a picture and a
+     <small> below both. Driven by tests/browser_check.mjs, section
+     "overflow". Each slide id says what it should report. Made-up content. -->
+<deck themes="dark light" footer="overflow | {n} / {total}">
+  <slide id="fine">
+    <h1>Nothing to report</h1>
+    <p>A short sentence.</p>
+    <small>Source: made up</small>
+  </slide>
+
+  <slide id="box-cut">
+    <h1>Diagram shrunk into an at box</h1>
+    <p at="120 300 800 300" style="text-align:left">Text on the left, the diagram on the right.</p>
+    <diagram at="1000 300 400 200" grid="8 2">
+      <box name="a" at="0 0 2 1">Fermentation</box>
+      <box name="b" at="5 0 2 1" shape="none">Dough</box>
+      <arrow from="a" to="b"></arrow>
+    </diagram>
+  </slide>
+
+  <slide id="label-fine">
+    <h1>A frameless label keeps its descender</h1>
+    <diagram grid="8 3">
+      <box name="a" at="0 1 2 1">grain</box>
+      <box name="g" at="4 1 2 0.6" shape="none">baking</box>
+    </diagram>
+  </slide>
+
+  <slide id="at-over">
+    <h1>Too much text for its at box</h1>
+    <p at="120 400 500 80" style="text-align:left">This sentence wraps onto a second and a third line.</p>
+  </slide>
+
+  <slide id="footer-hit">
+    <h1>A long source line</h1>
+    <p at="120 300 1680 400">Content above.</p>
+    <small at="120 1000 1680 60" style="text-align:left">Source: a very long reference that sits where the footer is</small>
+  </slide>
+
+  <slide id="split-mixed" layout="split">
+    <h1>Diagram left, picture right</h1>
+    <diagram grid="6 3">
+      <box name="a" at="0 1 2 1">grain</box>
+      <box name="b" at="4 1 2 1">flour</box>
+      <arrow from="a" to="b">mill</arrow>
+    </diagram>
+    <img src="../../../examples/tour/assets/hills.svg" alt="">
+    <small>Source: made up, below both columns</small>
+  </slide>
+</deck>
+</body>
+</html>

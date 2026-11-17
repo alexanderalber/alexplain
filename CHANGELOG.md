@@ -372,3 +372,16 @@ Engine version: `engine/VERSION`.
   `export.py` no longer prints `ConnectionResetError` tracebacks when Chrome closes its connections (the export
   was complete anyway). Reference: `write` with `morph`. Tests: selftests for spacing and carry-over; browser
   section `write` compares the line with and without `write` pixel for pixel (bold, letter-spacing, 2.4em and plain).
+- 0.53.0 done: feedback from a talk built on another machine. Text that does not fit is reported: on paper
+  (`?print`, so in every `export.py` run) the engine measures each slide's text and warns with the slide number when
+  it is cut off in a diagram box, reaches far past a frameless box (`shape="none"`), runs out of its `at` box, off the
+  slide or into the footer (`core/overflow.js`, `checkLayout` in `warn.js`; scrolling and clipping elements such as a
+  `<datatable>` are left alone). A frameless box no longer clips its text (a descender was lost). `layout="split"`
+  takes a `<small>` after its two columns as a line across both, below them. Slides with a `<demo>` show two arrow
+  buttons in the bottom corners of the screen that page back and on, also while the demo holds the keys; they never
+  take the focus and are not on paper. Reference: a section "Layout recipes" (text and picture, diagram and picture,
+  picture with a caption, sizes: box text is a fixed 42 px, cells of about 110 px), the fixed size of box text under
+  Diagrams, cutout photos on white under Colours; `template/AGENTS.md` and the skill ask for the reference up to the
+  recipes plus the sections in use instead of all of it. Tour: two `at` boxes that were too small for their text.
+  Tests: selftest `overflow`, browser section `overflow` on the new fixture `tests/fixtures/overflow/`, pager checks
+  in `demos`.
