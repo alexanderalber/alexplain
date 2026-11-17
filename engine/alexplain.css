@@ -441,6 +441,9 @@ slide[layout="split"] {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
   align-items: center; justify-items: center; column-gap: 80px;
 }
+/* A <small> after the two columns is their caption or source: a row across both. */
+slide[layout="split"] > :is(small, .small):not([at]) { grid-column: 1 / -1; grid-row: 2; align-self: end; }
+slide[layout="split"]:has(> :is(small, .small):not([at])) { grid-template-rows: minmax(0, 1fr) auto; row-gap: 32px; }
 
 /* at="x y w h": absolute placement in slide pixels (set by the engine). */
 slide [at] { position: absolute; box-sizing: border-box; margin: 0; }
@@ -619,6 +622,8 @@ diagram > box[fill].accent { background: var(--ax-accent); border-color: var(--a
 diagram > box[fill].accent-2 { background: var(--ax-accent-2); border-color: var(--ax-accent-2); color: var(--ax-bg); }
 /* After the colour classes and at least as specific, so shape="none" stays frameless with .muted, .accent or fill. */
 diagram > box[shape="none"]:is([shape], .accent, .accent-2, .muted, [fill]) { border-color: transparent; }
+/* Without a frame nothing marks the edge, so text may reach past it rather than lose a descender. */
+diagram > box[shape="none"] { overflow: visible; }
 /* <box double>: a second outline just inside the first, in the colour of the
    border (the background colour on a filled box). Also on the stand-ins of
    the diagram morph, which carry the attributes but not the pseudo-element's
@@ -1035,6 +1040,20 @@ html.ax-edit .ax-edit-tpl-view > slide { position: absolute; left: 0 !important;
   opacity: 0; transition: opacity 0.2s; pointer-events: none; }
 .ax-edit-corner:hover > span { opacity: 1; transition: opacity 0.3s 0.4s; }
 @media (hover: none) { .ax-edit-corner { display: none; } }
+
+/* Slides with a <demo>: arrows in the bottom corners of the screen, always
+   shown (engine/deck.js). 64 slide px, outside the footer's reach. */
+.ax-pager { display: none; position: absolute; bottom: calc(16px - var(--ax-bleed-y)); width: 64px; height: 64px;
+  padding: 0; border: var(--ax-stroke) solid var(--ax-faint); border-radius: 50%; pointer-events: auto; cursor: pointer; z-index: 7;
+  background: color-mix(in srgb, var(--ax-bg) 80%, transparent); color: var(--ax-muted); transition: color 0.2s, border-color 0.2s; }
+.ax-hud[data-ax-has-demo] > .ax-pager { display: block; }
+.ax-pager-prev { left: calc(16px - var(--ax-bleed-x)); }
+.ax-pager-next { right: calc(16px - var(--ax-bleed-x)); }
+.ax-pager::before { content: ""; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px;
+  border: solid currentColor; border-width: 0 0 4px 4px; transform: translate(-30%, -50%) rotate(45deg); }
+.ax-pager-next::before { transform: translate(-70%, -50%) rotate(-135deg); }
+.ax-pager:hover:not(:disabled) { color: var(--ax-fg); border-color: var(--ax-line); }
+.ax-pager:disabled { opacity: 0.35; cursor: default; }
 
 .ax-goto {
   position: absolute; right: 40px; top: 30px; padding: 10px 24px; font-size: 0.7em;

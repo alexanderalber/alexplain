@@ -19,6 +19,7 @@ import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, make
 import { checkAttrs, checkBlock, checkPanel, closest, extendTags, TAGS, duplicateIds, placeholderKind } from '../engine/core/check.js';
 import { TEMPLATES, templateById, withEngine, indentSource, slideIndent } from '../engine/core/templates.js';
 import { existsSync } from 'node:fs';
+import { spill, overlaps, union, sides, quote, overflowMessage, checkText } from '../engine/core/overflow.js';
 import { parseAmbient, pictureRect, blurPlanes, ambientField } from '../engine/core/ambient.js';
 import { parseFontSources } from '../engine/core/font.js';
 import { parseSceneParams, resolveScene, SCENE, KINDS, KIND_SCENE, KIND_USES, WINDOWS, textureWindows } from '../engine/core/scene.js';
@@ -4557,6 +4558,30 @@ test('write: text, attribute and timing', () => {
     if (n > 1) assert.ok(Math.abs((s[1].start - s[0].start) / s[0].ms - Math.min(4 / n, 0.2)) < 1e-12, `n=${n}`);
   }
   assert.deepEqual(schedule(0, 1000), []);
+});
+
+test('overflow: spill, footer, the innermost frame wins', () => {
+  const R = (l, t, r, b) => ({ l, t, r, b });
+  assert.equal(spill(R(10, 10, 50, 50), R(0, 0, 100, 100)), null);
+  assert.equal(spill(R(-1, 0, 101, 100), R(0, 0, 100, 100)), null, 'within 2 px is fine');
+  assert.deepEqual(spill(R(0, 0, 120, 100), R(0, 0, 100, 100)), { l: 0, t: 0, r: 20, b: 0 });
+  assert.equal(sides({ l: 0, t: 0, r: 20.4, b: 6 }), 'the right edge by 20 px, the bottom edge by 6 px');
+  assert.ok(overlaps(R(0, 0, 10, 10), R(5, 5, 20, 20)));
+  assert.ok(!overlaps(R(0, 0, 10, 10), R(9, 0, 20, 10)), 'a 1 px touch is not an overlap');
+  assert.deepEqual(union([R(0, 0, 0, 0), R(5, 5, 10, 10), R(0, 8, 6, 20)]), R(0, 5, 10, 20));
+  assert.equal(union([]), null);
+  assert.equal(quote('  a\n b  '), '"a b"');
+  assert.equal(quote('x'.repeat(50)).length, 42);
+  const slide = R(0, 0, 1920, 1080), footer = R(120, 1030, 1800, 1052);
+  assert.equal(checkText(R(200, 200, 400, 250), { slide, footer }), null);
+  assert.equal(checkText(R(200, 1000, 400, 1040), { slide, footer }).kind, 'footer');
+  assert.equal(checkText(R(1900, 200, 1950, 250), { slide, footer }).kind, 'slide');
+  assert.equal(checkText(R(100, 100, 260, 150), { box: R(100, 100, 200, 160), at: R(0, 0, 300, 300), slide }).kind, 'box');
+  assert.equal(checkText(R(100, 100, 400, 150), { at: R(0, 0, 300, 300), slide }).kind, 'at');
+  assert.equal(checkText(R(100, 100, 208, 150), { label: R(100, 100, 200, 160), slide }), null, 'a label may reach a little past its box');
+  assert.equal(checkText(R(100, 100, 260, 150), { label: R(100, 100, 200, 160), slide }).kind, 'label');
+  assert.equal(checkText(null, { slide }), null);
+  assert.match(overflowMessage('box', 'Gärung', { l: 0, t: 0, r: 12, b: 0 }), /^<box> "Gärung": .*right edge by 12 px/);
 });
 
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }

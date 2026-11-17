@@ -625,6 +625,24 @@ section('demos', async () => {
   await toggleTheme(); await sleep(200);
   check('demo receives the theme via postMessage', (await js(`document.querySelector('slide#demo iframe').contentDocument.documentElement.dataset.theme`)) === 'light');
   await themeTo('dark');
+
+  // Pager: arrows in the bottom corners on slides with a <demo>, always shown.
+  await goId('demo'); await settle();
+  const pagerAt = dir => js(`(() => { const b = document.querySelector('.ax-stage > .ax-hud > .ax-pager-${dir}');
+    if (getComputedStyle(b).display === 'none') return null; const r = b.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2, r.left, r.bottom, innerWidth, innerHeight]; })()`);
+  const nextAt = await pagerAt('next'), prevAt = await pagerAt('prev');
+  check('pager: both arrows shown on a demo slide, in the bottom corners', !!nextAt && !!prevAt && prevAt[0] < 120 && nextAt[0] > nextAt[4] - 120
+    && nextAt[3] > nextAt[5] - 60, JSON.stringify([prevAt, nextAt]));
+  await shot('pager');
+  await click(btn[0], btn[1]); await sleep(100);
+  await click(nextAt[0], nextAt[1]); await settle();
+  check('pager: a click on the right arrow pages on, even while the demo holds the keys', (await js('window.alexplain.index')) === demoIdx + 1);
+  check('pager: no arrows on a slide without a demo', (await pagerAt('next')) === null || !!(await js(`document.querySelectorAll('slide')[window.alexplain.index].querySelector('demo')`)));
+  await goId('demo'); await settle();
+  await click(prevAt[0], prevAt[1]); await settle();
+  check('pager: the left arrow pages back, the button takes no focus', (await js('window.alexplain.index')) === demoIdx - 1
+    && (await js('document.activeElement.localName')) !== 'button');
 });
 
 section('demo-import', async () => {
@@ -2055,6 +2073,30 @@ section('blocks', async () => {
   check('tour: the theorem glides as one stand-in while the proof appears', tmid.split(',').filter(s => s.startsWith('div.theorem 1.0')).length === 1, tmid);
   await shot('blocks-tour-morph-mid');
   await thaw();
+});
+
+section('overflow', async () => {
+  // Text that does not fit, reported on paper (engine/warn.js checkLayout),
+  // and layout="split" with a diagram, a picture and a <small> below both:
+  // tests/fixtures/overflow.
+  await openUrl(`${base}/tests/fixtures/overflow/index.html?print`);
+  const want = [/^alexplain: Slide 2: <box> "Fermentation": the text does not fit and is cut off \(the (left|right) edge/,
+    /^alexplain: Slide 2: <box shape="none"> "Dough": the text reaches past its box/,
+    /^alexplain: Slide 4: text "This sentence .*runs out of its at= box \(the bottom edge/,
+    /^alexplain: Slide 5: text "Source: .*runs into the footer/];
+  check('overflow: a cut box, a label past its box, text out of its at box and into the footer, one warning each, nothing else', want.every(re => warnings.filter(w => re.test(w)).length === 1)
+    && warnings.length === want.length, '\n  ' + warnings.join('\n  '));
+  warnings.length = 0;
+  const lay = await js(`(() => { const R = e => e.getBoundingClientRect(), s = document.querySelector('slide#split-mixed'), k = R(s).width / s.offsetWidth;
+    const d = R(s.querySelector('diagram')), i = R(s.querySelector('img')), m = R(s.querySelector('small')), sr = R(s);
+    return { cols: d.right <= i.left, below: m.top >= Math.max(d.bottom, i.bottom) - 1, centre: Math.round(((m.left + m.right) / 2 - sr.left) / k),
+      label: getComputedStyle(document.querySelector('slide#label-fine box[shape="none"]')).overflow }; })()`);
+  check('overflow: split with a diagram left, a picture right and a <small> below both, centred', lay.cols && lay.below && Math.abs(lay.centre - 960) < 4, JSON.stringify(lay));
+  check('overflow: a frameless box does not clip its text', lay.label === 'visible', JSON.stringify(lay));
+  for (const id of ['split-mixed', 'box-cut']) {
+    await js(`document.querySelector('slide#${id}').scrollIntoView()`); await sleep(100);
+    await shot('overflow-' + id);
+  }
 });
 
 section('tables', async () => {
@@ -5083,7 +5125,7 @@ section('flow', async () => {
 // --- run ---------------------------------------------------------------------
 // The quick set (the default): navigation, the walk with ?speed, theme, morph,
 // bands, hash, print, every fixture section and the overview. --full runs all.
-const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'tex', 'write', 'blocks', 'demo-import', 'skins', 'turn', 'flow', 'edit', 'edit-writable']);
+const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'tex', 'write', 'blocks', 'overflow', 'demo-import', 'skins', 'turn', 'flow', 'edit', 'edit-writable']);
 // Sections run alone at the end, after the parallel ones (none so far).
 const SERIAL = new Set([]);
 // Rough seconds per section (one job): the queue starts with the long ones,

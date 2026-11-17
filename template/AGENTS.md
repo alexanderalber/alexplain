@@ -4,8 +4,11 @@ Slides live in `index.html`, images and data in `assets/`, live demos in `demos/
 `engine/` is a copy of the framework: **do not edit it**, it gets replaced with `update_deck.py`
 from the alexplain repo.
 
-**Before any work on the slides, read `engine/REFERENCE.md` in full.** It lists every tag and
-attribute, the style and the rules. It matches exactly the engine version in `engine/VERSION`.
+**Before any work on the slides, read `engine/REFERENCE.md` from the top through "Layout
+recipes"** (style, skeleton, slide layouts, text, `at`, the recipes), **then the sections for
+what you use** (say Diagrams, Tables, Morph); the contents at the top link them. It lists every
+tag and attribute, the style and the rules, and matches exactly the engine version in
+`engine/VERSION`. What is not in there does not exist.
 
 Start: `python serve.py` (standard library only), opens the browser and runs until stopped.
 
@@ -13,7 +16,8 @@ A web page as a live demo (say a tool from a website): `python demo_import.py <a
 copies it to `demos/` and prints the slide; see `engine/REFERENCE.md`, "Importing a web page as a demo".
 
 Check without a browser: `python export.py --pptx` reports errors and warnings with slide numbers
-and writes every slide as an image to `export/png/`. Look at the changed slides there.
+(including text that does not fit its box or runs into the footer) and writes every slide as an
+image to `export/png/`. Look at the changed slides there.
 
 ## House font
 
