@@ -27,7 +27,9 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
   `engine/vendor/katex/` for `<tex>` formulas, an unchanged local copy (see `SOURCE.txt` there
   for version, origin and hashes, which the selftest checks; `.gitattributes` keeps the files
   byte for byte). No CDN, no npm at run time, loaded only by decks with a formula
-  (`engine/tex.js`). No other third-party code. The one documented exception to "no build
+  (`engine/tex.js`). No other third-party code. Third-party data: the icons of the corporate design system
+  (Apache-2.0), SVG files as published in `icons/next/` (see `SOURCE.txt` there), turned into
+  `engine/icons/next.icons.js` by `icons.py`; licence in `engine/icons/LICENSE-next.txt`. The one documented exception to "no build
   step": `engine/standalone.py` bundles a finished talk once into a single HTML file for
   `file://` (stdlib, no engine bundle checked in, the engine source never rewritten, only its
   mark `<html data-ax-standalone>` read; keep dynamic imports literal). Fonts are not code and follow their own rule:
@@ -67,6 +69,8 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
 - `python tests/glyphs_selftest.py`: the font reader of `glyphs.py` (CFF charstrings, GPOS kerning) and
   `glyphs.py --check`: the glyph outlines for `write` in `engine/fonts/*.glyphs.js` match the fonts. After
   changing `glyphs.py` run `python glyphs.py` and commit the modules with it.
+- `python icons.py --check`: `engine/icons/*.icons.js` match the SVG files in `icons/`. After changing
+  `icons.py` or the SVGs run `python icons.py` and commit the module with it.
 - `python tests/pptx_selftest.py`: PowerPoint import (`engine/pptx_import.py`). Builds
   `tests/fixtures/pptx/source.pptx` by hand and imports it to `tests/fixtures/pptx/pptx-source.html`;
   commit both afterwards. Images to look at: `python engine/export.py tests/fixtures/pptx --pptx --page pptx-source.html`.

@@ -23,7 +23,7 @@ import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinCycle, nextSkin, startSkin
 import { parseSnap, snapAt, slideSpace, parseSlideSpacing } from './core/snap.js';
 import { readTurnLook, turnPlan, turnDirection, MIN_GAP } from './core/turn.js';
 
-export const VERSION = '0.55.0';
+export const VERSION = '0.56.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -307,10 +307,20 @@ function build(deck, effects) {
       for (const t of deck.querySelectorAll('tex:not([data-ax-tex])')) { t.setAttribute('data-ax-tex', t.textContent.trim()); t.classList.add('ax-tex-error'); }
     })
     : Promise.resolve();
-  // [write]: text written by hand when its slide arrives (engine/write.js).
-  // The module and the glyph outlines are fetched only by a deck that has one.
+  // <icon>: icons of the corporate design system (engine/icon.js). The module and
+  // the set are fetched only by a deck that has one; the boxes have their size
+  // already (alexplain.css), so nothing moves when the drawings arrive.
+  const icons = deck.querySelector('icon')
+    ? import('./icon.js').then(m => m.setupIcons(deck)).catch(e => {
+      warn(`<icon>: engine/icon.js cannot be loaded (${e.message}); the icons stay empty`);
+      for (const n of deck.querySelectorAll('icon:not([data-ax-icon])')) n.setAttribute('data-ax-icon', '');
+    })
+    : Promise.resolve();
+  // [write]: text and icons written by hand when their slide arrives
+  // (engine/write.js), after the icons are drawn. The module and the glyph
+  // outlines are fetched only by a deck that has one.
   const writing = deck.querySelector('[write]')
-    ? import('./write.js').then(m => m.setupWrite(deck)).catch(e => {
+    ? icons.then(() => import('./write.js')).then(m => m.setupWrite(deck)).catch(e => {
       // Without the module the text would stay hidden (alexplain.css): show it plain.
       warn(`write: engine/write.js cannot be loaded (${e.message}); the text stays plain`);
       for (const n of deck.querySelectorAll('[write]:not([data-ax-write])')) n.setAttribute('data-ax-write', '');
@@ -1058,7 +1068,7 @@ function build(deck, effects) {
   // print mode also the demos. Resolves after the next frame has been painted.
   const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const images = [...deck.querySelectorAll('img')].map(img => img.decode().catch(() => {}));
-  const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, charts.ready, ...images, graded, texture.ready(), formulas, writing, ...fxWaits])
+  const ready = Promise.all([sansLoaded, document.fonts.ready, scatters.ready, charts.ready, ...images, graded, texture.ready(), formulas, icons, writing, ...fxWaits])
     .then(() => { glowing = true; return ambient.apply(); })
     .then(() => (printParam !== null ? demos.loadAll() : null))
     .then(() => {

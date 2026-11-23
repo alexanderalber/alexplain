@@ -171,6 +171,9 @@ Every item links to its section of the reference. The tour has slides for each.
 - **Formulas:** TeX in `<tex>`, typeset by a bundled copy of KaTeX; formulas take the deck's
   colours, morph, and stay text in the PDF ([formulas](engine/REFERENCE.md#formulas-tex)); definition,
   theorem and proof blocks as in beamer ([blocks](engine/REFERENCE.md#blocks-definition-theorem-proof)).
+- **Written by hand:** text, icons and lines of both drawn stroke by stroke on arrival, as in
+  manim ([`write`](engine/REFERENCE.md#written-text-write)); 521 icons of the corporate design system
+  in the text colour ([`<icon>`](engine/REFERENCE.md#icons-icon)).
 - **Live demos:** any HTML page in a slide, with clear rules for when keys go to the demo and
   when to the talk ([`<demo>`](engine/REFERENCE.md#live-demos-demo)). `python demo_import.py
   <address>` copies a web page with everything it loads into the deck, so it runs offline
@@ -290,6 +293,9 @@ Bundled with the engine, under their own licences:
   `engine/vendor/katex/` under the MIT licence ([LICENSE](engine/vendor/katex/LICENSE),
   origin and checksums in [SOURCE.txt](engine/vendor/katex/SOURCE.txt)). It is loaded only by
   decks that contain a formula.
+- Icons of the corporate design system (a UI kit) under the Apache License 2.0
+  ([engine/icons/LICENSE-next.txt](engine/icons/LICENSE-next.txt), origin in
+  [icons/next/SOURCE.txt](icons/next/SOURCE.txt)), loaded only by decks with an icon.
 - Colormaps sampled from matplotlib, with the terms of each map's authors
   ([engine/COLORMAPS.txt](engine/COLORMAPS.txt)), and the PowerPoint shape geometry from the
   ECMA-376 standard used by the import ([engine/PPTX_PRESETS.txt](engine/PPTX_PRESETS.txt)).

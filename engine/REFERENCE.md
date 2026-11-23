@@ -20,7 +20,7 @@ python serve.py                      in the talk folder: starts the server and o
 ## Contents
 
 - **Start:** [What alexplain does not do](#what-alexplain-does-not-do) · [Not yet available (do not use)](#not-yet-available-do-not-use)
-- **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Written text: `write`](#written-text-write) · [Formulas: `<tex>`](#formulas-tex) · [Blocks: definition, theorem, proof](#blocks-definition-theorem-proof) · [Free placement: `at`](#free-placement-at) · [Layout recipes](#layout-recipes) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
+- **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Written text: `write`](#written-text-write) · [Icons: `<icon>`](#icons-icon) · [Formulas: `<tex>`](#formulas-tex) · [Blocks: definition, theorem, proof](#blocks-definition-theorem-proof) · [Free placement: `at`](#free-placement-at) · [Layout recipes](#layout-recipes) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
 - **Live demos:** [Live demos: `<demo>`](#live-demos-demo) · [Importing a web page as a demo](#importing-a-web-page-as-a-demo)
 - **Charts:** [Scatter plots: `<data>` and `<scatter>`](#scatter-plots-data-and-scatter) · [Bars and pies: `<bars>` and `<pie>`](#bars-and-pies-bars-and-pie) · [Curves: `<lines>`](#curves-lines) · [Diagrams: `<diagram>`, `<box>`, `<arrow>`](#diagrams-diagram-box-arrow) · [Tables: `<table>` and `<datatable>`](#tables-table-and-datatable) · [Joining tables: `<join>`](#joining-tables-join) · [Confusion matrix and Sankey: `<matrix>` and `<sankey>`](#confusion-matrix-and-sankey-matrix-and-sankey) · [Sets: `<venn>` and `<upset>`](#sets-venn-and-upset) · [Radar and histogram: `<radar>` and `<histogram>`](#radar-and-histogram-radar-and-histogram) · [Dendrogram: `<dendrogram>`](#dendrogram-dendrogram)
 - **Look:** [Colours and themes](#colours-and-themes) · [Skins](#skins) · [Panels over pictures: smoke, milk, glass](#panels-over-pictures-smoke-milk-glass) · [Parallax: `<backdrop>`](#parallax-backdrop)
@@ -176,6 +176,7 @@ themes.
 - Classes: `.muted` (toned down), `.accent` (accent colour), `.accent-2` (second accent colour),
   `.serif` (Computer Modern), `.sans` (Inter or the font from `<deck sans>`/`<deck sans-src>`).
 - `write` on a text element: the text is written by hand on arrival (see Written text).
+- Icons: `<icon name="alert"></icon>` in the text colour, one em square (see Icons).
 - Definitions, theorems and proofs: `<div class="definition">`, `"theorem"`, `"proof"` (see Blocks).
 - Formulas: `<tex>\frac{a}{b}</tex>` typesets TeX (see Formulas). For a single symbol or a
   short expression, Unicode in Computer Modern is enough and stays the simpler choice
@@ -256,7 +257,42 @@ single big word now and then, not for every heading.
   ```
 - Screen readers read the text (`aria-label`); in the page it is a drawing, so it cannot be
   selected or found with Ctrl+F.
-- Example: `examples/tour/`, the last slide (`#written`).
+- **Icons** are written too: `<icon name="alert" write>` draws the icon (see Icons), and a line
+  of text and icons, `<li write><icon name="alert"></icon> Alarm</li>`, is written in one go,
+  left to right (nothing but text and `<icon>` inside; a space between them stays).
+- Example: `examples/tour/`, the last slides (`#written`, `#icons`).
+
+## Icons: `<icon>`
+
+`<icon name="…">` sets an icon of the corporate design system (521 icons, Apache-2.0) in the text
+colour. The names are in the gallery `engine/icons/index.html` (open it through the talk's
+`serve.py`, e.g. `http://localhost:8000/engine/icons/index.html`; a click copies the tag).
+
+```html
+<h2><icon name="alert"></icon> Alarm at the limit</h2>
+<li><icon name="transformer" class="accent"></icon> Transformer</li>
+<box name="a" at="1 1 3 3"><icon name="data-store" size="1.5"></icon><br>Data</box>
+<p><icon name="settings" size="4" write></icon></p>
+```
+
+| Attribute | Meaning |
+|---|---|
+| `name="alert"` | the icon. Kebab-case as in the gallery; `AddAlt`, `add_alt`, `addalt` find `add-alt` too. A typo warns with a suggestion and leaves a dashed empty square |
+| `size="2"` | edge length in em (the text size around it); without it 1 |
+| `write`, `write="2000"` | drawn by hand on arrival, as written text: its contours one after another, each part fills when its last one is drawn (see Written text) |
+| `label="Alarm"` | what a screen reader says; without it the icon is decoration and silent |
+
+- **Colour:** the line work is the text colour, so `.accent`, `.accent-2`, `.muted`, themes and
+  skins apply. A few icons have a second tone: light inner fields take the slide background,
+  mid-grey ones `--ax-faint`.
+- **Size and place:** an inline square of one em that sits on the text like a letter. The box is
+  there before the drawing arrives, so nothing moves. In a diagram box the content stacks, icon
+  above its label (a `<br>` there is not needed and is ignored).
+- **With `morph`:** an icon glides like any element. Written: the same `morph` name and the same
+  icon with `write` on the next slide stands drawn instead of being drawn again.
+- Only a talk that has an `<icon>` loads the set (`engine/icons/next.icons.js`, about 190 KB).
+  It is generated by `icons.py` in the framework repo from the published SVG files; licence in
+  `engine/icons/LICENSE-next.txt`.
 
 ## Formulas: `<tex>`
 

@@ -425,7 +425,7 @@ async function mockPlay() {
 }
 
 // ?edit helpers.
-const TOUR = 165;   // slides of examples/tour
+const TOUR = 166;   // slides of examples/tour
 // The overview is up (after a load or reload; cond: this is the new page).
 const waitEdit = async (cond = 'true') => {
   await waitFor(`(${cond}) && window.alexplain && window.alexplain.edit`, `the overview (${cond})`);
@@ -1968,6 +1968,94 @@ section('write', async () => {
   await openUrl(`${base}/tests/fixtures/svg-ids/index.html`);
   const none = await js(`performance.getEntriesByType('resource').filter(r => /write\\.js|glyphs\\.js/.test(r.name)).length`);
   check('write: a deck without [write] loads neither write.js nor glyphs', none === 0, String(none));
+});
+
+section('icons', async () => {
+  // <icon> (engine/icon.js, set from icons.py) and <icon write> (engine/write.js), on tests/fixtures/icons.
+  const url = `${base}/tests/fixtures/icons/index.html`;
+  await openUrl(url);
+  const drawn = await js(`(() => { const all = [...document.querySelectorAll('icon')];
+    return { n: all.length, drawn: all.filter(e => e.querySelector(':scope > svg.ax-icon')).length,
+      missing: document.querySelectorAll('icon.ax-icon-missing').length,
+      named: document.querySelector('[name="Level3Bad"]').getAttribute('data-ax-icon') }; })()`);
+  check('icons: every icon with a known name drawn, the others marked', drawn.n === 21 && drawn.drawn === 19 && drawn.missing === 2 && drawn.named === 'level3-bad', JSON.stringify(drawn));
+  const look = await js(`(() => { const box = e => e.getBoundingClientRect(), fs = e => parseFloat(getComputedStyle(e).fontSize);
+    const p = document.querySelector('#probe'), big = document.querySelector('#big');
+    const acc = document.querySelector('[name="transformer"].accent path'), two = document.querySelectorAll('[name="Level3Bad"] path');
+    const bg = getComputedStyle(document.querySelector('slide#inline')).getPropertyValue('--ax-bg').trim();
+    const probe = document.createElement('span'); probe.style.color = bg; document.body.append(probe); const bgRgb = getComputedStyle(probe).color; probe.remove();
+    return { one: box(p).width / fs(p.parentElement), two: box(big).width / fs(big.parentElement),
+      accent: getComputedStyle(acc).fill === getComputedStyle(document.querySelector('[name="transformer"].accent')).color,
+      tones: [...two].map(x => x.getAttribute('class')).join(), bg: getComputedStyle(two[1]).fill === bgRgb }; })()`);
+  check('icons: one em square, size="2" two', Math.abs(look.one - 1) < 0.01 && Math.abs(look.two - 2) < 0.01, JSON.stringify(look));
+  check('icons: the line work in the text colour (.accent), a light field in the slide background', look.accent && look.tones === 'ax-icon-ink,ax-icon-bg' && look.bg, JSON.stringify(look));
+  await shot('icons-inline');
+  await goId('boxes'); await settle();
+  const stack = await js(`(() => { const b = document.querySelector('box[name="a"]'), i = b.querySelector('icon').getBoundingClientRect();
+    const r = document.createRange(); r.selectNodeContents(b); const t = [...r.getClientRects()].filter(x => x.top >= i.bottom - 1);
+    return { below: t.length > 0, centred: Math.abs((i.left + i.right) / 2 - (b.getBoundingClientRect().left + b.getBoundingClientRect().right) / 2) < 2 }; })()`);
+  check('icons: in a diagram box the icon stands above its label, centred', stack.below && stack.centred, JSON.stringify(stack));
+  await shot('icons-boxes');
+
+  // write: the contours are drawn one after another, each part fills when its last one is drawn.
+  await goId('boxes'); await settle();
+  await key('ArrowRight'); await settle();
+  await js(`(() => { const all = document.getAnimations(), w = document.querySelector('#written');
+    const t = all.filter(a => w.contains(a.effect.target)).map(a => a.effect.getTiming()), start = Math.min(...t.map(x => x.delay));
+    const at = start + (Math.max(...t.map(x => x.delay + x.duration)) - start) * 0.4;
+    for (const a of all) { a.pause(); a.currentTime = at; } return true; })()`);
+  const mid = await js(`(() => { const w = document.querySelector('#written');
+    const s = [...w.querySelectorAll('.ax-write-stroke')].map(p => Number(getComputedStyle(p).strokeOpacity));
+    const f = [...w.querySelectorAll('svg > path:not(.ax-write-stroke)')].map(p => Number(getComputedStyle(p).fillOpacity));
+    return { strokes: s.length, drawing: s.filter(v => v > 0.5).length, fills: f, set: w.getAttribute('data-ax-write') }; })()`);
+  check('icons write: midway outlines are drawn and the icon is not yet filled', mid.set === 'icon' && mid.strokes > 3 && mid.drawing > 0 && mid.fills.some(v => v < 0.5), JSON.stringify(mid));
+  await shot('icons-write-mid');
+  await js(`(() => { for (const a of document.getAnimations()) a.finish(); return true; })()`);
+  const end = await js(`(() => { const w = document.querySelector('#written');
+    return [...w.querySelectorAll('.ax-write-stroke')].every(p => getComputedStyle(p).strokeOpacity === '0')
+      && [...w.querySelectorAll('svg > path:not(.ax-write-stroke)')].every(p => getComputedStyle(p).fillOpacity === '1'); })()`);
+  check('icons write: at the end filled, outlines gone', end);
+  await key('ArrowRight'); await sleep(50);
+  const kept = await js(`(() => { const a = document.getAnimations(), on = sel => a.filter(x => document.querySelector(sel).contains(x.effect.target)).length;
+    return [on('slide#write-kept [name="transformer"]'), on('slide#write-kept [name="alert"]') > 0].join(); })()`);
+  check('icons write + morph: the same icon under the same name stands drawn, a new one is written', kept === '0,true', kept);
+  await settle();
+  await js(`(() => { for (const a of document.getAnimations()) a.finish(); return true; })()`);
+
+  // A written line of icons and text: one go, left to right.
+  await goId('missing'); await settle();
+  await key('ArrowRight'); await settle();
+  const line = await js(`(() => { const a = document.querySelector('#line-a'), b = document.querySelector('#line-b');
+    return { a: a.getAttribute('data-ax-write'), runs: a.querySelectorAll('.ax-write-run > svg.ax-write').length + b.querySelectorAll('.ax-write-run > svg.ax-write').length,
+      icons: b.querySelectorAll('icon[data-ax-write="icon"]').length, label: a.getAttribute('aria-label'),
+      gap: b.querySelector('icon').getBoundingClientRect().left - b.querySelector('.ax-write-run').getBoundingClientRect().right }; })()`);
+  check('icons write line: text runs and icons set, label without the icon, a space beside the icon', line.a === 'line' && line.runs === 3 && line.icons === 2
+    && line.label === 'Alarm at the limit' && line.gap > 5, JSON.stringify(line));
+  await js(`(() => { const all = document.getAnimations(), w = document.querySelector('#line-a');
+    const t = all.filter(a => w.contains(a.effect.target)).map(a => a.effect.getTiming()), start = Math.min(...t.map(x => x.delay));
+    const at = start + (Math.max(...t.map(x => x.delay + x.duration)) - start) * 0.35;
+    for (const a of all) { a.pause(); a.currentTime = at; } return true; })()`);
+  const order = await js(`(() => { const a = document.querySelector('#line-a');
+    const icon = Math.max(...[...a.querySelectorAll('icon svg > path:not(.ax-write-stroke)')].map(p => Number(getComputedStyle(p).fillOpacity)));
+    const last = [...a.querySelectorAll('.ax-write-fill')].at(-1);
+    return { icon, last: Number(getComputedStyle(last).fillOpacity) }; })()`);
+  check('icons write line: the icon comes first, the end of the text last', order.icon > 0 && order.last === 0, JSON.stringify(order));
+  await shot('icons-write-line');
+  await js(`(() => { for (const a of document.getAnimations()) a.finish(); return true; })()`);
+
+  const want = [/^alexplain: Slide 6: <icon name="alret">: no such icon \(did you mean alert\?\)/, /^alexplain: Slide 6: <icon>: name="\.\.\." is missing/, /^alexplain: Slide 6: <icon size="big">: a number/];
+  check('icons: warnings for a typo, no name and a bad size, nothing else warns', want.every(re => warnings.filter(w => re.test(w)).length === 1) && warnings.length === want.length,
+    '\n  ' + warnings.join('\n  '));
+  warnings.length = 0;
+
+  await openUrl(url + '?print');
+  const pr = await js(`[document.getAnimations().length, [...document.querySelectorAll('#written .ax-write-stroke')].every(p => getComputedStyle(p).strokeOpacity === '0')].join()`);
+  check('?print: a written icon stands drawn', pr === '0,true', pr);
+  warnings.length = 0;
+
+  await openUrl(`${base}/tests/fixtures/svg-ids/index.html`);
+  const none = await js(`performance.getEntriesByType('resource').filter(r => /icon\.js|icons\.js/.test(r.name)).length`);
+  check('icons: a deck without <icon> loads neither icon.js nor the set', none === 0, String(none));
 });
 
 section('blocks', async () => {
@@ -5125,7 +5213,7 @@ section('flow', async () => {
 // --- run ---------------------------------------------------------------------
 // The quick set (the default): navigation, the walk with ?speed, theme, morph,
 // bands, hash, print, every fixture section and the overview. --full runs all.
-const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'tex', 'write', 'blocks', 'overflow', 'demo-import', 'skins', 'turn', 'flow', 'edit', 'edit-writable']);
+const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print', 'player', 'fx', 'svg-ids', 'autostay', 'sans-src', 'tex', 'write', 'icons', 'blocks', 'overflow', 'demo-import', 'skins', 'turn', 'flow', 'edit', 'edit-writable']);
 // Sections run alone at the end, after the parallel ones (none so far).
 const SERIAL = new Set([]);
 // Rough seconds per section (one job): the queue starts with the long ones,

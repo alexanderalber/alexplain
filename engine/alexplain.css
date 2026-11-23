@@ -498,6 +498,23 @@ svg.ax-write { display: inline; overflow: visible; }
 .ax-write-stroke { fill: none; stroke: currentColor; stroke-opacity: 0; stroke-dasharray: 1 2;
   stroke-linejoin: round; stroke-linecap: round; }
 
+/* --- Icons: <icon name="alert"> ------------------------------------------ */
+/* engine/icon.js draws the icon into a box of one em (size="2": two, through
+   --ax-icon-size), which has its size before the drawing arrives. The line
+   work is the text colour, so .accent and .muted work as on text; light inner
+   fields take the slide background, mid-grey ones --ax-faint. */
+icon { display: inline-block; flex: none; width: var(--ax-icon-size, 1em); height: var(--ax-icon-size, 1em);
+  vertical-align: -0.125em; line-height: 0; }
+icon > svg.ax-icon { display: block; width: 100%; height: 100%; overflow: visible; }
+.ax-icon-ink { fill: currentColor; }
+.ax-icon-bg { fill: var(--ax-bg); }
+.ax-icon-faint { fill: var(--ax-faint); }
+/* A diagram box is a flex row, where <br> breaks nothing: a box with an icon
+   stacks its content, the icon above its label. */
+diagram > box:has(> icon) { flex-direction: column; gap: 0.15em; }
+diagram > box:has(> icon) > br { display: none; }
+icon.ax-icon-missing { outline: 2px dashed var(--ax-muted); outline-offset: -2px; }
+
 /* --- Blocks: definition, theorem, proof ------------------------------ */
 /* <div class="definition">, "theorem", "proof", as in beamer. A leading <b>
    is the title line ("Theorem 2", a note may follow it: "(Emptiness)"), the

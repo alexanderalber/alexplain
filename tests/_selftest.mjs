@@ -4592,5 +4592,55 @@ test('overflow: spill, footer, the innermost frame wins', () => {
   assert.match(overflowMessage('box', 'Gärung', { l: 0, t: 0, r: 12, b: 0 }), /^<box> "Gärung": .*right edge by 12 px/);
 });
 
+// --- Icons: core/icon.js, engine/icons/next.icons.js (icons.py) ---------------
+const ICON = await import('../engine/core/icon.js');
+const ICONSET = (await import('../engine/icons/next.icons.js')).default;
+
+test('icons: the set from icons.py, absolute paths, known tones', () => {
+  const names = Object.keys(ICONSET);
+  assert.equal(names.length, 521);
+  assert.ok(names.every(n => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(n)), 'kebab-case names');
+  for (const [name, [x, y, w, h, parts]] of Object.entries(ICONSET)) {
+    assert.ok([x, y, w, h].every(Number.isFinite) && w > 0 && h > 0, name);
+    assert.ok(parts.length > 0, name);
+    for (const [tone, d, rule] of parts) {
+      assert.ok(['ink', 'bg', 'faint'].includes(tone), `${name}: tone ${tone}`);
+      assert.ok(['', 'evenodd'].includes(rule), `${name}: rule ${rule}`);
+      assert.match(d, /^M/, name);
+      assert.ok(!/[a-y]/.test(d), `${name}: relative commands left`);   // z is never written, Z is
+    }
+  }
+  assert.ok(ICONSET.transformer && ICONSET['level3-bad'][4].map(p => p[0]).join() === 'ink,bg');
+});
+
+test('icons: findIcon (spellings, a typo, nothing), parseIconSize', () => {
+  for (const n of ['add-alt', 'AddAlt', 'addalt', 'add_alt', 'Add Alt']) assert.equal(ICON.findIcon(ICONSET, n).name, 'add-alt', n);
+  assert.match(ICON.findIcon(ICONSET, 'alret').problem, /no such icon \(did you mean alert\?\)/);
+  assert.match(ICON.findIcon(ICONSET, 'qqqqqqqq').problem, /no such icon; the names/);
+  assert.match(ICON.findIcon(ICONSET, '').problem, /name="\.\.\." is missing/);
+  assert.deepEqual(ICON.parseIconSize(null), { em: 1 });
+  assert.deepEqual(ICON.parseIconSize('2'), { em: 2 });
+  assert.deepEqual(ICON.parseIconSize('1.5em'), { em: 1.5 });
+  assert.match(ICON.parseIconSize('big').problem, /a number/);
+  assert.equal(ICON.parseIconSize('0').em, 1);
+});
+
+test('icons: iconShape splits parts into contours, iconPlan times them', () => {
+  const s = ICON.iconShape(ICONSET.settings);
+  assert.equal(s.viewBox, '8 8 16 16');
+  assert.equal(s.size, 16);
+  assert.ok(s.parts.every(p => p.contours.length >= 1 && p.contours.every(c => c.startsWith('M'))));
+  // Two parts of 2 and 1 contours in three slots of 100 ms, 20 ms apart.
+  const plan = ICON.iconPlan([2, 1], [{ start: 0, ms: 100 }, { start: 20, ms: 100 }, { start: 40, ms: 100 }]);
+  assert.deepEqual(plan[0], { start: 0, end: 120, fillFrom: 70, strokes: [{ start: 0, drawn: 50 }, { start: 20, drawn: 70 }] });
+  assert.deepEqual(plan[1], { start: 40, end: 140, fillFrom: 90, strokes: [{ start: 40, drawn: 90 }] });
+  assert.deepEqual(ICON.iconPlan([0], []), [{ start: 0, end: 0, fillFrom: 0, strokes: [] }]);
+});
+
+test('checkAttrs: icon', () => {
+  assert.deepEqual(checkAttrs('icon', [['name', 'alert'], ['size', '2'], ['write', ''], ['label', 'Alarm'], ['class', 'accent']]), []);
+  assert.match(checkAttrs('icon', [['nmae', 'alert']])[0], /did you mean name/);
+});
+
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }
 console.log('\nall tests ok');

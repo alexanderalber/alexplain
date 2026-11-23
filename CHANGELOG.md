@@ -394,3 +394,12 @@ Engine version: `engine/VERSION`.
   `<lines>` and `<dendrogram>`, set by a skin per theme; unset, they keep `--ax-line` (no change for the other skins).
   `house` draws its charts as the corporate design system does (packages/viz of a UI kit): axes as quiet as the grid,
   both one step stronger than the kit's borderSubtle so they stay visible on a projector. Selftest `axis colour`.
+- 0.56.0 done: icons. `<icon name="alert">` sets one of the 521 icons of the corporate design system (a UI kit,
+  Apache-2.0) in the text colour, one em square (`size`), `.accent`/`.muted` as on text, a second tone in the slide
+  background or `--ax-faint`, a screen-reader `label`; in a diagram box the icon stands above its label. Typos warn
+  with a suggestion. `icons.py` (stdlib) turns the SVG files in `icons/next/` into `engine/icons/next.icons.js`
+  (absolute paths, translate applied, tones instead of colours; `--check`), loaded only by decks with an icon; a
+  gallery `engine/icons/index.html` lists the names. `write` draws icons as it writes text, contour after contour,
+  each part filling when its last contour is drawn (`core/icon.js` `iconPlan`), keeps a drawn icon across a morph,
+  and writes a line of text and icons in one go, left to right (`<li write><icon …></icon> text</li>`). Tour: slide
+  `#icons`. Tests: selftest `icons`, browser section `icons` on `tests/fixtures/icons/`.

@@ -34,6 +34,7 @@ export const TAGS = {
           'x-label', 'y-label', 'range', 'x-range', 'reveal', 'stack', 'labels'],
   player: ['src', 'volume', 'leave'],
   tex: ['block'],
+  icon: ['name', 'size', 'label', 'write'],
 };
 
 // "tag attr" -> allowed values, for attributes with a fixed set of values.
