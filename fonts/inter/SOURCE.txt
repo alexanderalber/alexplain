@@ -1,4 +1,4 @@
-Static instances of Inter for glyphs.py (the outlines of <h2 class="sans" write>).
+Static instances of Inter for glyphs.py (the outlines of <h2 write> in Inter).
 Not loaded by the engine; glyphs.py reads them and writes engine/fonts/inter.glyphs.js.
 
 Source: engine/fonts/inter-latin.woff2 and inter-latin-ext.woff2 (Inter 4.001,

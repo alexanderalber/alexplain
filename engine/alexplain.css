@@ -125,6 +125,8 @@
   --ax-sans: 'Inter', system-ui, 'Segoe UI', sans-serif;
   --ax-serif: 'AX Modern Serif', 'Latin Modern Roman', Georgia, serif;
   --ax-font: var(--ax-sans);
+  /* The font [write] writes in: one of the two with outlines (engine/write.js). */
+  --ax-write-font: 'Inter', sans-serif;
   --ax-fs: 56px;          /* the one text size */
   --ax-pad-x: 120px;
   --ax-pad-y: 90px;
@@ -275,9 +277,9 @@ html:not(.ax-print, .ax-edit, .ax-edit-loading) .ax-stage[data-ax-slide-clip="wi
 
 :is(slide, .ax-morph) :is(h1, h2, h3, p, ul, ol) { margin: 0; font-size: 1em; }
 /* <deck font="serif"> switches the whole deck; .serif / .sans switch one element. */
-deck[font="serif"] { --ax-font: var(--ax-serif); }
-:is(slide, .ax-morph) .serif { font-family: var(--ax-serif); }
-:is(slide, .ax-morph) .sans { font-family: var(--ax-sans); }
+deck[font="serif"] { --ax-font: var(--ax-serif); --ax-write-font: var(--ax-serif); }
+:is(slide, .ax-morph) .serif { font-family: var(--ax-serif); --ax-write-font: var(--ax-serif); }
+:is(slide, .ax-morph) .sans { font-family: var(--ax-sans); --ax-write-font: 'Inter', sans-serif; }
 
 /* Headings are not bold: same font, same size, same weight as the text.
    What makes a title a title is its position. Use <b> where emphasis is wanted. */
@@ -489,12 +491,12 @@ tex.ax-tex-error { font-family: ui-monospace, Consolas, monospace; font-size: 0.
    is a dash as long as each contour (pathLength 1); at rest it is hidden and
    the glyph filled, the animation runs from the other end. */
 [write]:not([data-ax-write]) { visibility: hidden; }
-/* The element itself in Computer Modern too: its line box (strut) then has
-   the metrics of the outlines, so the line sits where the same text in
-   .serif would, to the pixel. class="sans" writes in Inter, whatever the
-   skin's sans: the outlines are Inter's (engine/fonts/inter.glyphs.js). */
-:is(slide, .ax-morph) [write] { font-family: var(--ax-serif); }
-:is(slide, .ax-morph) [write].sans { font-family: 'Inter', sans-serif; }
+/* The element itself in the font of the outlines: its line box (strut) then
+   has their metrics, so the line sits where the same text would, to the
+   pixel. The deck's font decides (Inter, or Computer Modern with font="serif"),
+   .serif / .sans on the element or a parent too; Inter whatever the skin's
+   sans, since the outlines are Inter's (engine/fonts/inter.glyphs.js). */
+:is(slide, .ax-morph) [write] { font-family: var(--ax-write-font); }
 svg.ax-write { display: inline; overflow: visible; }
 .ax-write-fill { fill: currentColor; stroke: none; }
 .ax-write-stroke { fill: none; stroke: currentColor; stroke-opacity: 0; stroke-dasharray: 1 2;

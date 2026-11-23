@@ -225,28 +225,26 @@ single big word now and then, not for every heading.
 ```html
 <slide bare><h2 write>Written by hand</h2></slide>
 <slide><h1 write="2500">A slow title</h1></slide>
-<slide bare><h2 class="sans" write>Written in Inter</h2></slide>
+<slide bare><h2 class="serif" write>Written in Computer Modern</h2></slide>
 ```
 
 - Any text element: `<h1>`, `<h2>`, `<h3>`, `<p>`, `<li>`, `<div>` ... The element keeps its
   place, size, colour (`.accent`, `.muted`) and alignment.
-- **Computer Modern by default**, also in a deck in Inter: the outlines come from the bundled serif.
-  `font-weight` 600 and more writes the bold cut, `font-style: italic` the italic one (on the
-  element itself; a `<b>` or `<i>` inside does not count). `letter-spacing` (also a skin's on
-  headings) counts as in normal text. Written, the line lies exactly where the same element
-  without `write` but with `class="serif"` would stand.
-- **`class="sans"` writes in Inter**, the bundled sans, whatever font the skin or `sans-src`
-  sets (the outlines are Inter's; the element is set in Inter too). Every weight from 100 to
-  900 (`font-weight` on the element, also a skin's 300 or 800 on headings), italic as the
-  browser slants Inter (Inter is bundled upright only). Written, the line lies where the same
-  element in Inter without `write` would stand. Letters of Latin, Latin-1 and Latin
-  Extended-A, punctuation and arrows; no Greek (Inter is bundled without), no ligatures (Inter
-  sets none). The `class` goes on the `write` element itself, not on a parent. Other fonts
-  cannot be written.
+- **In the deck's font:** Inter, or Computer Modern in a deck with `<deck font="serif">`.
+  `class="serif"` or `class="sans"` on the element or a parent switches, as for normal text.
+  These two are the only fonts with outlines: a skin's own sans (`house`, `sketch`, ...) or a
+  font from `sans-src` is written in Inter, and the element is then set in Inter too.
+  Written, the line lies exactly where the same text in that font without `write` would stand.
+- **Cut:** `font-weight` and `font-style` on the element itself (a `<b>` or `<i>` inside does not
+  count); `letter-spacing` (also a skin's on headings) counts as in normal text. Computer
+  Modern: 600 and more writes the bold cut, italic the italic one. Inter: every weight from 100
+  to 900 (also a skin's 300 or 800 on headings), italic slanted as the browser slants Inter
+  (Inter is bundled upright only).
 - **Plain text, one line:** markup inside (`<b>`, `<br>`, `<tex>`) is dropped with a warning;
-  the line does not wrap. Letters of Latin, Latin-1, Latin Extended-A and Greek, punctuation,
-  arrows and some mathematical operators; ff, fi, fl, ffi and ffl are set as ligatures, as TeX does
-  (not with `letter-spacing`, as in the browser). Inter's contextual alternates are not set:
+  the line does not wrap. Letters of Latin, Latin-1 and Latin Extended-A, punctuation and
+  arrows; in Computer Modern also Greek and some mathematical operators, and ff, fi, fl, ffi and
+  ffl as ligatures, as TeX does (not with `letter-spacing`, as in the browser); Inter has no
+  Greek and sets no ligatures. Inter's contextual alternates are not set:
   in plain text Inter raises a hyphen, colon, parentheses or brackets between capitals or digits
   (`A-B`, `10:30`, `(ABC)`) and draws `->` as an arrow; written, they stand at their normal
   height and `->` stays two characters (write `→`).

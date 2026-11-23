@@ -1,7 +1,7 @@
 // <h2 write>: the text is written by hand when its slide arrives, as manim's
 // Write does: glyph after glyph the outline is drawn, then it fills and the
-// outline fades. The text is set in AX Modern Serif, or with class="sans" in
-// Inter, from glyph outlines that glyphs.py (framework repo) reads from the
+// outline fades. The text is set in the deck's font, Inter or AX Modern Serif
+// (alexplain.css, --ax-write-font), from glyph outlines that glyphs.py (framework repo) reads from the
 // bundled fonts; the browser cannot hand them out for a CSS font. deck.js
 // imports this module only for a deck with a [write], and this module only
 // the cuts the deck uses.

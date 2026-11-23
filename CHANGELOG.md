@@ -412,3 +412,9 @@ Engine version: `engine/VERSION`.
   first subtable wins within one (the Computer Modern modules stay byte for byte the same). Tour: slide `#written`.
   Tests: selftest, glyphs selftest (glyf reader, Inter), browser section `write` (four Inter lines on top of their
   plain text).
+- 0.58.0 done: `write` follows the deck's font. In a sans deck (the default) it writes Inter, with
+  `<deck font="serif">` Computer Modern; `.serif`/`.sans` on the element or a parent switch, as for normal text
+  (`--ax-write-font` in `alexplain.css`). A skin's own sans or a `sans-src` font is written in Inter. **Visible change
+  for existing talks:** a `write` in a sans deck was Computer Modern up to 0.57.0; `class="serif"` keeps that look.
+  Tour: slide `#written` shows both. Tests: fixture `write` is a serif deck now, browser section `icons` checks the
+  default and `.serif` on a line.

@@ -2049,9 +2049,11 @@ section('icons', async () => {
   const line = await js(`(() => { const a = document.querySelector('#line-a'), b = document.querySelector('#line-b');
     return { a: a.getAttribute('data-ax-write'), runs: a.querySelectorAll('.ax-write-run > svg.ax-write').length + b.querySelectorAll('.ax-write-run > svg.ax-write').length,
       icons: b.querySelectorAll('icon[data-ax-write="icon"]').length, label: a.getAttribute('aria-label'),
+      fonts: [a, b].map(e => e.querySelector('.ax-write-run').getAttribute('data-ax-write')).join(' '),
       gap: b.querySelector('icon').getBoundingClientRect().left - b.querySelector('.ax-write-run').getBoundingClientRect().right }; })()`);
   check('icons write line: text runs and icons set, label without the icon, a space beside the icon', line.a === 'line' && line.runs === 3 && line.icons === 2
     && line.label === 'Alarm at the limit' && line.gap > 5, JSON.stringify(line));
+  check('write follows the deck font: Inter in a sans deck, Computer Modern under .serif (on the line)', /^sans-\d+ regular$/.test(line.fonts), line.fonts);
   await js(`(() => { const all = document.getAnimations(), w = document.querySelector('#line-a');
     const t = all.filter(a => w.contains(a.effect.target)).map(a => a.effect.getTiming()), start = Math.min(...t.map(x => x.delay));
     const at = start + (Math.max(...t.map(x => x.delay + x.duration)) - start) * 0.35;
