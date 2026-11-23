@@ -33,6 +33,15 @@ modern-serif-{regular,bold,italic,bolditalic}.glyphs.js
   Loaded only by the skin sketch. Latin subset (per the file name); where the
   file was downloaded from was not recorded. No Reserved Font Name.
 
+../skins/house/open-sans-latin.woff2
+  Open Sans, by The Open Sans Project Authors. SIL Open Font License 1.1,
+  licence text beside it (../skins/house/OFL-open-sans.txt). No Reserved
+  Font Name. Loaded only by the skin house.
+  Source: https://github.com/google/fonts/tree/main/ofl/opensans
+  (OpenSans[wdth,wght].ttf). The width axis pinned to 100, subset to Latin,
+  Latin Extended, Greek, punctuation and arrows, converted to WOFF2 with
+  fontTools; weight axis 300-800 kept.
+
 
 ===========================================================================
 INTER

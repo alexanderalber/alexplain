@@ -45,7 +45,7 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
   commented reference skin. Contrast targets per skin and mode: fg/bg at least 7, muted/bg
   4.5, accent/bg 3. No web fonts in a skin: nothing loaded from the internet; a skin may bundle
   one OFL font in its own folder (`engine/skins/<name>/`), with the licence text, listed in
-  `engine/fonts/FONTS.txt` (only `sketch` does, with Architects Daughter).
+  `engine/fonts/FONTS.txt` (`sketch` does, with Architects Daughter; `house` with Open Sans).
 - Design rule for texture: only section slides, never behind images or complex content,
   static (no animation except the parallax while paging), two ramps per skin (accent and
   neutral).

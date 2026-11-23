@@ -1703,6 +1703,7 @@ take up to a second on a deck with many graded pictures.
 | `sketch` | hand-drawn: all text in handwriting, marker swipes behind titles, trembling outlines. Light: ink on paper. Dark: chalk on a board |
 | `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent. Section slides: two long channels pressed in above and below the title, a fine raised line along each, mirror-symmetric, one pair per slide (no parallax) |
 | `terminal` | monospace throughout, the slides in a column (`--ax-flow: column`). Dark: green phosphor with scanlines; the text scrolls up in steps, and when a section slide scrolls in, the picture tears for a moment; the progress bar is a scrollbar on the right. Light: a printout on green-bar fan-fold paper, pulled upward, perforated between the pages |
+| `house` | the two modes of the a corporate design system, colours from its DS5 tokens. Dark ("House"): light grey on anthracite, primary blue. Light ("Light"): dark grey on near-white, a deeper blue. Open Sans (bundled), 2 px corners on the panels. Section slides: blue folds in light, grey in dark |
 
 **A skin of the talk's own.** A value with `/` or ending in `.css` is a path relative to
 `index.html` (the same convention as `<deck fx>`): `<deck skin="skin/skin.css">` with the file
@@ -1787,7 +1788,7 @@ Rules:
   hex stops, so a skin needs no colormap file.
 - **No web fonts**, nothing loaded from the internet. A skin may bundle one OFL font in its
   own folder (`engine/skins/<name>/`), with the licence text beside it, listed in
-  `engine/fonts/FONTS.txt` (`sketch` does, with Architects Daughter). Otherwise fonts are the
+  `engine/fonts/FONTS.txt` (`sketch` does, with Architects Daughter; `house` with Open Sans). Otherwise fonts are the
   deck's business (`<deck font>`, `sans`, `sans-src`). Two shipped skins use a monospace font
   installed on the system: `terminal` sets all slide text
   in Consolas, Cascadia Mono, SF Mono, Menlo, DejaVu Sans Mono or Liberation Mono, the first one

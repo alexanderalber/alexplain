@@ -212,7 +212,7 @@ slides, sometimes fonts and frames. Pick one with `<deck skin="paper">`, try oth
 `?skin=paper` in the address, or press Shift+T during the talk to go through them. The
 shipped skins:
 
-`slate` (default) · `red` · `aurora` · `blueprint` · `brutal` · `comic` · `deco` · `fjord` · `forest` · `glass` · `paper` · `riso` · [`scholar`](engine/REFERENCE.md#skins) (formulas and theorems for an audience used to LaTeX beamer) · `sketch` · `soft` · `terminal`
+`slate` (default) · `red` · `aurora` · `blueprint` · `brutal` · `comic` · `deco` · `fjord` · `forest` · `glass` · `paper` · `riso` · [`scholar`](engine/REFERENCE.md#skins) (formulas and theorems for an audience used to LaTeX beamer) · `sketch` · `soft` · `terminal` · `house`
 
 ![The same diagram slide, boxes joined by labelled arrows, in every shipped skin, one tile per skin](docs/readme/skins.png)
 
@@ -284,7 +284,7 @@ The code is under the [MIT licence](LICENSE), copyright Alexander Alber. A copy 
 Bundled with the engine, under their own licences:
 
 - Fonts: Inter, CMU Serif (Computer Modern Unicode, subset and renamed "AX Modern Serif" as the
-  licence asks of a modified font), the KaTeX fonts, and Architects Daughter for the `sketch` skin, all under the SIL
+  licence asks of a modified font), the KaTeX fonts, Architects Daughter for the `sketch` skin and Open Sans for the `house` skin, all under the SIL
   Open Font License 1.1 ([engine/fonts/FONTS.txt](engine/fonts/FONTS.txt)).
 - [KaTeX](https://katex.org/), the one piece of third-party code: an unchanged copy in
   `engine/vendor/katex/` under the MIT licence ([LICENSE](engine/vendor/katex/LICENSE),
