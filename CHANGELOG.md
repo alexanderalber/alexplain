@@ -385,3 +385,8 @@ Engine version: `engine/VERSION`.
   recipes plus the sections in use instead of all of it. Tour: two `at` boxes that were too small for their text.
   Tests: selftest `overflow`, browser section `overflow` on the new fixture `tests/fixtures/overflow/`, pager checks
   in `demos`.
+- 0.54.0 done: skin `house`, the two modes of the a corporate design system (dark "House", light "Light"),
+  colours from the DS5 tokens of a UI kit (background, text, borders, primary blue; colormap from its blue chart
+  ramp), Open Sans bundled under the OFL in `engine/skins/house/` (subset, WOFF2, listed in `engine/fonts/FONTS.txt`),
+  2 px corners on the panels, a denser smoke (76 %) for its grey tint. Not taken over: the kit's type scale, semantic
+  colours, spacing and shadows.

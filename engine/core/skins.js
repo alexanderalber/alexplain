@@ -16,7 +16,7 @@ export const DEFAULT_SKIN = 'slate';
 // The shipped skins, the default first. Each name but slate is a file
 // engine/skins/<name>.css.
 export const SKINS = ['slate', 'red', 'aurora', 'blueprint', 'brutal', 'comic', 'deco', 'fjord', 'forest', 'glass',
-  'paper', 'riso', 'scholar', 'sketch', 'soft', 'terminal'];
+  'paper', 'riso', 'scholar', 'sketch', 'soft', 'terminal', 'house'];
 
 // A value names a file of the deck's own (not a shipped skin).
 export const isSkinPath = value => {
