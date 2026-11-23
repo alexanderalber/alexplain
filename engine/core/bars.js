@@ -277,7 +277,7 @@ export function makeBarsBlend(A, B, oa, ob) {
     for (const t of A.axis.ticks) tickText(t, A === B || inB.has(t.label) ? 1 : 1 - e);
     if (A !== B) for (const t of B.axis.ticks) if (!inA.has(t.label)) tickText(t, e);
     const zero = pos(Math.min(Math.max(0, d0), d1));
-    over.push({ t: 'line', ...line(zero, c0, c1), rgb: ink.line, w: 2, alpha: 1 });
+    over.push({ t: 'line', ...line(zero, c0, c1), rgb: ink.axis ?? ink.line, w: 2, alpha: 1 });
 
     // Titles of the value axis.
     const tp = { x: lerp(A.axis.titlePos.x + oa.x, B.axis.titlePos.x + ob.x, e), y: lerp(A.axis.titlePos.y + oa.y, B.axis.titlePos.y + ob.y, e) };

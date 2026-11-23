@@ -609,7 +609,7 @@ export function makeLinesBlend(A, B, oa, ob) {
     for (const tk of A.x.ticks) xTick(A, tk, same || (scale && xIn(B, tk)) ? 1 : 1 - t);
     if (!same) for (const tk of B.x.ticks) if (!(scale && xIn(A, tk))) xTick(B, tk, t);
     const baseOn = lerp(A.base === false ? 0 : 1, B.base === false ? 0 : 1, t);
-    if (baseOn > 0.002) over.push({ t: 'line', role: 'axis', x1: plot.x, x2: plot.x + plot.w, y1: base, y2: base, rgb: ink.line, w: 2, alpha: baseOn });
+    if (baseOn > 0.002) over.push({ t: 'line', role: 'axis', x1: plot.x, x2: plot.x + plot.w, y1: base, y2: base, rgb: ink.axis ?? ink.line, w: 2, alpha: baseOn });
 
     // Scale bar right of a stream instead of a y axis.
     const bar = (L, alpha, h) => {

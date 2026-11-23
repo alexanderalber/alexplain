@@ -81,10 +81,11 @@ export function theme(el) {
   const out = {};
   for (const n of ['fg', 'bg', 'muted', 'faint', 'line', 'accent']) out[n] = rgb(v(n));
   out.accent2 = rgb(v('accent-2'));
+  out.axis = rgb(v('axis') || v('line'));   // --ax-axis, set by a skin; unset: the line colour
   out.series = splitList(v('series')).map(rgb);
   out.cmap = v('cmap');
   probe.remove();
-  out.key = ['fg', 'bg', 'muted', 'faint', 'line', 'accent', 'accent-2', 'series', 'cmap'].map(v).join('|');
+  out.key = ['fg', 'bg', 'muted', 'faint', 'line', 'axis', 'accent', 'accent-2', 'series', 'cmap'].map(v).join('|');
   return out;
 }
 

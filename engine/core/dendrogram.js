@@ -255,7 +255,7 @@ export function makeDendrogramBlend(A, B, oa, ob) {
       const ty = a && b ? lerp(a.ty + oa.y, b.ty + ob.y, e) : src.ty + (a ? oa : ob).y;
       texts.push({ t: 'text', x: tx, y: ty, text: src.label, anchor: e < 0.5 && a ? a.anchor : (b || a).anchor, size: 1, rgb: ink.muted, alpha });
     }
-    under.push({ t: 'line', ...seg(A.axis, B.axis, e), rgb: ink.line, w: 2, alpha: 1 });
+    under.push({ t: 'line', ...seg(A.axis, B.axis, e), rgb: ink.axis ?? ink.line, w: 2, alpha: 1 });
     if (A.cutLine || B.cutLine) {
       const g = A.cutLine && B.cutLine ? seg(A.cutLine, B.cutLine, e) : one(A.cutLine || B.cutLine, A.cutLine ? oa : ob);
       under.push({ t: 'line', ...g, rgb: ink.muted, w: 2.5, dash: '12 9', alpha: A.cutLine && B.cutLine ? 1 : A.cutLine ? 1 - e : e });

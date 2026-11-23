@@ -1656,6 +1656,14 @@ test('layoutBars: sorted descending, bars from 0 inside the plot, numbers and ti
   assert.deepEqual(L.bars[0].rgb, THEME.series[0]);
 });
 
+test('axis colour: --ax-axis for the baseline of bars, --ax-line without it', () => {
+  const lines = theme => still(resolveBars(layoutBars(W, bspec(), BOX), theme)).prims.filter(p => p.t === 'line' && p.w === 2);
+  assert.ok(lines(THEME).length && lines(THEME).every(p => p.rgb === THEME.line), 'unset: the line colour');
+  const axis = [75, 75, 75];
+  assert.ok(lines({ ...THEME, axis }).every(p => p.rgb === axis), 'set by the skin: the axis colour');
+  assert.ok(lines({ ...THEME, axis }).length, 'the baseline is there');
+});
+
 test('layoutBars: where, sort by column, highlight colours, values off, vertical', () => {
   const L = resolveBars(layoutBars(W, bspec({ where: parseWhere('2020 > 0'), sort: 'weg', highlight: ['Rad'], values: null }), BOX), THEME);
   assert.deepEqual(L.bars.map(b => b.row), ['Auto', 'Bahn', 'Fuß', 'Rad'], 'text column sorts ascending, Homeoffice filtered');

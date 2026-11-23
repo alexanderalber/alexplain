@@ -390,3 +390,7 @@ Engine version: `engine/VERSION`.
   ramp), Open Sans bundled under the OFL in `engine/skins/house/` (subset, WOFF2, listed in `engine/fonts/FONTS.txt`),
   2 px corners on the panels, a denser smoke (76 %) for its grey tint. Not taken over: the kit's type scale, semantic
   colours, spacing and shadows.
+- 0.55.0 done: `--ax-axis`, the colour of the axis lines, baselines and ticks of `<scatter>`, `<bars>`, `<histogram>`,
+  `<lines>` and `<dendrogram>`, set by a skin per theme; unset, they keep `--ax-line` (no change for the other skins).
+  `house` draws its charts as the corporate design system does (packages/viz of a UI kit): axes as quiet as the grid,
+  both one step stronger than the kit's borderSubtle so they stay visible on a projector. Selftest `axis colour`.

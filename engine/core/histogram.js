@@ -186,7 +186,7 @@ export function makeHistogramBlend(A, B, oa, ob) {
         texts.push({ t: 'text', x: (x0 + x1) / 2, y: top - fs * 0.6, text: formatValue(n, 0, A.locale), anchor: 'middle', size: 0.85, rgb: ink.fg, alpha: on });
       }
     }
-    over.push({ t: 'line', x1: plot.x, x2: plot.x + plot.w, y1: base, y2: base, rgb: ink.line, w: 2, alpha: 1 });
+    over.push({ t: 'line', x1: plot.x, x2: plot.x + plot.w, y1: base, y2: base, rgb: ink.axis ?? ink.line, w: 2, alpha: 1 });
 
     const title = (getText, getPos, rot) => {
       const ta = getText(A), tb = getText(B);

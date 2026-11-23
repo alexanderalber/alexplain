@@ -1503,6 +1503,7 @@ Use only these variables:
 | `--ax-texture` | colour of `<slide texture>` without a value: `accent` or `neutral`. Set by the skin per theme |
 | `--ax-texture-accent`, `--ax-texture-neutral` | the two texture ramps, four colours each from shadow to highlight. Set by the skin, for both themes at once (in a plain `:root`) or per theme (in the theme blocks) |
 | `--ax-texture-params` | the skin's own texture scene: pattern (`kind`) and parameters, the syntax of `<deck texture-params>` (see Texture). Set by the skin, in `:root` or per theme |
+| `--ax-axis` | colour of the axis lines, baselines and ticks of `<scatter>`, `<bars>`, `<histogram>`, `<lines>` and `<dendrogram>`; unset, they take `--ax-line`. Grid lines are `--ax-faint`. Set by the skin per theme (`house` draws its axes as quietly as its grid); read by the engine |
 | `--ax-shadow` | drop shadow under scatter points, or `none` (see `shadow` under Scatter plots). Set by the skin per theme |
 | `--ax-slide-spacing` | `grid`: the slide spacing is rounded up to whole steps of `--ax-snap` (see Skins, "A drawing grid"); unset: off. Set by the skin in `:root`; read by the engine |
 | `--ax-slide-clip` | `slide` (default) or `window`: where slides clip on screen, at their own edge or at the window edge (see Skins, "The bleed"). Set by the skin, in `:root` or per theme; read by the engine |
