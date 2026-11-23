@@ -81,6 +81,54 @@ try:
 except ValueError:
     check('charstring: endchar with an accent (seac) is refused', True)
 
+# --- glyf (quadratic outlines) ------------------------------------------------------------
+
+def simple_glyph(contours):
+    """glyf bytes of a simple glyph: contours of (x, y, on curve), coordinates as words."""
+    pts = [p for c in contours for p in c]
+    ends, k = [], -1
+    for c in contours:
+        k += len(c)
+        ends.append(k)
+    out = struct.pack('>hhhhh', len(contours), 0, 0, 0, 0) + struct.pack(f'>{len(ends)}H', *ends) + struct.pack('>H', 0)
+    out += bytes(1 if on else 0 for _, _, on in pts)
+    x = y = 0
+    xs, ys = b'', b''
+    for px, py, _ in pts:
+        xs += struct.pack('>h', px - x)
+        ys += struct.pack('>h', py - y)
+        x, y = px, py
+    return out + xs + ys
+
+
+def glyf_of(*glyphs):
+    g = G.Glyf.__new__(G.Glyf)
+    g.glyf, g.loca = b'', [0]
+    for b in glyphs:
+        g.glyf += b
+        g.loca.append(len(g.glyf))
+    return g
+
+
+# A square (on-curve points only), and a rounded shape: two off-curve points in a row
+# have their midpoint on the curve; a contour that starts off curve starts at an on one.
+sq_g = glyf_of(simple_glyph([[(0, 0, True), (100, 0, True), (100, 100, True), (0, 100, True)]]))
+check('glyf: lines, the closing line left to z', sq_g.outline(0) == [[('M', 0, 0), ('L', 100, 0), ('L', 100, 100), ('L', 0, 100)]], sq_g.outline(0))
+rd = glyf_of(simple_glyph([[(0, 100, False), (0, 0, True), (100, 0, False), (100, 100, False)]])).outline(0)
+check('glyf: implied on-curve midpoint, start at an on-curve point, closing curve kept',
+      rd == [[('M', 0, 0), ('Q', 100, 0, 100, 50), ('Q', 100, 100, 50, 100), ('Q', 0, 100, 0, 0)]], rd)
+
+# A component: the square again, moved by (10, -5) and scaled by 0.5 (F2Dot14).
+comp = struct.pack('>hhhhh', -1, 0, 0, 0, 0) + struct.pack('>HHhhh', 0x1 | 0x2 | 0x8, 0, 10, -5, 8192)
+cg = glyf_of(simple_glyph([[(0, 0, True), (100, 0, True), (100, 100, True), (0, 100, True)]]), comp).outline(1)
+check('glyf: a component with offset and scale', cg == [[('M', 10, -5), ('L', 60, -5), ('L', 60, 45), ('L', 10, 45)]], cg)
+pm = struct.pack('>hhhhh', -1, 0, 0, 0, 0) + struct.pack('>HHBB', 0, 0, 1, 2)
+try:
+    glyf_of(simple_glyph([[(0, 0, True)]]), pm).outline(1)
+    check('glyf: a component placed by matching points is refused', False)
+except ValueError:
+    check('glyf: a component placed by matching points is refused', True)
+
 # --- dicts and paths ----------------------------------------------------------------------
 
 d = G.cff_dict(bytes([139 + 5, 17, 28, 0x12, 0x34, 247, 0, 251, 0, 18, 30, 0x1a, 0x5f, 12, 7]))
@@ -104,6 +152,14 @@ font = G.build('regular')
 check('regular: every glyph of the set has an outline or is a space',
       all(d or ch.isspace() or ch in '​⁠' or ord(ch) in range(0x2000, 0x2010) for ch, (_, d) in font['glyphs'].items()),
       [ch for ch, (_, d) in font['glyphs'].items() if not d])
+
+inter = G.build_inter()
+check('Inter: three instances, every character with three paths of the same commands',
+      all(len(a) == 3 and len(ds) == 3 for a, ds in inter['glyphs'].values()) and 'ß' in inter['glyphs'] and 'Ł' in inter['glyphs'])
+check('Inter: no ligature glyphs (Inter has no liga)', not any(0xFB00 <= ord(c) <= 0xFB04 for c in inter['glyphs']))
+check('Inter: kerning of the lookups added up, "AV" -140 at weight 400 (as HarfBuzz)', inter['kern'].get('AV', [0, 0, 0])[1] == -140, inter['kern'].get('AV'))
+r = G.inter_ranges()
+check('Inter: the unicode-ranges of alexplain.css, two files', set(r) == {'latin', 'latin-ext'} and (0, 0xFF) in r['latin'], r.keys())
 
 check('python glyphs.py --check: the checked-in modules are up to date', G.main(['--check']) == 0)
 

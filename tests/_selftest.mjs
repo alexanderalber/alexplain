@@ -4524,6 +4524,61 @@ test('write: layout of a line: advances, pair kerning, ligatures, missing glyphs
   assert.deepEqual(layoutLine(f, ''), { glyphs: [], width: 0, missing: [] });
 });
 
+const INTER = (await import('../engine/fonts/inter.glyphs.js')).default;
+
+test('write class="sans": family, weight and slant from the computed style', () => {
+  const { familyOf, sansLook } = WRITE;
+  assert.equal(familyOf('Inter, sans-serif'), 'sans');
+  assert.equal(familyOf('"Inter", sans-serif'), 'sans');
+  assert.equal(familyOf('"AX Modern Serif", "Latin Modern Roman", Georgia, serif'), 'serif');
+  assert.equal(familyOf('"AX House Sans", Arial'), 'serif', 'only Inter has outlines besides the serif');
+  assert.deepEqual(sansLook('600', 'normal'), { weight: 600, oblique: false });
+  assert.deepEqual(sansLook('bold', 'italic'), { weight: 700, oblique: true });
+  assert.deepEqual(sansLook('950', 'oblique 10deg'), { weight: 900, oblique: true });
+  assert.deepEqual(sansLook('50', 'normal'), { weight: 100, oblique: false });
+});
+
+test('write: Inter module: three instances, blend position through the axis map', () => {
+  const { blendOf } = WRITE;
+  assert.equal(INTER.em, 2048);
+  assert.deepEqual(INTER.weights, [100, 400, 900]);
+  assert.equal(blendOf(INTER, 400), 0);
+  assert.equal(blendOf(INTER, 100), -1);
+  assert.equal(blendOf(INTER, 900), 1);
+  assert.equal(blendOf(INTER, 50), -1, 'clamped');
+  // 600 is 0.4 of the way up before the map, 0.36 after it (Inter's avar).
+  assert.ok(Math.abs(blendOf(INTER, 600) - 0.36) < 1e-4);
+  assert.ok(Math.abs(blendOf(INTER, 250) + 0.5) < 1e-9, 'below the default the map is straight');
+  for (let cp = 0x21; cp <= 0x7e; cp++) {
+    const g = INTER.glyphs[String.fromCharCode(cp)];
+    assert.ok(g && g[0].length === 3 && g.slice(1).every(d => /^M/.test(d)), String.fromCharCode(cp));
+  }
+  for (const ch of 'äöüÄÖÜßéŁő') assert.ok(INTER.glyphs[ch]?.[2], ch);
+  assert.ok(!INTER.glyphs['ﬁ'], 'no ligatures: Inter has no liga, the browser sets f and i');
+});
+
+test('write: an Inter instance blends advances, paths and kerning number for number', () => {
+  const { instanceAt, layoutLine } = WRITE;
+  const at400 = instanceAt(INTER, 400), at900 = instanceAt(INTER, 900), at650 = instanceAt(INTER, 650);
+  assert.equal(at400.glyphs.A[0], INTER.glyphs.A[0][1]);
+  assert.equal(at400.glyphs.A[1], INTER.glyphs.A[2]);
+  assert.equal(at900.glyphs.A[0], INTER.glyphs.A[0][2]);
+  const nums = d => d.match(/-?(?:\d+\.?\d*|\.\d+)/g).map(Number);
+  const f = WRITE.blendOf(INTER, 650);
+  const [a, b, c] = [INTER.glyphs.R[2], INTER.glyphs.R[3], at650.glyphs.R[1]].map(nums);
+  assert.equal(c.length, a.length);
+  c.forEach((v, k) => assert.ok(Math.abs(v - (a[k] + f * (b[k] - a[k]))) < 0.006, `R: number ${k}`));
+  assert.deepEqual(at650.glyphs.R[1].replace(/[^A-Za-z]/g, ''), INTER.glyphs.R[2].replace(/[^A-Za-z]/g, ''), 'same commands');
+  assert.equal(at400.kern.AV, INTER.kern.AV[1]);
+  // As HarfBuzz sets it at the default weight: 20960 units.
+  assert.equal(layoutLine(at400, 'AVATAR To Wa, office').width, 20960);
+  // A minus between two numbers turns into a space where the blend changes the sign.
+  const fake = { weights: [100, 400, 900], avar: [[-1, -1], [0, 0], [1, 1]],
+    glyphs: { x: [[1, 1, 1], 'M0 0l5-3z', 'M0 0l5-3z', 'M0 0l5 3z'] }, kern: {} };
+  assert.equal(instanceAt(fake, 900).glyphs.x[1], 'M0 0l5 3z');
+  assert.equal(instanceAt(fake, 650).glyphs.x[1], 'M0 0l5 0z');
+});
+
 test('write: letter-spacing, as the browser sets it', () => {
   const f = GLYPHS.regular, { layoutLine, unitsOf } = WRITE;
   assert.equal(unitsOf('normal', 96, 1000), 0);

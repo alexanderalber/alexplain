@@ -403,3 +403,12 @@ Engine version: `engine/VERSION`.
   each part filling when its last contour is drawn (`core/icon.js` `iconPlan`), keeps a drawn icon across a morph,
   and writes a line of text and icons in one go, left to right (`<li write><icon …></icon> text</li>`). Tour: slide
   `#icons`. Tests: selftest `icons`, browser section `icons` on `tests/fixtures/icons/`.
+- 0.57.0 done: `write` in Inter. `<h2 class="sans" write>` writes the line in Inter, at the element's weight
+  (100 to 900) and, for italic, slanted as the browser slants Inter. `glyphs.py` reads glyf (quadratic) outlines
+  too and writes `engine/fonts/inter.glyphs.js` from three static instances of the bundled variable font (100, 400,
+  900, made once with fontTools, in `fonts/inter/` with the recipe); `core/write.js` blends any weight from them
+  (`instanceAt`, through Inter's axis map), which is exact because Inter's variations have only those two regions.
+  Kerning from GPOS now as a shaper applies it: the kern lookups of the Latin script, added up across lookups,
+  first subtable wins within one (the Computer Modern modules stay byte for byte the same). Tour: slide `#written`.
+  Tests: selftest, glyphs selftest (glyf reader, Inter), browser section `write` (four Inter lines on top of their
+  plain text).

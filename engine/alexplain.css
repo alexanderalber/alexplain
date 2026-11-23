@@ -491,8 +491,10 @@ tex.ax-tex-error { font-family: ui-monospace, Consolas, monospace; font-size: 0.
 [write]:not([data-ax-write]) { visibility: hidden; }
 /* The element itself in Computer Modern too: its line box (strut) then has
    the metrics of the outlines, so the line sits where the same text in
-   .serif would, to the pixel. */
+   .serif would, to the pixel. class="sans" writes in Inter, whatever the
+   skin's sans: the outlines are Inter's (engine/fonts/inter.glyphs.js). */
 :is(slide, .ax-morph) [write] { font-family: var(--ax-serif); }
+:is(slide, .ax-morph) [write].sans { font-family: 'Inter', sans-serif; }
 svg.ax-write { display: inline; overflow: visible; }
 .ax-write-fill { fill: currentColor; stroke: none; }
 .ax-write-stroke { fill: none; stroke: currentColor; stroke-opacity: 0; stroke-dasharray: 1 2;

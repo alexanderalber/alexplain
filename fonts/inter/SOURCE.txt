@@ -1,0 +1,29 @@
+Static instances of Inter for glyphs.py (the outlines of <h2 class="sans" write>).
+Not loaded by the engine; glyphs.py reads them and writes engine/fonts/inter.glyphs.js.
+
+Source: engine/fonts/inter-latin.woff2 and inter-latin-ext.woff2 (Inter 4.001,
+git-66647c0bb, variable, one axis wght 100..900), the files the engine ships. SIL Open
+Font License 1.1, see engine/fonts/FONTS.txt.
+
+inter-<subset>-<weight>.woff: each file instanced at wght 100, 400 and 900 with fontTools
+(varLib.instancer, full instance, nothing else changed), saved as WOFF 1 (zlib), which
+the standard library can read. Made 2026-11-24 with fontTools and brotli in a scratch
+venv, not part of the repo:
+
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib import instancer
+    for sub in ('latin', 'latin-ext'):
+        for w in (100, 400, 900):
+            f = instancer.instantiateVariableFont(TTFont(f'engine/fonts/inter-{sub}.woff2'), {'wght': w})
+            f.flavor = 'woff'
+            f.save(f'fonts/inter/inter-{sub}-{w}.woff')
+
+avar.txt: the axis map (avar) of the weight axis, the same in both files, written from
+TTFont(...)['avar'].segments['wght'].
+
+Why three instances suffice: the glyph variations (gvar) of both files have exactly two
+regions, wght -1..0 and 0..1 (normalized), so every weight is a linear blend of the
+instance at 400 with the one at 100 or 900, after the axis map. Checked on 2026-11-24
+against instances at 300, 600 and 750: coordinates within 0.01 units, advances within
+0.5 units (of 2048). If Inter is ever updated, check that again before running
+python glyphs.py.

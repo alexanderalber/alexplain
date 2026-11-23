@@ -225,19 +225,31 @@ single big word now and then, not for every heading.
 ```html
 <slide bare><h2 write>Written by hand</h2></slide>
 <slide><h1 write="2500">A slow title</h1></slide>
+<slide bare><h2 class="sans" write>Written in Inter</h2></slide>
 ```
 
 - Any text element: `<h1>`, `<h2>`, `<h3>`, `<p>`, `<li>`, `<div>` ... The element keeps its
   place, size, colour (`.accent`, `.muted`) and alignment.
-- **Always Computer Modern**, also in a deck in Inter: the outlines come from the bundled serif.
+- **Computer Modern by default**, also in a deck in Inter: the outlines come from the bundled serif.
   `font-weight` 600 and more writes the bold cut, `font-style: italic` the italic one (on the
   element itself; a `<b>` or `<i>` inside does not count). `letter-spacing` (also a skin's on
   headings) counts as in normal text. Written, the line lies exactly where the same element
   without `write` but with `class="serif"` would stand.
+- **`class="sans"` writes in Inter**, the bundled sans, whatever font the skin or `sans-src`
+  sets (the outlines are Inter's; the element is set in Inter too). Every weight from 100 to
+  900 (`font-weight` on the element, also a skin's 300 or 800 on headings), italic as the
+  browser slants Inter (Inter is bundled upright only). Written, the line lies where the same
+  element in Inter without `write` would stand. Letters of Latin, Latin-1 and Latin
+  Extended-A, punctuation and arrows; no Greek (Inter is bundled without), no ligatures (Inter
+  sets none). The `class` goes on the `write` element itself, not on a parent. Other fonts
+  cannot be written.
 - **Plain text, one line:** markup inside (`<b>`, `<br>`, `<tex>`) is dropped with a warning;
   the line does not wrap. Letters of Latin, Latin-1, Latin Extended-A and Greek, punctuation,
   arrows and some mathematical operators; ff, fi, fl, ffi and ffl are set as ligatures, as TeX does
-  (not with `letter-spacing`, as in the browser).
+  (not with `letter-spacing`, as in the browser). Inter's contextual alternates are not set:
+  in plain text Inter raises a hyphen, colon, parentheses or brackets between capitals or digits
+  (`A-B`, `10:30`, `(ABC)`) and draws `->` as an arrow; written, they stand at their normal
+  height and `->` stays two characters (write `→`).
   A character the font lacks (an emoji, `∞`) warns and leaves a gap.
 - **Duration:** without a value 1.7 s, from 15 glyphs on 3.4 s (it follows `<deck speed>`
   and `?speed`); `write="2500"` gives the whole line 2.5 s.

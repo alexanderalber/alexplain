@@ -13,6 +13,79 @@ export function cutOf(weight, style) {
   return (bold ? 'bold' : '') + (italic ? 'italic' : '') || 'regular';
 }
 
+// The family whose outlines write a computed font-family: 'sans' (Inter,
+// engine/fonts/inter.glyphs.js) if it starts with Inter, else 'serif' (AX
+// Modern Serif). alexplain.css sets one of the two on every [write].
+export function familyOf(fontFamily) {
+  const first = String(fontFamily ?? '').split(',')[0].trim().replace(/^["']|["']$/g, '');
+  return first.toLowerCase() === 'inter' ? 'sans' : 'serif';
+}
+
+// Inter: the weight (100 to 900) of a computed font-weight, as the browser
+// asks the variable font for it, and whether it slants it (Inter is bundled
+// upright only, so italic is the browser's synthetic oblique).
+export function sansLook(weight, style) {
+  const n = weight === 'bold' ? 700 : Number(weight);
+  return {
+    weight: Math.min(900, Math.max(100, Number.isFinite(n) ? n : 400)),
+    oblique: /italic|oblique/.test(String(style)),
+  };
+}
+
+// The slant of the browser's synthetic oblique (Chrome: x shifts by a
+// quarter of the height above the baseline, about 14 degrees).
+export const OBLIQUE = 0.25;
+
+// The blend position of a weight in a variable font of glyphs.py (weights
+// [low, default, high], avar [[from, to]]): -1 at low, 0 at default, 1 at high,
+// through the axis map, as the browser normalizes the weight.
+export function blendOf(font, weight) {
+  const [lo, def, hi] = font.weights;
+  const w = Math.min(hi, Math.max(lo, weight));
+  const n = w < def ? (w - def) / (def - lo) : (w - def) / (hi - def);
+  const map = font.avar;
+  for (let k = 1; k < map.length; k++) {
+    const [a, b] = map[k - 1], [c, d] = map[k];
+    if (n <= c) return c === a ? d : b + (n - a) / (c - a) * (d - b);
+  }
+  return n;
+}
+
+const NUMBER = /-?(?:\d+\.?\d*|\.\d+)/g;
+const round2 = v => String(Math.round(v * 100) / 100);
+
+// A variable font of glyphs.py ({ weights, avar, glyphs: ch -> [[advances],
+// path, path, path], kern: pair -> [values] }) at one weight, as layoutLine
+// takes it: { em, ascent, descent, glyphs: ch -> [advance, path], kern }.
+// Between two instances every number is their linear blend; the three paths
+// have the same commands, number for number (glyphs.py checks that).
+export function instanceAt(font, weight) {
+  const t = blendOf(font, weight);
+  const other = t < 0 ? 0 : 2, f = Math.abs(t);
+  const mix = (base, end) => base + f * (end - base);
+  const glyphs = {};
+  for (const [ch, g] of Object.entries(font.glyphs)) {
+    const advs = g[0], base = g[2];
+    let d = base;
+    if (f && base) {
+      const ends = g[1 + other].match(NUMBER);
+      let k = 0;
+      // A minus that separated two numbers needs a space when the sign turns.
+      d = base.replace(NUMBER, m => {
+        const v = round2(mix(Number(m), Number(ends[k++])));
+        return m[0] === '-' && v[0] !== '-' ? ' ' + v : v;
+      });
+    }
+    glyphs[ch] = [mix(advs[1], advs[other]), d];
+  }
+  const kern = {};
+  for (const [pair, v] of Object.entries(font.kern)) {
+    const k = mix(v[1], v[other]);
+    if (k) kern[pair] = k;
+  }
+  return { em: font.em, ascent: font.ascent, descent: font.descent, glyphs, kern };
+}
+
 // The text of the element as one line: white space collapsed, ends trimmed.
 export const writeText = text => String(text ?? '').replace(/\s+/g, ' ').trim();
 

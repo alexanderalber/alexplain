@@ -1,12 +1,21 @@
 """Writes the glyph outlines of the bundled Computer Modern (engine/fonts/
-modern-serif-*.woff) as ES modules for <h2 write>, the hand-written text of
-engine/write.js.
+modern-serif-*.woff) and of Inter as ES modules for <h2 write>, the
+hand-written text of engine/write.js.
 
     python glyphs.py [--check]
 
 Without arguments (Run button) it writes engine/fonts/modern-serif-<cut>.glyphs.js
-for the four cuts. --check writes nothing and fails if a module is not what
-the fonts give (tests/glyphs_selftest.py runs it).
+for the four cuts and engine/fonts/inter.glyphs.js. --check writes nothing and
+fails if a module is not what the fonts give (tests/glyphs_selftest.py runs it).
+
+Inter is a variable font (weight 100 to 900) in WOFF 2, which the standard
+library cannot unpack (Brotli). So its source here are three static instances
+of the bundled files, at weight 100, 400 and 900, in fonts/inter/ (how they
+were made: SOURCE.txt there). Inter varies along one axis with regions only
+between these three, so every weight between them is a linear blend of two
+of them (after the axis map, avar); engine/core/write.js blends, this script
+checks that the three outlines can be blended (same commands) and writes them
+side by side.
 
 The browser cannot hand out the outlines of a CSS font, so they are read here
 once, from the font files the engine already ships, and checked in. The
@@ -14,12 +23,14 @@ engine then only lays them out (advance widths plus pair kerning) and draws
 them; text in a talk stays plain text. Only for the framework repo: a talk
 never runs this.
 
-Reads WOFF 1 (zlib) with CFF outlines (Type 2 charstrings), cmap formats 4
+Reads WOFF 1 (zlib) with CFF outlines (Type 2 charstrings) or glyf outlines
+(quadratic, with components), cmap formats 4
 and 12, hmtx and pair kerning from GPOS (lookup type 2, formats 1 and 2, also
 behind extension lookups). No GSUB: the f-ligatures are taken by their
 Unicode code points instead. No hinting. Standard library only.
 """
 import argparse
+import re
 import struct
 import sys
 import zlib
@@ -28,6 +39,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent
 FONTS = REPO / 'engine' / 'fonts'
 CUTS = ('regular', 'bold', 'italic', 'bolditalic')
+INTER = REPO / 'fonts' / 'inter'
+INTER_WEIGHTS = (100, 400, 900)
+CSS = REPO / 'engine' / 'alexplain.css'
 
 
 # --- container -----------------------------------------------------------------
@@ -339,6 +353,127 @@ class CFF:
                 raise ValueError(f'CFF: operator {v} not supported')
 
 
+# --- glyf (TrueType outlines) ----------------------------------------------------------
+
+class Glyf:
+    """The quadratic outlines of a glyf table: simple glyphs and components
+    (offsets and scales; components placed by matching points are refused)."""
+
+    def __init__(self, tables):
+        (long_loca,) = struct.unpack_from('>h', tables['head'], 50)
+        (n,) = struct.unpack_from('>H', tables['maxp'], 4)
+        fmt = '>I' if long_loca else '>H'
+        step = 4 if long_loca else 2
+        self.loca = [struct.unpack_from(fmt, tables['loca'], step * i)[0] * (1 if long_loca else 2)
+                     for i in range(n + 1)]
+        self.glyf = tables['glyf']
+
+    def points(self, gid, depth=0):
+        """[[(x, y, on curve)]], one list per contour."""
+        if depth > 8:
+            raise ValueError('glyf: components nested too deep')
+        start, end = self.loca[gid], self.loca[gid + 1]
+        if start == end:
+            return []
+        t = self.glyf
+        (nc,) = struct.unpack_from('>h', t, start)
+        if nc < 0:
+            return self._composite(start + 10, depth)
+        ends = struct.unpack_from(f'>{nc}H', t, start + 10)
+        at = start + 10 + 2 * nc
+        (ilen,) = struct.unpack_from('>H', t, at)
+        at += 2 + ilen
+        npts = ends[-1] + 1 if nc else 0
+        flags = []
+        while len(flags) < npts:
+            f = t[at]
+            at += 1
+            flags.append(f)
+            if f & 8:
+                flags.extend([f] * t[at])
+                at += 1
+        coords = []
+        for short, same in ((2, 16), (4, 32)):
+            v, vals = 0, []
+            for f in flags[:npts]:
+                if f & short:
+                    d = t[at]
+                    at += 1
+                    v += d if f & same else -d
+                elif not f & same:
+                    v += struct.unpack_from('>h', t, at)[0]
+                    at += 2
+                vals.append(v)
+            coords.append(vals)
+        pts = [(x, y, bool(f & 1)) for x, y, f in zip(coords[0], coords[1], flags)]
+        out, k = [], 0
+        for e in ends:
+            out.append(pts[k:e + 1])
+            k = e + 1
+        return out
+
+    def _composite(self, at, depth):
+        t = self.glyf
+        out = []
+        while True:
+            flags, gid = struct.unpack_from('>HH', t, at)
+            at += 4
+            if flags & 1:
+                dx, dy = struct.unpack_from('>hh', t, at)
+                at += 4
+            else:
+                dx, dy = struct.unpack_from('>bb', t, at)
+                at += 2
+            if not flags & 2:
+                raise ValueError('glyf: a component placed by matching points is not supported')
+            a, b, c, d = 1.0, 0.0, 0.0, 1.0
+            if flags & 8:
+                a = d = struct.unpack_from('>h', t, at)[0] / 16384
+                at += 2
+            elif flags & 0x40:
+                a, d = (v / 16384 for v in struct.unpack_from('>hh', t, at))
+                at += 4
+            elif flags & 0x80:
+                a, b, c, d = (v / 16384 for v in struct.unpack_from('>hhhh', t, at))
+                at += 8
+            for contour in self.points(gid, depth + 1):
+                out.append([(a * x + c * y + dx, b * x + d * y + dy, on) for x, y, on in contour])
+            if not flags & 0x20:
+                return out
+
+    def outline(self, gid):
+        """[[('M', x, y), ('L', x, y) | ('Q', cx, cy, x, y), ...]] in font units, y up, as
+        CFF.outline gives them; the closing segment back to the start is a line left to z,
+        or a curve that stays. Two off-curve points in a row have their midpoint on the curve."""
+        out = []
+        for c in self.points(gid):
+            if not c:
+                continue
+            k = next((i for i, p in enumerate(c) if p[2]), None)
+            if k is None:                      # all off curve: start between the first two
+                a, b = c[0], c[1 % len(c)]
+                c = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, True)] + c
+                k = 0
+            c = c[k:] + c[:k]
+            segs = [('M', c[0][0], c[0][1])]
+            ctrl = None
+            for x, y, on in c[1:] + [c[0]]:
+                if on:
+                    if ctrl:
+                        segs.append(('Q', ctrl[0], ctrl[1], x, y))
+                        ctrl = None
+                    else:
+                        segs.append(('L', x, y))
+                else:
+                    if ctrl:
+                        segs.append(('Q', ctrl[0], ctrl[1], (ctrl[0] + x) / 2, (ctrl[1] + y) / 2))
+                    ctrl = (x, y)
+            if segs[-1][0] == 'L':             # z closes it
+                segs.pop()
+            out.append(segs)
+        return out
+
+
 # --- GPOS pair kerning --------------------------------------------------------------
 
 def coverage(t, off):
@@ -381,11 +516,25 @@ def x_advance(t, off, fmt):
 
 
 def read_kerning(t):
-    """{(left gid, right gid): x advance adjustment} of the kern feature."""
+    """{(left gid, right gid): x advance adjustment} of the kern feature for Latin
+    script (default language; else DFLT), as a shaper applies it to a Latin line:
+    within a lookup the first subtable that takes the pair decides (a class
+    subtable takes every right glyph of a left one it covers), the lookups of the
+    feature add up."""
     _, script_off, feat_off, lookup_off = struct.unpack_from('>IHHH', t, 0)
     (nfeat,) = struct.unpack_from('>H', t, feat_off)
+    scripts = {}
+    (nscr,) = struct.unpack_from('>H', t, script_off)
+    for k in range(nscr):
+        tag, off = struct.unpack_from('>4sH', t, script_off + 2 + 6 * k)
+        (dflt,) = struct.unpack_from('>H', t, script_off + off)
+        if dflt:
+            at = script_off + off + dflt
+            (n,) = struct.unpack_from('>H', t, at + 4)
+            scripts[tag] = struct.unpack_from(f'>{n}H', t, at + 6)
+    features = scripts.get(b'latn', scripts.get(b'DFLT', range(nfeat)))
     lookups = set()
-    for k in range(nfeat):
+    for k in features:
         tag, off = struct.unpack_from('>4sH', t, feat_off + 2 + 6 * k)
         if tag == b'kern':
             (n,) = struct.unpack_from('>H', t, feat_off + off + 2)
@@ -398,6 +547,7 @@ def read_kerning(t):
         (loff,) = struct.unpack_from('>H', t, lookup_off + 2 + 2 * li)
         base = lookup_off + loff
         ltype, _, nsub = struct.unpack_from('>HHH', t, base)
+        found, closed = {}, set()
         for s in range(nsub):
             (soff,) = struct.unpack_from('>H', t, base + 6 + 2 * s)
             sub, typ = base + soff, ltype
@@ -412,14 +562,15 @@ def read_kerning(t):
             if fmt == 1:
                 (nsets,) = struct.unpack_from('>H', t, sub + 8)
                 for k, left in enumerate(cov[:nsets]):
+                    if left in closed:
+                        continue
                     (ps,) = struct.unpack_from('>H', t, sub + 10 + 2 * k)
                     ps += sub
                     (npv,) = struct.unpack_from('>H', t, ps)
                     for j in range(npv):
                         at = ps + 2 + j * (2 + s1 + s2)
                         (right,) = struct.unpack_from('>H', t, at)
-                        v = x_advance(t, at + 2, vf1)
-                        pairs.setdefault((left, right), v)   # the first lookup that has the pair wins
+                        found.setdefault((left, right), x_advance(t, at + 2, vf1))
             elif fmt == 2:
                 c1_off, c2_off, n1, n2 = struct.unpack_from('>HHHH', t, sub + 8)
                 cd1, cd2 = classdef(t, sub + c1_off), classdef(t, sub + c2_off)
@@ -428,12 +579,17 @@ def read_kerning(t):
                 for g, c in cd2.items():
                     rights.setdefault(c, []).append(g)
                 for left in cov:
+                    if left in closed:
+                        continue
                     c1 = cd1.get(left, 0)
                     for c2 in range(1, n2):              # class 0 on the right: every other glyph, never kerned here
                         v = x_advance(t, sub + 16 + (c1 * n2 + c2) * rec, vf1)
-                        if v:
-                            for right in rights.get(c2, []):
-                                pairs.setdefault((left, right), v)
+                        for right in rights.get(c2, []):
+                            found.setdefault((left, right), v)
+                    closed.add(left)
+        for key, v in found.items():
+            if v:
+                pairs[key] = pairs.get(key, 0) + v
     return pairs
 
 
@@ -494,6 +650,72 @@ def build(cut):
     return {'em': upem, 'ascent': ascent, 'descent': -descent, 'glyphs': glyphs, 'kern': pairs}
 
 
+def inter_ranges():
+    """{subset: [(first, last)]}: the unicode-range of each Inter file in alexplain.css,
+    which decides which file the browser takes a character from."""
+
+    out = {}
+    for block in re.findall(r'@font-face\s*\{([^}]*)\}', CSS.read_text(encoding='utf-8')):
+        if not re.search(r"font-family:\s*'Inter'", block):
+            continue
+        sub = re.search(r"url\('fonts/inter-([a-z-]+)\.woff2'\)", block).group(1)
+        spans = []
+        for part in re.search(r'unicode-range:([^;]*)', block).group(1).split(','):
+            a, _, b = part.strip()[2:].partition('-')
+            spans.append((int(a, 16), int(b or a, 16)))
+        out[sub] = spans
+    if not out:
+        raise ValueError('alexplain.css: no @font-face for Inter')
+    return out
+
+
+def read_avar(path):
+    """[[from, to]] of the weight axis map, one pair per line."""
+    return [[float(v) for v in line.split()] for line in path.read_text(encoding='utf-8').splitlines()
+            if line.strip() and not line.startswith('#')]
+
+
+def build_inter():
+    """Inter at the three weights: per character [[advance per weight], path per weight],
+    per pair [kerning per weight]; the paths have the same commands, number for number."""
+    ranges = inter_ranges()
+    glyphs, kern, metrics = {}, {}, None
+    for sub, spans in ranges.items():
+        masters = []
+        for w in INTER_WEIGHTS:
+            tables = read_woff((INTER / f'inter-{sub}-{w}.woff').read_bytes())
+            upem, ascent, descent, adv = read_metrics(tables)
+            if w == 400:
+                metrics = (upem, ascent, descent)
+            masters.append((tables, adv, Glyf(tables), read_cmap(tables['cmap'])))
+        cmap = {cp: g for cp, g in masters[1][3].items()
+                if wanted(cp) and not 0xFB00 <= cp <= 0xFB04 and any(a <= cp <= b for a, b in spans)}
+        for m in masters:
+            if any(m[3].get(cp) != g for cp, g in cmap.items()):
+                raise ValueError(f'inter-{sub}: the instances differ in their cmap')
+        for cp in sorted(cmap):
+            g = cmap[cp]
+            outs = [m[2].outline(g) for m in masters]
+            shape = [[s[0] for s in c] for c in outs[1]]
+            if any([[s[0] for s in c] for c in o] != shape for o in outs):
+                raise ValueError(f'inter-{sub}: U+{cp:04X} cannot be blended (the outlines differ in their commands)')
+            glyphs[chr(cp)] = ([m[1][g] for m in masters], [path_d(o) for o in outs])
+        by_gid = {}
+        for cp, g in cmap.items():
+            by_gid.setdefault(g, []).append(chr(cp))
+        per = [read_kerning(m[0]['GPOS']) for m in masters]
+        for key in set().union(*per):
+            vals = [k.get(key, 0) for k in per]
+            l, r = key
+            if any(vals) and l in by_gid and r in by_gid:
+                for a in by_gid[l]:
+                    for b in by_gid[r]:
+                        kern[a + b] = vals
+    upem, ascent, descent = metrics
+    return {'em': upem, 'ascent': ascent, 'descent': -descent, 'weights': list(INTER_WEIGHTS),
+            'avar': read_avar(INTER / 'avar.txt'), 'glyphs': dict(sorted(glyphs.items())), 'kern': kern}
+
+
 def js_string(s):
     out = []
     for ch in s:
@@ -529,6 +751,40 @@ def module(cut, font):
     return '\n'.join(lines) + '\n'
 
 
+def module_inter(font):
+    lines = [
+        '// Glyph outlines of Inter (SIL Open Font License 1.1, see FONTS.txt), for',
+        '// <h2 class="sans" write> (engine/write.js). Generated by glyphs.py in the',
+        '// framework repo from static instances of the .woff2 beside this file (in',
+        '// fonts/inter/ there); do not edit.',
+        '// Units: em units of the font; y grows downwards, the baseline is 0.',
+        '// weights: the three instances; every value comes once per instance, and a',
+        '// weight between two is their blend (engine/core/write.js, instanceAt).',
+        '// avar: the axis map, normalized weight -> blend position.',
+        '// glyphs: character -> [[advance widths], SVG path, SVG path, SVG path];',
+        '// kern: pair -> [adjustments].',
+        'export default {',
+        f"  em: {font['em']}, ascent: {font['ascent']}, descent: {font['descent']},",
+        f"  weights: [{', '.join(str(w) for w in font['weights'])}],",
+        f"  avar: [{', '.join(f'[{num_exact(a)}, {num_exact(b)}]' for a, b in font['avar'])}],",
+        '  glyphs: {',
+    ]
+    for ch, (advs, ds) in font['glyphs'].items():
+        lines.append(f"    {js_string(ch)}: [[{', '.join(str(a) for a in advs)}], {', '.join(js_string(d) for d in ds)}],")
+    lines.append('  },')
+    lines.append('  kern: {')
+    items = sorted(font['kern'].items())
+    for k in range(0, len(items), 6):
+        lines.append('    ' + ' '.join(f"{js_string(p)}: [{', '.join(str(v) for v in vs)}]," for p, vs in items[k:k + 6]))
+    lines.append('  },')
+    lines.append('};')
+    return '\n'.join(lines) + '\n'
+
+
+def num_exact(v):
+    return str(int(v)) if v == int(v) else repr(v)
+
+
 def target(cut):
     return FONTS / f'modern-serif-{cut}.glyphs.js'
 
@@ -538,10 +794,10 @@ def main(argv=None):
     ap.add_argument('--check', action='store_true', help='write nothing, fail if a module is out of date')
     args = ap.parse_args(argv)
     stale = []
-    for cut in CUTS:
-        font = build(cut)
-        text = module(cut, font)
-        path = target(cut)
+    for cut in CUTS + ('inter',):
+        font = build_inter() if cut == 'inter' else build(cut)
+        text = module_inter(font) if cut == 'inter' else module(cut, font)
+        path = FONTS / 'inter.glyphs.js' if cut == 'inter' else target(cut)
         if args.check:
             if not path.exists() or path.read_text(encoding='utf-8') != text:
                 stale.append(path.name)

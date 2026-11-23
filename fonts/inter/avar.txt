@@ -1,0 +1,8 @@
+# avar of the weight axis of engine/fonts/inter-latin*.woff2 (the same in both): normalized weight -> blend position
+-1.0 -1.0
+0.0 0.0
+0.20001220703125 0.17999267578125
+0.4000244140625 0.3599853515625
+0.5999755859375 0.53997802734375
+0.79998779296875 0.760009765625
+1.0 1.0

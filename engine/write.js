@@ -1,15 +1,16 @@
 // <h2 write>: the text is written by hand when its slide arrives, as manim's
 // Write does: glyph after glyph the outline is drawn, then it fills and the
-// outline fades. The text is set in AX Modern Serif from glyph outlines that
-// glyphs.py (framework repo) reads from the bundled fonts; the browser cannot
-// hand them out for a CSS font. deck.js imports this module only for a deck
-// with a [write], and this module only the cuts the deck uses.
-import { cutOf, writeText, layoutLine, contours, parseWrite, defaultMs, schedule, unitsOf, carriedOver } from './core/write.js';
+// outline fades. The text is set in AX Modern Serif, or with class="sans" in
+// Inter, from glyph outlines that glyphs.py (framework repo) reads from the
+// bundled fonts; the browser cannot hand them out for a CSS font. deck.js
+// imports this module only for a deck with a [write], and this module only
+// the cuts the deck uses.
+import { cutOf, familyOf, sansLook, instanceAt, OBLIQUE, writeText, layoutLine, contours, parseWrite, defaultMs, schedule, unitsOf, carriedOver } from './core/write.js';
 import { iconPlan } from './core/icon.js';
 import { warn } from './warn.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-// The outline while it is drawn, in em units of the font (1000 per em).
+// The outline while it is drawn, in thousandths of an em.
 const STROKE = 14;
 
 // Literal paths, so engine/standalone.py bundles them.
@@ -18,14 +19,34 @@ const LOADERS = {
   bold: () => import('./fonts/modern-serif-bold.glyphs.js'),
   italic: () => import('./fonts/modern-serif-italic.glyphs.js'),
   bolditalic: () => import('./fonts/modern-serif-bolditalic.glyphs.js'),
+  inter: () => import('./fonts/inter.glyphs.js'),
 };
+const FILES = { inter: 'inter' };
 const fonts = new Map();
 function loadCut(cut) {
   if (!fonts.has(cut)) fonts.set(cut, LOADERS[cut]().then(m => m.default).catch(e => {
-    warn(`write: engine/fonts/modern-serif-${cut}.glyphs.js cannot be loaded (${e.message}); the text stays plain`);
+    warn(`write: engine/fonts/${FILES[cut] ?? 'modern-serif-' + cut}.glyphs.js cannot be loaded (${e.message}); the text stays plain`);
     return null;
   }));
   return fonts.get(cut);
+}
+
+// Inter at one weight, blended once per weight.
+const sans = new Map();
+function loadSans(weight) {
+  if (!sans.has(weight)) sans.set(weight, loadCut('inter').then(f => f && instanceAt(f, weight)));
+  return sans.get(weight);
+}
+
+// The outlines an element is written in: { cut, font, name, oblique }; font
+// null if they cannot be loaded.
+async function fontFor(cs) {
+  if (familyOf(cs.fontFamily) === 'sans') {
+    const { weight, oblique } = sansLook(cs.fontWeight, cs.fontStyle);
+    return { cut: `sans-${weight}${oblique ? '-oblique' : ''}`, font: await loadSans(weight), name: 'Inter', oblique };
+  }
+  const cut = cutOf(cs.fontWeight, cs.fontStyle);
+  return { cut, font: await loadCut(cut), name: 'AX Modern Serif', oblique: false };
 }
 
 // Sets every [write] under deck as outlines; resolves to the controller once
@@ -63,8 +84,7 @@ export async function setupWrite(deck) {
 async function render(item) {
   const { el, text } = item;
   const cs = getComputedStyle(el);
-  const cut = cutOf(cs.fontWeight, cs.fontStyle);
-  const font = await loadCut(cut);
+  const { cut, font, name, oblique } = await fontFor(cs);
   const spacing = font ? unitsOf(cs.letterSpacing, parseFloat(cs.fontSize), font.em) : 0;
   const look = `${cut} ${spacing}`;
   if (!font) { el.setAttribute('data-ax-write', cut); return; }
@@ -73,7 +93,7 @@ async function render(item) {
   const line = layoutLine(font, text, spacing);
   if (line.missing.length && !item.warned) {
     item.warned = true;
-    warn(`write: AX Modern Serif has no glyph for ${line.missing.map(c => `"${c}"`).join(' ')}; a space stands there`, el);
+    warn(`write: ${name} has no glyph for ${line.missing.map(c => `"${c}"`).join(' ')}; a space stands there`, el);
   }
 
   const { em, ascent, descent } = font;
@@ -86,7 +106,8 @@ async function render(item) {
   svg.style.verticalAlign = (-descent / em) + 'em';
   item.glyphs = line.glyphs.map(g => {
     const group = document.createElementNS(NS, 'g');
-    group.setAttribute('transform', `translate(${g.x} 0)`);
+    // Synthetic oblique as the browser draws it: slanted about the baseline.
+    group.setAttribute('transform', oblique ? `matrix(1 0 ${-OBLIQUE} 1 ${g.x} 0)` : `translate(${g.x} 0)`);
     const fill = document.createElementNS(NS, 'path');
     fill.setAttribute('d', g.d);
     fill.setAttribute('class', 'ax-write-fill');
@@ -95,7 +116,7 @@ async function render(item) {
       p.setAttribute('d', d);
       p.setAttribute('pathLength', '1');
       p.setAttribute('class', 'ax-write-stroke');
-      p.setAttribute('stroke-width', String(STROKE));
+      p.setAttribute('stroke-width', String(STROKE * em / 1000));
       return p;
     });
     group.append(fill, ...strokes);

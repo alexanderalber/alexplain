@@ -1826,7 +1826,7 @@ section('write', async () => {
       visible: all.every(e => getComputedStyle(e).visibility === 'visible'),
       cuts: Object.fromEntries(all.filter(e => e.id).map(e => [e.id, e.getAttribute('data-ax-write')])),
       label: document.querySelector('#title').getAttribute('aria-label'), glyphs: document.querySelectorAll('#title svg > g').length }; })()`);
-  check('write: every element set as outlines when the deck is ready', first.n === 16 && first.set && first.visible
+  check('write: every element set as outlines when the deck is ready', first.n === 20 && first.set && first.visible
     && first.label === '3Blue1Brown' && first.glyphs === 11, JSON.stringify(first));
   check('write: the cut follows font-weight and font-style (an inner <b> is dropped)', first.cuts.h1 === 'regular' && first.cuts.boldp === 'bold'
     && first.cuts.italic === 'italic' && first.cuts.bolditalic === 'bolditalic' && first.cuts.bold === 'regular', JSON.stringify(first.cuts));
@@ -1920,6 +1920,27 @@ section('write', async () => {
     await js(`(() => { for (const id of ['${w}', '${p}']) document.querySelector('#' + id).style.visibility = ''; return true; })()`);
   }
   await shot('write-match');
+
+  // The same in Inter (class="sans"): the line in its weight, blended between the instances
+  // of glyphs.py, and italic as the browser's synthetic oblique.
+  await goId('match-sans'); await settle();
+  await js(`(() => { for (const a of document.getAnimations()) a.finish(); return true; })()`);
+  const sansCuts = await js(`['s', 't', 'u', 'v'].map(k => document.querySelector('#' + k + '-write').getAttribute('data-ax-write')).join(' ')`);
+  check('write class="sans": Inter in the weight and slant of the element', sansCuts === 'sans-600 sans-400 sans-300-oblique sans-800', sansCuts);
+  for (const [w, p, label] of [['s-write', 's-plain', 'Inter 600, letter-spacing, 2.4em'], ['t-write', 't-plain', 'Inter 400, kerning'],
+    ['u-write', 'u-plain', 'Inter 300, oblique'], ['v-write', 'v-plain', 'Inter 800, Latin-1']]) {
+    const a = await inkOf(w, p, w), b = await inkOf(p, w, w);
+    let diff = 0;
+    for (let y = 0; y < a.img.h; y++) for (let x = 0; x < a.img.w; x++) diff += Math.abs(a.at(x, y) - b.at(x, y)) / 765;
+    const mean = diff / (a.img.w * a.img.h);
+    // 2 px: the line is as wide to the 1/64 px, but Inter's straight stems show the browser's
+    // pixel snapping of the plain text more than Computer Modern does (seen on Windows).
+    check(`write: the line lies on the same text without write (${label}): ink box within 2 px`, a.box.every((v, i) => Math.abs(v - b.box[i]) <= 2),
+      JSON.stringify([a.box, b.box]));
+    check(`write: ... and the same pixels but for antialiasing (${label})`, mean < 0.01, mean.toFixed(4));
+    await js(`(() => { for (const id of ['${w}', '${p}']) document.querySelector('#' + id).style.visibility = ''; return true; })()`);
+  }
+  await shot('write-match-sans');
 
   // A written line stays: its morph partner with the same text on the next slide is not written again,
   // a new element there is; another text under the same name is written.
