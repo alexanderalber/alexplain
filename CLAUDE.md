@@ -19,6 +19,9 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
 
 ## Rules
 
+- **Git: one branch.** Commit directly on `main`, no feature branches and no merge commits, as long as
+  nobody else works on the repo (user, 2026-11-24; overrides the global habit of branch plus `merge --no-ff`).
+  Push to `origin/main` after a finished step.
 - No build step, no bundler, no npm dependencies. Vanilla JS as ES modules.
   The one documented exception to "no third-party code": the vendored KaTeX in
   `engine/vendor/katex/` for `<tex>` formulas, an unchanged local copy (see `SOURCE.txt` there
