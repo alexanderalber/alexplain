@@ -23,7 +23,7 @@ import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinCycle, nextSkin, startSkin
 import { parseSnap, snapAt, slideSpace, parseSlideSpacing } from './core/snap.js';
 import { readTurnLook, turnPlan, turnDirection, MIN_GAP } from './core/turn.js';
 
-export const VERSION = '0.59.0';
+export const VERSION = '0.60.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],

@@ -423,17 +423,28 @@ export function setupTexture(deck, slides, { world = null } = {}) {
 
   // --- kind css -----------------------------------------------------------
   // Whether a rule of the page's stylesheets names the variable (comments do
-  // not count). A sheet that cannot be read (file://) counts as yes.
+  // not count). A sheet that cannot be read (file://) counts as yes, and so
+  // does a rule for the windows (its selector names .ax-texture-css or
+  // .ax-texture-windows) with a declaration its cssText leaves empty
+  // (`mask-image: ;`): Chrome cannot write back the longhands of two
+  // shorthands holding var() with different layers (-webkit-mask next to
+  // mask), so the name may be in there unseen; left unwritten, such a mask
+  // would be invalid (blueprint's hatching was).
   function usesVar(name) {
-    const has = sheet => {
-      let rules;
-      try { rules = sheet.cssRules; } catch { return true; }
+    const lost = r => r.selectorText && /\.ax-texture-(css|windows)\b/.test(r.selectorText) && /:\s*;/.test(r.cssText);
+    const has = rules => {
       for (const r of rules) {
-        if (r.styleSheet ? has(r.styleSheet) : r.cssText.includes(name)) return true;
+        if (r.styleSheet) { if (sheetHas(r.styleSheet)) return true; continue; }
+        if (r.cssText.includes(name) || lost(r) || (r.cssRules && has(r.cssRules))) return true;
       }
       return false;
     };
-    return [...document.styleSheets, ...(document.adoptedStyleSheets || [])].some(sh => !sh.disabled && has(sh));
+    const sheetHas = sheet => {
+      let rules;
+      try { rules = sheet.cssRules; } catch { return true; }
+      return has(rules);
+    };
+    return [...document.styleSheets, ...(document.adoptedStyleSheets || [])].some(sh => !sh.disabled && sheetHas(sh));
   }
   // The ramp of colour r as CSS colours, shadow to highlight (--ax-ramp-0..3).
   const rampOf = r => (ramps ? [0, 1, 2, 3].map(k => `rgb(${ramps[r * 4 + k].join(' ')})`) : null);

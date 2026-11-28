@@ -426,3 +426,18 @@ Engine version: `engine/VERSION`.
   icon SVG sources. Tour: the icon slide is gone, a slide of written lines instead. Tests run with and without
   extras (selftest: a made-up icon set, extras skins checked when installed; browser sections `icons` and the folds
   kind only with extras).
+- 0.60.0 done: section and title slides reworked in several skins (a round of texture proposals, chosen by the
+  user). `deco` light: a pale champagne lacquer (accent) and an ivory stone one (neutral), dark text. `riso`
+  light: the screens only at head and foot, bare paper behind the text. `sketch`: every section sheet is a patch
+  of hatching open behind the title (red pencil or graphite on paper, yellow or white chalk on the board), text in
+  the plain colours (the marker and wipe sheets are gone). `soft`: one raised pillow in a shallow well instead of
+  two channels. `brutal`: light neutral as white blocks on sand; bare title slides get a slab across the window in
+  the lime frame. `comic` light neutral: a page of panels. `glass` light: the sheets in daylight (white frost,
+  pastel streaks, pearl neutral with dark text). `blueprint` light neutral: a pale sheet with navy ink. `aurora` section slides: a lake at night, the polar light low over a far shore and
+  reflected in the water, a soft ground fog over the horizon, stars (the curtain ribbons are gone). `slate`:
+  bare title slides get a hairline frame with accent corner marks (only when no skin file is loaded). Fix:
+  `kind css` did not write `--ax-texture-x` when the only rule naming it was a `mask` next to `-webkit-mask` with
+  `var()` (Chrome leaves such longhands empty in `cssText`), so the mask was invalid; `blueprint`'s neutral sheet
+  was never drawn. Such a rule for the windows now counts as naming the variable. **Visible changes:** the looks
+  above. Tests: browser section `skin-textures` checks the blueprint neutral mask and the soft pillow (the channel
+  checks are gone).

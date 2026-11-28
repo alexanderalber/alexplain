@@ -31,7 +31,8 @@
    ellipse counted): dark accent fg 5.4 / 9.6, muted 4.7 / 8.4, accent
    4.0 / 7.2 (large text only); dark neutral fg 12.4 / 18.2, muted 8.7 /
    12.7; light accent fg 7.8 / 12.4, muted 5.8 / 9.3, accent 4.7 / 7.6;
-   light neutral fg 8.0 / 11.6, muted 5.2 / 7.6, accent 4.7 / 6.9. */
+   light neutral (pale sheet, the slot holds no hatching) fg 12.3 (9.1 on a grid
+   crossing), muted 9.1 (6.7), accent 6.9 (5.1). */
 
 :root[data-ax-theme="dark"] {
   --ax-bg: #134274;
@@ -97,7 +98,7 @@
 }
 :root[data-ax-theme="light"] {
   --ax-texture-accent: #1d4f8f, #dbe7f3, #e8f0f8, #f7fafd;     /* a whiteprint: blue lines on blued paper */
-  --ax-texture-neutral: #46525e, #e3e5e0, #eceee9, #f8f9f6;    /* graphite on tracing vellum */
+  --ax-texture-neutral: #163f73, #dae6f2, #e3ecf6, #f3f7fb;    /* navy ink on pale drafting paper */
 }
 :root {
   --ax-snap: 24px;      /* charts, diagrams and at= on the grid */
@@ -133,7 +134,7 @@
   --ax-accent: #8a2a05; --ax-accent-2: #1d4f8f;
 }
 :root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="neutral"] {
-  --ax-fg: #1f2933; --ax-muted: #3c4650; --ax-line: #1f2933; --ax-faint: #b4bab3;
+  --ax-fg: #0a2347; --ax-muted: #1c3a5e; --ax-line: #0a2347; --ax-faint: #8eabcc;
   --ax-accent: #8a2a05; --ax-accent-2: #1d4f8f;
 }
 

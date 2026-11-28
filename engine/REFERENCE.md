@@ -1742,20 +1742,20 @@ take up to a second on a deck with many graded pictures.
 
 | Skin | Look |
 |---|---|
-| `slate` | default. Dark: white on mid slate grey, turquoise accent. Light: slate text on white, dark teal accent. Section slides: a few wide, soft pleats (`kind pleats`) |
-| `aurora` | Dark: night blue with wide dim fields of light, mint accent with a faint glow. Light: the pastel counterpart. Section slides: curtains of light drifting with the parallax, the title kept clear |
-| `blueprint` | technical drawing. Dark: white line work on blueprint blue. Light: blue ink on drafting paper. A 24 px grid that charts, diagrams and panels snap to (`--ax-snap`), dimension lines under titles |
-| `brutal` | neo-brutalism: a lime title band, hot magenta, square corners, thick borders, hard shadows |
-| `comic` | comic page: titles in yellow caption boxes with thick outlines and hard offset shadows, halftone dots, speech-bubble panels. Dark: the night edition |
-| `deco` | Art Deco: a double frame with stepped corners and quarter fans around every slide, on bare title slides a rising sun at the foot (thin rays, two rings, a gold half disc with a fan and hub), wide-tracked capitals. Dark: gold on black. Light: bronze on ivory |
+| `slate` | default. Dark: white on mid slate grey, turquoise accent. Light: slate text on white, dark teal accent. Section slides: a few wide, soft pleats (`kind pleats`). Bare title slides: a hairline frame with accent corner marks (only without a skin file) |
+| `aurora` | Dark: night blue with wide dim fields of light, mint accent with a faint glow. Light: the pastel counterpart. Section slides: a lake at night, polar light over a far shore and its reflection in the water, a soft ground fog, stars; the scene drifts with the parallax, the title kept clear |
+| `blueprint` | technical drawing. Dark: white line work on blueprint blue. Light: blue ink on drafting paper (section slides too, `neutral` on a pale sheet). A 24 px grid that charts, diagrams and panels snap to (`--ax-snap`), dimension lines under titles |
+| `brutal` | neo-brutalism: a lime title band, hot magenta, square corners, thick borders, hard shadows. Section slides: a wall of flat blocks in a lime frame (`neutral` in light: white blocks on sand). Bare title slides: a card-coloured slab across the window in the same frame |
+| `comic` | comic page: titles in yellow caption boxes with thick outlines and hard offset shadows, halftone dots, speech-bubble panels. Dark: the night edition. Section slides: a graded halftone in an outlined panel; `neutral` in light a page of panels with the text in a paper panel |
+| `deco` | Art Deco: a double frame with stepped corners and quarter fans around every slide, on bare title slides a rising sun at the foot (thin rays, two rings, a gold half disc with a fan and hub), wide-tracked capitals. Dark: gold on black. Light: bronze on ivory. Section slides: lacquer with an inlay of fans (light: pale champagne and ivory stone with dark text) |
 | `fjord` | cool blue-grey with an icy accent. Colours and, on section slides, a relief pattern of its own (`kind rings`, ripples); no other CSS. The commented reference skin |
 | `forest` | conifer green with sand in dark, pale sage with ochre in light. Colours and, on section slides, a relief pattern of its own (`kind contours`, terraced hills); no other CSS |
-| `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii. Section slides: three sheets of glass from the top edge and three from the bottom, edges offset and lit, streaks of light drifting behind them with the parallax, the title kept clear |
+| `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii. Section slides: three sheets of glass from the top edge and three from the bottom, edges offset and lit, streaks of light drifting behind them with the parallax (light: frosted white sheets over pastel streaks, `neutral` pearl with dark text), the title kept clear |
 | `paper` | editorial: warm paper, serif titles, fine rules, one restrained accent |
-| `riso` | risograph print: blue ink and fluorescent pink on paper, grain, headings slightly out of register |
+| `riso` | risograph print: blue ink and fluorescent pink on paper, grain, headings slightly out of register. Section slides: a two-drum print of screens and solid discs (light: the screens only at head and foot, the middle bare paper) |
 | `scholar` | for talks with formulas, automata, definitions and theorems, before an audience used to LaTeX beamer. Light: near-black ink on warm white, a saturated deep blue accent kept clearly apart from the lighter grey of `muted`. Dark: off-white on charcoal, pale blue. One type family: all text, titles and the title lines of blocks included, in the deck's sans, hierarchy by weight (semibold titles with a hairline), the serif only inside formulas; booktabs tables with tabular figures, thin ink. Section slides: a flat navy sheet (`neutral` in light: pale paper) with a long rule above the title. Cuts between slides |
-| `sketch` | hand-drawn: all text in handwriting, marker swipes behind titles, trembling outlines. Light: ink on paper. Dark: chalk on a board |
-| `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent. Section slides: two long channels pressed in above and below the title, a fine raised line along each, mirror-symmetric, one pair per slide (no parallax) |
+| `sketch` | hand-drawn: all text in handwriting, marker swipes behind titles, trembling outlines. Light: ink on paper. Dark: chalk on a board. Section slides: a ragged patch of hatching, open behind the title (red pencil or graphite; yellow or white chalk), text in the plain colours |
+| `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent. Section slides: one large raised pillow carrying the title, resting in a shallow well, one per slide (no parallax) |
 | `terminal` | monospace throughout, the slides in a column (`--ax-flow: column`). Dark: green phosphor with scanlines; the text scrolls up in steps, and when a section slide scrolls in, the picture tears for a moment; the progress bar is a scrollbar on the right. Light: a printout on green-bar fan-fold paper, pulled upward, perforated between the pages |
 
 **A skin of the talk's own.** A value with `/` or ending in `.css` is a path relative to
@@ -1940,7 +1940,9 @@ Rules:
   `--ax-texture-y`, which follow the parallax while paging (the offset the relief would have;
   on paper that of the standing camera; on screen `--ax-texture-x` is written only if a
   stylesheet of the page names it, and only on the windows on screen, so a pattern without
-  it, as in `soft`, costs nothing while paging). Textured slides keep `data-ax-texture`, the text
+  it, as in `soft`, costs nothing while paging; a rule for `.ax-texture-css` whose text the
+  browser cannot read back, as with `-webkit-mask` next to `mask` holding `var()`, counts as
+  naming it). Textured slides keep `data-ax-texture`, the text
   colours of the two blocks and the HUD colours. Unstyled, a window shows `--ax-ramp-1` flat.
   The edge does not bow during a travel; it moves straight with the slides.
 

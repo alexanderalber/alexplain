@@ -8,8 +8,9 @@
    muted 7.1, accent 4.5; over the screen dots (worst case, one dot) fg 9.2
    and muted 5.5 (dark), fg 8.7 and muted 4.8 (light). Section slides (a
    two-drum print, see below), worst case where dot and line overprint,
-   outside the two solid discs: dark fg 8.7, muted 6.1, accent 5.5; light
-   (dark ink on paper) fg 5.8, muted 5.4, accent 4.8.
+   outside the two solid discs: dark fg 8.7, muted 6.1, accent 5.4; light
+   (dark ink on the bare middle of the paper, screens only at head and
+   foot) fg 10.9, muted 10.2, accent 9.0.
 
    Structural CSS: grain on the deck, screened ink discs (deck pseudo-elements
    on screen, slide backgrounds on paper), misregistered headings (a hard
@@ -192,6 +193,42 @@ html.ax-print slide:not([data-ax-texture]) {
     radial-gradient(circle 150px at calc(var(--sx) + 270px) calc(var(--sy) + 830px), var(--ax-fg) 99.4%, transparent),
     linear-gradient(var(--ax-riso-ink-lo), var(--ax-riso-ink-mid), var(--ax-riso-ink-hi));
   -webkit-mask: var(--m); mask: var(--m);
+}
+
+/* --- Section slides, light: screens only at the head and the foot --------- */
+/* On paper the print stays calmer: the paper is bare through the middle,
+   where the text sits; the dot screen runs in from the top, the line screen
+   from the foot, both finer and paler than in dark, and they never meet
+   (no moire behind the text). The solid discs and their overprint stay;
+   neutral carries less ink than accent. The grain moves onto the sheet. */
+:root[data-ax-theme="light"] .ax-texture-css {
+  background: var(--ax-grain) 0 0 / 180px 180px, var(--ax-grain) 40px 70px / 113px 113px, var(--ax-riso-sheet);
+}
+:root[data-ax-theme="light"] .ax-texture-css::before {
+  background: radial-gradient(circle, var(--dot) 0 3.3px, transparent 3.8px)
+    var(--ax-texture-x) var(--ax-texture-y) / 12px 12px;
+  --m: radial-gradient(circle 340px at calc(var(--sx) + 1790px) calc(var(--sy) + 90px), var(--ax-fg) 99.6%, transparent),
+    radial-gradient(circle 150px at calc(var(--sx) + 200px) calc(var(--sy) + 780px), var(--ax-fg) 99.4%, transparent),
+    linear-gradient(rgb(0 0 0 / .5) calc(var(--sy) + 0px), rgb(0 0 0 / .14) calc(var(--sy) + 200px), transparent calc(var(--sy) + 330px));
+  -webkit-mask: var(--m); mask: var(--m);
+}
+:root[data-ax-theme="light"] .ax-texture-css::after {
+  background: repeating-linear-gradient(45deg, var(--ax-riso-blue) 0 2.8px, transparent 2.8px 8.4853px)
+      calc(var(--ax-texture-x) + 5px) calc(var(--ax-texture-y) + 3px) / 12px 12px;
+  --m: radial-gradient(circle 280px at calc(var(--sx) + 1400px) calc(var(--sy) - 40px), var(--ax-fg) 99.5%, transparent),
+    radial-gradient(circle 150px at calc(var(--sx) + 270px) calc(var(--sy) + 830px), var(--ax-fg) 99.4%, transparent),
+    linear-gradient(transparent calc(var(--sy) + 750px), rgb(0 0 0 / .14) calc(var(--sy) + 880px), rgb(0 0 0 / .5) calc(var(--sy) + 1080px));
+  -webkit-mask: var(--m); mask: var(--m);
+}
+:root[data-ax-theme="light"] .ax-texture-css[data-ax-texture="neutral"]::before {
+  --m: radial-gradient(circle 340px at calc(var(--sx) + 1790px) calc(var(--sy) + 90px), rgb(0 0 0 / .8) 99.6%, transparent),
+    radial-gradient(circle 150px at calc(var(--sx) + 200px) calc(var(--sy) + 780px), rgb(0 0 0 / .8) 99.4%, transparent),
+    linear-gradient(rgb(0 0 0 / .32) calc(var(--sy) + 0px), rgb(0 0 0 / .08) calc(var(--sy) + 170px), transparent calc(var(--sy) + 280px));
+}
+:root[data-ax-theme="light"] .ax-texture-css[data-ax-texture="neutral"]::after {
+  --m: radial-gradient(circle 280px at calc(var(--sx) + 1400px) calc(var(--sy) - 40px), rgb(0 0 0 / .8) 99.5%, transparent),
+    radial-gradient(circle 150px at calc(var(--sx) + 270px) calc(var(--sy) + 830px), rgb(0 0 0 / .8) 99.4%, transparent),
+    linear-gradient(transparent calc(var(--sy) + 800px), rgb(0 0 0 / .08) calc(var(--sy) + 910px), rgb(0 0 0 / .32) calc(var(--sy) + 1080px));
 }
 
 /* --- Headings: the second drum out of register ---------------------------------- */

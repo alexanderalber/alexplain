@@ -8,14 +8,17 @@
    (light), muted 5.4 and 6.5; caption text 12.7/14.0. Section slides (a
    halftone, see below), text against ground and both screens: accent fg
    5.9-15.9, muted 4.6, accent 4.5; neutral fg 12.6-20.3, muted 7.7,
-   accent 8.7.
+   accent 8.7; light neutral (a page of panels, text on paper): fg 18.1,
+   muted 11.5, accent 6.9.
 
    Structural CSS: halftone ground (deck pseudo-elements on screen, slide
    backgrounds on paper), a halftone spotlight on bare title slides,
    caption-box titles, bubble panels, outlined diagram boxes and tables with
    hard shadows, a heavier footer and progress bar, section slides as a
    graded two-screen halftone drawn in CSS inside an outlined panel with
-   focus lines. */
+   focus lines; in light the neutral one is a page of panels instead (the
+   text in a paper panel in the middle, small panels above and below, two
+   of them open onto a moving screen of pale dots). */
 
 /* --- dark: the night edition ------------------------------------------- */
 :root[data-ax-theme="dark"] {
@@ -191,6 +194,95 @@ slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::before {
 slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::after {
   border: var(--ax-comic-w) solid var(--ax-comic-edge);
   box-shadow: 10px 10px 0 var(--ax-comic-ink);
+}
+
+/* --- Light neutral: a page of panels -------------------------------------- */
+/* Ground: a Ben-Day screen of pale cyan dots (ramp: dots, paper, unused,
+   unused), travelling with the parallax. On the slide, over the whole
+   window: page paper (::before) with two panel-shaped holes, so two panels
+   look onto the moving screen; the panel outlines with their hard shadows
+   and the flat fills of the other small panels (pale rays, caption yellow,
+   pop pink; ::after, gradient strips). The text panel in the middle keeps its place
+   on the slide, the rows above and below grow into a bleed. Both lie under
+   the text (the slide is isolated, the drawing at z-index -1). */
+:root[data-ax-theme="light"] {
+  --ax-texture-neutral: #bfe3f5, #fffdf6, #ffffff, #ffffff;
+  --ax-comic-paper: #fffdf6;
+  --ax-comic-tint-c: #e2f1f9;
+  --ax-comic-tint-y: #fff0a6;
+  --ax-comic-tint-m: #ffe0e6;
+}
+:root[data-ax-theme="light"] .ax-texture-css[data-ax-texture="neutral"] {
+  background:
+    radial-gradient(circle, var(--ax-ramp-0) 0 4.4px, transparent 5px) calc(var(--ax-texture-x) + 12px) calc(var(--ax-texture-y) + 12px) / 24px 24px,
+    radial-gradient(circle, var(--ax-ramp-0) 0 4.4px, transparent 5px) var(--ax-texture-x) var(--ax-texture-y) / 24px 24px,
+    var(--ax-ramp-1);
+}
+:root[data-ax-theme="light"] .ax-texture-css[data-ax-texture="neutral"]::before, :root[data-ax-theme="light"] .ax-texture-css[data-ax-texture="neutral"]::after { content: none; }
+:root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #141414; --ax-muted: #3a3833; --ax-line: #141414; --ax-faint: #d3ccbc;
+  --ax-accent: #b5001b; --ax-accent-2: #1452d1;
+}
+:root[data-ax-theme="light"] :is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="neutral"] { --ax-comic-edge: #141414; --ax-comic-pop: #ff9db0; }
+:root[data-ax-theme="light"] slide[data-ax-texture="neutral"] { isolation: isolate; }
+:root[data-ax-theme="light"] slide[data-ax-texture="neutral"]::before, :root[data-ax-theme="light"] slide[data-ax-texture="neutral"]::after {
+  inset: calc(-1 * var(--ax-bleed-y, 0px)) calc(-1 * var(--ax-bleed-x, 0px));
+  z-index: -1; border: 0; box-shadow: none;
+}
+:root[data-ax-theme="light"] slide[data-ax-texture="neutral"]::before {
+  background: var(--ax-comic-paper);
+  -webkit-mask:
+    linear-gradient(#000 0 0) 30px 30px / calc(657.6px + 0.72 * var(--ax-bleed-x, 0px)) calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(#000 0 0) calc(488.4px + 0.48 * var(--ax-bleed-x, 0px)) calc(816px + var(--ax-bleed-y, 0px)) / calc(757.2px + 0.84 * var(--ax-bleed-x, 0px)) calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) 30px 30px / calc(657.6px + 0.72 * var(--ax-bleed-x, 0px)) calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(#000 0 0) calc(488.4px + 0.48 * var(--ax-bleed-x, 0px)) calc(816px + var(--ax-bleed-y, 0px)) / calc(757.2px + 0.84 * var(--ax-bleed-x, 0px)) calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+:root[data-ax-theme="light"] slide[data-ax-texture="neutral"]::after {
+  background:
+    linear-gradient(var(--ax-comic-ink) 0 0) 30px 30px / calc(657.6px + 0.72 * var(--ax-bleed-x, 0px)) 5px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) 30px calc(215px + var(--ax-bleed-y, 0px)) / calc(657.6px + 0.72 * var(--ax-bleed-x, 0px)) 5px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) 30px 30px / 5px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(682.6px + 0.72 * var(--ax-bleed-x, 0px)) 30px / 5px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(711.6px + 0.72 * var(--ax-bleed-x, 0px)) 30px / calc(1178.4px + 1.28 * var(--ax-bleed-x, 0px)) 5px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(711.6px + 0.72 * var(--ax-bleed-x, 0px)) calc(215px + var(--ax-bleed-y, 0px)) / calc(1178.4px + 1.28 * var(--ax-bleed-x, 0px)) 5px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(711.6px + 0.72 * var(--ax-bleed-x, 0px)) 30px / 5px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(1885px + 2 * var(--ax-bleed-x, 0px)) 30px / 5px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) 30px calc(244px + var(--ax-bleed-y, 0px)) / calc(1860px + 2 * var(--ax-bleed-x, 0px)) 5px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) 30px calc(787px + var(--ax-bleed-y, 0px)) / calc(1860px + 2 * var(--ax-bleed-x, 0px)) 5px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) 30px calc(244px + var(--ax-bleed-y, 0px)) / 5px 548px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(1885px + 2 * var(--ax-bleed-x, 0px)) calc(244px + var(--ax-bleed-y, 0px)) / 5px 548px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) 30px calc(816px + var(--ax-bleed-y, 0px)) / calc(434.4px + 0.48 * var(--ax-bleed-x, 0px)) 5px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) 30px calc(1001px + 2 * var(--ax-bleed-y, 0px)) / calc(434.4px + 0.48 * var(--ax-bleed-x, 0px)) 5px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) 30px calc(816px + var(--ax-bleed-y, 0px)) / 5px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(459.4px + 0.48 * var(--ax-bleed-x, 0px)) calc(816px + var(--ax-bleed-y, 0px)) / 5px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(488.4px + 0.48 * var(--ax-bleed-x, 0px)) calc(816px + var(--ax-bleed-y, 0px)) / calc(757.2px + 0.84 * var(--ax-bleed-x, 0px)) 5px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(488.4px + 0.48 * var(--ax-bleed-x, 0px)) calc(1001px + 2 * var(--ax-bleed-y, 0px)) / calc(757.2px + 0.84 * var(--ax-bleed-x, 0px)) 5px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(488.4px + 0.48 * var(--ax-bleed-x, 0px)) calc(816px + var(--ax-bleed-y, 0px)) / 5px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(1240.6px + 1.32 * var(--ax-bleed-x, 0px)) calc(816px + var(--ax-bleed-y, 0px)) / 5px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(1269.6px + 1.32 * var(--ax-bleed-x, 0px)) calc(816px + var(--ax-bleed-y, 0px)) / calc(620.4px + 0.68 * var(--ax-bleed-x, 0px)) 5px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(1269.6px + 1.32 * var(--ax-bleed-x, 0px)) calc(1001px + 2 * var(--ax-bleed-y, 0px)) / calc(620.4px + 0.68 * var(--ax-bleed-x, 0px)) 5px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(1269.6px + 1.32 * var(--ax-bleed-x, 0px)) calc(816px + var(--ax-bleed-y, 0px)) / 5px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(1885px + 2 * var(--ax-bleed-x, 0px)) calc(816px + var(--ax-bleed-y, 0px)) / 5px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(687.6px + 0.72 * var(--ax-bleed-x, 0px)) 40px / 10px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) 40px calc(220px + var(--ax-bleed-y, 0px)) / calc(657.6px + 0.72 * var(--ax-bleed-x, 0px)) 10px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(1890px + 2 * var(--ax-bleed-x, 0px)) 40px / 10px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(721.6px + 0.72 * var(--ax-bleed-x, 0px)) calc(220px + var(--ax-bleed-y, 0px)) / calc(1178.4px + 1.28 * var(--ax-bleed-x, 0px)) 10px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(1890px + 2 * var(--ax-bleed-x, 0px)) calc(254px + var(--ax-bleed-y, 0px)) / 10px 548px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) 40px calc(792px + var(--ax-bleed-y, 0px)) / calc(1860px + 2 * var(--ax-bleed-x, 0px)) 10px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(464.4px + 0.48 * var(--ax-bleed-x, 0px)) calc(826px + var(--ax-bleed-y, 0px)) / 10px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) 40px calc(1006px + 2 * var(--ax-bleed-y, 0px)) / calc(434.4px + 0.48 * var(--ax-bleed-x, 0px)) 10px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(1245.6px + 1.32 * var(--ax-bleed-x, 0px)) calc(826px + var(--ax-bleed-y, 0px)) / 10px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(498.4px + 0.48 * var(--ax-bleed-x, 0px)) calc(1006px + 2 * var(--ax-bleed-y, 0px)) / calc(757.2px + 0.84 * var(--ax-bleed-x, 0px)) 10px no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(1890px + 2 * var(--ax-bleed-x, 0px)) calc(826px + var(--ax-bleed-y, 0px)) / 10px calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-ink) 0 0) calc(1279.6px + 1.32 * var(--ax-bleed-x, 0px)) calc(1006px + 2 * var(--ax-bleed-y, 0px)) / calc(620.4px + 0.68 * var(--ax-bleed-x, 0px)) 10px no-repeat,
+    repeating-conic-gradient(from 0deg at 62% 135%, var(--ax-comic-tint-c) 0 2.2deg, transparent 2.2deg 7deg) calc(711.6px + 0.72 * var(--ax-bleed-x, 0px)) 30px / calc(1178.4px + 1.28 * var(--ax-bleed-x, 0px)) calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-tint-y) 0 0) 30px calc(816px + var(--ax-bleed-y, 0px)) / calc(434.4px + 0.48 * var(--ax-bleed-x, 0px)) calc(190px + var(--ax-bleed-y, 0px)) no-repeat,
+    linear-gradient(var(--ax-comic-tint-m) 0 0) calc(1269.6px + 1.32 * var(--ax-bleed-x, 0px)) calc(816px + var(--ax-bleed-y, 0px)) / calc(620.4px + 0.68 * var(--ax-bleed-x, 0px)) calc(190px + var(--ax-bleed-y, 0px)) no-repeat;
 }
 
 /* Bare slides with a section title (title page, chapters without texture):

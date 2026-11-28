@@ -11,7 +11,9 @@
    window, on paper and in ?edit on each slide, never on a slide that is
    only a demo), the sunburst on bare
    title slides, section slides as lacquer with an inlay of overlapping
-   fans (drawn in CSS), tracked capital titles with a
+   fans (drawn in CSS; dark: emerald and black lacquer with gold fans,
+   light text; light: a pale champagne lacquer with bronze fans and an
+   ivory stone one, dark text), tracked capital titles with a
    double rule and diamond, diamond bullets, square panels with a double gold
    rule, diagram boxes with a fine inner rule, tables between double rules,
    tracked capitals in the footer, a thin gold progress line.
@@ -22,7 +24,9 @@
    (dark) and 11.3/7.4 (light). Section slides (lacquer with a fan inlay,
    see below), text on the lacquer and on the inlay line: accent fg
    6.6-11.9, muted 5.1, accent 4.6; neutral fg 8.5-18.3, muted 5.1,
-   accent 5.0. */
+   accent 5.0 (dark); light (worst pixel behind the text) accent
+   (champagne) fg 11.2, muted 6.4, accent 5.8; neutral (ivory stone) fg
+   12.7, muted 6.4, accent 4.5. */
 
 /* --- dark: ivory and gold on black-emerald --------------------------------- */
 :root[data-ax-theme="dark"] {
@@ -117,6 +121,15 @@
   --ax-deco-inlay-neutral: #5c4a25;
   --ax-deco-calm: rgb(0 0 0 / .22);
 }
+/* Light: a pale accent lacquer (the dark one stays), bronze fans on it;
+   neutral an ivory-stone lacquer, greyer and calmer than accent, fine
+   pale bronze fans. */
+:root[data-ax-theme="light"] {
+  --ax-texture-accent: #8a6a28, #e9d9ac, #f0e3bf, #b8954a;
+  --ax-deco-inlay-accent: #b8954a;
+  --ax-texture-neutral: #8a7a55, #e4dfd2, #ece8dd, #c9b88f;
+  --ax-deco-inlay-neutral: #c8b385;
+}
 
 /* --- Text on textured slides ----------------------------------------------- */
 :is(slide, .ax-hud)[data-ax-texture="accent"] {
@@ -131,6 +144,19 @@
    data-ax-texture), so a title's rule and diamond keep it mid-morph. */
 :is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="accent"] { --ax-deco-gold: #e0c27e; --ax-deco-ring: rgb(224 194 126 / .5); }
 :is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="neutral"] { --ax-deco-gold: #c9a55a; --ax-deco-ring: rgb(201 165 90 / .5); }
+/* Light accent: dark text on the pale lacquer, a deeper bronze for frame
+   and rules so they still read on it. */
+:root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="accent"] {
+  --ax-fg: #1a150c; --ax-muted: #4d3f1c; --ax-line: #1a150c; --ax-faint: #c9a55a;
+  --ax-accent: #14503e; --ax-accent-2: #6b4a0c;
+}
+/* Light neutral: dark text on the ivory stone, bronze frame and rules. */
+:root[data-ax-theme="light"] :is(slide, .ax-hud)[data-ax-texture="neutral"] {
+  --ax-fg: #15130e; --ax-muted: #4d4636; --ax-line: #15130e; --ax-faint: #c9b88f;
+  --ax-accent: #7a560c; --ax-accent-2: #1d5c48;
+}
+:root[data-ax-theme="light"] :is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="neutral"] { --ax-deco-gold: #8a6514; --ax-deco-ring: rgb(138 101 20 / .5); }
+:root[data-ax-theme="light"] :is(slide, .ax-hud, .ax-morph > *)[data-ax-texture="accent"] { --ax-deco-gold: #7d5c16; --ax-deco-ring: rgb(125 92 22 / .5); }
 
 /* --- Section slides: lacquer with a fan inlay ---------------------------------- */
 /* The ramp's lacquer, the fans over it in a dull gold that keeps white text

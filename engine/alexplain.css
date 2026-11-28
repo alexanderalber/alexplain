@@ -219,6 +219,26 @@ deck > slide[hidden] { display: none; }
   --ax-fg: #ffffff; --ax-muted: #c9cfd2; --ax-line: #ffffff; --ax-faint: #5d636a;
   --ax-accent: #6fe3d2; --ax-accent-2: #b4f2e9; color: var(--ax-fg);
 }
+/* slate's bare title slides (<slide bare> with an h2; not on layout,
+   textured, ambient or demo-only slides): a hairline frame in --ax-faint
+   64 px inside the slide edge, with corner angles in --ax-accent like
+   registration marks, as on a technical sheet. Only while no skin file is
+   loaded (deck.js links a skin as link[data-ax-skin]), so a skin that
+   leaves bare title slides plain keeps them plain. Same on screen, on
+   paper and in ?edit. */
+:root:not(:has(link[data-ax-skin])) slide[bare]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient)):has(> h2) { isolation: isolate; }
+:root:not(:has(link[data-ax-skin])) slide[bare]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient)):has(> h2)::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: 64px;
+  --ax-slate-mark: linear-gradient(var(--ax-accent), var(--ax-accent));
+  border: 1px solid var(--ax-faint);
+  background:
+    var(--ax-slate-mark) 0 0 / 72px 4px, var(--ax-slate-mark) 0 0 / 4px 72px,
+    var(--ax-slate-mark) 100% 0 / 72px 4px, var(--ax-slate-mark) 100% 0 / 4px 72px,
+    var(--ax-slate-mark) 0 100% / 72px 4px, var(--ax-slate-mark) 0 100% / 4px 72px,
+    var(--ax-slate-mark) 100% 100% / 72px 4px, var(--ax-slate-mark) 100% 100% / 4px 72px;
+  background-repeat: no-repeat; background-origin: border-box;
+}
 /* A texture the skin draws itself (--ax-texture-params: kind css, see
    engine/texture.js): no canvas. On screen the engine puts one .ax-texture-css
    per window (a run of neighbouring slides of one colour) into

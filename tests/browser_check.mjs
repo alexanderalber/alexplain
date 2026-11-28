@@ -3653,9 +3653,11 @@ section('skin-textures', async () => {
   // chapter-2: a run of two textured slides). glass: one window per run, the
   // streaks (::before) drift by a transform with --ax-texture-x, the sheets
   // (::after) stand still on a layer of their own, the title zone is free of
-  // both. soft: one window per slide (window slide), its two channels
-  // mirror-symmetric about the slide's centre, 90 px inside the window edge,
-  // a raised line along each. deco: the sun disc on bare title slides only.
+  // both. soft: one window per slide (window slide), its well and pillow
+  // centred on the slide, the well 150 px inside the slide edge, the pillow
+  // 400 px high and raised. deco: the sun disc on bare title slides only.
+  // blueprint: the neutral sheet's mask (-webkit-mask next to mask with
+  // var(), which Chrome leaves empty in cssText) gets --ax-texture-x.
   const hidePseudo = on => js(`(() => { let s = document.getElementById('ax-check-nopseudo');
     if (!s) { s = document.createElement('style'); s.id = 'ax-check-nopseudo'; document.head.append(s); }
     s.textContent = 'slide > :is(h1, h2, p) { color: transparent !important; }'
@@ -3688,17 +3690,24 @@ section('skin-textures', async () => {
       return out; });
     return { n: w.length, mid: w.slice(0, 2).map((o, i) => Object.values(o).map(([l, wd]) => Math.round(l + wd / 2 - (sl[i].left + sl[i].width / 2)))),
       inset: Math.round((w[0]['::before'][0] - sl[0].left) / k), h: Math.round(w[0]['::after'][2] / k) }; })()`);
-  check('soft texture: one window per textured slide, both channels centred on their slide, 90 px in from the edge, 170 px high',
-    s.n >= 2 && s.mid.flat().every(v => Math.abs(v) <= 1) && s.inset === 90 && s.h === 170, JSON.stringify(s));
+  check('soft texture: one window per textured slide, well and pillow centred on their slide, the well 150 px in from the slide edge, the pillow 400 px high',
+    s.n >= 2 && s.mid.flat().every(v => Math.abs(v) <= 1) && s.inset === 150 && s.h === 400, JSON.stringify(s));
   await shot('skin-tex-soft-chapter');
-  // soft: a fine raised line along the middle of each channel, 80 px short of both ends (the pixel in
-  // the middle of the channel differs from the floor 20 px above it; 40 px in from the end it does not).
-  const bead = await js(`(() => { const n = document.querySelector('.ax-texture-windows > .ax-texture-css');
-    return ['::before', '::after'].map(p => { const c = getComputedStyle(n, p); return [c.backgroundImage.split('linear-gradient').length - 1, c.backgroundSize.split(',')[0].trim()]; }); })()`);
-  const at = await js(`(() => { const r = document.getElementById('chapter').getBoundingClientRect(); return [r.left, r.top]; })()`);
-  const bp = [await pixelAt(at[0] + 960, at[1] + 205), await pixelAt(at[0] + 960, at[1] + 185), await pixelAt(at[0] + 960, at[1] + 875), await pixelAt(at[0] + 960, at[1] + 855)];
-  check('soft texture: a raised line in both channels (one more gradient layer, 160 px shorter, it shows mid-channel)',
-    bead.every(([n, s]) => n === 1 && s === 'calc(100% - 160px) 100%') && bp[0].join() !== bp[1].join() && bp[2].join() !== bp[3].join(), JSON.stringify([bead, bp]));
+  // soft: three levels across the middle of the slide (text hidden): the pillow's face, the
+  // well beside it, the surface outside the well.
+  await hidePseudo(false); await sleep(100);
+  const at = await js(`(() => { const r = document.getElementById('chapter').getBoundingClientRect(); return [r.left, r.top, r.width / 1920]; })()`);
+  const lv = [await pixelAt(at[0] + 320 * at[2], at[1] + 520 * at[2]), await pixelAt(at[0] + 195 * at[2], at[1] + 520 * at[2]), await pixelAt(at[0] + 100 * at[2], at[1] + 520 * at[2])];
+  await js(`(document.getElementById('ax-check-nopseudo').remove(), true)`);
+  check('soft texture: pillow, well and surface differ', new Set(lv.map(c => c.join())).size === 3, JSON.stringify(lv));
+  // blueprint: the neutral sheet is drawn through its mask (the window has --ax-texture-x).
+  await openUrl(`${base}/examples/tour/index.html?skin=blueprint&theme=dark`);
+  await goId('neutral'); await settle(); await sleep(200);
+  // The neutral window on screen (others further on keep no origin until they come in).
+  const bp = await js(`[...document.querySelectorAll('.ax-texture-windows > .ax-texture-css[data-ax-texture="neutral"]')]
+    .map(n => ({ x: n.style.getPropertyValue('--ax-texture-x'), mask: getComputedStyle(n, '::before').maskImage.slice(0, 20) }))`);
+  check('blueprint texture: the neutral sheet on screen has --ax-texture-x and its mask (a mask shorthand Chrome cannot write back counts as naming it)',
+    bp.some(w => /px$/.test(w.x) && w.mask !== 'none'), JSON.stringify(bp));
   // deco: the sun disc only on bare title slides (::after with the --ax-deco-fan mask), none on a plain slide;
   // on paper it joins the frame's mask of that page.
   const disc = id => js(`(() => { const c = getComputedStyle(document.getElementById('${id}'), '::after');

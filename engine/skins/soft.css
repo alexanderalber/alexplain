@@ -42,8 +42,8 @@
    face/floor 1.27, shadow 2.1 to 2.3, highlight 1.1 to 1.4. Texture ramps:
    dark white 11.4/9.3 (accent), 13.6/9.2 (neutral); light ink #121a33 on
    the pale ramps at least 9. Section slides measured from pixels (title
-   and subtitle, at rest and mid-change): dark fg 10.8, muted 8.0; light
-   fg 11.3, muted 7.4. */
+   and subtitle, on the pillow, worst pixel): dark fg 7.2, muted 5.0,
+   accent 5.2; light fg 12.5, muted 8.3, accent 7.0. */
 
 /* --- dark --------------------------------------------------------------- */
 :root[data-ax-theme="dark"] {
@@ -110,25 +110,20 @@
   color-scheme: light;
 }
 
-/* --- Texture: two pressed channels ------------------------------------------ */
-/* Section slides show the skin's pressed surface: each one carries two long
-   recessed channels, one in a band above the title (y 120 to 290) and one
-   below it (y 790 to 960), pressed in like the progress groove (shadow under
-   the top left edge, light along the bottom right) and pressed in as one
-   recessed field like every other slide (the recess below). The channels
-   are mirror-symmetric: inset 90 px from the window edge on both sides (60
-   px inside the slide tray's edge at any aspect ratio), round at both ends.
-   One element per slide (window slide), so each slide has its own pair and
-   it rides with its slide: no parallax, no run across neighbours. Along
-   the middle of each channel runs a fine raised line (a bead, 3 px: lit
-   above, shaded below, the field's colour between), 80 px short of both
-   round ends, so the pair stays mirror-symmetric. Box
-   shadows on two pseudo-elements that stand still on their slide: painted
-   once, nothing repaints while paging. The title zone (y 412 to 668) stays
-   free. Dark: a muted ink blue and graphite with white text. Light: the
-   porcelain itself, pale blue (accent) and grey (neutral), with dark text,
-   so section slides keep the skin's low-contrast surface instead of turning
-   into dark blocks. */
+/* --- Texture: a raised pillow in a shallow well ----------------------------- */
+/* Section slides show the skin's two levels at large scale: a shallow
+   well (::before, a stadium x 150 to 1770, y 230 to 810, pressed in like
+   the progress groove: shadow under the top left edge, light along the
+   bottom right) and in it one large raised pillow (::after, x 240 to
+   1680, y 320 to 720) that carries title and subtitle: its face a touch
+   lighter than the surface and gently domed (lit top left, shaded bottom
+   right), with the skin's shadow pair around it and a crisp edge line.
+   One element per slide (window slide), so each slide has its own pair
+   and it rides with its slide: no parallax, painted once, nothing
+   repaints while paging. Inside the recess of every slide (the recess
+   below). Dark: a muted ink blue and graphite with white text. Light:
+   the porcelain itself, pale blue (accent) and grey (neutral), with dark
+   text. */
 :root {
   --ax-texture-accent: #111b36, #22386e, #2b4585, #6f8bcf;
   --ax-texture-neutral: #14171c, #2a2e36, #424854, #7a8292;
@@ -158,34 +153,46 @@
 }
 
 .ax-texture-css {
-  --ax-soft-ch-hi: color-mix(in srgb, var(--ax-ramp-3) 70%, transparent);
-  --ax-soft-ch-lo: color-mix(in srgb, var(--ax-ramp-0) 95%, transparent);
-  --ax-soft-ch-shade: color-mix(in srgb, var(--ax-ramp-0) 60%, transparent);
-  --ax-soft-ch-glow: color-mix(in srgb, var(--ax-ramp-3) 30%, transparent);
-  --ax-soft-ch-floor: color-mix(in srgb, var(--ax-ramp-0) 22%, transparent);
-  --ax-soft-ch-rim: color-mix(in srgb, var(--ax-ramp-0) 40%, transparent);
-  --ax-soft-bead-hi: color-mix(in srgb, var(--ax-ramp-3) 75%, transparent);
-  --ax-soft-bead: color-mix(in srgb, var(--ax-ramp-2) 70%, var(--ax-ramp-1));
-  --ax-soft-bead-lo: color-mix(in srgb, var(--ax-ramp-0) 70%, transparent);
+  --ax-soft-pillow-face-hi: color-mix(in srgb, var(--ax-ramp-2) 72%, var(--ax-ramp-3));
+  --ax-soft-pillow-face-lo: color-mix(in srgb, var(--ax-ramp-2) 70%, var(--ax-ramp-1));
+  --ax-soft-pillow-hi: color-mix(in srgb, var(--ax-ramp-3) 30%, transparent);
+  --ax-soft-pillow-hi-edge: color-mix(in srgb, var(--ax-ramp-3) 65%, transparent);
+  --ax-soft-pillow-lo: color-mix(in srgb, var(--ax-ramp-0) 80%, transparent);
+  --ax-soft-pillow-lo-edge: color-mix(in srgb, var(--ax-ramp-0) 70%, transparent);
+  --ax-soft-pillow-well: color-mix(in srgb, var(--ax-ramp-0) 18%, transparent);
   overflow: hidden;
   background: linear-gradient(170deg, color-mix(in srgb, var(--ax-ramp-2) 45%, var(--ax-ramp-1)), var(--ax-ramp-1) 60%);
 }
 :root[data-ax-theme="light"] .ax-texture-css {
+  --ax-soft-pillow-face-hi: color-mix(in srgb, var(--ax-ramp-3) 75%, var(--ax-ramp-2));
+  --ax-soft-pillow-face-lo: color-mix(in srgb, var(--ax-ramp-3) 30%, var(--ax-ramp-2));
+  --ax-soft-pillow-hi: color-mix(in srgb, #ffffff 95%, transparent);
+  --ax-soft-pillow-hi-edge: #ffffff;
+  --ax-soft-pillow-lo: color-mix(in srgb, var(--ax-ramp-0) 75%, transparent);
+  --ax-soft-pillow-lo-edge: color-mix(in srgb, var(--ax-ramp-0) 55%, transparent);
+  --ax-soft-pillow-well: color-mix(in srgb, var(--ax-ramp-0) 14%, transparent);
   background: linear-gradient(170deg, color-mix(in srgb, var(--ax-ramp-3) 40%, var(--ax-ramp-2)), var(--ax-ramp-2) 60%);
 }
-.ax-texture-css::before, .ax-texture-css::after {
-  content: ""; position: absolute; pointer-events: none; height: 170px; border-radius: 85px;
-  left: calc(var(--ax-texture-slide-x) - var(--ax-bleed-x, 0px) + 90px); width: calc(1920px + 2 * var(--ax-bleed-x, 0px) - 180px);
-  background:
-    linear-gradient(to bottom, transparent 83px, var(--ax-soft-bead-hi) 83px 84px, var(--ax-soft-bead) 84px 86px,
-      var(--ax-soft-bead-lo) 86px 87px, transparent 87px) 50% 0 / calc(100% - 160px) 100% no-repeat,
-    var(--ax-soft-ch-floor);
-  box-shadow: inset 6px 6px 4px var(--ax-soft-ch-lo), inset 22px 22px 34px var(--ax-soft-ch-shade),
-    inset -3px -3px 2px var(--ax-soft-ch-hi), inset -14px -14px 24px var(--ax-soft-ch-glow),
-    -2px -2px 2px var(--ax-soft-ch-rim), 2px 2px 2px var(--ax-soft-ch-hi);
+.ax-texture-css::before, .ax-texture-css::after { content: ""; position: absolute; pointer-events: none; }
+/* the well */
+.ax-texture-css::before {
+  left: calc(var(--ax-texture-slide-x) + 150px); top: calc(var(--ax-texture-slide-y) + 230px);
+  width: 1620px; height: 580px; border-radius: 290px;
+  background: var(--ax-soft-pillow-well);
+  box-shadow: inset 7px 7px 6px var(--ax-soft-pillow-lo-edge), inset 26px 26px 46px var(--ax-soft-pillow-lo),
+    inset -3px -3px 3px var(--ax-soft-pillow-hi-edge), inset -18px -18px 34px var(--ax-soft-pillow-hi),
+    2px 2px 2px var(--ax-soft-pillow-hi-edge);
 }
-.ax-texture-css::before { top: calc(var(--ax-texture-slide-y) + 120px); }
-.ax-texture-css::after { top: calc(var(--ax-texture-slide-y) + 790px); }
+/* the pillow */
+.ax-texture-css::after {
+  left: calc(var(--ax-texture-slide-x) + 240px); top: calc(var(--ax-texture-slide-y) + 320px);
+  width: 1440px; height: 400px; border-radius: 200px;
+  background:
+    radial-gradient(70% 90% at 30% 15%, color-mix(in srgb, var(--ax-soft-pillow-face-hi) 70%, transparent), transparent 70%),
+    linear-gradient(160deg, var(--ax-soft-pillow-face-hi), var(--ax-soft-pillow-face-lo) 70%);
+  box-shadow: -16px -16px 34px var(--ax-soft-pillow-hi), 20px 22px 44px var(--ax-soft-pillow-lo),
+    inset 3px 3px 3px var(--ax-soft-pillow-hi-edge), inset -4px -4px 6px var(--ax-soft-pillow-lo-edge);
+}
 
 /* --- The recess ------------------------------------------------------------ */
 /* The deck shows the rim colour, so the strips beside a slide on a screen
