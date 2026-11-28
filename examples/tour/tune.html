@@ -113,11 +113,12 @@ const RANGES = {
   az: ['Light direction', 0, 6.28, 0.01], el: ['Light elevation', 0.1, 1.5, 0.01], pool: ['Light pool', 0, 3000, 10],
   bokeh: ['Light spots', 0, 0.6, 0.01], bokehP: ['Spot share', 0, 1, 0.01],
   bulge: ['Arc (transition)', 0, 900, 5], edgeShadow: ['Edge shadow', 0, 1, 0.01], edgeW: ['Edge width', 5, 400, 1],
+  motion: ['Motion (pace)', 0, 4, 0.05], sway: ['Light sway', 0, 1.5, 0.01],
   fold: ['Crease', 0, 1, 0.01], vary: ['Variation', 0, 1, 0.01], warp: ['Bend', 0, 3, 0.01], spread: ['Centres apart', 300, 8000, 10],
   count: ['Rays', 3, 80, 1], size: ['Dot size', 0.05, 0.5, 0.01], steps: ['Terraces', 2, 40, 1],
 };
 // The light, parallax and edge apply to every pattern; the rest per kind.
-const SHARED = ['parallax', 'amb', 'sharp', 'exposure', 'gamma', 'az', 'el', 'pool', 'bokeh', 'bokehP', 'bulge', 'edgeShadow', 'edgeW'];
+const SHARED = ['parallax', 'amb', 'sharp', 'exposure', 'gamma', 'az', 'el', 'pool', 'bokeh', 'bokehP', 'bulge', 'edgeShadow', 'edgeW', 'motion', 'sway'];
 // Defaults of the pattern in force (engine, then the kind's own).
 const defaults = () => ({ ...SCENE, ...KIND_SCENE[PARAMS.kind] });
 let DEFAULT = defaults();

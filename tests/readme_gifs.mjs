@@ -145,7 +145,8 @@ async function settle() {
 // between so the hash jump is a fresh load and not a travel.
 async function open(id = '', { url = `${base}/examples/tour/index.html?${LOOK}`, edit = false } = {}) {
   await cdp('Page.navigate', { url: 'about:blank' });
-  await cdp('Page.navigate', { url: url + (id ? '#' + id : '') });
+  // ?still: a skin whose texture moves (motion) is shot as its still picture.
+  await cdp('Page.navigate', { url: url + (url.includes('?') ? '&' : '?') + 'still' + (id ? '#' + id : '') });
   await waitFor(edit ? 'window.alexplain && window.alexplain.edit' : 'window.alexplain', 'the deck');
   await awaitPage(edit ? 'window.alexplain.edit.ready' : 'window.alexplain.ready');
   await js('document.fonts.ready.then(() => true)');

@@ -14,6 +14,11 @@
 // The order is the shader's: the built-in kinds keep their index, an extra
 // kind is appended.
 export const KINDS = ['pleats', 'rings', 'rays', 'dots', 'contours', 'css'];
+// Kinds shipped as modules in engine/textures/<name>.js, loaded when a scene
+// names one (like those of the extras, which have no list: whatever name is
+// not built in and not here is looked for in engine/extras/textures/). Must
+// match the files there (the selftest checks).
+export const SHIPPED_KINDS = ['aurora'];
 // How many kinds the engine has itself (the extras follow in KINDS).
 export const BUILTIN_KINDS = KINDS.length;
 // How kind css cuts its .ax-texture-css elements on screen: one per run of
@@ -46,6 +51,9 @@ export const SCENE = {
   bulge: 320,         // how far the edge bows out halfway through a travel (slide px), 0 for a straight edge
   edgeShadow: 0.35,   // darkness of the shadow beside the moving edge
   edgeW: 90,          // distance from the edge to the darkest point of that shadow (slide px)
+  motion: 0,          // pace of the slow motion of the relief, 0 still (the default), 1 the pace each kind is made for
+  sway: 0.3,          // with motion: how far the light swings to and fro (rad, one swing in 40 s at motion 1), 0 for a fixed light
+  overlay: 0,         // 1: the skin's .ax-texture-css windows (kind css) are laid over the relief as well, transparent unless the skin paints them
 
   fold: 0.8,          // pleats, rings, rays: 0 a round wave, 1 two flat faces and a crisp crease; contours: 0 smooth hills, 1 crisp terraces
   vary: 0.3,          // random variation: depth per pleat, ring or ray; size of the dots; contours: 0 levels lighter with height, 1 at random
@@ -58,7 +66,9 @@ export const SCENE = {
 };
 
 // What each kind starts from, over SCENE: a pattern named alone looks right.
-// A skin or a deck sets single values over these.
+// A skin or a deck sets single values over these. Each kind moves in its own
+// way with motion (texture.js): pleats drift sideways, rings run outward,
+// rays turn, dots swell and shrink in waves, contours flow; the extras decide.
 export const KIND_SCENE = {
   pleats: { cell: 150, angle: 0.62, tilt: 0.45, fold: 0.7, vary: 0.35, warp: 0.6, sharp: 1.5, amb: 0.18, exposure: 1.05, pool: 1100, bokeh: 0, shadowW: 40 },
   rings: { cell: 120, angle: 0, tilt: 0.42, fold: 0.5, vary: 0.25, spread: 2600, sharp: 1.5, amb: 0.2, exposure: 1.05, pool: 1100, bokeh: 0 },
@@ -77,7 +87,7 @@ export const KIND_USES = {
   rays: ['angle', 'tilt', 'fold', 'vary', 'spread', 'count'],
   dots: ['cell', 'angle', 'tilt', 'size', 'vary', 'spread', 'height', 'shadow', 'shadowW'],
   contours: ['cell', 'angle', 'tilt', 'fold', 'vary', 'steps'],
-  css: ['parallax', 'window'],
+  css: ['parallax', 'window', 'motion'],
 };
 
 // The kinds a scene text names that may come from the extras: names that

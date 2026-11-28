@@ -296,6 +296,8 @@ slide[type="quote"] > blockquote:has(+ cite) { width: 100%; }
 .ax-texture-windows > .ax-texture-css { position: absolute; top: calc(-1 * var(--ax-bleed-y)); height: calc(1080px + 2 * var(--ax-bleed-y)); }
 .ax-texture-css { --ax-texture-y: var(--ax-bleed-y, 0px); --ax-texture-slide-y: var(--ax-bleed-y, 0px); pointer-events: none; }
 :where(.ax-texture-css) { background-color: var(--ax-ramp-1); }
+/* overlay (texture-params "overlay 1"): the windows lie over a relief, clear unless the skin paints them. */
+:where(.ax-texture-windows > .ax-texture-css.ax-overlay) { background-color: transparent; }
 /* texture="assets/x.jpg": the picture behind the content, into the bleed. */
 slide[data-ax-texture="picture"] { overflow: visible; }
 slide > img.ax-texture-picture {
@@ -824,6 +826,8 @@ html.ax-print slide.ax-print-hidden { position: absolute; left: 0; top: 0; opaci
 .ax-print-back { z-index: -1; }
 .ax-print-texture { position: absolute; inset: 0; z-index: -2; pointer-events: none; }
 .ax-print-texture:not(.ax-texture-css) { background: center / cover no-repeat; }
+/* overlay: the relief as a picture under the skin's CSS of the page. */
+.ax-print-texture.ax-texture-css[style*="background-image"] { background-position: center; background-size: cover; background-repeat: no-repeat; }
 .ax-print-front { z-index: 3; }
 .ax-print-hud { z-index: 4; }
 html.ax-print scatter > canvas { display: none; }

@@ -462,3 +462,21 @@ Engine version: `engine/VERSION`.
   section slides are chapters (textured), a quote slide replaces the accent/neutral demo slides; README: a fold-out
   per skin (`docs/readme/skins/`, `node tests/readme_gifs.mjs cards`). Tests: fixture companions `*-light.css`
   (import the dark-and-light file) stand in for a theme switch, `own/slate-light.css` for slate's light defaults.
+- 0.62.0 done: textures that move. **`motion`** in the texture scene (`<deck texture-params>`, a skin's
+  `--ax-texture-params`): 0 still (the default), 1 the pace a pattern is made for. Each relief moves in its own way
+  (pleats drift, rings run outward, rays turn, dots swell in waves, contours flow), `sway` swings the light with it.
+  Time runs only while a textured window is on screen and the tab is visible, at most 30 frames a second; still in
+  print and export, with `?still` and with "reduce motion"; at time 0 the picture is exactly the still one, and
+  paper always gets that. Skins that draw in CSS get `html[data-ax-texture-motion="run|pause"]` and
+  `--ax-texture-motion` for their own animations. **`overlay 1`**: a relief with the skin's `.ax-texture-css`
+  windows laid over it (on paper the relief as a picture under them). **Patterns shipped as modules** in
+  `engine/textures/` (listed in `SHIPPED_KINDS`, loaded when named, like the extras); a module with `paint: true`
+  paints the colour itself (`paint_<kind>(w, k)`), and every module may use `T()`, the time of the motion.
+  `aurora` is the first: the polar light of the `aurora` skin, ported from its SVG mask to a shader with 3D noise,
+  so it drifts to the right (`drift`), its rays change (`evolve`) and its folds reshape (`reshape`); sky and water
+  in the shader too, hills, shore, stars and fog stay in the skin's CSS (overlay). **Visible changes:** `fjord`
+  (motion 1: the ripples run outward, the light swings) and `aurora` (motion 1) move on chapter slides; aurora's
+  still picture is the same scene from new noise. `tune.html`: sliders for motion and sway. `readme_gifs.mjs`
+  shoots with `?still`. Tests: selftest (scene parameters, the shipped modules and their list), browser section
+  `texture-motion` (moves with the clock, still with motion 0 and `?still`, the root mark of kind css, aurora's
+  overlay on screen and on paper).

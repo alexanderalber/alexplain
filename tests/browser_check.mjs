@@ -1392,6 +1392,60 @@ section('texture', async () => {
   check('texture: normal slide in the background of dark', String(px) === bgDark && bgDark !== bgLight, `${px} ${bgDark}`);
 });
 
+section('texture-motion', async () => {
+  // texture-params motion (engine/texture.js "Motion"): the relief moves with
+  // the clock while a textured slide is on screen, is still with ?still and
+  // with motion 0, and paper gets the picture of time 0. fjord (rings) and
+  // aurora (kind aurora, a painting kind of engine/textures/, with the skin's
+  // CSS laid over it: overlay) carry motion 1. The clock is held (CLOCK), so
+  // only __axStep moves it.
+  const load = async q => {
+    await cdp('Page.navigate', { url: 'about:blank' });
+    await open('tour', q);
+    await awaitPage('window.alexplain.ready'); await settle(); await sleep(400);
+  };
+  const canvasShot = `document.querySelector('.ax-texture.ax-on canvas')?.toDataURL() ?? null`;
+  const step = async ms => { await js(`(__axStep(${ms}), true)`); await js(frames2); await js(frames2); };
+  const PARAMS = expr => js(`import('/engine/texture.js').then(m => m.PARAMS.${expr})`);
+  for (const skin of ['fjord', 'aurora']) {
+    await load(`?skin=${skin}#colors`);
+    await js(CLOCK); await js('__axFreeze()'); await step(50);
+    check(`texture-motion: ${skin} carries motion 1`, (await PARAMS('motion')) === 1, String(await PARAMS('motion')));
+    const a = await js(canvasShot); await step(3000);
+    const b = await js(canvasShot);
+    check(`texture-motion: ${skin}: the relief moves with the clock on a chapter`, !!a && a !== b);
+    await js(`window.alexplain.tuneTexture({ motion: 0 })`); await step(50);
+    const c = await js(canvasShot); await step(3000);
+    check(`texture-motion: ${skin}: motion 0 stands still`, c === (await js(canvasShot)));
+    await js(`window.alexplain.tuneTexture(null)`);
+    await shot(`texture-motion-${skin}`);
+    await load(`?skin=${skin}&still#colors`);
+    await js(CLOCK); await js('__axFreeze()'); await step(50);
+    const d = await js(canvasShot); await step(3000);
+    check(`texture-motion: ${skin}: ?still stands still`, !!d && d === (await js(canvasShot)));
+  }
+  // aurora: the kind is loaded from engine/textures/, the skin's windows lie
+  // over the relief, clear (overlay), with hills and stars of their own.
+  await load('?skin=aurora#colors');
+  check('texture-motion: aurora: kind aurora, overlay 1', (await PARAMS('kind')) === 'aurora' && (await PARAMS('overlay')) === 1);
+  check('texture-motion: aurora: CSS windows over the canvas, clear', await js(`(() => { const w = document.querySelector('.ax-texture-windows.ax-on > .ax-texture-css.ax-overlay');
+    return !!w && getComputedStyle(w).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(w, '::before').content !== 'none' && !!document.querySelector('.ax-texture.ax-on canvas'); })()`));
+  // kind css (riso): the engine marks the root for the skin's own animations.
+  await load('?skin=riso-dark#colors');
+  check('texture-motion: kind css with motion 0: no mark on the root', await js(`!('axTextureMotion' in document.documentElement.dataset)`));
+  await js(`window.alexplain.tuneTexture({ motion: 2 })`); await sleep(100);
+  check('texture-motion: kind css with motion: run on a chapter, the pace as --ax-texture-motion', await js(`document.documentElement.dataset.axTextureMotion === 'run'
+    && getComputedStyle(document.documentElement).getPropertyValue('--ax-texture-motion').trim() === '2'`));
+  await js('window.alexplain.go(0)'); await settle();
+  check('texture-motion: kind css with motion: pause off the textured slides', await js(`document.documentElement.dataset.axTextureMotion === 'pause'`));
+  // Paper: aurora's pages carry the picture of the relief under the skin's CSS.
+  await cdp('Page.navigate', { url: 'about:blank' });
+  await openUrl(`${base}/examples/tour/index.html?print&skin=aurora`);
+  await awaitPage('window.alexplain.ready'); await sleep(600);
+  check('texture-motion: aurora on paper: picture and CSS on the page, no motion mark', await js(`(() => { const t = document.querySelector('slide#colors > .ax-print-texture');
+    return !!t && t.classList.contains('ax-texture-css') && /^url\\("data:image\\/png/.test(t.style.backgroundImage) && !('axTextureMotion' in document.documentElement.dataset); })()`));
+});
+
 section('bands', async () => {
   // Parallax bands (examples/halloween, the night scene): one layer per factor,
   // sorted by depth, each shifted by factor * camera; the bands cover the

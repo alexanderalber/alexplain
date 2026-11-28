@@ -61,8 +61,9 @@
   --ax-texture-neutral: #0c1115, #1b242b, #34424d, #7c8b97;
   /* The pattern (kind and parameters, REFERENCE.md "Texture"): slow, wide
      ripples on still water, spreading from a few far apart centres; very
-     soft crests, shallow, so the surface stays calm behind the text. */
-  --ax-texture-params: "kind rings, cell 160, spread 3600, fold 0.08, vary 0.2, tilt 0.26, angle 0.3, el 0.5";
+     soft crests, shallow, so the surface stays calm behind the text. The
+     ripples run slowly outward and the light swings a little (motion 1). */
+  --ax-texture-params: "kind rings, cell 160, spread 3600, fold 0.08, vary 0.2, tilt 0.26, angle 0.3, el 0.5, motion 1";
 }
 
 /* --- Text on textured slides ---------------------------------------------- */

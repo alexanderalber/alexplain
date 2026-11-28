@@ -24,7 +24,7 @@ import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinTheme, skinKey, skinCycle,
 import { parseSnap, snapAt, slideSpace, parseSlideSpacing } from './core/snap.js';
 import { readTurnLook, turnPlan, turnDirection, MIN_GAP } from './core/turn.js';
 
-export const VERSION = '0.61.0';
+export const VERSION = '0.62.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -998,7 +998,8 @@ function build(deck, effects) {
   let nextIndex = slides.length;
   const adopt = slide => { slide.dataset.axIndex = String(nextIndex++); markDemo(slide); return slide; };
   // The texture of each slide, still: the relief as a picture, or with kind
-  // css an .ax-texture-css of the page that the skin paints, at the pattern
+  // css an .ax-texture-css of the page that the skin paints (with overlay
+  // both: the picture as its background image), at the pattern
   // offset of the standing camera. Again after a theme or skin switch in
   // print mode (?edit has T): the skin picks the colour per slide type.
   let printTex = [];
@@ -1022,6 +1023,8 @@ function build(deck, effects) {
         t.style.setProperty('--ax-texture-period', look.period + 'px');
         t.style.setProperty('--ax-texture-slide-x', '0px');
         setRamp(t, look.ramp);
+        // overlay: the relief as a picture under the skin's CSS.
+        if (look.url) t.style.backgroundImage = `url("${look.url}")`;
       } else {
         delete t.dataset.axTexture;
         for (const n of ['--ax-texture-x', '--ax-texture-y', '--ax-texture-period', '--ax-texture-slide-x']) t.style.removeProperty(n);

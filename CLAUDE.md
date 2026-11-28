@@ -53,8 +53,9 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
   one OFL font in its own folder (`engine/skins/<name>/`), with the licence text, listed in
   `engine/fonts/FONTS.txt` (`sketch` does, with Architects Daughter).
 - Design rule for texture: only section slides, never behind images or complex content,
-  static (no animation except the parallax while paging), two ramps per skin (accent and
-  neutral).
+  still apart from the parallax while paging, or a slow motion through `motion` in the scene
+  (still in print, export, `?still` and with reduced motion; the picture at time 0 is the still
+  one), two ramps per skin (accent and neutral).
 - DOM-free logic belongs in `engine/core/` so that `tests/_selftest.mjs` can check it.
 - **`engine/REFERENCE.md` is the only author documentation** (for humans, Claude, Copilot).
   Every visible change to tags, attributes or keys must be reflected there, in the same commit.

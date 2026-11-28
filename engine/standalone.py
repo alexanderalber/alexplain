@@ -691,8 +691,8 @@ def build(deck_dir, out_file, keep_comments=False, max_mb=100.0, log=print):
     bundler = Bundler(deck_dir, exclude=EXCLUDE + (() if has_tex else ('tex.js',)) + (() if has_write else ('write.js',))
                        + (() if has_icons else ('extras/icons.js', rel(engine / 'extras' / 'icons.js', deck_dir))))
     entry_key = bundler.add(entry)
-    # Texture kinds of engine/extras/textures/ (texture.js imports them by a computed name).
-    for p in sorted((engine / 'extras' / 'textures').glob('*.js')):
+    # Texture kinds of engine/textures/ and engine/extras/textures/ (texture.js imports them by a computed name).
+    for p in sorted((engine / 'textures').glob('*.js')) + sorted((engine / 'extras' / 'textures').glob('*.js')):
         bundler.add(p)
     for fx in re.split(r'[\s,]+', deck_attrs.get('fx', '').strip()):
         if not fx:

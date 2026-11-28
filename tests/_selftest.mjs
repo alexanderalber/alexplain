@@ -18,7 +18,7 @@ import { DEFAULT_LOCALE, pickLocale } from '../engine/core/locale.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
 import { checkAttrs, checkBlock, checkPanel, closest, extendTags, TAGS, duplicateIds, placeholderKind } from '../engine/core/check.js';
 import { TEMPLATES, templateById, withEngine, indentSource, slideIndent } from '../engine/core/templates.js';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync as readDir, readFileSync as readFile0 } from 'node:fs';
 import { spill, overlaps, union, sides, quote, overflowMessage, checkText } from '../engine/core/overflow.js';
 import { parseAmbient, pictureRect, blurPlanes, ambientField } from '../engine/core/ambient.js';
 import { parseFontSources } from '../engine/core/font.js';
@@ -1625,6 +1625,38 @@ test('scene: kinds of the extras (sceneKinds names them, registerKind adds them)
   assert.deepEqual(sceneKinds('kind waves'), []);
   // Leave the tables as they were for the other tests.
   KINDS.pop(); delete KIND_SCENE.waves; delete KIND_USES.waves; delete SCENE.crest;
+});
+
+const { SHIPPED_KINDS } = await import('../engine/core/scene.js');
+const SHIPPED_MODS = Object.fromEntries(await Promise.all(SHIPPED_KINDS.map(async n => [n, (await import(`../engine/textures/${n}.js`)).default])));
+test('scene: motion, sway and overlay; the shipped kinds (engine/textures/) match their list and parse', () => {
+  assert.equal(SCENE.motion, 0, 'still by default');
+  assert.equal(SCENE.overlay, 0);
+  assert.ok(SCENE.sway > 0);
+  assert.deepEqual(parseSceneParams('motion 1, sway 0, overlay 1', SCENE), { params: { motion: 1, sway: 0, overlay: 1 }, problems: [] });
+  const files = readDir(new URL('../engine/textures/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)).sort();
+  assert.deepEqual([...SHIPPED_KINDS].sort(), files, 'SHIPPED_KINDS in core/scene.js lists engine/textures/*.js');
+  for (const name of SHIPPED_KINDS) {
+    assert.ok(!KINDS.slice(0, BUILTIN_KINDS).includes(name), `${name}: not a built-in name`);
+    assert.deepEqual(sceneKinds(`kind ${name}`), [name], `${name}: loaded by name`);
+    const mod = SHIPPED_MODS[name];
+    assert.equal(typeof mod.glsl, 'string', `${name}: glsl`);
+    if (mod.paint) assert.match(mod.glsl, new RegExp(`vec3 paint_${name.replace(/-/g, '_')}\\(vec2 w, int k\\)`), `${name}: paint_ function`);
+    else assert.match(mod.glsl, new RegExp(`float relief_${name.replace(/-/g, '_')}\\(`), `${name}: relief_ function`);
+    for (const [k, v] of Object.entries(mod.params || {})) assert.ok(Number.isFinite(v) && !(k in SCENE), `${name}: own parameter ${k}`);
+    for (const k of Object.keys(mod.defaults || {})) assert.ok(k in SCENE, `${name}: default ${k} is an engine parameter`);
+  }
+  // The aurora skin's scene parses once its kind is in.
+  const n = KINDS.length, before = { ...SCENE };
+  registerKind('aurora', SHIPPED_MODS.aurora);
+  const css = readFile0(new URL('../engine/skins/aurora.css', import.meta.url), 'utf8');
+  const text = css.match(/--ax-texture-params:\s*("[^"]*")/)[1];
+  const got = parseSceneParams(text, SCENE);
+  assert.deepEqual(got.problems, []);
+  assert.equal(got.params.kind, 'aurora');
+  assert.equal(resolveScene(got.params).bulge, 0, 'aurora: a straight edge');
+  KINDS.length = n; delete KIND_SCENE.aurora; delete KIND_USES.aurora;
+  for (const k of Object.keys(SCENE)) if (!(k in before)) delete SCENE[k];
 });
 
 // --- <bars> and <pie> ------------------------------------------------------

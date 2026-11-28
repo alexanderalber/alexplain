@@ -1632,6 +1632,28 @@ parallax while paging. Two ramps per skin, `accent` and `neutral`. All other sli
   and progress bar; the skin sets these colours. In `slate` (and `fjord`) `.accent` becomes
   white on `accent` and stays an accent colour on `neutral`.
 - In the export the texture lies on the texture slides, still.
+- **Slow motion: `motion`.** `texture-params="motion 1"` (or the same in the skin) lets the relief
+  move slowly while a textured slide is on screen: `pleats` drift sideways, `rings` run outward,
+  `rays` turn, `dots` swell in waves, `contours` flow; patterns of the extras decide for
+  themselves. `motion` is the pace (0 still, the default; 1 the pace the pattern is made for; 2
+  twice as fast). `sway` (0.3) swings the light to and fro with it, 0 keeps the light fixed. Still
+  in print and export (the picture of `motion 0`), with the system setting "reduce motion" and
+  with `?still` in the address. Drawn at most 30 times a second and only while the tab is visible.
+  Shipped with motion: `fjord` (ripples run outward, the light swings) and `aurora` (the polar
+  light drifts to the right and slowly changes, below). A skin that draws in CSS (`kind css`)
+  animates itself (see Skins, "A texture drawn in CSS").
+- **Patterns shipped as modules.** Besides the built-in patterns below, `engine/textures/`
+  holds patterns loaded when named, written like those of the extras (see Extras). Today one:
+  `aurora`, the lake at night of the `aurora` skin: sky and water from the ramp, the polar
+  light in its own colours (green, violet, a faint red at the top; full on `accent`, 60 % on
+  `neutral`), its rays and lit patches from 3D noise, so with `motion` they build up and fade.
+  Own parameters: `drift` (9, slide px a second to the right), `evolve` (0.06, how fast the rays
+  change), `reshape` (1, how far the folds of its hem change shape; 0 keeps them). It has no
+  arc at the edge (`bulge 0`).
+- **A relief with the skin's CSS over it: `overlay 1`.** The skin's `.ax-texture-css` windows
+  (see Skins, "A texture drawn in CSS") are built as well and laid over the relief, clear unless
+  the skin paints them; on paper the page carries the relief as a picture under them. `aurora`
+  draws its hills, shore, stars and ground fog this way.
 - Custom scene per talk: `<deck texture-params="…">`, a list of name and value, e.g.
   `texture-params="angle -0.3, cell 200, warp 1"`. The most important names:
   `kind` (the pattern, below), `cell` (grid size or pitch in px), `angle` (rotation of the
@@ -1966,7 +1988,8 @@ Rules:
   `:root { --ax-texture-params: "kind pleats, cell 120, angle 0.3"; }` (patterns and
   parameters under Texture). Read anew on every skin switch; a value that does not
   parse warns once. The design rule stays: only section slides, never behind images or
-  complex content, static apart from the parallax while paging.
+  complex content, still apart from the parallax while paging, or a slow motion (`motion`)
+  that stops in print, in the export and with "reduce motion".
 - **A texture drawn in CSS.** `--ax-texture-params: "kind css"` switches the relief off; the
   skin paints `.ax-texture-css` instead. The engine puts these elements behind the slides:
   on screen one per window (a run of neighbouring textured slides of one colour), in world
@@ -1995,7 +2018,13 @@ Rules:
 
   Put a repeating pattern at `var(--ax-texture-x) var(--ax-texture-y)` so it travels like the
   relief; a layer without the variables stands still on its window. Pseudo-elements of
-  `.ax-texture-css` inherit the variables. Keep it calm and static: no animation.
+  `.ax-texture-css` inherit the variables. Keep it calm: no animation, except a slow one that
+  follows `motion`. With `motion` above 0 in the params the engine marks the root:
+  `html[data-ax-texture-motion="run"]` while a textured window is on screen and the tab is
+  visible, `"pause"` otherwise (hold the animation with `animation-play-state: paused`), and no
+  mark at all in print, in the export, with `?still` and with "reduce motion" (then the
+  picture must be the still one); the pace is `--ax-texture-motion` on the root (a number, 1
+  the skin's own pace: `animation-duration: calc(60s / var(--ax-texture-motion, 1))`).
 
   Composed per slide (a calm zone behind the title, a disc in a corner, a drawing centred on
   the sheet): each `.ax-texture-css` also has `--ax-texture-period`, the distance from one
@@ -2231,6 +2260,7 @@ engine/extras/
                            (<name>-light for its light side)
   skins/<name>/            its font and licence, if it bundles one
   textures/<kind>.js       a texture pattern, chosen as "kind <kind>" in texture-params
+                           (engine/textures/ holds the shipped ones; a shipped name wins)
   icons.js                 the icon set of <icon> (built by icons.py)
   icons/svg/               the SVG files icons.py builds it from (not copied into talks)
 ```
@@ -2243,8 +2273,12 @@ engine/extras/
   `{ params, defaults, uses, glsl }`: `params` its own parameters with their defaults
   (numbers), `defaults` its values of the engine's parameters, `uses` the names it reads, and
   `glsl` the GLSL source of `float relief_<kind>(vec2 p, vec3 L, vec2 toL, float aa, float cot)`
-  (the comment above `fragment()` in `engine/texture.js` says what it gets and may use). It is
-  loaded the first time a skin or talk names the kind; its parameters are known from then on.
+  (the comment above `fragment()` in `engine/texture.js` says what it gets and may use; `T()`
+  is the time of `motion` in seconds, 0 when still, and the pattern must look as before at
+  0). With `paint: true` in the export it paints the colour itself instead: `glsl` then defines
+  `vec3 paint_<kind>(vec2 w, int k)`, the colour at world px `w` on a window of ramp `k` (0
+  accent, 1 neutral; the ramps are `uRamp[k * 4 + i]`), as `engine/textures/aurora.js` does. It
+  is loaded the first time a skin or talk names the kind; its parameters are known from then on.
 - **Icons:** see Icons. `python icons.py` builds `engine/extras/icons.js` from
   `engine/extras/icons/svg/`.
 - **Talks:** `new_deck.py` and `update_deck.py` copy the whole `engine/` folder, the extras
