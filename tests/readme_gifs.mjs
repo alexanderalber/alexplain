@@ -7,7 +7,7 @@
 //   formulas.png          #formula-places
 //   edit.png              the slide overview (?edit) on a temp copy of the tour,
 //                         served by template/serve.py's Handler (writable, as in a talk)
-//   skins.png             #diagram in every skin of engine/core/skins.js, 4 x 4
+//   skins.png             #diagram in every skin of engine/core/skins.js, 5 columns
 //   morph.gif             #distance -> #color -> #region -> #violins: three
 //                         steps forward, one screenshot per frame while the
 //                         deck moves, a short hold on every slide, 960 px wide
@@ -42,7 +42,7 @@ const STILL_WIDTH = 1280;  // single slides and the overview
 const argv = process.argv.slice(2);
 const argOf = name => { const i = argv.indexOf(name); return i < 0 ? null : argv[i + 1]; };
 const OUT = resolve(argOf('--out') || join(REPO, 'docs', 'readme'));
-const COLS = Number(argOf('--cols')) || 4;
+const COLS = Number(argOf('--cols')) || 5;
 const SKIN_SLIDE = argOf('--slide') || 'diagram';
 const named = argv.filter((a, i) => !a.startsWith('--') && !['--out', '--cols', '--slide'].includes(argv[i - 1]));
 

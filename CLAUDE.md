@@ -4,10 +4,11 @@ Presentation framework in the browser. This repo is the **framework**; talks liv
 and get a copy of `engine/` via `new_deck.py`. Whoever is working on a talk is in the wrong
 repo and should read `engine/REFERENCE.md` in the talk folder.
 
-Private repo (github.com/alexanderalber/alexplain), handed on only to colleagues at the company. It stays
-private; if it is ever published, that will be a fork, cleaned up there (user, 2026-11-24). So the company's look
-may live here (the skin `house`, the a corporate design system). Still nothing from talks (no talk content), no
-private or confidential data, no photos of third parties checked in here.
+**Public repo** (github.com/alexanderalber/alexplain, public since 2026-11-29, MIT). Nothing company-specific is
+checked in: no corporate skin, colours, patterns or icon sets, no company or product names, also not in comments,
+tests, the changelog or commit messages. Such things live in the git-ignored `engine/extras/` (see "Extras" in
+`engine/REFERENCE.md`), which is not part of the repo. Nothing from talks (no talk content), no private or
+confidential data, no photos of third parties checked in here.
 
 ## Status
 
@@ -27,9 +28,8 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
   `engine/vendor/katex/` for `<tex>` formulas, an unchanged local copy (see `SOURCE.txt` there
   for version, origin and hashes, which the selftest checks; `.gitattributes` keeps the files
   byte for byte). No CDN, no npm at run time, loaded only by decks with a formula
-  (`engine/tex.js`). No other third-party code. Third-party data: the icons of the corporate design system
-  (Apache-2.0), SVG files as published in `icons/next/` (see `SOURCE.txt` there), turned into
-  `engine/icons/next.icons.js` by `icons.py`; licence in `engine/icons/LICENSE-next.txt`. The one documented exception to "no build
+  (`engine/tex.js`). No other third-party code. No icon set is bundled: `icons.py` builds one into the
+  git-ignored `engine/extras/icons.js` from SVG files in `engine/extras/icons/svg/`. The one documented exception to "no build
   step": `engine/standalone.py` bundles a finished talk once into a single HTML file for
   `file://` (stdlib, no engine bundle checked in, the engine source never rewritten, only its
   mark `<html data-ax-standalone>` read; keep dynamic imports literal). Fonts are not code and follow their own rule:
@@ -47,11 +47,11 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
   `--ax-shadow` (shadow under scatter points or `none`), glass and ambient; in `:root` the
   theme-independent texture ramps `--ax-texture-accent`/`--ax-texture-neutral`; and the text
   colours on textured slides (`:is(slide, .ax-hud)[data-ax-texture="accent|neutral"]`). The
-  full list is in the comment at the top of `alexplain.css`; `engine/skins/red.css` is the
+  full list is in the comment at the top of `alexplain.css`; `engine/skins/fjord.css` is the
   commented reference skin. Contrast targets per skin and mode: fg/bg at least 7, muted/bg
   4.5, accent/bg 3. No web fonts in a skin: nothing loaded from the internet; a skin may bundle
   one OFL font in its own folder (`engine/skins/<name>/`), with the licence text, listed in
-  `engine/fonts/FONTS.txt` (`sketch` does, with Architects Daughter; `house` with Open Sans).
+  `engine/fonts/FONTS.txt` (`sketch` does, with Architects Daughter).
 - Design rule for texture: only section slides, never behind images or complex content,
   static (no animation except the parallax while paging), two ramps per skin (accent and
   neutral).
@@ -69,8 +69,11 @@ Version history: `CHANGELOG.md`. Current plan and open points: local working not
 - `python tests/glyphs_selftest.py`: the font reader of `glyphs.py` (CFF charstrings, GPOS kerning) and
   `glyphs.py --check`: the glyph outlines for `write` in `engine/fonts/*.glyphs.js` match the fonts. After
   changing `glyphs.py` run `python glyphs.py` and commit the modules with it.
-- `python icons.py --check`: `engine/icons/*.icons.js` match the SVG files in `icons/`. After changing
-  `icons.py` or the SVGs run `python icons.py` and commit the module with it.
+- `python icons.py --check`: `engine/extras/icons.js` matches the SVG files in `engine/extras/icons/svg/`
+  (only with an installed set; without, it says so and exits 0).
+- **Extras:** run the tests with and without `engine/extras/` (rename it for the run). Without extras every test
+  must pass; the selftest checks installed extras skins like shipped ones, `browser_check` runs its icon and folds
+  checks only when they are installed.
 - `python tests/pptx_selftest.py`: PowerPoint import (`engine/pptx_import.py`). Builds
   `tests/fixtures/pptx/source.pptx` by hand and imports it to `tests/fixtures/pptx/pptx-source.html`;
   commit both afterwards. Images to look at: `python engine/export.py tests/fixtures/pptx --pptx --page pptx-source.html`.

@@ -6,3 +6,4 @@ tests/fixtures/*/export/
 *.bak
 .impeccable/
 questions/
+engine/extras/

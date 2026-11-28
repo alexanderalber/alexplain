@@ -1,12 +1,16 @@
 // Skins: the look of both themes, one CSS file loaded after alexplain.css.
 // DOM-free; deck.js inserts the stylesheet, edit.js offers the list.
 //
-// <deck skin="red">        a skin shipped in engine/skins/red.css
+// <deck skin="fjord">      a skin shipped in engine/skins/fjord.css
+// <deck skin="house">      any other name: a skin of the extras,
+//                          engine/extras/skins/house.css (git-ignored, see
+//                          "Extras" in REFERENCE.md); if it is not there,
+//                          a warning and slate
 // <deck skin="skin/own.css">  a file of the deck's own, relative to its
 //                             index.html (a value with "/" or ending in .css,
 //                             the same convention as <deck fx>)
 // <deck skin="slate"> or none: the default skin, inline in alexplain.css.
-// ?skin=NAME in the URL overrides the attribute, shipped names only.
+// ?skin=NAME in the URL overrides the attribute, names only (no paths).
 // <deck skins="slate comic deco">: the cycle of Shift+T (skinCycle); the
 // skin in force survives a reload of the page (startSkinOf).
 
@@ -15,8 +19,11 @@ export const DEFAULT_SKIN = 'slate';
 
 // The shipped skins, the default first. Each name but slate is a file
 // engine/skins/<name>.css.
-export const SKINS = ['slate', 'red', 'aurora', 'blueprint', 'brutal', 'comic', 'deco', 'fjord', 'forest', 'glass',
-  'paper', 'riso', 'scholar', 'sketch', 'soft', 'terminal', 'house'];
+export const SKINS = ['slate', 'aurora', 'blueprint', 'brutal', 'comic', 'deco', 'fjord', 'forest', 'glass',
+  'paper', 'riso', 'scholar', 'sketch', 'soft', 'terminal'];
+
+// A name a skin of the extras may have: lower case, digits and dashes.
+export const isSkinName = value => /^[a-z][a-z0-9-]*$/.test(String(value ?? '').trim());
 
 // A value names a file of the deck's own (not a shipped skin).
 export const isSkinPath = value => {
@@ -27,49 +34,54 @@ export const isSkinPath = value => {
 // What a skin value means:
 //   { kind: 'default' }             empty or slate: nothing to load
 //   { kind: 'builtin', name }       a shipped skin
+//   { kind: 'extra', name }         another name: engine/extras/skins/<name>.css
+//                                   (deck.js warns and keeps slate if it is missing)
 //   { kind: 'path', path }          a file of the deck's own
-//   { kind: 'unknown', name }       neither (a typo): warn, keep slate
+//   { kind: 'unknown', name }       none of these (not a name, not a path): warn, keep slate
 export function parseSkin(value) {
   const s = String(value ?? '').trim();
   if (!s || s === DEFAULT_SKIN) return { kind: 'default' };
   if (isSkinPath(s)) return { kind: 'path', path: s };
   if (SKINS.includes(s)) return { kind: 'builtin', name: s };
+  if (isSkinName(s)) return { kind: 'extra', name: s };
   return { kind: 'unknown', name: s };
 }
 
 // The stylesheet URL for a skin value, or null (slate, empty, unknown).
 // engineBase: URL of the engine folder (ending in "/"); pageBase: the deck's
 // index.html (document.baseURI). fromUrl: the value comes from ?skin=, where
-// only shipped names count (no paths from the address bar).
+// only names count (no paths from the address bar).
 export function skinUrl(value, engineBase, pageBase, { fromUrl = false } = {}) {
   const p = parseSkin(value);
   if (p.kind === 'builtin') return new URL(`skins/${p.name}.css`, engineBase).href;
+  if (p.kind === 'extra') return new URL(`extras/skins/${p.name}.css`, engineBase).href;
   if (p.kind === 'path' && !fromUrl) return new URL(p.path, pageBase).href;
   return null;
 }
 
-// The warning for a <deck skin> value that is neither shipped nor a path,
-// null if it is fine. Used by check.js.
+// The warning for a <deck skin> value that is neither a name nor a path,
+// null otherwise (whether a name of the extras exists only shows when
+// deck.js loads it). Used by check.js.
 export function skinProblem(value) {
   const p = parseSkin(value);
   return p.kind === 'unknown'
-    ? `<deck skin="${p.name}">: unknown skin; shipped are ${SKINS.join(', ')}, or a path to a .css file of the deck's own`
+    ? `<deck skin="${p.name}">: unknown skin; shipped are ${SKINS.join(', ')}, a skin of engine/extras/skins/, or a path to a .css file of the deck's own`
     : null;
 }
 
-// The warnings for a <deck skins> list: one per entry that is neither shipped
+// The warnings for a <deck skins> list: one per entry that is neither a name
 // nor a path. Used by check.js.
 export function skinsProblems(value) {
   return String(value ?? '').split(/\s+/).filter(Boolean).filter(v => parseSkin(v).kind === 'unknown')
-    .map(v => `<deck skins="${String(value).trim()}">: unknown skin ${v}; shipped are ${SKINS.join(', ')}, or a path to a .css file of the deck's own`);
+    .map(v => `<deck skins="${String(value).trim()}">: unknown skin ${v}; shipped are ${SKINS.join(', ')}, a skin of engine/extras/skins/, or a path to a .css file of the deck's own`);
 }
 
 // The name a skin value stands for: slate for '' and slate, else the value.
 export const skinKey = value => (parseSkin(value).kind === 'default' ? DEFAULT_SKIN : String(value).trim());
 
 // The cycle of Shift+T. <deck skins="slate comic deco">: those, in that order
-// (shipped names or paths, separated by spaces; unknown names and repeats
-// drop out). Without the attribute, or with nothing usable in it: every
+// (shipped names, names of the extras or paths, separated by spaces; values
+// that are neither and repeats drop out). Without the attribute, or with nothing usable in it: every
 // shipped skin. The start skin (<deck skin>, slate without it) is always part
 // of the cycle; if the list does not name it, it goes first.
 export function skinCycle(skinsAttr, startSkin) {
@@ -92,7 +104,7 @@ export function nextSkin(cycle, current) {
   return cycle[(cycle.indexOf(skinKey(current)) + 1) % cycle.length];
 }
 
-// The skin a reload starts in: ?skin= (shipped names only, already checked
+// The skin a reload starts in: ?skin= (names only, already checked
 // by the caller) over the stored one over <deck skin>. stored is what
 // storedSkin() read back: [attr, skin], the skin chosen while <deck skin> was
 // attr. It counts only while the attribute is still the same (Write to deck
@@ -116,7 +128,8 @@ export function startSkinOf({ param = null, stored = null, attr = '', cycle = []
 //   cycle  the Shift+T cycle (skinCycle), whose paths become options too
 // Returns { value, options: [{ value, label }], differs, file, fileLabel, write }:
 // value the option to show (the skin in view), options the shipped skins plus
-// one "own: path" per path of the file, the cycle and the view (unknown names
+// one entry per skin of the extras ("name") and per path ("own: path") of the
+// file, the cycle and the view (unknown names
 // are no option: choosing one would only show slate), differs true while the
 // view is not the file's skin, file and fileLabel the file's skin and how the
 // panel names it, write the value for set-attr skin (false for slate: no attribute).
@@ -125,7 +138,8 @@ export function skinChoice({ file = '', view = DEFAULT_SKIN, cycle = [] } = {}) 
   const options = SKINS.map(k => ({ value: k, label: k }));
   for (const v of [fileKey, ...cycle, viewKey]) {
     const k = skinKey(v);
-    if (parseSkin(k).kind === 'path' && !options.some(o => o.value === k)) options.push({ value: k, label: 'own: ' + k });
+    const kind = parseSkin(k).kind;
+    if ((kind === 'path' || kind === 'extra') && !options.some(o => o.value === k)) options.push({ value: k, label: kind === 'path' ? 'own: ' + k : k });
   }
   const unknown = parseSkin(fileKey).kind === 'unknown';
   return { value: viewKey, options, differs: fileKey !== viewKey, file: fileKey,

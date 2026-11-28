@@ -1,4 +1,4 @@
 /* A skin of the deck's own that only gives the relief other parameters, for
    tests/browser_check.mjs (section skins): read with the ramps, under the
    deck's <deck texture-params>. */
-:root { --ax-texture-params: "cell 300, angle 0, quarter 0.4"; }
+:root { --ax-texture-params: "cell 300, angle 0, warp 0.9"; }

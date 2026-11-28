@@ -385,24 +385,18 @@ Engine version: `engine/VERSION`.
   recipes plus the sections in use instead of all of it. Tour: two `at` boxes that were too small for their text.
   Tests: selftest `overflow`, browser section `overflow` on the new fixture `tests/fixtures/overflow/`, pager checks
   in `demos`.
-- 0.54.0 done: skin `house`, the two modes of the a corporate design system (dark "House", light "Light"),
-  colours from the DS5 tokens of a UI kit (background, text, borders, primary blue; colormap from its blue chart
-  ramp), Open Sans bundled under the OFL in `engine/skins/house/` (subset, WOFF2, listed in `engine/fonts/FONTS.txt`),
-  2 px corners on the panels, a denser smoke (76 %) for its grey tint. Not taken over: the kit's type scale, semantic
-  colours, spacing and shadows.
+- 0.54.0 done: a corporate skin with a bundled OFL font (since 0.59.0 one of the extras, not in this repository).
 - 0.55.0 done: `--ax-axis`, the colour of the axis lines, baselines and ticks of `<scatter>`, `<bars>`, `<histogram>`,
   `<lines>` and `<dendrogram>`, set by a skin per theme; unset, they keep `--ax-line` (no change for the other skins).
-  `house` draws its charts as the corporate design system does (packages/viz of a UI kit): axes as quiet as the grid,
-  both one step stronger than the kit's borderSubtle so they stay visible on a projector. Selftest `axis colour`.
-- 0.56.0 done: icons. `<icon name="alert">` sets one of the 521 icons of the corporate design system (a UI kit,
-  Apache-2.0) in the text colour, one em square (`size`), `.accent`/`.muted` as on text, a second tone in the slide
-  background or `--ax-faint`, a screen-reader `label`; in a diagram box the icon stands above its label. Typos warn
-  with a suggestion. `icons.py` (stdlib) turns the SVG files in `icons/next/` into `engine/icons/next.icons.js`
-  (absolute paths, translate applied, tones instead of colours; `--check`), loaded only by decks with an icon; a
-  gallery `engine/icons/index.html` lists the names. `write` draws icons as it writes text, contour after contour,
-  each part filling when its last contour is drawn (`core/icon.js` `iconPlan`), keeps a drawn icon across a morph,
-  and writes a line of text and icons in one go, left to right (`<li write><icon …></icon> text</li>`). Tour: slide
-  `#icons`. Tests: selftest `icons`, browser section `icons` on `tests/fixtures/icons/`.
+  A skin may draw its axes as quietly as its grid. Selftest `axis colour`.
+- 0.56.0 done: icons. `<icon name="alert">` sets an icon of an icon set in the text colour, one em square (`size`),
+  `.accent`/`.muted` as on text, a second tone in the slide background or `--ax-faint`, a screen-reader `label`; in a
+  diagram box the icon stands above its label. Typos warn with a suggestion. `icons.py` (stdlib) turns SVG files into
+  a module (absolute paths, translate applied, tones instead of colours; `--check`), loaded only by decks with an
+  icon; a gallery lists the names. `write` draws icons as it writes text, contour after contour, each part filling
+  when its last contour is drawn (`core/icon.js` `iconPlan`), keeps a drawn icon across a morph, and writes a line of
+  text and icons in one go, left to right (`<li write><icon …></icon> text</li>`). Tests: selftest `icons`, browser
+  section `icons` on `tests/fixtures/icons/`. (Since 0.59.0 no icon set is bundled.)
 - 0.57.0 done: `write` in Inter. `<h2 class="sans" write>` writes the line in Inter, at the element's weight
   (100 to 900) and, for italic, slanted as the browser slants Inter. `glyphs.py` reads glyf (quadratic) outlines
   too and writes `engine/fonts/inter.glyphs.js` from three static instances of the bundled variable font (100, 400,
@@ -418,3 +412,17 @@ Engine version: `engine/VERSION`.
   for existing talks:** a `write` in a sans deck was Computer Modern up to 0.57.0; `class="serif"` keeps that look.
   Tour: slide `#written` shows both. Tests: fixture `write` is a serif deck now, browser section `icons` checks the
   default and `.serif` on a line.
+- 0.59.0 done: extras, and the repository goes public. A house look that should not be published lives in the
+  git-ignored folder `engine/extras/`, found by name (REFERENCE.md, "Extras"): skins in `extras/skins/<name>.css`
+  (any lower-case name that is not shipped; `?skin=`, `<deck skins>`, `?edit`, `export.py --skin` and
+  `standalone.py` take them), texture patterns in `extras/textures/<kind>.js` (loaded when a scene names the kind,
+  `registerKind` in `core/scene.js`; the shader is built from the built-in kinds plus theirs), and the icon set of
+  `<icon>` in `extras/icons.js` (`icons.py` builds it from `extras/icons/svg/`). Moved out of the repository: the
+  corporate skin of 0.54.0, the skin `red`, the texture pattern `folds` and the icon set. **Visible changes:** the default
+  texture pattern is `pleats` (was `folds`); `skin="red"`, `kind folds` and `<icon>` need the
+  extras (without them: a warning, slate, a flat texture, empty icons); `texture-params` names of folds (`breaks`,
+  `cyl`, `quarter`, `circle`, `raised`, `circleH`, `rim`) are known only with the folds pattern installed. `fjord`
+  is the commented reference skin now. `new_deck.py`/`update_deck.py` copy the extras with the engine, without the
+  icon SVG sources. Tour: the icon slide is gone, a slide of written lines instead. Tests run with and without
+  extras (selftest: a made-up icon set, extras skins checked when installed; browser sections `icons` and the folds
+  kind only with extras).

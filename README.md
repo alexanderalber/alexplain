@@ -172,8 +172,8 @@ Every item links to its section of the reference. The tour has slides for each.
   colours, morph, and stay text in the PDF ([formulas](engine/REFERENCE.md#formulas-tex)); definition,
   theorem and proof blocks as in beamer ([blocks](engine/REFERENCE.md#blocks-definition-theorem-proof)).
 - **Written by hand:** text, icons and lines of both drawn stroke by stroke on arrival, as in
-  manim ([`write`](engine/REFERENCE.md#written-text-write)); 521 icons of the corporate design system
-  in the text colour ([`<icon>`](engine/REFERENCE.md#icons-icon)).
+  manim ([`write`](engine/REFERENCE.md#written-text-write)); icons in the text colour from an
+  icon set you install yourself ([`<icon>`](engine/REFERENCE.md#icons-icon); none is bundled).
 - **Live demos:** any HTML page in a slide, with clear rules for when keys go to the demo and
   when to the talk ([`<demo>`](engine/REFERENCE.md#live-demos-demo)). `python demo_import.py
   <address>` copies a web page with everything it loads into the deck, so it runs offline
@@ -215,12 +215,15 @@ slides, sometimes fonts and frames. Pick one with `<deck skin="paper">`, try oth
 `?skin=paper` in the address, or press Shift+T during the talk to go through them. The
 shipped skins:
 
-`slate` (default) · `red` · `aurora` · `blueprint` · `brutal` · `comic` · `deco` · `fjord` · `forest` · `glass` · `paper` · `riso` · [`scholar`](engine/REFERENCE.md#skins) (formulas and theorems for an audience used to LaTeX beamer) · `sketch` · `soft` · `terminal` · `house`
+`slate` (default) · `aurora` · `blueprint` · `brutal` · `comic` · `deco` · `fjord` · `forest` · `glass` · `paper` · `riso` · [`scholar`](engine/REFERENCE.md#skins) (formulas and theorems for an audience used to LaTeX beamer) · `sketch` · `soft` · `terminal`
 
 ![The same diagram slide, boxes joined by labelled arrows, in every shipped skin, one tile per skin](docs/readme/skins.png)
 
 A skin of your own is a CSS file in the talk folder (`<deck skin="skin/mine.css">`); start from
-a copy of [engine/skins/red.css](engine/skins/red.css), which is commented as the reference.
+a copy of [engine/skins/fjord.css](engine/skins/fjord.css), which is commented as the reference.
+A house look that should not be published (a corporate skin, a licensed icon set, a texture
+pattern of your own) goes into the git-ignored folder `engine/extras/`, where the engine finds
+it by name ([extras](engine/REFERENCE.md#extras-a-house-look-that-stays-private)).
 The [Skins section](engine/REFERENCE.md#skins) has the full list of variables and the contrast
 targets each skin is checked against.
 
@@ -287,15 +290,12 @@ The code is under the [MIT licence](LICENSE), copyright Alexander Alber. A copy 
 Bundled with the engine, under their own licences:
 
 - Fonts: Inter, CMU Serif (Computer Modern Unicode, subset and renamed "AX Modern Serif" as the
-  licence asks of a modified font), the KaTeX fonts, Architects Daughter for the `sketch` skin and Open Sans for the `house` skin, all under the SIL
+  licence asks of a modified font), the KaTeX fonts and Architects Daughter for the `sketch` skin, all under the SIL
   Open Font License 1.1 ([engine/fonts/FONTS.txt](engine/fonts/FONTS.txt)).
 - [KaTeX](https://katex.org/), the one piece of third-party code: an unchanged copy in
   `engine/vendor/katex/` under the MIT licence ([LICENSE](engine/vendor/katex/LICENSE),
   origin and checksums in [SOURCE.txt](engine/vendor/katex/SOURCE.txt)). It is loaded only by
   decks that contain a formula.
-- Icons of the corporate design system (a UI kit) under the Apache License 2.0
-  ([engine/icons/LICENSE-next.txt](engine/icons/LICENSE-next.txt), origin in
-  [icons/next/SOURCE.txt](icons/next/SOURCE.txt)), loaded only by decks with an icon.
 - Colormaps sampled from matplotlib, with the terms of each map's authors
   ([engine/COLORMAPS.txt](engine/COLORMAPS.txt)), and the PowerPoint shape geometry from the
   ECMA-376 standard used by the import ([engine/PPTX_PRESETS.txt](engine/PPTX_PRESETS.txt)).

@@ -7,33 +7,33 @@
 // "kind rings, cell 160, fold 0.7": numbers, and for kind one of KINDS.
 // No DOM access here; texture.js reads the variable and applies the result.
 
-// The patterns. folds is the original relief and the default; css draws no
-// relief at all, the skin paints .ax-texture-css itself (alexplain.css).
-export const KINDS = ['folds', 'pleats', 'rings', 'rays', 'dots', 'contours', 'css'];
+// The patterns. pleats is the default; css draws no relief at all, the skin
+// paints .ax-texture-css itself (alexplain.css). More kinds come from the
+// extras (engine/extras/textures/<name>.js, see "Extras" in REFERENCE.md):
+// texture.js loads one when a scene names it and adds it with registerKind.
+// The order is the shader's: the built-in kinds keep their index, an extra
+// kind is appended.
+export const KINDS = ['pleats', 'rings', 'rays', 'dots', 'contours', 'css'];
+// How many kinds the engine has itself (the extras follow in KINDS).
+export const BUILTIN_KINDS = KINDS.length;
 // How kind css cuts its .ax-texture-css elements on screen: one per run of
 // neighbouring slides of one colour (run, the default) or one per slide.
 export const WINDOWS = ['run', 'slide'];
 
-// Engine defaults. The first block is the folds scene as it always was; the
-// second the parameters of the other kinds (unused by folds, so its look does
-// not change). All numbers are uniforms of the shader.
+// Engine defaults. The first block holds what every relief shares (grid,
+// light, the moving edge); the second the parameters of single kinds. Each
+// kind starts from its own values over these (KIND_SCENE). An extra kind may
+// add parameters of its own (registerKind). All numbers are uniforms of the shader.
 export const SCENE = {
-  kind: 'folds',      // the pattern, one of KINDS
+  kind: 'pleats',     // the pattern, one of KINDS
   cell: 600,          // grid cell (slide px); pleat, ring or dot pitch; size of the hills of contours
   gridY: 250,         // y of one row line (slide px)
   angle: 0.45,        // turn of the grid (rad), 0 for rows along x
   parallax: 0.2,      // the relief moves this share of the camera travel
-  breaks: 0.5,        // chance of a panel border between two cells (at most 4 cells anyway)
-  cyl: 1,             // share of the panels that are cylinders, the rest are cones
   tilt: 1.4,          // largest tilt of a surface normal (rad): how steep the relief is
-  quarter: 0,         // share of the cells with a quarter disc
-  circle: 0,          // chance of a large circle per block of 5 columns
-  raised: 0.3,        // share of the panels raised above their neighbours
-  height: 60,         // height of raised panels, quarter discs and dots (slide px), for the offset of their shadows
-  circleH: 120,       // height of the circles above the panels (slide px)
+  height: 60,         // height of what throws a shadow, dots for example (slide px), for the offset of the shadows
   shadow: 0.44,       // share of the brightness a shadow takes at most
   shadowW: 117,       // width of the soft shadow edge (slide px)
-  rim: 0.19,          // thin highlight on arcs facing the light
   amb: 0.1,           // brightness of a surface facing away from the light
   sharp: 2.6,         // exponent on the light, higher is more contrast
   exposure: 1,        // brightness scale before clipping
@@ -60,7 +60,6 @@ export const SCENE = {
 // What each kind starts from, over SCENE: a pattern named alone looks right.
 // A skin or a deck sets single values over these.
 export const KIND_SCENE = {
-  folds: {},
   pleats: { cell: 150, angle: 0.62, tilt: 0.45, fold: 0.7, vary: 0.35, warp: 0.6, sharp: 1.5, amb: 0.18, exposure: 1.05, pool: 1100, bokeh: 0, shadowW: 40 },
   rings: { cell: 120, angle: 0, tilt: 0.42, fold: 0.5, vary: 0.25, spread: 2600, sharp: 1.5, amb: 0.2, exposure: 1.05, pool: 1100, bokeh: 0 },
   rays: { cell: 400, angle: 0, tilt: 0.5, fold: 1, vary: 0.4, spread: 4200, count: 28, sharp: 1.6, amb: 0.18, exposure: 1.05, pool: 1100, bokeh: 0 },
@@ -73,7 +72,6 @@ export const KIND_SCENE = {
 // az, el, pool, bokeh, bokehP), parallax and the moving edge (bulge,
 // edgeShadow, edgeW), which every relief has. For tune.html and the reference.
 export const KIND_USES = {
-  folds: ['cell', 'gridY', 'angle', 'breaks', 'cyl', 'tilt', 'quarter', 'circle', 'raised', 'height', 'circleH', 'shadow', 'shadowW', 'rim'],
   pleats: ['cell', 'angle', 'tilt', 'fold', 'vary', 'warp'],
   rings: ['cell', 'angle', 'tilt', 'fold', 'vary', 'spread'],
   rays: ['angle', 'tilt', 'fold', 'vary', 'spread', 'count'],
@@ -82,8 +80,40 @@ export const KIND_USES = {
   css: ['parallax', 'window'],
 };
 
+// The kinds a scene text names that may come from the extras: names that
+// are not (yet) in KINDS. texture.js loads engine/extras/textures/<name>.js
+// for each before it parses the text, so its parameters count as known.
+export function sceneKinds(text) {
+  let s = String(text ?? '').trim();
+  if (/^(["']).*\1$/s.test(s)) s = s.slice(1, -1);
+  const out = [];
+  for (const part of s.split(',')) {
+    const words = part.trim().split(/\s+/);
+    if (words.length === 2 && words[0] === 'kind' && /^[a-z][a-z0-9-]*$/.test(words[1]) && !KINDS.includes(words[1])) out.push(words[1]);
+  }
+  return out;
+}
+
+// Adds a kind of the extras. mod: the default export of its module,
+// { params, defaults, uses, glsl } (see engine/texture.js for glsl):
+// params its own parameters with their defaults (numbers; they join SCENE
+// and become uniforms), defaults its values over SCENE (as KIND_SCENE),
+// uses the parameters it reads besides the light. A name that is there
+// already is left alone. Returns the kind's index in KINDS.
+export function registerKind(name, mod = {}) {
+  if (KINDS.includes(name)) return KINDS.indexOf(name);
+  for (const [k, v] of Object.entries(mod.params || {})) {
+    if (!(k in SCENE) && Number.isFinite(v)) SCENE[k] = v;
+  }
+  KIND_SCENE[name] = { ...(mod.defaults || {}) };
+  KIND_USES[name] = [...(mod.uses || [])];
+  KINDS.push(name);
+  return KINDS.length - 1;
+}
+
 // text: the list; known: the parameters with their defaults (names allowed);
-// source: how the problems name the origin. kind takes a name of KINDS, window
+// source: how the problems name the origin. kind takes a name of KINDS (an
+// extra kind once it is registered: texture.js loads it first, see sceneKinds), window
 // one of WINDOWS, every other parameter a number. A CSS string ("...") is unquoted first.
 export function parseSceneParams(text, known, { source = 'texture-params' } = {}) {
   const params = {}, problems = [];
@@ -96,7 +126,7 @@ export function parseSceneParams(text, known, { source = 'texture-params' } = {}
     if (!(name in known)) problems.push(`${source}: unknown parameter "${name}", allowed are ${Object.keys(known).join(', ')}`);
     else if (name === 'kind') {
       if (words.length === 2 && KINDS.includes(value)) params.kind = value;
-      else problems.push(`${source}: "${part.trim()}": kind is one of ${KINDS.join(', ')}`);
+      else problems.push(`${source}: "${part.trim()}": kind is one of ${KINDS.join(', ')}, or a kind installed in engine/extras/textures/`);
     }
     else if (name === 'window') {
       if (words.length === 2 && WINDOWS.includes(value)) params.window = value;

@@ -401,13 +401,13 @@ def test_deck_attr():
           .split("</data>")[1] == SMALL.split("</data>")[1])
     check("summary deck set", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "themes", "value": "light dark"})
           == "Themes: light dark")
-    check("summary deck skin", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "skin", "value": "red"})
-          == "Skin: red")
-    check("summary deck skin removed", summary(SMALL.replace('<deck theme="dark">', '<deck theme="dark" skin="red">'),
+    check("summary deck skin", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "skin", "value": "fjord"})
+          == "Skin: fjord")
+    check("summary deck skin removed", summary(SMALL.replace('<deck theme="dark">', '<deck theme="dark" skin="fjord">'),
                   {"op": "set-attr", "target": "deck", "name": "skin", "value": False})
           == "Skin: slate (default)")
-    check("deck attr: skin written and removed", st(ops(SMALL, {"op": "set-attr", "target": "deck", "name": "skin", "value": "red"}))
-          == '<deck theme="dark" skin="red">' and ops(ops(SMALL, {"op": "set-attr", "target": "deck", "name": "skin", "value": "red"}),
+    check("deck attr: skin written and removed", st(ops(SMALL, {"op": "set-attr", "target": "deck", "name": "skin", "value": "fjord"}))
+          == '<deck theme="dark" skin="fjord">' and ops(ops(SMALL, {"op": "set-attr", "target": "deck", "name": "skin", "value": "fjord"}),
           {"op": "set-attr", "target": "deck", "name": "skin", "value": False}) == SMALL)
     check("summary deck progress on", summary(SMALL, {"op": "set-attr", "target": "deck", "name": "progress", "value": True})
           == "Progress bar on")
@@ -564,7 +564,7 @@ def test_eol(lf, tmp):
         "new": [{"op": "insert", "to": 4, "source": '<slide>\n    <h2>New</h2>\n  </slide>'}],
         "insert at the end": [{"op": "insert", "to": N, "source": '<slide>\n  <h2>End</h2>\n</slide>'}],
         "delete": [{"op": "delete", "from": [2, 3]}],
-        "deck attr": [{"op": "set-attr", "target": "deck", "name": "skin", "value": "red"}],
+        "deck attr": [{"op": "set-attr", "target": "deck", "name": "skin", "value": "fjord"}],
         "deck attr removed": [{"op": "set-attr", "target": "deck", "name": "progress", "value": False}],
     }
     page = tmp / "index.html"

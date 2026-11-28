@@ -23,7 +23,7 @@ import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinCycle, nextSkin, startSkin
 import { parseSnap, snapAt, slideSpace, parseSlideSpacing } from './core/snap.js';
 import { readTurnLook, turnPlan, turnDirection, MIN_GAP } from './core/turn.js';
 
-export const VERSION = '0.58.0';
+export const VERSION = '0.59.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -73,15 +73,15 @@ const standalone = () => document.documentElement.hasAttribute('data-ax-standalo
 // changes skin live). Standalone: the deck's skin alone.
 const skinsOf = deck => skinCycle(standalone() ? deck.getAttribute('skin') || DEFAULT_SKIN : deck.getAttribute('skins'), deck.getAttribute('skin'));
 
-// The skin to start with: ?skin= (shipped names only) over the skin of the
+// The skin to start with: ?skin= (names only, no paths) over the skin of the
 // last visit in this tab (while <deck skin> is unchanged) over <deck skin>.
 function startSkin(deck) {
   if (standalone()) return deck.getAttribute('skin') || '';
   let param = new URLSearchParams(location.search).get('skin');
   if (param !== null) {
     param = param.trim();
-    if (!SKINS.includes(param)) {
-      warn(`?skin=${param}: unknown skin; the address takes the shipped ones only (${SKINS.join(', ')})`);
+    if (!['default', 'builtin', 'extra'].includes(parseSkin(param).kind)) {
+      warn(`?skin=${param}: unknown skin; the address takes names only (shipped: ${SKINS.join(', ')}; or one of engine/extras/skins/)`);
       param = null;
     }
   }
@@ -126,6 +126,7 @@ async function setSkinSheet(value, { boot = false } = {}) {
     skinLink = null;
     skinName = DEFAULT_SKIN;
     warn(p.kind === 'path' ? `<deck skin="${v}">: stylesheet cannot be loaded (check the path, relative to index.html); using slate`
+      : p.kind === 'extra' ? `skin ${v}: unknown skin, neither shipped (${SKINS.join(', ')}) nor installed as engine/extras/skins/${v}.css; using slate`
       : `skin ${v}: engine/skins/${v}.css cannot be loaded; using slate`);
     return skinName;
   }
@@ -155,7 +156,7 @@ async function loadEffects(names) {
 
 function build(deck, effects) {
   // ?print shows the print layout on screen (export.py uses it), ?theme=light
-  // starts in that theme (?skin=red in that skin, see boot), ?dev shows slide number and id, ?edit the slide
+  // starts in that theme (?skin=fjord in that skin, see boot), ?dev shows slide number and id, ?edit the slide
   // overview (engine/edit.js, built on the print layout; ?print wins).
   // ?speed=100 overrides <deck speed> for this page load (for checking a deck
   // quickly); it is written into the attribute so every module that reads
@@ -307,7 +308,7 @@ function build(deck, effects) {
       for (const t of deck.querySelectorAll('tex:not([data-ax-tex])')) { t.setAttribute('data-ax-tex', t.textContent.trim()); t.classList.add('ax-tex-error'); }
     })
     : Promise.resolve();
-  // <icon>: icons of the corporate design system (engine/icon.js). The module and
+  // <icon>: icons of the installed set (engine/icon.js, engine/extras/icons.js). The module and
   // the set are fetched only by a deck that has one; the boxes have their size
   // already (alexplain.css), so nothing moves when the drawings arrive.
   const icons = deck.querySelector('icon')
@@ -598,7 +599,7 @@ function build(deck, effects) {
   }
   // Everything that holds resolved colours follows the variables in force:
   // demos, texture, scatter plots, charts, graded pictures and their glows,
-  // print pictures of the folds, effect modules. After a theme or skin switch.
+  // print pictures of the relief, effect modules. After a theme or skin switch.
   function relook() {
     demos?.broadcast(themeMessage(theme));
     relayout();
@@ -615,7 +616,7 @@ function build(deck, effects) {
     emit('theme', theme);
     return graded;
   }
-  // The skin at run time: setSkin('red'), a path relative to the page, or
+  // The skin at run time: setSkin('fjord'), a path relative to the page, or
   // '' / 'slate' for the default. Resolves with the name in force once the
   // stylesheet is in and everything is redrawn. Fires the module event skin
   // (and theme, the colours changed) and alexplain:skin on document. The

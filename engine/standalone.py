@@ -679,14 +679,21 @@ def build(deck_dir, out_file, keep_comments=False, max_mb=100.0, log=print):
     # [write]: its module and glyph outlines (about 0.2 MB a cut) only for a deck that writes.
     has_write = bool(re.search(r'<[a-z][\w-]*\b[^>]*?\swrite(?=[\s=/>])', RAW.sub('', html), re.I))
 
+    # <icon>: the installed set (engine/extras/icons.js) only for a deck with an icon, and only if there is one.
+    has_icons = bool(re.search(r'<icon\b', RAW.sub('', html))) and (engine / 'extras' / 'icons.js').is_file()
+
     # The mark the engine reads: one skin, no ?edit, no E, no Shift+T, no ?skin=.
     html, n = re.subn(r'<html\b', '<html data-ax-standalone', html, count=1, flags=re.I)
     if not n:
         raise BuildError('index.html has no <html> element')
 
     # JavaScript: the engine (KaTeX only for a deck with formulas), fx modules.
-    bundler = Bundler(deck_dir, exclude=EXCLUDE + (() if has_tex else ('tex.js',)) + (() if has_write else ('write.js',)))
+    bundler = Bundler(deck_dir, exclude=EXCLUDE + (() if has_tex else ('tex.js',)) + (() if has_write else ('write.js',))
+                       + (() if has_icons else ('extras/icons.js', rel(engine / 'extras' / 'icons.js', deck_dir))))
     entry_key = bundler.add(entry)
+    # Texture kinds of engine/extras/textures/ (texture.js imports them by a computed name).
+    for p in sorted((engine / 'extras' / 'textures').glob('*.js')):
+        bundler.add(p)
     for fx in re.split(r'[\s,]+', deck_attrs.get('fx', '').strip()):
         if not fx:
             continue
@@ -717,6 +724,8 @@ def build(deck_dir, out_file, keep_comments=False, max_mb=100.0, log=print):
     html = re.sub(r'(<style\b[^>]*>)(.*?)(</style>)', lambda mm: mm.group(1) + inline_css(mm.group(2), deck_dir, stats) + mm.group(3), html, flags=re.S | re.I)
     if skin and skin != 'slate':
         sp = local_file(skin, deck_dir) if ('/' in skin or skin.endswith('.css')) else engine / 'skins' / f'{skin}.css'
+        if sp and not sp.exists() and not ('/' in skin or skin.endswith('.css')):
+            sp = engine / 'extras' / 'skins' / f'{skin}.css'   # a skin of the extras (see REFERENCE.md, Extras)
         if not sp or not sp.exists():
             raise BuildError(f'<deck skin="{skin}">: stylesheet not found')
         table.add(sp, cat='css', text=inline_css(sp.read_text('utf-8'), sp.parent, stats))

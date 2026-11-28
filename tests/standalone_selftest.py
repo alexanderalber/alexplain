@@ -310,8 +310,8 @@ def tour_checks(page, url, served_total):
     check("tour: no console error after the keys", not p.cdp.errors, p.errors())
     p.open(url + "?edit")
     check("tour: ?edit does nothing", p.js("!document.documentElement.classList.contains('ax-edit') && !alexplain.edit && alexplain.total") == served_total)
-    p.open(url + "?skin=red")
-    check("tour: ?skin=red does nothing", p.js("alexplain.skin") == "riso" and not p.cdp.warnings, p.js("alexplain.skin"))
+    p.open(url + "?skin=fjord")
+    check("tour: ?skin=fjord does nothing", p.js("alexplain.skin") == "riso" and not p.cdp.warnings, p.js("alexplain.skin"))
 
     # Every slide with the arrow key.
     p.open(url + "?speed=100")

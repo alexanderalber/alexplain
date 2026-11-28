@@ -3,8 +3,9 @@
 import { closest } from './check.js';
 import { contours } from './write.js';
 
-// The set every <icon> draws from today (engine/icons/next.icons.js).
-export const ICON_SET = 'next';
+// The module every <icon> draws from: the installed set (icons.py builds it;
+// the repository ships none, see "Extras" in REFERENCE.md).
+export const ICON_MODULE = 'engine/extras/icons.js';
 
 // A name as the author may write it -> the key in the set: AddAlt, add-alt,
 // add_alt, "add alt" and addalt all find add-alt.
@@ -14,13 +15,13 @@ const squash = s => String(s ?? '').toLowerCase().replace(/[\s_-]+/g, '');
 // { name, icon } or { problem } (with a suggestion when one is near).
 export function findIcon(set, value) {
   const raw = String(value ?? '').trim();
-  if (!raw) return { problem: '<icon>: name="..." is missing (the gallery lists the names: engine/icons/index.html)' };
+  if (!raw) return { problem: '<icon>: name="..." is missing (the gallery lists the names: engine/extras/icons/index.html)' };
   if (Object.hasOwn(set, raw)) return { name: raw, icon: set[raw] };
   const key = squash(raw);
   const hit = Object.keys(set).find(n => squash(n) === key);
   if (hit) return { name: hit, icon: set[hit] };
   const near = closest(raw.toLowerCase(), Object.keys(set));
-  return { problem: `<icon name="${raw}">: no such icon${near ? ` (did you mean ${near}?)` : ''}; the names are in engine/icons/index.html` };
+  return { problem: `<icon name="${raw}">: no such icon${near ? ` (did you mean ${near}?)` : ''}; the names are in engine/extras/icons/index.html` };
 }
 
 // size="2": the icon's edge in em (1 without the attribute). { em } or { em: 1, problem }.

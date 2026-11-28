@@ -81,7 +81,7 @@
   </div>
   <h4>Pattern</h4>
   <div class="head"><select id="kind"></select></div>
-  <h4>Variants (folds)</h4>
+  <h4>Variants (light and edge)</h4>
   <div class="head" id="presets"></div>
   <small>Paging with the arrow keys keeps working; after a slider, click the slide briefly.</small>
   <div id="sliders"></div>
@@ -99,13 +99,13 @@
 import { PARAMS } from '../../engine/texture.js';
 import { SCENE, KINDS, KIND_SCENE, KIND_USES } from '../../engine/core/scene.js';
 
-// name: [label, min, max, step]
+// name: [label, min, max, step]. Parameters of a kind of the extras have no
+// slider here; set them in the copied text.
 const RANGES = {
   cell: ['Grid', 300, 1400, 10], gridY: ['Row offset', 0, 700, 10], angle: ['Rotation', -1.57, 1.57, 0.01], parallax: ['Parallax', 0, 1, 0.01],
-  breaks: ['Field edges', 0, 1, 0.01], cyl: ['Cylinder', 0, 1, 0.01], tilt: ['Curvature', 0, 1.57, 0.01],
-  quarter: ['Quarter circles', 0, 1, 0.01], circle: ['Large circles', 0, 1, 0.01], raised: ['Raised fields', 0, 1, 0.01],
-  height: ['Height', 0, 300, 1], circleH: ['Circle height', 0, 400, 1], shadow: ['Shadow depth', 0, 1, 0.01],
-  shadowW: ['Shadow width', 5, 500, 1], rim: ['Rim light', 0, 1, 0.01], amb: ['Ambient light', 0, 0.6, 0.01],
+  tilt: ['Curvature', 0, 1.57, 0.01],
+  height: ['Height', 0, 300, 1], shadow: ['Shadow depth', 0, 1, 0.01],
+  shadowW: ['Shadow width', 5, 500, 1], amb: ['Ambient light', 0, 0.6, 0.01],
   sharp: ['Contrast', 0.3, 5, 0.05], exposure: ['Exposure', 0.5, 3, 0.01], gamma: ['Gamma', 0.3, 2.5, 0.01],
   az: ['Light direction', 0, 6.28, 0.01], el: ['Light elevation', 0.1, 1.5, 0.01], pool: ['Light pool', 0, 3000, 10],
   bokeh: ['Light spots', 0, 0.6, 0.01], bokehP: ['Spot share', 0, 1, 0.01],
@@ -120,8 +120,6 @@ const defaults = () => ({ ...SCENE, ...KIND_SCENE[PARAMS.kind] });
 let DEFAULT = defaults();
 const PRESETS = {
   'Default': {},
-  'large, calm': { cell: 1000, quarter: 0.1, circle: 0.35, raised: 0.2, shadowW: 220, bokeh: 0.08 },
-  'fine-grained': { cell: 480, quarter: 0.3, circle: 0.6, raised: 0.4, shadowW: 90 },
   'soft, bright': { amb: 0.3, sharp: 1.0, exposure: 1.9, shadow: 0.6, shadowW: 260, bokeh: 0.2 },
   'hard, dark': { amb: 0.02, sharp: 2.6, exposure: 1.4, shadow: 0.95, shadowW: 70, pool: 800 },
   'light from the right': { az: 5.6 },
@@ -162,7 +160,8 @@ kindSel.addEventListener('change', () => { tune(null); tune({ kind: kindSel.valu
 for (const [name, p] of Object.entries(PRESETS)) {
   const b = document.createElement('button');
   b.textContent = name;
-  b.addEventListener('click', () => { tune(null); setAll({ kind: 'folds', ...p }); });
+  // A variant of the pattern in force.
+  b.addEventListener('click', () => { const kind = PARAMS.kind; tune(null); setAll({ kind, ...p }); });
   document.getElementById('presets').append(b);
 }
 document.getElementById('reset').addEventListener('click', () => {
@@ -200,7 +199,7 @@ for (const b of document.querySelectorAll('[data-theme]')) b.addEventListener('c
 function dump() {
   const changed = Object.fromEntries(Object.keys(RANGES).filter(k => PARAMS[k] !== DEFAULT[k]).map(k => [k, PARAMS[k]]));
   const ramps = [...document.querySelectorAll('.ramp')].map(d => `${d.dataset.var}: ${[...d.querySelectorAll('input')].map(x => x.value).join(', ')};`);
-  const params = [...(PARAMS.kind !== 'folds' ? [`kind ${PARAMS.kind}`] : []), ...Object.entries(changed).map(([k, v]) => `${k} ${v}`)].join(', ');
+  const params = [`kind ${PARAMS.kind}`, ...Object.entries(changed).map(([k, v]) => `${k} ${v}`)].join(', ');
   document.getElementById('out').value = `<deck texture-params="${params}">\n--ax-texture-params: "${params}";\n` + ramps.join('\n');
 }
 

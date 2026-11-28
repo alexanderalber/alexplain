@@ -13,7 +13,17 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 TEMPLATE = REPO / "template"
 ENGINE = REPO / "engine"
-IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.bak")   # local leftovers, not part of a deck
+_LEFTOVERS = shutil.ignore_patterns("__pycache__", "*.pyc", "*.bak")   # local leftovers, not part of a deck
+
+
+def IGNORE(folder, names):
+    """What copytree leaves out: local leftovers, and the SVG sources of an
+    installed icon set (engine/extras/icons/svg/, only icons.py reads them;
+    a deck needs the built engine/extras/icons.js)."""
+    out = set(_LEFTOVERS(folder, names))
+    if pathlib.Path(folder).as_posix().endswith("extras/icons"):
+        out.add("svg")
+    return out
 
 
 def ask_folder():

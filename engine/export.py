@@ -1,6 +1,6 @@
 """Exports an alexplain deck as PDF and as PPTX (one image per slide).
 
-    python export.py [DECK_FOLDER] [--pdf] [--pptx] [--theme light] [--skin red] [--scale 2] [--page NAME.html]
+    python export.py [DECK_FOLDER] [--pdf] [--pptx] [--theme light] [--skin fjord] [--scale 2] [--page NAME.html]
 
 Without arguments (Run button) it exports the deck that holds this engine copy,
 in both formats, to export/ inside the deck folder. In the framework repo that
@@ -448,10 +448,12 @@ def write_pptx(path, pngs, title):
 # --- Flow ---------------------------------------------------------------------------
 
 def shipped_skins():
-    """The skins of this engine copy, as engine/core/skins.js lists them: slate
-    (inline in alexplain.css) and every engine/skins/NAME.css."""
+    """The skins of this engine copy: slate (inline in alexplain.css), every
+    engine/skins/NAME.css (as engine/core/skins.js lists them) and every skin
+    of the extras, engine/extras/skins/NAME.css (git-ignored, see REFERENCE.md)."""
     here = pathlib.Path(__file__).resolve().parent
-    return ["slate"] + sorted(p.stem for p in (here / "skins").glob("*.css"))
+    names = {p.stem for p in (here / "skins").glob("*.css")} | {p.stem for p in (here / "extras" / "skins").glob("*.css")}
+    return ["slate"] + sorted(names)
 
 
 def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html", log=None, json_out=None, skin=None):

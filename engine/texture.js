@@ -1,8 +1,8 @@
 // Textured interlude slides: <slide texture>, <slide texture="accent|neutral">,
 // or <slide texture="assets/x.jpg">. The texture is for a title or a break
 // between sections, not a background for pictures or charts.
-//   - accent, neutral: folds, a relief of bent panels on a turned grid, with cast
-//     shadows, drawn by WebGL; quarter discs and large circles on request.
+//   - accent, neutral: a relief drawn by WebGL (pleats unless the skin or
+//     the deck picks another pattern, see below).
 //     <deck texture-params="..."> sets the scene per deck (PARAMS below).
 //     The relief is one piece for the whole deck; a textured slide is a
 //     window onto it.
@@ -24,7 +24,8 @@
 // the relief sticks to the slides (no parallax) and the edge stays straight.
 // Without WebGL2 a textured slide gets the second colour of its ramp, flat.
 // Patterns: kind in the scene (engine/core/scene.js) picks what the relief
-// shows: folds (the default above), pleats, rings, rays, dots or contours,
+// shows: pleats (the default), rings, rays, dots or contours, or a kind of
+// the extras (engine/extras/textures/, loaded when named; see fragment()),
 // all lit the same way and coloured through the same ramp. kind css draws no
 // relief: the skin paints .ax-texture-css elements itself, one per window on
 // screen (in the world, moved with the camera; a run of slides, or one slide
@@ -35,7 +36,7 @@
 // The scene in force: the engine defaults, the skin's --ax-texture-params,
 // <deck texture-params>, tuning (resolveScene in core/scene.js).
 import { parseColor } from './core/morph.js';
-import { SCENE, KINDS, parseSceneParams, resolveScene, textureWindows } from './core/scene.js';
+import { SCENE, KINDS, BUILTIN_KINDS, parseSceneParams, resolveScene, textureWindows, sceneKinds, registerKind } from './core/scene.js';
 import { warn } from './warn.js';
 
 const RES = 0.75;               // canvas pixels per screen pixel
@@ -44,20 +45,27 @@ const RES = 0.75;               // canvas pixels per screen pixel
 // their meaning). One object that update() and tune() change in place, so
 // the tuning deck may hold on to it.
 export const PARAMS = { ...SCENE };
-// The numbers among them, each a uniform P_<name> of the shader.
-const NUMBERS = Object.keys(SCENE).filter(k => typeof SCENE[k] === 'number');
+// The numbers among them, each a uniform P_<name> of the shader (an extra
+// kind may add some, so this is asked anew for each shader).
+const numbers = () => Object.keys(SCENE).filter(k => typeof SCENE[k] === 'number');
+// The kinds of the extras registered so far: { name, glsl }, in KINDS order.
+const EXTRA = [];
 
 const VERT = `#version 300 es
 in vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
 
-// The scene. The relief comes from a hash of the grid cell, so it goes on for
-// any number of slides. Each row of the grid is cut into panels of one to
-// four cells; a panel is a bent surface (a cylinder across x or y, or a cone
-// around one of its corners, a fan of light). Some panels are raised and
-// throw shadows on their neighbours, some cells carry a quarter disc above
-// the panel, and every few columns a large circle sits on a grid node above
-// everything, split along its row line into two surfaces.
-const FOLDS = `#version 300 es
+// The scene: a relief lit from one side, run through the ramp. The relief
+// comes from hashes of a grid, so it goes on for any number of slides.
+// A kind of the extras brings its GLSL as text (engine/extras/textures/
+// <name>.js, default export { params, defaults, uses, glsl }): glsl defines
+// float relief_<name>(vec2 p, vec3 L, vec2 toL, float aa, float cot), the
+// brightness 0 to 1 at p (grid px, turned by angle), L the light turned with
+// the grid, toL its direction in the plane, aa one canvas pixel in grid px,
+// cot the cotangent of the light's height; and may use h(), tilt(), lit(),
+// soft(), noise(), hills(), pleat() and the uniforms P_<parameter>. Names of
+// its own helpers are best prefixed with the kind's name.
+const ident = name => name.replace(/-/g, '_');
+const fragment = () => `#version 300 es
 precision highp float;
 uniform vec2 uRes;      // canvas size in px
 uniform float uUnit;    // world px per canvas px
@@ -70,59 +78,19 @@ uniform int uFlow;      // 0 row: the windows span x; 1 column: they span y
 uniform float uCamY;    // world y of the top of the slide frame on screen (0 in a row)
 uniform vec3 uRamp[8];  // two ramps of four colours
 // PARAMS as uniforms: tuning changes them without compiling the shader again.
-uniform float ${NUMBERS.map(k => 'P_' + k).join(', ')};
-uniform int uKind;      // the pattern: 0 folds, 1 pleats, 2 rings, 3 rays, 4 dots, 5 contours (KINDS)
+uniform float ${numbers().map(k => 'P_' + k).join(', ')};
+uniform int uKind;      // the pattern: 0 pleats, 1 rings, 2 rays, 3 dots, 4 contours, 5 css; the extras from 6 on (KINDS)
 out vec4 o;
-#define G P_cell
 float h(vec2 c, float k) { return fract(sin(dot(vec3(c, k), vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-// Is there a panel border between cells i and i + 1 of row j?
-bool border(float i, float j) {
-  return h(vec2(i, j), 1.0) < P_breaks || mod(i + floor(4.0 * h(vec2(0.5, j), 2.0)), 4.0) > 2.5;
-}
 // Normal of a surface tilted by t (rad) toward dir.
 vec3 tilt(vec2 dir, float t) { return vec3(dir * sin(t), cos(t)); }
-// Tilts at both ends of a surface, of opposite sense, so that it runs from
-// lit to dark for most directions of the light.
-vec2 tilts(vec2 id, float k) {
-  float s = h(id, k) < 0.5 ? -1.0 : 1.0;
-  return s * P_tilt * vec2(0.3 + 0.7 * h(id, k + 1.0), -0.2 - 0.8 * h(id, k + 2.0));
-}
-// Surface around C, tilted radially: t.x at C, t.y from distance R on.
-vec3 radial(vec2 p, vec2 C, float R, vec2 t) {
-  vec2 d = p - C;
-  float r = length(d);
-  return tilt(d / max(r, 1e-3), mix(t.x, t.y, min(r / R, 1.0)));
-}
 float lit(vec3 n, vec3 L, float albedo) { return albedo * (P_amb + (1.0 - P_amb) * pow(max(dot(n, L), 0.0), P_sharp)); }
-// Large circle of block b (5 columns): centre on a grid node, radius 1, 1.5
-// or 2 cells; radius 0 for none.
-vec3 circle(float b) {
-  vec2 id = vec2(b, 0.5);
-  if (h(id, 20.0) > P_circle) return vec3(0.0);
-  return vec3(vec2(b * 5.0 + 1.0 + floor(4.0 * h(id, 21.0)), floor(3.0 * h(id, 22.0))) * G,
-              G * (1.0 + 0.5 * floor(3.0 * h(id, 23.0))));
-}
-// First and last cell of the panel that holds cell i of row j.
-vec2 run(float i, float j) {
-  float a = i, b = i;
-  for (int k = 0; k < 3; k++) { if (border(a - 1.0, j)) break; a -= 1.0; }
-  for (int k = 0; k < 3; k++) { if (border(b, j)) break; b += 1.0; }
-  return vec2(a, b);
-}
-bool raised(vec2 id) { return h(id, 40.0) < P_raised; }
 // Soft shadow of a shape whose signed distance, seen from p along the
 // light, is d: full inside, fading over the shadow width outside.
 float soft(float d) { return exp(-max(d, 0.0) / P_shadowW); }
-float box(vec2 p, vec2 lo, vec2 hi) { vec2 q = max(lo - p, p - hi); return max(q.x, q.y); }
-// Quarter disc of cell c: centre on one of its corners, radius one cell,
-// clipped to the cell. x, y: centre, z: 1 if there is one.
-vec3 quarter(vec2 c) {
-  return vec3((c + step(0.5, vec2(h(c, 11.0), h(c, 12.0)))) * G, h(c, 10.0) < P_quarter ? 1.0 : 0.0);
-}
-float quarterSd(vec2 p, vec2 c, vec2 C) { return max(length(p - C) - G, box(p, c * G, c * G + G)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
-// --- The other patterns -------------------------------------------------
+// --- The patterns ---------------------------------------------------------
 // Slope (rad) across a pleat: u counts pleats, the crests and creases lie at
 // the quarters; du is one canvas pixel in u, so a crisp crease has no stairs;
 // t is the largest slope. fold 0 is a round wave, 1 two flat faces.
@@ -147,10 +115,10 @@ float rays(vec2 d, vec2 id, vec3 L, float aa) {
   float s = pleat(u, du, P_tilt * (1.0 - P_vary * h(vec2(k, sid), 84.0))) * (1.0 - smoothstep(0.12, 0.45, du));
   return lit(tilt(vec2(-d.y, d.x) / r, s), L, 1.0 - 0.3 * P_vary * h(vec2(k, sid), 85.0));
 }
-// Brightness of the patterns other than folds at p (grid coordinates, the
-// light L turned with them).
+// Brightness of the built-in patterns at p (grid coordinates, the light L
+// turned with them).
 float relief(vec2 p, vec3 L, vec2 toL, float aa, float cot) {
-  if (uKind == 1) {
+  if (uKind == 0) {
     // Pleats: parallel folds across x, bent along y by warp.
     float A = P_warp * P_cell, a = 3.0 * P_cell, b = 7.3 * P_cell;
     float x = p.x + A * (sin(p.y / a) + 0.5 * sin(p.y / b + 1.7));
@@ -159,7 +127,7 @@ float relief(vec2 p, vec3 L, vec2 toL, float aa, float cot) {
     float s = pleat(u, aa / P_cell, P_tilt * (1.0 - P_vary * h(vec2(k, 0.5), 80.0)));
     return lit(tilt(dir, s), L, 1.0 - 0.3 * P_vary * h(vec2(k, 0.5), 81.0));
   }
-  if (uKind == 2) {
+  if (uKind == 1) {
     // Rings: pleats along the distance to the centres nearby, joined by a
     // smooth minimum, so the rings of two centres flow into each other.
     vec2 b = floor(p / P_spread), g = vec2(0.0);
@@ -175,7 +143,7 @@ float relief(vec2 p, vec3 L, vec2 toL, float aa, float cot) {
     float s = pleat(u, aa / P_cell, P_tilt * (1.0 - P_vary * h(vec2(k, 0.5), 82.0))) * smoothstep(0.0, 0.35, gn);
     return lit(tilt(g / max(gn, 1e-3), s), L, 1.0 - 0.3 * P_vary * h(vec2(k, 0.5), 83.0));
   }
-  if (uKind == 3) {
+  if (uKind == 2) {
     // Rays: pleats around the nearest centre; toward the next one its rays
     // fade into the neighbour's over a quarter of spread.
     vec2 b = floor(p / P_spread), k1 = b, k2 = b;
@@ -190,7 +158,7 @@ float relief(vec2 p, vec3 L, vec2 toL, float aa, float cot) {
     float v1 = rays(p - centre(k1), k1, L, aa);
     return w > 0.999 ? v1 : mix(0.5 * (v1 + rays(p - centre(k2), k2, L, aa)), v1, w);
   }
-  if (uKind == 4) {
+  if (uKind == 3) {
     // Dots: domes on a square grid, their size swelling and shrinking over
     // spread px, each throwing a soft shadow away from the light.
     vec2 c = floor(p / P_cell), off = -toL * P_height * cot;
@@ -223,6 +191,13 @@ float relief(vec2 p, vec3 L, vec2 toL, float aa, float cot) {
   return lit(n, L, 0.62 + 0.38 * mix(clamp((k + 0.5) / N, 0.0, 1.0), h(vec2(k, 3.0), 90.0), P_vary));
 }
 
+// The kinds of the extras.
+${EXTRA.map(k => k.glsl).join('\n')}
+float extra(vec2 p, vec3 L, vec2 toL, float aa, float cot) {
+${EXTRA.map((k, i) => `  if (uKind == ${BUILTIN_KINDS + i}) return relief_${ident(k.name)}(p, L, toL, aa, cot);`).join('\n')}
+  return 0.5;
+}
+
 float scene(vec2 w) {
   vec2 p = vec2(w.x + uShift, w.y - P_gridY);
   // The grid turned by angle: p in grid coordinates, the light turned with it.
@@ -233,72 +208,7 @@ float scene(vec2 w) {
   vec3 L = vec3(vec2(cos(az), sin(az)) * cos(el), sin(el));
   vec2 toL = normalize(L.xy);
   float aa = uUnit, cot = cos(el) / sin(el);
-  float v;
-  if (uKind != 0) v = relief(p, L, toL, aa, cot);
-  else {   // folds: panels, quarter discs and large circles
-
-  // The panel around p: the run of cells between two borders in its row.
-  vec2 c = floor(p / G);
-  vec2 ab = run(c.x, c.y);
-  float a = ab.x, b = ab.y;
-  vec2 id = vec2(a, c.y), lo = id * G, hi = vec2(b + 1.0, c.y + 1.0) * G;
-  vec2 t = tilts(id, 3.0);
-  float kind = h(id, 6.0);
-  vec3 n = kind < 0.5 * P_cyl ? tilt(vec2(1.0, 0.0), mix(t.x, t.y, (p.x - lo.x) / (hi.x - lo.x)))
-         : kind < P_cyl ? tilt(vec2(0.0, 1.0), mix(t.x, t.y, (p.y - lo.y) / G))
-         : radial(p, mix(lo, hi, step(0.5, vec2(h(id, 7.0), h(id, 8.0)))), hi.x - lo.x, t);
-  v = lit(n, L, 0.6 + 0.4 * h(id, 9.0));
-
-  // Raised neighbours throw a shadow on a panel that is not raised: the
-  // shadow of the neighbour's box, moved away from the light.
-  vec2 sp = p + toL * P_height * cot;
-  float sh = 0.0;
-  if (!raised(id)) {
-    for (int k = -1; k <= 1; k += 2) {
-      float j = c.y + float(k);
-      vec2 r = run(c.x, j);
-      if (raised(vec2(r.x, j))) sh = max(sh, soft(box(sp, vec2(r.x, j) * G, vec2(r.y + 1.0, j + 1.0) * G)));
-    }
-    vec2 l = vec2(run(a - 1.0, c.y).x, c.y);
-    if (raised(l)) sh = max(sh, soft(box(sp, l * G, vec2(a, c.y + 1.0) * G)));
-    vec2 rr = vec2(b + 1.0, c.y);
-    if (raised(rr)) sh = max(sh, soft(box(sp, rr * G, vec2(run(b + 1.0, c.y).y + 1.0, c.y + 1.0) * G)));
-  }
-
-  // Quarter discs lie on the panels: inside one, its own surface; around
-  // them, their shadow.
-  vec3 Q = quarter(c);
-  if (Q.z > 0.0 && quarterSd(p, c, Q.xy) < aa) {
-    float r = length(p - Q.xy);
-    float inside = 1.0 - smoothstep(-aa, aa, quarterSd(p, c, Q.xy));
-    v = mix(v * (1.0 - P_shadow * sh), lit(radial(p, Q.xy, G, tilts(c, 13.0)), L, 0.6 + 0.4 * h(c, 16.0)), inside);
-    v += P_rim * max(dot((p - Q.xy) / max(r, 1.0), toL), 0.0) * exp(-abs(r - G) / (1.5 * aa)) * inside;
-  } else {
-    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
-      vec2 cc = c + vec2(float(i), float(j));
-      vec3 N = quarter(cc);
-      if (N.z > 0.0) sh = max(sh, soft(quarterSd(sp, cc, N.xy)));
-    }
-    v *= 1.0 - P_shadow * sh;
-  }
-
-  // Large circles above everything, with a soft shadow along the light.
-  vec2 cp = p + toL * P_circleH * cot;
-  float cb = floor(p.x / (5.0 * G));
-  for (int k = -1; k <= 1; k++) {
-    float bb = cb + float(k);
-    vec3 C = circle(bb);
-    if (C.z == 0.0) continue;
-    vec2 d = p - C.xy;
-    float r = length(d);
-    v *= 1.0 - P_shadow * soft(length(cp - C.xy) - C.z);
-    // Split along the row line through the centre: two surfaces.
-    vec2 half_ = vec2(bb, d.y < 0.0 ? 30.0 : 31.0);
-    v = mix(v, lit(radial(p, C.xy, C.z, vec2(0.0, tilts(half_, 32.0).y)), L, 0.6 + 0.4 * h(half_, 35.0)),
-            1.0 - smoothstep(C.z - aa, C.z + aa, r));
-    v += P_rim * max(dot(d / max(r, 1.0), toL), 0.0) * exp(-abs(r - C.z) / (1.5 * aa));
-  }
-  }   // folds
+  float v = uKind >= ${BUILTIN_KINDS} ? extra(p, L, toL, aa, cot) : relief(p, L, toL, aa, cot);
 
   // Soft spots of light, part of the relief.
   vec2 bc = floor(p / 420.0);
@@ -369,7 +279,7 @@ function program(canvas) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const prog = gl.createProgram();
   gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT));
-  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FOLDS));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, fragment()));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
@@ -378,7 +288,7 @@ function program(canvas) {
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = Object.fromEntries(['uRes', 'uUnit', 'uOrigin', 'uShift', 'uSpan', 'uSpans', 'uBulge', 'uRamp', 'uKind', 'uFlow', 'uCamY']
     .map(n => [n, gl.getUniformLocation(prog, n)]));
-  const P = NUMBERS.map(k => [k, gl.getUniformLocation(prog, 'P_' + k)]);
+  const P = numbers().map(k => [k, gl.getUniformLocation(prog, 'P_' + k)]);
   // spans: [[x0, x1, ramp], ...] at most 4 (y0, y1 in a column); ramps: 8
   // colours [r, g, b] 0..255; column: the windows span y; camY: see uCamY.
   function draw({ unit, origin, shift, spans, bulge, ramps, column = false, camY = 0 }) {
@@ -410,12 +320,11 @@ const COLOURS = ['accent', 'neutral'];
 // world: the element the camera moves (.ax-world); the CSS windows go first
 // into it, behind every layer.
 export function setupTexture(deck, slides, { world = null } = {}) {
-  // <deck texture-params="...">: this deck's own scene. The skin's
-  // (--ax-texture-params) is read with the ramps, in update().
-  const known = { ...SCENE };
-  const own = parseSceneParams(deck.getAttribute('texture-params'), known);
-  for (const msg of own.problems) warn(msg);
-  let skinText = null, skinParams = {}, tuned = {};
+  // <deck texture-params="...">: this deck's own scene; the skin's
+  // (--ax-texture-params). Both are read in update(), after the kinds of
+  // the extras they name are in (SCENE then knows their parameters).
+  const ownText = deck.getAttribute('texture-params');
+  let own = null, skinText = null, skinParams = {}, tuned = {};
   const attrs = slides.map(s => s.getAttribute('texture'));
   const box = document.createElement('div');
   box.className = 'ax-texture';
@@ -450,6 +359,8 @@ export function setupTexture(deck, slides, { world = null } = {}) {
   let css = false;                      // kind css: the skin draws, no relief
   let followX = true;                   // a stylesheet reads --ax-texture-x (usesVar)
   let windows = [];                     // kind css: [element, x0, x1, last --ax-texture-x written] per window
+  const kindLoads = new Map();          // kinds of the extras: name -> the promise of their module
+  const failedKinds = new Set();        // kinds named but not installed (warned once)
 
   function rgb(value) {
     const probe = document.createElement('span');
@@ -597,10 +508,14 @@ export function setupTexture(deck, slides, { world = null } = {}) {
   // The scene in force: the skin's --ax-texture-params (warned about once
   // per text), the deck's, tuning (which counts like the deck, a kind of its own included).
   function rescene(cs) {
+    if (!own) {
+      own = parseSceneParams(ownText, SCENE);
+      for (const msg of own.problems) warn(msg);
+    }
     const text = cs.getPropertyValue('--ax-texture-params').trim();
     if (text !== skinText) {
       skinText = text;
-      const got = parseSceneParams(text, known, { source: '--ax-texture-params' });
+      const got = parseSceneParams(text, SCENE, { source: '--ax-texture-params' });
       for (const msg of got.problems) warn(msg);
       skinParams = got.params;
     }
@@ -609,10 +524,38 @@ export function setupTexture(deck, slides, { world = null } = {}) {
     followX = css && usesVar('--ax-texture-x');
   }
 
+  // Kinds of the extras (engine/extras/textures/<name>.js) that the skin,
+  // the deck or tuning name and that are not in yet: true while one is
+  // loading. When it is in (or failed: a warning), the texts are read again
+  // and the shader is built anew.
+  function needKinds(cs) {
+    const names = [cs.getPropertyValue('--ax-texture-params'), ownText, tuned.kind ? `kind ${tuned.kind}` : '']
+      .flatMap(sceneKinds).filter(k => !failedKinds.has(k));
+    for (const name of names) {
+      if (kindLoads.has(name)) continue;
+      kindLoads.set(name, import(`./extras/textures/${name}.js`).then(m => {
+        const mod = m.default || {};
+        if (typeof mod.glsl !== 'string') throw new Error('no glsl in its default export');
+        registerKind(name, mod);
+        EXTRA.push({ name, glsl: mod.glsl });
+      }).catch(e => {
+        failedKinds.add(name);
+        warn(`texture kind ${name}: not built in (${KINDS.join(', ')}) and not installed as engine/extras/textures/${name}.js (${e.message})`);
+      }).then(() => {
+        // Read the texts again (their parameters may be known now), build the shader anew.
+        own = null; skinText = null;
+        if (gl) { canvas.remove(); canvas = null; gl = null; }
+        update();
+      }));
+    }
+    return names.length > 0;
+  }
+
   // Call after every theme or skin switch: the default colour, the ramps and
   // the scene may change.
   function update() {
     const cs = getComputedStyle(document.documentElement);
+    if (needKinds(cs)) { box.classList.remove('ax-on'); return; }
     rescene(cs);
     const def = cs.getPropertyValue('--ax-texture').trim();
     looks = attrs.map(a => (a === null || a === 'none' ? null : a === '' ? (COLOURS.includes(def) ? def : 'accent')
@@ -698,8 +641,8 @@ export function setupTexture(deck, slides, { world = null } = {}) {
       else Object.assign(tuned, p);
       update();
     },
-    // Pictures have to be loaded before export.
-    ready: () => Promise.all([...deck.querySelectorAll('img.ax-texture-picture')].map(img => img.decode().catch(() => {}))),
+    // Pictures and the kinds of the extras have to be in before export.
+    ready: () => Promise.all([...deck.querySelectorAll('img.ax-texture-picture')].map(img => img.decode().catch(() => {})).concat([...kindLoads.values()])),
   };
 }
 

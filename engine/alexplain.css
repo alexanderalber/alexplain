@@ -24,8 +24,9 @@
    texture ramps in a plain :root block and the text colours on textured slides
    (:is(slide, .ax-hud)[data-ax-texture="accent"] and "neutral", further down).
    It may be partial: what it leaves out comes from the default skin, slate,
-   which lives here and is always loaded. engine/skins/red.css is the
-   commented example to copy.
+   which lives here and is always loaded. engine/skins/fjord.css is the
+   commented example to copy. Skins of the extras (engine/extras/skins/,
+   git-ignored) work the same way.
    Beyond the text colours a theme sets the defaults for data and pictures:
    --ax-cmap     colormap of <scatter> and <matrix> without cmap=: a name
                  (plasma, ax-teal, with _r reversed) or a list of hex stops,
@@ -36,7 +37,7 @@
    --ax-texture  colour of <slide texture> without a value: accent or neutral
                  (engine/texture.js). The ramps themselves are below the themes.
    --ax-texture-params  the skin's texture scene, "kind pleats, cell 120"
-                 (engine/core/scene.js), per theme or in :root; unset: folds.
+                 (engine/core/scene.js), per theme or in :root; unset: pleats.
    --ax-axis     colour of the axis lines and ticks of charts (scatter, bars,
                  histogram, lines, dendrogram), per theme; unset: --ax-line.
                  The grid lines are --ax-faint.
@@ -122,6 +123,9 @@
      the same in both themes. slate: deep teal and slate greys. */
   --ax-texture-accent: #0d3a35, #11655b, #178574, #5dbfb0;
   --ax-texture-neutral: #16191c, #2a2e33, #464b51, #868d93;
+  /* slate's pattern: a few wide, soft pleats rising gently from left to
+     right, like a large banner of folded cloth; calm behind the text. */
+  --ax-texture-params: "kind pleats, cell 420, angle 1.25, fold 0.45, vary 0.1, warp 0.4, tilt 0.28";
   --ax-sans: 'Inter', system-ui, 'Segoe UI', sans-serif;
   --ax-serif: 'AX Modern Serif', 'Latin Modern Roman', Georgia, serif;
   --ax-font: var(--ax-sans);
@@ -200,7 +204,7 @@ deck > slide[hidden] { display: none; }
 @keyframes ax-theme-sweep { from { mask-position: 0% 100%; } to { mask-position: 100% 0%; } }
 
 /* --- Texture: interlude slides (<slide texture>) ------------------------ */
-/* The folds are one canvas behind the stage; a textured slide is a window onto
+/* The relief is one canvas behind the stage; a textured slide is a window onto
    it (engine/texture.js). On them the text is light in every theme. */
 .ax-texture { position: absolute; inset: 0; pointer-events: none; display: none; }
 .ax-texture.ax-on { display: block; }

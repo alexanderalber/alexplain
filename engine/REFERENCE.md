@@ -23,7 +23,7 @@ python serve.py                      in the talk folder: starts the server and o
 - **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Written text: `write`](#written-text-write) · [Icons: `<icon>`](#icons-icon) · [Formulas: `<tex>`](#formulas-tex) · [Blocks: definition, theorem, proof](#blocks-definition-theorem-proof) · [Free placement: `at`](#free-placement-at) · [Layout recipes](#layout-recipes) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
 - **Live demos:** [Live demos: `<demo>`](#live-demos-demo) · [Importing a web page as a demo](#importing-a-web-page-as-a-demo)
 - **Charts:** [Scatter plots: `<data>` and `<scatter>`](#scatter-plots-data-and-scatter) · [Bars and pies: `<bars>` and `<pie>`](#bars-and-pies-bars-and-pie) · [Curves: `<lines>`](#curves-lines) · [Diagrams: `<diagram>`, `<box>`, `<arrow>`](#diagrams-diagram-box-arrow) · [Tables: `<table>` and `<datatable>`](#tables-table-and-datatable) · [Joining tables: `<join>`](#joining-tables-join) · [Confusion matrix and Sankey: `<matrix>` and `<sankey>`](#confusion-matrix-and-sankey-matrix-and-sankey) · [Sets: `<venn>` and `<upset>`](#sets-venn-and-upset) · [Radar and histogram: `<radar>` and `<histogram>`](#radar-and-histogram-radar-and-histogram) · [Dendrogram: `<dendrogram>`](#dendrogram-dendrogram)
-- **Look:** [Colours and themes](#colours-and-themes) · [Skins](#skins) · [Panels over pictures: smoke, milk, glass](#panels-over-pictures-smoke-milk-glass) · [Parallax: `<backdrop>`](#parallax-backdrop)
+- **Look:** [Colours and themes](#colours-and-themes) · [Skins](#skins) · [Extras: a house look that stays private](#extras-a-house-look-that-stays-private) · [Panels over pictures: smoke, milk, glass](#panels-over-pictures-smoke-milk-glass) · [Parallax: `<backdrop>`](#parallax-backdrop)
 - **Sound:** [Sound: `<slide sound>` and `<player>`](#sound-slide-sound-and-player)
 - **Output and presenting:** [Export: PDF and PPTX](#export-pdf-and-pptx) · [Slide overview and reordering: `?edit`](#slide-overview-and-reordering-edit) · [Importing PowerPoint](#importing-powerpoint) · [Keys during the talk](#keys-during-the-talk) · [For scripts and demos: `window.alexplain`](#for-scripts-and-demos-windowalexplain)
 - **Effects modules:** [Effects modules: `<deck fx>`](#effects-modules-deck-fx) · [`fx="halloween"`: spiders and ghosts](#fxhalloween-spiders-and-ghosts)
@@ -119,7 +119,7 @@ They always need a closing tag, including `<demo ...></demo>`. Everything else i
 |---|---|---|
 | `theme="light"` | initial theme: `dark` or `light` | first of `themes` |
 | `themes="dark light"` | order the T key cycles through | `dark light` |
-| `skin="red"` | the look of both themes: a shipped skin, or a path to a `.css` file of the talk's own (see Skins) | `slate` |
+| `skin="paper"` | the look of both themes: a shipped skin, a skin of the extras, or a path to a `.css` file of the talk's own (see Skins) | `slate` |
 | `skins="slate comic deco"` | order Shift+T cycles through: shipped skins or paths, as for `skin`; the `skin` of the deck is always part of it (first, if not listed) | every shipped skin |
 | `font="serif"` | whole talk in Computer Modern instead of Inter | Inter |
 | `sans="Name"` | a font installed on the machine instead of Inter; if missing, Inter is used | Inter |
@@ -232,7 +232,7 @@ single big word now and then, not for every heading.
   place, size, colour (`.accent`, `.muted`) and alignment.
 - **In the deck's font:** Inter, or Computer Modern in a deck with `<deck font="serif">`.
   `class="serif"` or `class="sans"` on the element or a parent switches, as for normal text.
-  These two are the only fonts with outlines: a skin's own sans (`house`, `sketch`, ...) or a
+  These two are the only fonts with outlines: a skin's own sans (`sketch`, ...) or a
   font from `sans-src` is written in Inter, and the element is then set in Inter too.
   Written, the line lies exactly where the same text in that font without `write` would stand.
 - **Cut:** `font-weight` and `font-style` on the element itself (a `<b>` or `<i>` inside does not
@@ -270,17 +270,19 @@ single big word now and then, not for every heading.
 - **Icons** are written too: `<icon name="alert" write>` draws the icon (see Icons), and a line
   of text and icons, `<li write><icon name="alert"></icon> Alarm</li>`, is written in one go,
   left to right (nothing but text and `<icon>` inside; a space between them stays).
-- Example: `examples/tour/`, the last slides (`#written`, `#icons`).
+- Example: `examples/tour/`, the last slides (`#written`, `#written-lines`); icons: `tests/fixtures/icons/` (needs an installed set).
 
 ## Icons: `<icon>`
 
-`<icon name="…">` sets an icon of the corporate design system (521 icons, Apache-2.0) in the text
-colour. The names are in the gallery `engine/icons/index.html` (open it through the talk's
-`serve.py`, e.g. `http://localhost:8000/engine/icons/index.html`; a click copies the tag).
+`<icon name="…">` sets an icon of the installed icon set in the text colour. **alexplain ships
+no icon set:** a set is installed locally as part of the extras (`engine/extras/icons.js`, see
+Extras), built by `icons.py` from the SVG files of a published set. Without one, an `<icon>`
+warns once and stays an empty square. The names are in the set's gallery, if it has one (e.g.
+`engine/extras/icons/index.html`, opened through the talk's `serve.py`; a click copies the tag).
 
 ```html
 <h2><icon name="alert"></icon> Alarm at the limit</h2>
-<li><icon name="transformer" class="accent"></icon> Transformer</li>
+<li><icon name="cloud" class="accent"></icon> Cloud</li>
 <box name="a" at="1 1 3 3"><icon name="data-store" size="1.5"></icon><br>Data</box>
 <p><icon name="settings" size="4" write></icon></p>
 ```
@@ -300,9 +302,9 @@ colour. The names are in the gallery `engine/icons/index.html` (open it through 
   above its label (a `<br>` there is not needed and is ignored).
 - **With `morph`:** an icon glides like any element. Written: the same `morph` name and the same
   icon with `write` on the next slide stands drawn instead of being drawn again.
-- Only a talk that has an `<icon>` loads the set (`engine/icons/next.icons.js`, about 190 KB).
-  It is generated by `icons.py` in the framework repo from the published SVG files; licence in
-  `engine/icons/LICENSE-next.txt`.
+- Only a talk that has an `<icon>` loads the set (`engine/extras/icons.js`). `icons.py` in the
+  framework repo generates it from `engine/extras/icons/svg/` (the SVG files as published, with
+  their `LICENSE` and a `SOURCE.txt`); the licence goes to `engine/extras/icons/LICENSE.txt`.
 
 ## Formulas: `<tex>`
 
@@ -1549,7 +1551,7 @@ Use only these variables:
 | `--ax-texture` | colour of `<slide texture>` without a value: `accent` or `neutral`. Set by the skin per theme |
 | `--ax-texture-accent`, `--ax-texture-neutral` | the two texture ramps, four colours each from shadow to highlight. Set by the skin, for both themes at once (in a plain `:root`) or per theme (in the theme blocks) |
 | `--ax-texture-params` | the skin's own texture scene: pattern (`kind`) and parameters, the syntax of `<deck texture-params>` (see Texture). Set by the skin, in `:root` or per theme |
-| `--ax-axis` | colour of the axis lines, baselines and ticks of `<scatter>`, `<bars>`, `<histogram>`, `<lines>` and `<dendrogram>`; unset, they take `--ax-line`. Grid lines are `--ax-faint`. Set by the skin per theme (`house` draws its axes as quietly as its grid); read by the engine |
+| `--ax-axis` | colour of the axis lines, baselines and ticks of `<scatter>`, `<bars>`, `<histogram>`, `<lines>` and `<dendrogram>`; unset, they take `--ax-line`. Grid lines are `--ax-faint`. Set by the skin per theme (a skin may draw its axes as quietly as its grid); read by the engine |
 | `--ax-shadow` | drop shadow under scatter points, or `none` (see `shadow` under Scatter plots). Set by the skin per theme |
 | `--ax-slide-spacing` | `grid`: the slide spacing is rounded up to whole steps of `--ax-snap` (see Skins, "A drawing grid"); unset: off. Set by the skin in `:root`; read by the engine |
 | `--ax-slide-clip` | `slide` (default) or `window`: where slides clip on screen, at their own edge or at the window edge (see Skins, "The bleed"). Set by the skin, in `:root` or per theme; read by the engine |
@@ -1595,15 +1597,14 @@ parallax while paging. Two ramps per skin, `accent` and `neutral`. All other sli
 - Between a slide with and one without texture, the texture slides over the slide with a
   curved edge and a soft shadow (only with `travel`; with `stay` and `cut` there is no travel).
 - On `accent` and `neutral` texture slides the text is light, also in light, likewise footer
-  and progress bar; the skin sets these colours. In `slate` (and `red`) `.accent` becomes
+  and progress bar; the skin sets these colours. In `slate` (and `fjord`) `.accent` becomes
   white on `accent` and stays an accent colour on `neutral`.
 - In the export the texture lies on the texture slides, still.
 - Custom scene per talk: `<deck texture-params="…">`, a list of name and value, e.g.
-  `texture-params="angle -0.3, cell 800, raised 0.5"`. The most important names:
-  `cell` (grid size in px), `angle` (rotation of the grid in radians, 0 = horizontal),
-  `breaks` (share of cell boundaries), `cyl` (share of curved cells, the rest are fans),
-  `quarter` (share of cells with a quarter circle), `circle` (large circles), `raised` (raised
-  cells), `az`/`el` (direction and height of the light). All names with defaults and meaning
+  `texture-params="angle -0.3, cell 200, warp 1"`. The most important names:
+  `kind` (the pattern, below), `cell` (grid size or pitch in px), `angle` (rotation of the
+  pattern in radians, 0 = horizontal), `tilt` (how steep the relief is), `az`/`el` (direction
+  and height of the light). All names with defaults and meaning
   are in `SCENE` in `engine/core/scene.js`; unknown names warn. Values to try out:
   `examples/tour/tune.html` in the framework repo; the "Copy values" field yields the finished
   line. The colours come from `--ax-texture-accent` and `--ax-texture-neutral` (four colours
@@ -1611,8 +1612,9 @@ parallax while paging. Two ramps per skin, `accent` and `neutral`. All other sli
 - The skin may bring its own scene: `--ax-texture-params` (see Skins). Precedence: the talk's
   `<deck texture-params>` over the skin's values over the engine defaults, name by name. If the
   talk names a `kind` other than the skin's, the skin's values are dropped (they were made for
-  its pattern). Talk values made for the folds (`cell 600`) also apply to another pattern of
-  the skin, where they may mean something else: set only what the talk really needs.
+  its pattern). Talk values made for one pattern (`cell 150` of the pleats) also apply to
+  another pattern of the skin, where they may mean something else: set only what the talk
+  really needs.
 - **Patterns: `kind`.** `texture-params="kind rings"` (or the same in the skin) swaps the relief
   for another pattern. Each kind starts from defaults of its own (`KIND_SCENE` in
   `engine/core/scene.js`), so the name alone looks right; all use the same ramp, light
@@ -1621,13 +1623,16 @@ parallax while paging. Two ramps per skin, `accent` and `neutral`. All other sli
 
   | `kind` | Look | Own parameters (default; sensible range) |
   |---|---|---|
-  | `folds` | default: bent panels on a turned grid, cast shadows, quarter discs and circles on request | `cell`, `breaks`, `cyl`, `quarter`, `circle`, `raised`, `height`, `shadow`, … (above) |
-  | `pleats` | parallel folds like pleated paper, gently bent | `cell` pleat width (150; 60 to 400), `fold` 0 round wave to 1 crisp crease (0.7), `vary` depth variation per pleat (0.35; 0 to 1), `warp` bend along the pleats, in pleat widths (0.6; 0 to 3) |
+  | `pleats` | default: parallel folds like pleated paper, gently bent | `cell` pleat width (150; 60 to 400), `fold` 0 round wave to 1 crisp crease (0.7), `vary` depth variation per pleat (0.35; 0 to 1), `warp` bend along the pleats, in pleat widths (0.6; 0 to 3) |
   | `rings` | ripples around a few centres that flow into each other | `cell` ring spacing (120; 50 to 400), `spread` distance between centres in px (2600; 800 to 6000), `fold` (0.5), `vary` (0.25) |
   | `rays` | sunbursts of folded rays, the beams of neighbouring centres cross | `count` rays per centre (28; 8 to 60), `spread` (4200; 2000 to 8000), `fold` (1), `vary` (0.4) |
   | `dots` | a field of lit domes with soft shadows, their size swelling and shrinking | `cell` pitch (84; 40 to 200), `size` radius as a share of the pitch (0.28; 0.1 to 0.5), `vary` how much the size swells (0.9; 0 to 1), `spread` size of the swell in px (1300), `height` shadow length (9; up to about a third of `cell`) |
   | `contours` | terraced hills, a lit topographic map, higher terraces lighter | `cell` size of the hills (800; 300 to 2000), `steps` terraces (14; 4 to 30), `fold` 0 soft waves to 1 crisp steps (0.9), `vary` 0 lighter with height to 1 at random (0.15) |
   | `css` | no relief: the skin draws the textured slides with CSS (see Skins) | `parallax`, `window` `run` (one element per run of slides, default) or `slide` (one per slide) |
+
+  A `kind` with another name is a pattern of the extras: `engine/extras/textures/<name>.js`,
+  loaded when a skin or talk names it (see Extras). If it is not installed, a warning, and the
+  textured slides stay flat until the name is fixed.
 
 - At run time (tuning): `window.alexplain.tuneTexture({ kind: 'dots', cell: 60 })` sets values
   over skin and talk, `tuneTexture(null)` drops them; `tune.html` has a pattern select.
@@ -1698,17 +1703,20 @@ ramps, the texture pattern and the text colours on textured slides. Technically 
 loads directly after `alexplain.css`. The theme (dark or light) and the skin are independent:
 T switches the theme, the skin stays; Shift+T switches the skin, the theme stays.
 
-**Choosing one.** `<deck skin="red">`. Without the attribute (or with `skin="slate"`) the
+**Choosing one.** `<deck skin="paper">`. Without the attribute (or with `skin="slate"`) the
 default skin `slate` applies; it lives inside `alexplain.css` and needs no file. For trying
-out, `?skin=red` in the address overrides the attribute for this page load (shipped names
-only, no paths). The engine waits for the skin's stylesheet before it reads any colour, so
-there is no flash of the default look. A name that is not shipped warns (also in the export's
-list) and keeps `slate`; a file that cannot be loaded warns and falls back to `slate`.
+out, `?skin=paper` in the address overrides the attribute for this page load (names only, no
+paths). The engine waits for the skin's stylesheet before it reads any colour, so there is no
+flash of the default look. A name that is not shipped is looked for among the skins of the
+extras (`engine/extras/skins/<name>.css`, see Extras); if it is not there either, a warning
+(also in the export's list) and `slate`. A file that cannot be loaded warns and falls back to
+`slate`.
 
 **Switching during the talk: Shift+T.** The next skin of the cycle sweeps in the way a new
 theme does (no sweep with reduced motion or in print). The cycle is `<deck skins="…">`
-(shipped names or paths, in that order; unknown names warn and drop out), without it every
-shipped skin in the order of the list below. The start skin (`<deck skin>`, `slate` without
+(names or paths, in that order; values that are neither warn and drop out), without it every
+shipped skin in the order of the list below (skins of the extras only when the start skin is
+one, or when `skins` names them). The start skin (`<deck skin>`, `slate` without
 it) always belongs to the cycle: if `skins` does not name it, it comes first. So
 `<deck skins="comic deco">` cycles `slate`, `comic`, `deco`; to start in `comic`, write
 `skin="comic"` as well. After the last one Shift+T wraps to the first. A press while a switch is
@@ -1734,14 +1742,13 @@ take up to a second on a deck with many graded pictures.
 
 | Skin | Look |
 |---|---|
-| `slate` | default. Dark: white on mid slate grey, turquoise accent. Light: slate text on white, dark teal accent |
-| `red` | vermilion red. Dark: off-white on warm near-black. Light: near-black on white, warm greys |
+| `slate` | default. Dark: white on mid slate grey, turquoise accent. Light: slate text on white, dark teal accent. Section slides: a few wide, soft pleats (`kind pleats`) |
 | `aurora` | Dark: night blue with wide dim fields of light, mint accent with a faint glow. Light: the pastel counterpart. Section slides: curtains of light drifting with the parallax, the title kept clear |
 | `blueprint` | technical drawing. Dark: white line work on blueprint blue. Light: blue ink on drafting paper. A 24 px grid that charts, diagrams and panels snap to (`--ax-snap`), dimension lines under titles |
 | `brutal` | neo-brutalism: a lime title band, hot magenta, square corners, thick borders, hard shadows |
 | `comic` | comic page: titles in yellow caption boxes with thick outlines and hard offset shadows, halftone dots, speech-bubble panels. Dark: the night edition |
 | `deco` | Art Deco: a double frame with stepped corners and quarter fans around every slide, on bare title slides a rising sun at the foot (thin rays, two rings, a gold half disc with a fan and hub), wide-tracked capitals. Dark: gold on black. Light: bronze on ivory |
-| `fjord` | cool blue-grey with an icy accent. Colours and, on section slides, a relief pattern of its own (`kind rings`, ripples); no other CSS |
+| `fjord` | cool blue-grey with an icy accent. Colours and, on section slides, a relief pattern of its own (`kind rings`, ripples); no other CSS. The commented reference skin |
 | `forest` | conifer green with sand in dark, pale sage with ochre in light. Colours and, on section slides, a relief pattern of its own (`kind contours`, terraced hills); no other CSS |
 | `glass` | frosted glass: a wall of soft colour fields, lists and tables on translucent blurred cards, large radii. Section slides: three sheets of glass from the top edge and three from the bottom, edges offset and lit, streaks of light drifting behind them with the parallax, the title kept clear |
 | `paper` | editorial: warm paper, serif titles, fine rules, one restrained accent |
@@ -1750,13 +1757,12 @@ take up to a second on a deck with many graded pictures.
 | `sketch` | hand-drawn: all text in handwriting, marker swipes behind titles, trembling outlines. Light: ink on paper. Dark: chalk on a board |
 | `soft` | soft relief: each slide is one large recessed field, panels, tables, diagram boxes and list bullets come forward out of it; one blue accent. Section slides: two long channels pressed in above and below the title, a fine raised line along each, mirror-symmetric, one pair per slide (no parallax) |
 | `terminal` | monospace throughout, the slides in a column (`--ax-flow: column`). Dark: green phosphor with scanlines; the text scrolls up in steps, and when a section slide scrolls in, the picture tears for a moment; the progress bar is a scrollbar on the right. Light: a printout on green-bar fan-fold paper, pulled upward, perforated between the pages |
-| `house` | the two modes of the a corporate design system, colours from its DS5 tokens. Dark ("House"): light grey on anthracite, primary blue. Light ("Light"): dark grey on near-white, a deeper blue. Open Sans (bundled), 2 px corners on the panels. Section slides: blue folds in light, grey in dark |
 
 **A skin of the talk's own.** A value with `/` or ending in `.css` is a path relative to
 `index.html` (the same convention as `<deck fx>`): `<deck skin="skin/skin.css">` with the file
 in the talk folder. The `?edit` panel shows it as "own: skin/skin.css".
 
-**Writing a skin.** Start from a copy of `engine/skins/red.css`, which is the commented
+**Writing a skin.** Start from a copy of `engine/skins/fjord.css`, which is the commented
 reference. A minimal complete skin:
 
 ```css
@@ -1825,7 +1831,7 @@ Rules:
   change `-fg`/`-muted` only within the same contrast; a tint that is not near black or
   white needs more than the engine's 70 %. `tests/_selftest.mjs` checks every file: the tint
   at its density over pure white and pure black, without the blur. Pseudo-elements on the
-  panels are the skin's to add (a frame, tape). `engine/skins/red.css` shows the block with
+  panels are the skin's to add (a frame, tape). `engine/skins/fjord.css` shows the block with
   comments.
 - **Private names.** A skin's own variables are called `--ax-<skinname>-*` (`--ax-riso-slab`,
   `--ax-glass-card`): they belong to that skin alone, the engine uses no such name and other
@@ -1835,7 +1841,7 @@ Rules:
   hex stops, so a skin needs no colormap file.
 - **No web fonts**, nothing loaded from the internet. A skin may bundle one OFL font in its
   own folder (`engine/skins/<name>/`), with the licence text beside it, listed in
-  `engine/fonts/FONTS.txt` (`sketch` does, with Architects Daughter; `house` with Open Sans). Otherwise fonts are the
+  `engine/fonts/FONTS.txt` (`sketch` does, with Architects Daughter). Otherwise fonts are the
   deck's business (`<deck font>`, `sans`, `sans-src`). Two shipped skins use a monospace font
   installed on the system: `terminal` sets all slide text
   in Consolas, Cascadia Mono, SF Mono, Menlo, DejaVu Sans Mono or Liberation Mono, the first one
@@ -2065,7 +2071,7 @@ Rules:
   `<demo>` carries `data-ax-demo-only` on screen, on paper and in `?edit` (the engine's
   own elements in the slide do not count); the engine's own CSS gives such slides no padding.
 - The variables are explained in more detail at the top of `alexplain.css` ("Themes and
-  skins"). The comment at the top of `red.css` lists its own contrast values as an example.
+  skins"). The comment at the top of `fjord.css` lists its own contrast values as an example.
 
 **An effect during the slide change.** While a slide change runs, the engine marks it, so a
 skin can animate it with plain CSS keyframes (no JS):
@@ -2160,13 +2166,45 @@ moves whole blocks. An effect only for some changes: the incoming slide's attrib
 to match, so `:root[data-ax-turn~="cut"]:has(slide[data-ax-turn="in"][data-ax-texture]) .ax-stage`
 plays only when the change enters a section slide (`terminal`, dark, tears the picture so).
 
-**At run time** (scripts, demos): `window.alexplain.setSkin('red')` swaps the skin
+**At run time** (scripts, demos): `window.alexplain.setSkin('fjord')` swaps the skin
 (a shipped name, a path relative to the page, or `''`/`'slate'` for the default) and returns
 a Promise with the name in force once the stylesheet is in and everything is redrawn;
 `window.alexplain.skin` is the name in force, `window.alexplain.skins` the Shift+T cycle,
 `window.alexplain.nextSkin()` does what Shift+T does (a Promise as well). Afterwards
 `document` gets the event `alexplain:skin` (`detail.skin`), effects modules the hook `skin`
 (see Effects modules), for Shift+T as for `setSkin`. The skin set so is kept for a reload.
+
+## Extras: a house look that stays private
+
+Some looks belong to one organisation and should not be published with the framework: a
+corporate skin, a licensed icon set, a pattern of its own. They go into the folder
+`engine/extras/`, which the repository ignores (`.gitignore`). The engine finds them by name;
+nothing has to be registered, and a talk without extras is not affected.
+
+```
+engine/extras/
+  skins/<name>.css         a skin, chosen as <deck skin="<name>"> or ?skin=<name>
+  skins/<name>/            its font and licence, if it bundles one
+  textures/<kind>.js       a texture pattern, chosen as "kind <kind>" in texture-params
+  icons.js                 the icon set of <icon> (built by icons.py)
+  icons/svg/               the SVG files icons.py builds it from (not copied into talks)
+```
+
+- **Skins:** a name that is not a shipped skin is looked up as `engine/extras/skins/<name>.css`
+  (lower case, digits and dashes). Such a skin is written like a shipped one (see Skins) and
+  checked by `tests/_selftest.mjs` the same way when it is installed. The default Shift+T cycle
+  holds only the shipped skins; name the extras in `<deck skins="…">` to cycle through them.
+- **Texture patterns:** the module's default export is
+  `{ params, defaults, uses, glsl }`: `params` its own parameters with their defaults
+  (numbers), `defaults` its values of the engine's parameters, `uses` the names it reads, and
+  `glsl` the GLSL source of `float relief_<kind>(vec2 p, vec3 L, vec2 toL, float aa, float cot)`
+  (the comment above `fragment()` in `engine/texture.js` says what it gets and may use). It is
+  loaded the first time a skin or talk names the kind; its parameters are known from then on.
+- **Icons:** see Icons. `python icons.py` builds `engine/extras/icons.js` from
+  `engine/extras/icons/svg/`.
+- **Talks:** `new_deck.py` and `update_deck.py` copy the whole `engine/` folder, the extras
+  included, so a talk keeps its house look like the rest of its engine. `standalone.py` bundles
+  the skin, the patterns and, for a talk with an icon, the icon set.
 
 ## Panels over pictures: smoke, milk, glass
 
@@ -2329,7 +2367,7 @@ engine repeats it endlessly across the whole talk.
 python export.py                 PDF and PPTX into export/ (the Run button works too)
 python export.py --pdf           PDF only
 python export.py --theme light   in another theme (dark or light), say light for printing
-python export.py --skin red   in another shipped skin (default: the deck's own)
+python export.py --skin fjord in another skin, shipped or of the extras (default: the deck's own)
 python export.py --scale 2       PPTX images in 3840 × 2160 instead of 1920 × 1080
 python export.py --log --json    messages additionally to export/<talk>.log and .json
 ```
@@ -2626,8 +2664,8 @@ On every slide change `document` fires the event `alexplain:slide` with
 `detail = {index, slide}`, after a skin switch `alexplain:skin` with `detail = {skin}`. `alexplain.ready` is a promise that resolves when fonts, data and
 images are loaded.
 
-URL parameters: `?theme=light` starts in that theme (`dark` or `light`), `?skin=red` in
-that skin (shipped names only; over the skin kept from the last visit; see Skins), `?print` shows the print view (all slides
+URL parameters: `?theme=light` starts in that theme (`dark` or `light`), `?skin=fjord` in
+that skin (names only, no paths; over the skin kept from the last visit; see Skins), `?print` shows the print view (all slides
 one below the other, as in the export), `?print=5` only slide 5. `?dev` shows the slide number
 and id small in the bottom right corner (`12 / 40  #intro`), also on `bare` slides and without
 a `footer`; never in print. `?edit` opens the slide overview (see
