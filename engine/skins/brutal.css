@@ -19,7 +19,7 @@
    heavy progress bar, section slides as a wall of flat blocks with hard
    shadows drawn in CSS, laid on each slide, inside a lime frame (in light
    the neutral wall in paper colours: white blocks on sand, grey shadows),
-   bare title slides with a card-coloured slab across the window behind
+   title slides with a card-coloured slab across the window behind
    title and subtitle, inside the same lime frame. Slides
    clip at the window edge, so band and frame reach it. The footer and table
    head use a system monospace font where there is one (else the bundled
@@ -37,7 +37,7 @@
   --ax-cmap: #4b2a9a, #8f1fc4, #e4007a, #ff7a1a, #ffe14a;
   --ax-series: #ff4fa3, #7d87ff, #b6f03c, #b9b6ad, #6e6b64;
   --ax-grade: #f7f7f2 1, #b9b6ad 2, #6e6b64 2, #3d3d3d 2, #151515 4, #ff4fa3 1, #7d87ff 1, #b6f03c 1;
-  --ax-texture: neutral;
+  --ax-texture-chapter: neutral;
   --ax-shadow: none;
   --ax-ambient: 0;
   /* Skin-private. */
@@ -64,7 +64,7 @@
   --ax-cmap: #ffc93b, #ff7a1a, #d4006f, #7a12c4, #1d0a5c;
   --ax-series: #d4006f, #2a36f0, #ff8a1f, #0d0d0d, #9a9384;
   --ax-grade: #f6f1e7 4, #d6cfbf 2, #9a9384 2, #4a4740 2, #0d0d0d 2, #d4006f 1, #2a36f0 1, #b6f03c 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: none;
   --ax-ambient: 0;
   --ax-brutal-edge: #0d0d0d;
@@ -302,8 +302,8 @@ slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::after {
    text sit on it (contrast of the cards: fg, muted, accent as on tables).
    ::after: the lime frame of the section slides, inside the window edge
    (the slide edge on paper and in ?edit). */
-slide[bare]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient)):has(> h2) { isolation: isolate; }
-slide[bare]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient)):has(> h2)::before {
+slide[type="title"]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient)) { isolation: isolate; }
+slide[type="title"]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient))::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   left: calc(-1 * var(--ax-bleed-x, 0px)); right: calc(-1 * var(--ax-bleed-x, 0px));
   top: 330px; height: 420px; box-sizing: border-box;
@@ -311,8 +311,11 @@ slide[bare]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.
   border-block: var(--ax-brutal-w) solid var(--ax-brutal-edge);
   box-shadow: 0 var(--ax-brutal-drop) 0 var(--ax-brutal-ink);
 }
-slide[bare]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient)):has(> h2)::after {
+slide[type="title"]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient))::after {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   inset: calc(-1 * var(--ax-bleed-y, 0px)) calc(-1 * var(--ax-bleed-x, 0px));
   box-shadow: inset 0 0 0 18px var(--ax-brutal-head);
 }
+
+/* Quote slides (<slide type="quote">): heavy, the mark and the source in the mono face. */
+:root { --ax-quote-weight: 800; --ax-quote-mark-font: var(--ax-brutal-mono); --ax-cite-font: var(--ax-brutal-mono); }

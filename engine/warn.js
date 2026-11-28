@@ -39,8 +39,10 @@ export function checkDeck(deck) {
   }
   // Panels over pictures: frost, the old variables, glass without a picture.
   for (const node of deck.querySelectorAll('slide :is([class], [style])')) {
-    const slide = node.closest('slide'), tex = slide.getAttribute('texture');
-    const picture = (tex !== null && tex !== 'none') || !!slide.querySelector('img, video, demo');
+    const slide = node.closest('slide'), tex = slide.getAttribute('texture'), type = slide.getAttribute('type');
+    // A slide type the skin gives a texture counts as one (as data-ax-texture in the CSS).
+    const typed = !!type && ['accent', 'neutral'].includes(getComputedStyle(document.documentElement).getPropertyValue('--ax-texture-' + type).trim());
+    const picture = (tex !== null && tex !== 'none') || typed || !!slide.querySelector('img, video, demo');
     for (const msg of checkPanel({ tag: node.localName, classes: [...node.classList], style: node.getAttribute('style') || '',
       full: slide.getAttribute('layout') === 'full', picture })) warn(msg, node);
   }

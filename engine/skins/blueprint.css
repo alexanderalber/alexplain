@@ -45,7 +45,7 @@
   --ax-cmap: #3f7cbc, #6fa3d6, #a3c8ec, #d8eaf9, #ffffff;
   --ax-series: #ffa286, #a9e4ff, #ffffff, #9dbbdb, #6a91ba;
   --ax-grade: #ffffff 2, #c6daef 2, #8fb2d6 2, #4f7aa6 2, #134274 3, #0b2c50 2, #ffa286 1;
-  --ax-texture: neutral;
+  --ax-texture-chapter: neutral;
   --ax-shadow: none;
   --ax-stroke: 2px;
   --ax-ambient: 0.4;
@@ -70,7 +70,7 @@
   --ax-cmap: #c3daf0, #9cc2e6, #5b95cf, #2a64a6, #0f2f5c;
   --ax-series: #c2410c, #1d63b0, #0f2f5c, #7f9bbb, #b9cde0;
   --ax-grade: #f7f9f6 4, #dde8f2 2, #b9cde0 2, #7f9bbb 2, #4a6382 2, #1d63b0 1, #0f2f5c 2, #c2410c 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: none;
   --ax-stroke: 2px;
   --ax-ambient: 0.45;
@@ -384,3 +384,6 @@ slide[layout="split"] > :is(.definition, .theorem, .proof):not([at]) { width: au
   --ax-panel-glass-shadow: none;
   --ax-panel-glass-halo: 0 0 1px rgb(8 30 56 / .8), 0 0 6px rgb(8 30 56 / .55), 0 2px 16px rgb(8 30 56 / .4);
 }
+
+/* Quote slides (<slide type="quote">): a light line, the mark as a thin sans glyph. */
+:root { --ax-quote-weight: 200; --ax-quote-mark-font: var(--ax-sans); --ax-quote-mark-size: 2em; }

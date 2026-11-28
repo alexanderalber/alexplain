@@ -15,16 +15,16 @@
      title differs, the muted line is the same and gets at= on "tex"); "tex2"
      and "split" share an h2 of the same text. Driven by
      tests/browser_check.mjs, sections nav, ultrawide, morph, print and skins. -->
-<deck themes="dark light" skin="own/hooks.css" gap="40" footer="hooks | {n} / {total}" progress>
+<deck skin="own/hooks.css" gap="40" footer="hooks | {n} / {total}" progress>
   <slide id="plain">
     <h2 morph="t">Plain title</h2>
     <p class="muted" morph="m">a muted line</p>
   </slide>
-  <slide id="tex" texture="accent">
+  <slide id="tex" type="chapter">
     <h2 morph="t">Textured title</h2>
     <p class="muted" morph="m" at="400 640 1120 120">a muted line</p>
   </slide>
-  <slide id="tex2" texture="accent">
+  <slide id="tex2" type="chapter">
     <h2 morph="s">Second of the run</h2>
   </slide>
   <slide id="split" layout="split">

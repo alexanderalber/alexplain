@@ -43,7 +43,7 @@
   --ax-cmap: #1f5230, #2f8247, #52c06e, #a2f0ae, #effff0;
   --ax-series: #ffb000, #6fd9ff, #7fc48f, #4c8a5c, #2c5838;
   --ax-grade: #effff0 1, #b8f5c4 2, #7fc48f 2, #3f7a4f 2, #1d3a26 2, #0a0f0b 4, #ffb000 1;
-  --ax-texture: neutral;
+  --ax-texture-chapter: neutral;
   --ax-shadow: none;
   --ax-stroke: 3px;
   --ax-font: Consolas, 'Cascadia Mono', 'SF Mono', Menlo, 'DejaVu Sans Mono', 'Liberation Mono', var(--ax-sans);
@@ -76,7 +76,7 @@
   --ax-cmap: #b3dbb8, #86c290, #5aa86a, #2f7a42, #154a26;
   --ax-series: #9a4a00, #1f5fa8, #2f7a42, #8fa894, #b5c3b7;
   --ax-grade: #fbfcf8 4, #dff0df 2, #b9d2bc 2, #8fa894 2, #4f6354 2, #1c241e 2, #9a4a00 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: none;
   --ax-stroke: 3px;
   --ax-font: Consolas, 'Cascadia Mono', 'SF Mono', Menlo, 'DejaVu Sans Mono', 'Liberation Mono', var(--ax-sans);
@@ -620,3 +620,6 @@ html[data-ax-flow="column"][data-ax-theme="dark"][data-ax-turn~="cut"]:is([data-
   --ax-panel-glass-halo: 0 0 2px #000000, 0 0 8px rgb(0 0 0 / .8);
 }
 :is(slide, .ax-morph) .smoke { text-shadow: 0 0 6px rgb(127 255 150 / .3); }
+
+/* Quote slides (<slide type="quote">): as a quoted line in a mail: a "> " in the accent. */
+:root { --ax-quote-weight: 400; --ax-quote-mark: "> "; --ax-quote-mark-font: inherit; --ax-quote-mark-size: 1em; }

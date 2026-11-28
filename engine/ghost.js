@@ -7,6 +7,8 @@
 // slide > el gives it). Not isolation or z-index: a stand-in is positioned
 // in the overlay, not in its slide's stacking order (a skin sets them on
 // .ax-morph > el where a pseudo-element needs them).
+import { isBare, slideType } from './core/slidetype.js';
+
 export const SNAP = ['display', 'flexDirection', 'alignItems', 'justifyContent', 'alignContent', 'gap',
   'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'textAlign', 'whiteSpace',
   // what a skin may put on text (capitals, a glow or deboss, a pen stroke,
@@ -32,7 +34,7 @@ export function snapshot(el) {
 }
 
 // What a stand-in keeps of the slide el sits on, which a skin rule for
-// slide > el cannot see in the overlay: marks (the slide's layout, bare and
+// slide > el cannot see in the overlay: marks (the slide's layout, bare, type and
 // texture, the original's at=, whether it was the slide's first child) and
 // the text colours as resolved on that slide.
 export function slideContext(el) {
@@ -41,7 +43,8 @@ export function slideContext(el) {
   return {
     marks: {
       'data-ax-layout': slide?.getAttribute('layout') ?? null,
-      'data-ax-bare': slide?.hasAttribute('bare') ? '' : null,
+      'data-ax-bare': isBare(slide) ? '' : null,
+      'data-ax-type': slideType(slide),
       'data-ax-texture': slide?.dataset.axTexture ?? null,
       'data-ax-at': el.getAttribute('at'),
       'data-ax-first': slide && el.parentElement === slide && !el.previousElementSibling ? '' : null,

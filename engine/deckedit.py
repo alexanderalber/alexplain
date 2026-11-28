@@ -498,7 +498,7 @@ def _attr_phrase(name, value, deck, slides):
         return f"footer shown on {slides}" if off else f"footer hidden on {slides}"
     if name == "texture":
         return f"texture off on {slides}" if off else (f"texture on {slides}" if value is True else f'texture="{value}" on {slides}')
-    if name in ("transition", "layout"):
+    if name in ("transition", "layout", "type"):
         return f"{name} default on {slides}" if off else f'{name}="{value}" on {slides}'
     return f"{name} removed from {slides}" if off else (f"{name} on {slides}" if value is True else f'{name}="{value}" on {slides}')
 

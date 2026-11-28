@@ -723,9 +723,11 @@ def build(deck_dir, out_file, keep_comments=False, max_mb=100.0, log=print):
     html = re.sub(r'<link\b[^>]*>', css_link, html, flags=re.I)
     html = re.sub(r'(<style\b[^>]*>)(.*?)(</style>)', lambda mm: mm.group(1) + inline_css(mm.group(2), deck_dir, stats) + mm.group(3), html, flags=re.S | re.I)
     if skin and skin != 'slate':
-        sp = local_file(skin, deck_dir) if ('/' in skin or skin.endswith('.css')) else engine / 'skins' / f'{skin}.css'
+        # A name is its file without -dark/-light (paper-light lives in paper.css, core/skins.js).
+        stem = re.sub(r'-(dark|light)$', '', skin)
+        sp = local_file(skin, deck_dir) if ('/' in skin or skin.endswith('.css')) else engine / 'skins' / f'{stem}.css'
         if sp and not sp.exists() and not ('/' in skin or skin.endswith('.css')):
-            sp = engine / 'extras' / 'skins' / f'{skin}.css'   # a skin of the extras (see REFERENCE.md, Extras)
+            sp = engine / 'extras' / 'skins' / f'{stem}.css'   # a skin of the extras (see REFERENCE.md, Extras)
         if not sp or not sp.exists():
             raise BuildError(f'<deck skin="{skin}">: stylesheet not found')
         table.add(sp, cat='css', text=inline_css(sp.read_text('utf-8'), sp.parent, stats))
@@ -836,7 +838,7 @@ def main(argv=None):
     print(f"Single file: {r['out']}")
     print(f"  {r['bytes'] / 1e6:.1f} MB (MB read: {parts}); skin {r['skin']}, "
           f"{r['comments_stripped']} comments removed, {r['seconds']} s")
-    print('  Open it with a double click in Chrome or Edge. Only T (theme) switches; the skin is fixed.')
+    print('  Open it with a double click in Chrome or Edge. The skin is fixed.')
     return 0
 
 

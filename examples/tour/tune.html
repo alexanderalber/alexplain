@@ -24,26 +24,28 @@
     #tune small { color: #555; display: block; margin-bottom: 4px; }
     #ref { position: fixed; left: 8px; bottom: 8px; z-index: 10; width: 38vw; border: 2px solid #fff; display: none; }
     #ref.on { display: block; }
+    /* The quote slide shows the other ramp. */
+    :root { --ax-texture-quote: neutral; }
   </style>
 </head>
 <body>
-<deck theme="light" themes="light dark" footer="alexplain · Texture | {n} / {total}" progress>
+<deck footer="alexplain · Texture | {n} / {total}" progress>
 
   <slide id="start">
     <h1>Texture only on section slides</h1>
-    <p>Normal slides stay plain, in the theme's background.</p>
+    <p>Normal slides stay plain, in the skin's background.</p>
   </slide>
 
-  <slide id="chapter" texture>
+  <slide id="chapter" type="chapter">
     <h2>Chapter 1</h2>
-    <p class="muted">Color from the skin, per theme</p>
+    <p class="muted">Color from the skin</p>
   </slide>
 
-  <slide id="chapter-2" texture>
+  <slide id="chapter-2" type="chapter">
     <h2>Two textured slides in a row</h2>
   </slide>
 
-  <slide id="chapter-3" texture>
+  <slide id="chapter-3" type="chapter">
     <h2>and a third</h2>
   </slide>
 
@@ -55,8 +57,9 @@
     </ul>
   </slide>
 
-  <slide id="neutral" texture="neutral">
-    <h2>Neutral</h2>
+  <!-- The other ramp: this page gives quotes the neutral one (the <style> above). -->
+  <slide id="neutral" type="quote">
+    <blockquote>Neutral</blockquote>
   </slide>
 
   <slide id="neutral-2" texture="neutral">
@@ -76,7 +79,7 @@
 <div id="tune">
   <div class="head"><b style="flex:1">Tune the texture</b><button id="toggle">show/hide</button></div>
   <div class="head">
-    <button data-theme="light">light</button><button data-theme="dark">dark</button>
+    <select id="skin" title="skin"></select>
     <button id="reset">reset all</button>
   </div>
   <h4>Pattern</h4>
@@ -192,9 +195,10 @@ function fillRamps() {
     }
   }
 }
-// The texture reads the ramps on a theme switch: switch to the same theme.
-const retheme = () => window.alexplain.setTheme(window.alexplain.theme);
-for (const b of document.querySelectorAll('[data-theme]')) b.addEventListener('click', () => window.alexplain.setTheme(b.dataset.theme, { sweep: true }));
+// The texture reads the ramps on a skin switch: switch to the same skin.
+const retheme = () => window.alexplain.setSkin(window.alexplain.skin);
+const skinSelect = document.getElementById('skin');
+skinSelect.addEventListener('change', () => window.alexplain.setSkin(skinSelect.value).then(() => { fillRamps(); dump(); }));
 
 function dump() {
   const changed = Object.fromEntries(Object.keys(RANGES).filter(k => PARAMS[k] !== DEFAULT[k]).map(k => [k, PARAMS[k]]));
@@ -215,6 +219,7 @@ for (const b of document.querySelectorAll('#tune button')) b.addEventListener('c
 
 while (!window.alexplain) await new Promise(r => setTimeout(r, 50));
 await window.alexplain.ready;
+for (const k of window.alexplain.skins) skinSelect.append(new Option(k, k, false, k === window.alexplain.skin));
 fillRamps();
 sync();
 window.alexplain.go(1);

@@ -2,14 +2,15 @@
 // so a typo (layuot="split", to="tase") becomes a warning instead of silently
 // doing nothing. No DOM access here; deck.js walks the elements.
 import { skinProblem, skinsProblems } from './skins.js';
+import { SLIDE_TYPES } from './slidetype.js';
 
 // Attributes every element may carry, alexplain tags included.
 const GLOBAL = new Set(['id', 'class', 'style', 'title', 'lang', 'hidden', 'morph', 'at']);
 
 // Tag -> attributes the engine reads. Keep in step with engine/REFERENCE.md.
 export const TAGS = {
-  deck: ['theme', 'themes', 'skin', 'skins', 'font', 'sans', 'sans-src', 'footer', 'progress', 'speed', 'gap', 'parallax', 'fx', 'texture-params'],
-  slide: ['bare', 'layout', 'transition', 'texture', 'sound', 'sound-volume', 'sound-leave'],
+  deck: ['skin', 'skins', 'font', 'sans', 'sans-src', 'footer', 'progress', 'speed', 'gap', 'parallax', 'fx', 'texture-params'],
+  slide: ['type', 'bare', 'layout', 'transition', 'texture', 'sound', 'sound-volume', 'sound-leave'],
   backdrop: ['layer'],
   demo: ['src', 'still', 'keys'],
   data: ['src', 'key'],
@@ -39,7 +40,6 @@ export const TAGS = {
 
 // "tag attr" -> allowed values, for attributes with a fixed set of values.
 const VALUES = {
-  'deck theme': ['dark', 'light'],
   'deck font': ['serif'],
   'slide layout': ['full', 'split'],
   'slide transition': ['travel', 'stay', 'cut'],
@@ -129,17 +129,11 @@ function checkArrow(attrs) {
   return out;
 }
 
-// <deck>: themes lists theme names (dark, light); skin is a shipped skin
-// (core/skins.js) or a path to a .css file of the deck's own, skins a list
-// of those (the Shift+T cycle).
-const THEMES = ['dark', 'light'];
+// <deck>: skin is a shipped skin (core/skins.js) or a path to a .css file
+// of the deck's own, skins a list of those (the Shift+T cycle).
 function checkDeckAttrs(attrs) {
   const out = [];
   for (const [name, value] of attrs) {
-    if (name === 'themes') {
-      const bad = String(value ?? '').split(/\s+/).filter(t => t && !THEMES.includes(t));
-      if (bad.length) out.push(`<deck themes="${value}">: unknown theme ${bad.join(', ')}; allowed are ${THEMES.join(', ')}`);
-    }
     if (name === 'skin') {
       const p = skinProblem(value);
       if (p) out.push(p);
@@ -149,17 +143,22 @@ function checkDeckAttrs(attrs) {
   return out;
 }
 
-// <slide texture>: no value (the skin's default), accent, neutral, none, or a
-// picture. A bare word that is none of these would be loaded as a picture and
-// only show up as a 404, so it is named here (texture.js takes the value).
-const TEXTURES = ['accent', 'neutral', 'none'];
+// <slide type>: title, chapter or quote. <slide texture>: the path of a
+// picture only; the colours moved to the slide types (texture.js). A bare
+// word would be loaded as a picture and only show up as a 404, so it is
+// named here.
 function checkSlideTexture(attrs) {
   const out = [];
   for (const [name, value] of attrs) {
-    if (name !== 'texture') continue;
     const v = String(value ?? '').trim();
-    if (v && !TEXTURES.includes(v) && !/[/.]/.test(v)) {
-      out.push(`<slide texture="${v}">: allowed are ${TEXTURES.join(', ')}, no value, or the path of a picture`);
+    if (name === 'type' && !SLIDE_TYPES.includes(v)) {
+      out.push(`<slide type="${v}">: allowed are ${SLIDE_TYPES.join(', ')}`);
+    }
+    if (name !== 'texture') continue;
+    if (!v || v === 'accent' || v === 'neutral') {
+      out.push(`<slide texture${v ? `="${v}"` : ''}>: a textured section slide is now <slide type="chapter"> (the skin picks its texture); texture takes only the path of a picture`);
+    } else if (v !== 'none' && !/[/.]/.test(v)) {
+      out.push(`<slide texture="${v}">: give the path of a picture, such as assets/ground.jpg`);
     }
   }
   return out;
@@ -168,6 +167,8 @@ function checkSlideTexture(attrs) {
 // Attributes that moved elsewhere: "tag attr" -> hint.
 const MOVED = {
   'deck texture': 'no longer exists, the texture is now set per slide: <slide texture>',
+  'deck theme': 'no longer exists: a skin is dark or light, name that one (skin="paper-light"; slate, aurora and fjord are dark only)',
+  'deck themes': 'no longer exists: a skin is dark or light, name that one (skin="paper-light"); Shift+T goes through <deck skins>',
 };
 
 // Warnings for one element: attrs is a list of [name, value]. Returns strings.

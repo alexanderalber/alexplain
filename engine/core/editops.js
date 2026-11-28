@@ -107,12 +107,12 @@ export function stripId(source) {
 // --- Plain slides -----------------------------------------------------------
 
 const EXTRA = ['backdrop', 'demo', 'player', 'spiderweb', 'graveyard', 'deadtree', 'ghost', 'script', 'style'];
-const SLIDE_FX = ['texture', 'sound', 'flashlight', 'lightning', 'ghost'];
+const SLIDE_FX = ['type', 'texture', 'sound', 'flashlight', 'lightning', 'ghost'];
 
 // True if the slide can be re-rendered in the overview without a reload: no
 // element the engine sets up on load (every tag of check.js TAGS except slide,
 // plus backdrop, demo, player, the spooky effects, script, style) and no
-// texture, sound, flashlight, lightning or ghost on the <slide> tag itself.
+// type, texture, sound, flashlight, lightning or ghost on the <slide> tag itself.
 // Tags inside comments do not count, words in the text neither.
 export function isPlain(source) {
   const bare = source.replace(COMMENT, '');

@@ -8,6 +8,9 @@
 //   edit.png              the slide overview (?edit) on a temp copy of the tour,
 //                         served by template/serve.py's Handler (writable, as in a talk)
 //   skins.png             #diagram in every skin of engine/core/skins.js, 5 columns
+//   skins/NAME.png        per skin file (the README's fold-outs): #title,
+//                         #colors (a chapter) and #diagram side by side, one
+//                         row per name of the file (NAME-dark, NAME-light)
 //   morph.gif             #distance -> #color -> #region -> #violins: three
 //                         steps forward, one screenshot per frame while the
 //                         deck moves, a short hold on every slide, 960 px wide
@@ -25,12 +28,12 @@ import { existsSync } from 'node:fs';
 import { join, extname, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
-import { SKINS } from '../engine/core/skins.js';
+import { SKINS, skinFile } from '../engine/core/skins.js';
 import { profilePath, guardProfile, sweepProfiles } from './cdp_profile.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WORK = join(tmpdir(), 'alexplain-readme-' + process.pid);
-const LOOK = 'skin=riso&theme=dark';
+const LOOK = 'skin=riso-dark';
 const FPS = 12;            // frames per second in the GIF
 const HOLD = 1.0;          // seconds on every slide of the GIF
 const GIF_WIDTH = 960;     // 1920 x 1080 scaled by 0.5
@@ -56,6 +59,7 @@ const JOBS = {
   formulas: () => single('formula-places', 'formulas'),
   edit: () => editShot(),
   skins: () => skins(),
+  cards: () => cards(),
   ...Object.fromEntries(CLIPS.map(c => [c.name, () => record(c)])),
 };
 const unknown = named.filter(n => !JOBS[n]);
@@ -200,7 +204,7 @@ async function hero() {
 async function skins() {
   const srcs = [];
   for (const skin of SKINS) {
-    await open(SKIN_SLIDE, { url: `${base}/examples/tour/index.html?skin=${skin}&theme=dark` });
+    await open(SKIN_SLIDE, { url: `${base}/examples/tour/index.html?skin=${skin}` });
     // The name, small in the top right corner of the tile (the footer is at the bottom).
     await js(`(() => { const d = document.createElement('div'); d.textContent = ${JSON.stringify(skin)};
       Object.assign(d.style, { position: 'fixed', right: '0', top: '0', zIndex: 99999, padding: '10px 26px 12px',
@@ -219,6 +223,28 @@ async function skins() {
     + `xstack=inputs=${SKINS.length}:layout=${layout}:fill=0x16181d[v]`, out);
   console.log(`skins: ${SKINS.length} tiles, ${COLS} columns, ${rows} rows`);
   await report(out);
+}
+
+// One picture per skin file for the README's fold-outs: title, chapter and
+// a content slide in a row, a row per name (dark, light).
+const CARD_SLIDES = ['title', 'colors', 'diagram'];
+async function cards() {
+  const dir = join(OUT, 'skins');
+  await mkdir(dir, { recursive: true });
+  for (const file of [...new Set(SKINS.map(skinFile))]) {
+    const names = SKINS.filter(n => skinFile(n) === file);
+    const srcs = [];
+    for (const name of names) for (const id of CARD_SLIDES) {
+      await open(id, { url: `${base}/examples/tour/index.html?skin=${name}` });
+      srcs.push(await savePng(`card-${name}-${id}`, await frame()));
+    }
+    const cols = CARD_SLIDES.length, w = 1920 / cols, h = w * 9 / 16;
+    const layout = srcs.map((_, i) => `${(i % cols) * w}_${Math.floor(i / cols) * h}`).join('|');
+    const out = join(dir, file + '.png');
+    ffmpegPng(srcs, srcs.map((_, i) => scaled(i, w, h)).join(';') + ';' + srcs.map((_, i) => `[s${i}]`).join('')
+      + `xstack=inputs=${srcs.length}:layout=${layout}[v]`, out);
+    await report(out);
+  }
 }
 
 // The overview on a temp copy of the tour, served by template/serve.py's
@@ -246,7 +272,7 @@ async function editShot() {
       py.on('error', e => { clearTimeout(t); rej(e); });
       py.stdout.once('data', d => { clearTimeout(t); res(Number(String(d).trim())); });
     });
-    await open('', { url: `http://127.0.0.1:${pyPort}/examples/tour/index.html?edit&theme=dark`, edit: true });
+    await open('', { url: `http://127.0.0.1:${pyPort}/examples/tour/index.html?edit&${LOOK}`, edit: true });
     if (!(await js('window.alexplain.edit.ready'))) throw new Error('the overview is read-only');
     await sleep(700);
     const src = await savePng('edit', await frame());

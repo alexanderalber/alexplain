@@ -1,6 +1,6 @@
-// Textured interlude slides: <slide texture>, <slide texture="accent|neutral">,
-// or <slide texture="assets/x.jpg">. The texture is for a title or a break
-// between sections, not a background for pictures or charts.
+// Textured slides: <slide type="chapter"> (and title or quote, if the skin
+// gives them one), or <slide texture="assets/x.jpg">. The texture is for a
+// title or a break between sections, not a background for pictures or charts.
 //   - accent, neutral: a relief drawn by WebGL (pleats unless the skin or
 //     the deck picks another pattern, see below).
 //     <deck texture-params="..."> sets the scene per deck (PARAMS below).
@@ -10,8 +10,8 @@
 //     textured slides reads as one surface. The relief is still: it only
 //     shifts with the camera, slower than the slides (parallax), and is not
 //     drawn again while the camera stands.
-//   - Without a value the theme picks the colour (--ax-texture: accent or
-//     neutral).
+//   - The skin picks the colour per slide type: --ax-texture-chapter,
+//     --ax-texture-title, --ax-texture-quote, each accent, neutral or none.
 //   - A picture sits edge to edge behind the slide, still, without parallax.
 // Colours: the scene gives a brightness per pixel, which runs through a ramp
 // of four colours (--ax-texture-accent, --ax-texture-neutral, set by the
@@ -38,6 +38,7 @@
 import { parseColor } from './core/morph.js';
 import { SCENE, KINDS, BUILTIN_KINDS, parseSceneParams, resolveScene, textureWindows, sceneKinds, registerKind } from './core/scene.js';
 import { warn } from './warn.js';
+import { SLIDE_TYPES, slideType } from './core/slidetype.js';
 
 const RES = 0.75;               // canvas pixels per screen pixel
 
@@ -325,7 +326,9 @@ export function setupTexture(deck, slides, { world = null } = {}) {
   // the extras they name are in (SCENE then knows their parameters).
   const ownText = deck.getAttribute('texture-params');
   let own = null, skinText = null, skinParams = {}, tuned = {};
+  // Per slide (by data-ax-index): its picture (<slide texture>) and its type.
   const attrs = slides.map(s => s.getAttribute('texture'));
+  const types = slides.map(slideType);
   const box = document.createElement('div');
   box.className = 'ax-texture';
   deck.prepend(box);
@@ -334,7 +337,7 @@ export function setupTexture(deck, slides, { world = null } = {}) {
   cssBox.className = 'ax-texture-windows';
   (world || deck).prepend(cssBox);
   // Pictures: an <img> behind the slide content, edge to edge.
-  const isPicture = a => !(a === null || a === undefined || a === '' || a === 'none' || COLOURS.includes(a));
+  const isPicture = a => !(a === null || a === undefined || a.trim() === '' || a === 'none' || COLOURS.includes(a));
   function picture(slide, a) {
     const img = document.createElement('img');
     img.className = 'ax-texture-picture';
@@ -568,9 +571,9 @@ export function setupTexture(deck, slides, { world = null } = {}) {
     const cs = getComputedStyle(document.documentElement);
     if (needKinds(cs)) { box.classList.remove('ax-on'); return; }
     rescene(cs);
-    const def = cs.getPropertyValue('--ax-texture').trim();
-    looks = attrs.map(a => (a === null || a === 'none' ? null : a === '' ? (COLOURS.includes(def) ? def : 'accent')
-      : COLOURS.includes(a) ? a : 'picture'));
+    const byType = {};
+    for (const t of SLIDE_TYPES) { const v = cs.getPropertyValue('--ax-texture-' + t).trim(); byType[t] = COLOURS.includes(v) ? v : null; }
+    looks = attrs.map((a, i) => (isPicture(a) ? 'picture' : types[i] ? byType[types[i]] : null));
     slides.forEach((s, i) => { const k = looks[indexOf(s, i)]; if (k) s.dataset.axTexture = k; else delete s.dataset.axTexture; });
     const accent = readRamp('--ax-texture-accent'), neutral = readRamp('--ax-texture-neutral');
     ramps = accent && neutral ? [...accent, ...neutral] : null;
@@ -632,12 +635,12 @@ export function setupTexture(deck, slides, { world = null } = {}) {
     },
     // kind css is in force: the skin draws the textured slides itself.
     get cssDrawn() { return css; },
-    // ?edit: <slide texture> of slide (its data-ax-index i) changed to value
-    // (null absent, '' bare, a colour or a picture path): the picture is
-    // swapped, looks and the screen windows are derived anew. Print pages
-    // follow with printTextures() in deck.js.
-    retexture(i, value, slide) {
-      attrs[i] = value === undefined ? null : value;
+    // ?edit: <slide texture> or <slide type> of slide (its data-ax-index i)
+    // changed: the picture is swapped, looks and the screen windows are
+    // derived anew. Print pages follow with printTextures() in deck.js.
+    retexture(i, slide) {
+      attrs[i] = slide.getAttribute('texture');
+      types[i] = slideType(slide);
       slide.querySelector(':scope > img.ax-texture-picture')?.remove();
       if (isPicture(attrs[i])) picture(slide, attrs[i]);
       update();

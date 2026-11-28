@@ -1,14 +1,20 @@
-// Skins: the look of both themes, one CSS file loaded after alexplain.css.
-// DOM-free; deck.js inserts the stylesheet, edit.js offers the list.
+// Skins: a skin is a finished look, dark or light; there is no theme switch
+// of its own. One CSS file loaded after alexplain.css. DOM-free; deck.js
+// inserts the stylesheet and marks <html data-ax-theme> with the skin's
+// theme, edit.js offers the list.
 //
-// <deck skin="fjord">      a skin shipped in engine/skins/fjord.css
-// <deck skin="house">      any other name: a skin of the extras,
-//                          engine/extras/skins/house.css (git-ignored, see
-//                          "Extras" in REFERENCE.md); if it is not there,
-//                          a warning and slate
+// <deck skin="fjord">       a skin shipped in engine/skins/fjord.css (dark)
+// <deck skin="paper-light"> a skin that comes dark and light: one file,
+//                           engine/skins/paper.css, with a block per theme;
+//                           the name picks one (paper-dark, paper-light)
+// <deck skin="house">       any other name: a skin of the extras,
+//                           engine/extras/skins/house.css (git-ignored, see
+//                           "Extras" in REFERENCE.md), house-light its light
+//                           side; if it is not there, a warning and slate
 // <deck skin="skin/own.css">  a file of the deck's own, relative to its
 //                             index.html (a value with "/" or ending in .css,
-//                             the same convention as <deck fx>)
+//                             the same convention as <deck fx>); dark, or
+//                             light if the file name ends in -light.css
 // <deck skin="slate"> or none: the default skin, inline in alexplain.css.
 // ?skin=NAME in the URL overrides the attribute, names only (no paths).
 // <deck skins="slate comic deco">: the cycle of Shift+T (skinCycle); the
@@ -17,10 +23,19 @@
 // The default skin; it needs no file.
 export const DEFAULT_SKIN = 'slate';
 
-// The shipped skins, the default first. Each name but slate is a file
-// engine/skins/<name>.css.
-export const SKINS = ['slate', 'aurora', 'blueprint', 'brutal', 'comic', 'deco', 'fjord', 'forest', 'glass',
-  'paper', 'riso', 'scholar', 'sketch', 'soft', 'terminal'];
+// The shipped skins: the default first, then the ones that are dark only,
+// then the ones that come dark and light. Each name but slate is a file
+// engine/skins/<file>.css (skinFile).
+const DARK_ONLY = ['aurora', 'fjord'];
+const BOTH = ['blueprint', 'brutal', 'comic', 'deco', 'glass', 'paper', 'riso', 'scholar', 'sketch', 'soft', 'terminal'];
+export const SKINS = ['slate', ...DARK_ONLY, ...BOTH.flatMap(n => [n + '-dark', n + '-light'])];
+
+// The file a skin name lives in: the name without -dark or -light.
+export const skinFile = name => String(name ?? '').trim().replace(/-(dark|light)$/, '');
+
+// The theme of a skin value: light for a name (or a file name) that ends in
+// -light, else dark.
+export const skinTheme = value => (/-light(\.css)?$/i.test(String(value ?? '').trim().split(/[?#]/)[0]) ? 'light' : 'dark');
 
 // A name a skin of the extras may have: lower case, digits and dashes.
 export const isSkinName = value => /^[a-z][a-z0-9-]*$/.test(String(value ?? '').trim());
@@ -33,8 +48,10 @@ export const isSkinPath = value => {
 
 // What a skin value means:
 //   { kind: 'default' }             empty or slate: nothing to load
-//   { kind: 'builtin', name }       a shipped skin
-//   { kind: 'extra', name }         another name: engine/extras/skins/<name>.css
+//   { kind: 'builtin', name }       a shipped skin; the bare file name of
+//                                   one that comes dark and light (paper)
+//                                   is its dark side, with bare: true
+//   { kind: 'extra', name }         another name: engine/extras/skins/<file>.css
 //                                   (deck.js warns and keeps slate if it is missing)
 //   { kind: 'path', path }          a file of the deck's own
 //   { kind: 'unknown', name }       none of these (not a name, not a path): warn, keep slate
@@ -43,6 +60,7 @@ export function parseSkin(value) {
   if (!s || s === DEFAULT_SKIN) return { kind: 'default' };
   if (isSkinPath(s)) return { kind: 'path', path: s };
   if (SKINS.includes(s)) return { kind: 'builtin', name: s };
+  if (BOTH.includes(s)) return { kind: 'builtin', name: s + '-dark', bare: true };
   if (isSkinName(s)) return { kind: 'extra', name: s };
   return { kind: 'unknown', name: s };
 }
@@ -53,8 +71,8 @@ export function parseSkin(value) {
 // only names count (no paths from the address bar).
 export function skinUrl(value, engineBase, pageBase, { fromUrl = false } = {}) {
   const p = parseSkin(value);
-  if (p.kind === 'builtin') return new URL(`skins/${p.name}.css`, engineBase).href;
-  if (p.kind === 'extra') return new URL(`extras/skins/${p.name}.css`, engineBase).href;
+  if (p.kind === 'builtin') return new URL(`skins/${skinFile(p.name)}.css`, engineBase).href;
+  if (p.kind === 'extra') return new URL(`extras/skins/${skinFile(p.name)}.css`, engineBase).href;
   if (p.kind === 'path' && !fromUrl) return new URL(p.path, pageBase).href;
   return null;
 }
@@ -64,6 +82,7 @@ export function skinUrl(value, engineBase, pageBase, { fromUrl = false } = {}) {
 // deck.js loads it). Used by check.js.
 export function skinProblem(value) {
   const p = parseSkin(value);
+  if (p.bare) return `<deck skin="${skinFile(p.name)}">: the skin comes dark and light, name one: ${p.name} or ${skinFile(p.name)}-light (using ${p.name})`;
   return p.kind === 'unknown'
     ? `<deck skin="${p.name}">: unknown skin; shipped are ${SKINS.join(', ')}, a skin of engine/extras/skins/, or a path to a .css file of the deck's own`
     : null;
@@ -76,8 +95,12 @@ export function skinsProblems(value) {
     .map(v => `<deck skins="${String(value).trim()}">: unknown skin ${v}; shipped are ${SKINS.join(', ')}, a skin of engine/extras/skins/, or a path to a .css file of the deck's own`);
 }
 
-// The name a skin value stands for: slate for '' and slate, else the value.
-export const skinKey = value => (parseSkin(value).kind === 'default' ? DEFAULT_SKIN : String(value).trim());
+// The name a skin value stands for: slate for '' and slate, the dark side for
+// the bare name of a shipped skin that comes dark and light, else the value.
+export function skinKey(value) {
+  const p = parseSkin(value);
+  return p.kind === 'default' ? DEFAULT_SKIN : p.kind === 'builtin' ? p.name : String(value).trim();
+}
 
 // The cycle of Shift+T. <deck skins="slate comic deco">: those, in that order
 // (shipped names, names of the extras or paths, separated by spaces; values

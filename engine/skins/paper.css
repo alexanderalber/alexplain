@@ -28,7 +28,7 @@
   --ax-cmap: #6a3020, #a24c31, #d0724f, #eaa585, #f6dcc8;
   --ax-series: #e0886a, #a85a3e, #b2a691, #7e7464, #524a3f;
   --ax-grade: #efe6d4 1, #b2a691 2, #7e7464 2, #524a3f 2, #2e2821 3, #1f1b16 3, #e0886a 1;
-  --ax-texture: neutral;
+  --ax-texture-chapter: neutral;
   --ax-shadow: none;
   --ax-ambient: 0.4;
   --ax-ambient-spread: 300px;
@@ -50,7 +50,7 @@
   --ax-cmap: #eaccb1, #dca98a, #b9654a, #9b2c1c, #5c160c;
   --ax-series: #9b2c1c, #6b1f14, #cbbda7, #8f8273, #5a5046;
   --ax-grade: #f6f1e6 4, #ece3d2 2, #ddd3c2 2, #cbbda7 2, #8f8273 2, #5a5046 2, #231d16 2, #9b2c1c 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: none;
   --ax-ambient: 0.45;
   --ax-ambient-spread: 300px;
@@ -175,3 +175,6 @@ deck { background-image: var(--ax-grain); background-size: 180px 180px; }
   --ax-panel-glass-shadow: none;
   --ax-panel-glass-halo: 0 0 1px rgb(31 27 22 / .8), 0 0 6px rgb(31 27 22 / .55), 0 2px 16px rgb(31 27 22 / .4);
 }
+
+/* Quote slides (<slide type="quote">): book serif italic, the source as well. */
+:root { --ax-quote-font: var(--ax-serif); --ax-quote-weight: 400; --ax-quote-style: italic; --ax-cite-font: var(--ax-serif); --ax-cite-style: italic; }

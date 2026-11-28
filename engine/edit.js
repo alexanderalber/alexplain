@@ -43,8 +43,8 @@
 // page instead; html.ax-edit-loading avoids a flash, selection and scroll
 // position survive the reload (sessionStorage).
 //
-// Panel: header (counts, zoom), DECK (themes, skin: a preview select and
-// Write to deck, footer, progress, speed, font), SLIDE (id, transition, layout, texture, bare, backup), SOURCE (the
+// Panel: header (counts, zoom), DECK (skin: a preview select and
+// Write to deck, footer, progress, speed, font), SLIDE (id, transition, layout, type, bare, backup), SOURCE (the
 // slide's HTML: live preview while typing for plain slides, Ctrl+S saves,
 // Ctrl+Z reverts, lint line from core/check.js), KEYS, and the message line.
 // The open state of each section is kept in localStorage.
@@ -109,8 +109,8 @@ const SEC_KEY = 'alexplain.edit.sec.';     // + section name: '1' open, '0' clos
 const SEL_KEY = 'alexplain.edit.sel:';     // + page path: selection across a reload ({ a, f })
 const HIST_KEY = 'alexplain.edit.history:'; // + page path: undo/redo history (JSON)
 const TPL_COLS = 2;                        // tiles per row in the template chooser
-const LIVE_ATTRS = new Set(['transition', 'layout', 'id', 'hidden', 'bare', 'texture']);   // slide set-attr applied without a reload
-const LIVE_DECK = new Set(['themes', 'theme', 'skin', 'footer', 'progress', 'speed', 'font']);   // the same for <deck>
+const LIVE_ATTRS = new Set(['transition', 'layout', 'id', 'hidden', 'bare', 'texture', 'type']);   // slide set-attr applied without a reload
+const LIVE_DECK = new Set(['skin', 'footer', 'progress', 'speed', 'font']);   // the same for <deck>
 const SCROLL_KEY = 'alexplain.edit.scroll:';   // + page path: scroll position across a reload
 const MIN_COLS = 2, MAX_COLS = 10, DEFAULT_COLS = 5;   // zoom steps: columns per row, the row always fills the width
 const PAD = 24, GAP = 20, ROW_GAP = 46;    // keep in step with the CSS
@@ -118,7 +118,6 @@ const RULE_SLACK = 6;                      // px around the rule that count as o
 const THRESHOLD = 6;                       // px before a press counts as a drag
 const FLIP_MS = 300;                       // keep in step with .ax-edit-flip in the CSS
 const PREVIEW_MS = 150;                    // debounce of the source preview
-const THEMES = ['dark', 'light'];
 const CHAIN_CLASSES = ['ax-edit-chained', 'ax-edit-chain-start', 'ax-edit-chain-end'];
 const BRACKET_GAP = 2;                     // px between a cell's bottom and its chain bracket
 
@@ -144,25 +143,16 @@ function engineDir() {
 
 // Tooltip texts (engine/REFERENCE.md semantics). HTML, code in <code>.
 const TIP = {
-  themes: 'Which themes the talk has, in the order the T key cycles through them. The first one (tagged "start") is the theme the talk opens in. Written as <code>&lt;deck themes&gt;</code>; takes effect at once.',
-  footer: 'Footer on every slide except <code>bare</code> ones, written as <code>&lt;deck footer&gt;</code>. <code>|</code> separates the left and right end; <code>{n}</code> is the slide number, <code>{total}</code> the count without backup slides. Empty = no footer. Applied after a reload.',
-  progress: 'Thin progress bar along the bottom edge, written as <code>&lt;deck progress&gt;</code>. Applied after a reload.',
-  speed: 'Duration of a slide change in ms (travel and crossfade), written as <code>&lt;deck speed&gt;</code>; empty = 1200. Some morphs (join steps, matrix to Sankey, Venn to UpSet) take three times as long. Applied after a reload.',
-  font: 'Whole talk in Inter or in Computer Modern, written as <code>&lt;deck font="serif"&gt;</code>. Applied after a reload.',
-  id: 'Name of the slide, written as <code>&lt;slide id&gt;</code>. Appears in the address (<code>#name</code>) and is more stable than a number. Letters, digits, <code>-</code> and <code>_</code>, starting with a letter; unique in the deck.',
-  transition: 'Transition from the previous slide to this one (both directions): travel sideways, stay and crossfade, or cut. Auto = stay when the two slides have morph pairs, else the default of the skin (travel unless the skin sets --ax-transition). Written as <code>&lt;slide transition&gt;</code>.',
-  layout: 'Full: the first <code>&lt;img&gt;</code> or <code>&lt;video&gt;</code> fills the whole slide, an <code>&lt;h1&gt;</code> sits on top. Split: two columns, one child element each, an <code>&lt;h1&gt;</code> above. Written as <code>&lt;slide layout&gt;</code>.',
-  skin: 'The look of both themes: colours, data colours, panels over pictures, textures. Slate is the default; the others are files in <code>engine/skins/</code>, a path to a .css file of the talk\'s own goes in the source. The select only previews (as Shift+T; kept for a reload in this tab). <b>Write to deck</b> writes the skin in view as <code>&lt;deck skin&gt;</code>; while the two differ, the skin in the file is named below.',
-  texture: 'Textured background, for section slides only. Theme: the colour the skin picks for the current theme; accent and neutral are the skin\'s two texture colours. Written as <code>&lt;slide texture&gt;</code>; an image path is possible in the source. Applied after a reload.',
+  skin: 'The look of the talk, dark or light: colours, data colours, panels over pictures, textures. Slate is the default; the others are files in <code>engine/skins/</code>, a path to a .css file of the talk\'s own goes in the source. The select only previews (as Shift+T; kept for a reload in this tab). <b>Write to deck</b> writes the skin in view as <code>&lt;deck skin&gt;</code>; while the two differ, the skin in the file is named below.',
+  type: 'What the slide is for: the talk\'s title, a chapter divider or a quotation. The skin designs each type (a chapter gets its texture); all three hide footer and progress bar. Written as <code>&lt;slide type&gt;</code>. A picture as background goes in the source: <code>&lt;slide texture="assets/x.jpg"&gt;</code>.',
   bare: 'Hides footer and progress bar on this slide, for title and closing slides. Written as <code>&lt;slide bare&gt;</code>. Applied after a reload.',
   backup: 'Keeps the slide in the file but out of the talk, print and export, written as <code>&lt;slide hidden&gt;</code>. Same as dropping it below the Backup rule: the slide moves there.',
   source: 'The slide\'s HTML as it stands in the file. Plain slides preview while you type; slides with charts, tables, formulas, demos, texture or sound show the change after saving (reload). Ctrl+S writes it back, Ctrl+Z reverts to the saved text; unknown tags and attributes are listed below the field.',
 };
 
-// ctx: { slides, ids, hidden, current, themes, setTheme, setSkin, add(i, node), renumber() }. add
+// ctx: { slides, ids, hidden, current, setSkin, add(i, node), renumber() }. add
 // appends a node to slide i the way print mode does, so it goes away with the
-// print nodes. themes and setTheme are the deck's T cycle (themes is changed
-// in place when the Themes checkboxes are written). slides and ids include the
+// print nodes. slides and ids include the
 // backup slides, hidden[i] marks them. slides, ids and hidden are the deck's
 // own arrays: a move reorders them in place, so deck.js sees the new order
 // too; renumber() then refills the print footers and progress bars.
@@ -172,7 +162,7 @@ const TIP = {
 // restyle() grades new <img grade> and paints the <img ambient> glows again
 // after slide content changed live. textureCss() is true while the skin draws
 // textured slides itself (texture kind css), for the template miniatures.
-export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], setTheme = null, setSkin = null, cycleSkin = null,
+export function setupEdit({ slides, ids, hidden = [], current = 0, setSkin = null, cycleSkin = null,
   skinNow = () => DEFAULT_SKIN, skinList = () => [], add, renumber = () => {},
   adopt = s => s, scaffold = () => {}, scaffoldAll = () => {}, printTextures = () => {}, retexture = null, textureCss = () => false, restyle = () => {} }) {
   let n = slides.length;   // changes with a live insert or delete
@@ -398,18 +388,6 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
 
   // --- DECK ------------------------------------------------------------------
   const deckSec = section('deck', 'Deck', true);
-  const themeBox = el('div', 'ax-edit-inline');
-  const themeChecks = {};
-  for (const t of THEMES) {
-    const l = el('label', 'ax-edit-check');
-    const c = ctl(document.createElement('input'));
-    c.type = 'checkbox';
-    c.dataset.axTheme = t;
-    l.append(c, document.createTextNode(' ' + t));
-    themeBox.append(l);
-    themeChecks[t] = c;
-  }
-  themeBox.addEventListener('change', e => { e.target.blur(); writeThemes(e.target.dataset.axTheme); });
   // Skin (core/skins.js skinChoice): the select is a preview like Shift+T, it
   // shows the skin in view and works without a writable server too; Write to
   // deck writes that skin as <deck skin>, on only while it is not the file's.
@@ -439,7 +417,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   const progressBox = el('div');
   progressBox.append(fProgress);
   const fFont = seg('font', ['Inter', 'serif']);
-  deckSec.d.append(row('Themes', themeBox, TIP.themes), row('Skin', skinBox, TIP.skin, fSkin.id), row('Footer', fFooter, TIP.footer, fFooter.id),
+  deckSec.d.append(row('Skin', skinBox, TIP.skin, fSkin.id), row('Footer', fFooter, TIP.footer, fFooter.id),
     row('Progress', progressBox, TIP.progress, fProgress.id), row('Speed', speedBox, TIP.speed, fSpeed.id),
     row('Font', fFont.node, TIP.font));
 
@@ -448,7 +426,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   const fId = field('ax-edit-f-id');
   const fTr = seg('transition', ['auto', 'travel', 'stay', 'cut']);
   const fLayout = seg('layout', ['auto', 'full', 'split']);
-  const fTex = seg('texture', ['none', 'theme', 'accent', 'neutral']);
+  const fTex = seg('type', ['none', 'title', 'chapter', 'quote']);
   const texNote = el('span', 'ax-edit-note');
   const texBox = el('div', 'ax-edit-inline ax-edit-tight');
   texBox.append(fTex.node, texNote);
@@ -484,7 +462,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     btns.append(pair);
   }
   slideSec.d.append(row('Id', fId, TIP.id, fId.id), row('Transition', fTr.node, TIP.transition),
-    row('Layout', fLayout.node, TIP.layout), row('Texture', texBox, TIP.texture), switches, btns);
+    row('Layout', fLayout.node, TIP.layout), row('Type', texBox, TIP.type), switches, btns);
 
   // --- SOURCE ----------------------------------------------------------------
   const srcSec = section('source', 'Source', true);
@@ -505,7 +483,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // --- KEYS ------------------------------------------------------------------
   const keysSec = section('keys', 'Keys', false);
   const keys = el('dl', 'ax-edit-keys');
-  for (const [k, v] of [['+ / -', 'one column fewer / more'], ['0', 'five columns'], ['T', 'switch theme'],
+  for (const [k, v] of [['+ / -', 'one column fewer / more'], ['0', 'five columns'],
     ['Shift+T', 'next skin (not written)'], ['Esc', 'leave a field / leave the overview'],
     ['click', 'select the slide'], ['Shift+click', 'extend the selection'], ['double-click', 'open that slide'],
     ['Enter', 'open the selected slide'], ['arrows', 'move the selection'], ['Shift+arrows', 'extend the selection'],
@@ -553,17 +531,17 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // page's engine folder, lines indented like the file's slides.
   const templateSource = t => indentSource(withEngine(t.source, ENGINE_DIR), slideIndent(sources) ?? '  ');
   // The miniature of template t: its <slide>, laid out by the slide CSS and
-  // shrunk to the tile (CSS zoom, as the cells). A texture slide gets the
-  // print picture of a cell with the theme's texture, else its colour ramp.
+  // shrunk to the tile (CSS zoom, as the cells). A slide type the skin gives
+  // a texture gets the print picture of a cell with that texture, else its
+  // colour ramp.
   function miniature(t) {
     const view = el('div', 'ax-edit-tpl-view');
     const nu = new DOMParser().parseFromString(withEngine(t.source, ENGINE_DIR), 'text/html').body.querySelector('slide');
     if (!nu) return view;
     const s = document.importNode(nu, true);
     placeAt(s);
-    if (s.hasAttribute('texture')) {
-      const v = s.getAttribute('texture');
-      const kind = v === 'accent' || v === 'neutral' ? v : getComputedStyle(root).getPropertyValue('--ax-texture').trim() === 'neutral' ? 'neutral' : 'accent';
+    const kind = s.hasAttribute('type') ? getComputedStyle(root).getPropertyValue('--ax-texture-' + s.getAttribute('type')).trim() : '';
+    if (kind === 'accent' || kind === 'neutral') {
       s.dataset.axTexture = kind;
       // A cell's texture of that colour as it is (a picture, or with kind css
       // the skin's .ax-texture-css with its ramp), else a gradient of the ramp.
@@ -840,13 +818,10 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     else if (k === '+' || k === '=') setCols(cols - 1);
     else if (k === '-') setCols(cols + 1);
     else if (k === '0') { localStorage.removeItem(ZOOM_KEY); setCols(DEFAULT_COLS, false); }
-    // No sweep for T and Shift+T: a view transition over the whole grid is
-    // slow and adds nothing. Shift+T previews the next skin of the cycle; it
-    // does not write <deck skin> (Write to deck does).
+    // No sweep for Shift+T: a view transition over the whole grid is slow
+    // and adds nothing. Shift+T previews the next skin of the cycle; it does
+    // not write <deck skin> (Write to deck does).
     else if (low === 't' && shift && cycleSkin) cycleSkin({ sweep: false });
-    else if (low === 't' && !shift && setTheme && themes.length) {
-      setTheme(themes[(themes.indexOf(root.dataset.axTheme) + 1) % themes.length]);
-    }
     else return;
     e.preventDefault();
   });
@@ -1057,9 +1032,10 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
 
   // Ops applied to the page without a reload, if every op allows that:
   //   move, delete;
-  //   set-attr on slides of transition, layout, id, hidden and bare (bare
-  //   rebuilds the print scaffold of the slide);
-  //   set-attr on <deck> of themes, theme, skin (swapped by deck.js),
+  //   set-attr on slides of transition, layout, id, hidden, bare and type
+  //   (both rebuild the print scaffold of the slide), texture and type
+  //   (texture.js redoes them);
+  //   set-attr on <deck> of skin (swapped by deck.js),
   //   footer, progress (every scaffold rebuilt), speed (only written,
   //   nothing to show), font (CSS);
   //   replace and insert of a plain slide (isPlain), a replace with the same
@@ -1074,7 +1050,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     for (const op of ops) {
       if (op.op === 'move') list = applyMove(list, op.from[0], op.from[1], op.to);
       else if (op.op === 'set-attr' && op.target === 'deck') { if (!LIVE_DECK.has(op.name)) return 'reload'; }
-      else if (op.op === 'set-attr') { if (!LIVE_ATTRS.has(op.name) || (op.name === 'texture' && !retexture)) return 'reload'; }
+      else if (op.op === 'set-attr') { if (!LIVE_ATTRS.has(op.name) || ((op.name === 'texture' || op.name === 'type') && !retexture)) return 'reload'; }
       else if (op.op === 'replace') {
         if (!sameSetup(list[op.from[0]], op.source)) return 'reload';
         list[op.from[0]] = op.source;
@@ -1093,32 +1069,27 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
         moved.push(...slides.slice(op.from[0], op.from[1] + 1));
         reorder(applyMove(slides, op.from[0], op.from[1], op.to));
       } else if (op.op === 'set-attr' && op.target === 'deck') {
-        if (op.name === 'themes' || op.name === 'theme') {
-          themes.splice(0, themes.length, ...themeList(deckAttrs()));
-          if (setTheme && !themes.includes(root.dataset.axTheme)) setTheme(themes[0]);
-        } else {
-          setAttrOn(deckEl, op.name, op.value);
-          if (op.name === 'footer' || op.name === 'progress') deckScaffold = true;
-          if (op.name === 'skin' && setSkin) setSkin(op.value === false ? '' : String(op.value));
-        }
+        setAttrOn(deckEl, op.name, op.value);
+        if (op.name === 'footer' || op.name === 'progress') deckScaffold = true;
+        if (op.name === 'skin' && setSkin) setSkin(op.value === false ? '' : String(op.value));
       } else if (op.op === 'set-attr') {
         for (let k = op.from[0]; k <= op.from[1]; k++) {
           setAttrOn(slides[k], op.name, op.value);
-          if (op.name === 'bare') fresh.push(slides[k]);
-          if (op.name === 'texture') tex.push(slides[k]);
+          if (op.name === 'bare' || op.name === 'type') fresh.push(slides[k]);
+          if (op.name === 'texture' || op.name === 'type') tex.push(slides[k]);
         }
       } else if (op.op === 'replace') {
-        const s = slides[op.from[0]], had = s.hasAttribute('texture');
+        const s = slides[op.from[0]], had = textured(s);
         renderSlide(op.from[0], op.source);
         fresh.push(s);
-        if (had || s.hasAttribute('texture')) tex.push(s);
+        if (had || textured(s)) tex.push(s);
       } else if (op.op === 'insert') {
         const s = makeSlide(op.source);
         rule.remove();
         if (op.to < slides.length) slides[op.to].before(s); else slides[slides.length - 1].after(s);
         slides.splice(op.to, 0, s);
         fresh.push(s);
-        if (s.hasAttribute('texture')) tex.push(s);
+        if (textured(s)) tex.push(s);
       } else {
         for (const s of slides.splice(op.from[0], op.from[1] - op.from[0] + 1)) { if (s === srcSlide) srcSlide = null; s.remove(); }
       }
@@ -1126,7 +1097,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     n = slides.length;
     // Texture: the scene learns the new value (texture.js), then the still
     // pictures of the print pages follow.
-    for (const s of new Set(tex)) if (s.isConnected) retexture(s, s.getAttribute('texture'));
+    for (const s of new Set(tex)) if (s.isConnected) retexture(s);
     if (tex.length) printTextures();
     if (deckScaffold) scaffoldAll();
     else for (const s of fresh) { const k = slides.indexOf(s); if (k >= 0) scaffold(k); }
@@ -1145,9 +1116,11 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     if (typeof a !== 'string' || !plainSlide(a) || !plainSlide(b)) return false;
     return parseTag(a)?.attrs.get('hidden') === parseTag(b)?.attrs.get('hidden');
   }
-  // isPlain, with <slide texture> allowed when texture.js can redo it live.
-  const TEXTURE_ATTR = /^(\s*<slide\b(?:[^>"']|"[^"]*"|'[^']*')*?)\s+texture(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>"']+))?(?=[\s/>])/i;
-  const plainSlide = src => isPlain(retexture ? src.replace(TEXTURE_ATTR, '$1') : src);
+  // isPlain, with <slide texture> and <slide type> allowed when texture.js
+  // can redo them live.
+  const TEXTURE_ATTR = /^(\s*<slide\b(?:[^>"']|"[^"]*"|'[^']*')*?)\s+(?:texture|type)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>"']+))?(?=[\s/>])/i;
+  const plainSlide = src => isPlain(retexture ? src.replace(TEXTURE_ATTR, '$1').replace(TEXTURE_ATTR, '$1') : src);
+  const textured = s => s.hasAttribute('texture') || s.hasAttribute('type');
 
   // FLIP: First (rects before the change), Last (rects after it), Invert
   // (each moved element is put back with a transform, no transition), Play
@@ -1370,23 +1343,8 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   // One attribute of slide i before a write: true (bare), a string or null.
   const attrOf = (i, name) => { const v = slideAttrs(i).get(name); return v === undefined ? null : v; };
   const str = v => (typeof v === 'string' ? v : '');
-  // The T cycle as deck.js reads it: themes (default "dark light"), the
-  // start theme (theme) first.
-  function themeList(attrs) {
-    const list = (typeof attrs.get('themes') === 'string' ? attrs.get('themes') : 'dark light').split(/\s+/).filter(Boolean);
-    const start = str(attrs.get('theme'));
-    return start ? [start, ...list.filter(t => t !== start)] : list;
-  }
-
   function fillDeck() {
     const a = deckAttrs();
-    const list = themeList(a);
-    for (const t of THEMES) {
-      const c = themeChecks[t];
-      c.checked = list.includes(t);
-      c.parentNode.querySelector('.ax-edit-start')?.remove();
-      if (t === THEMES.find(x => list.includes(x))) c.parentNode.append(el('span', 'ax-edit-start', 'start'));
-    }
     fillSkin();
     setField(fFooter, str(a.get('footer')));
     fProgress.checked = a.has('progress');
@@ -1429,10 +1387,10 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     setField(fId, multi ? '' : ids[i] || '');
     fTr.set(common(a => str(a.get('transition')) || 'auto'));
     fLayout.set(common(a => str(a.get('layout')) || 'auto'));
-    const tex = common(a => { const t = a.get('texture'); return t === undefined ? 'none' : t === true || t === '' ? 'theme' : t; });
-    const custom = tex !== null && !['none', 'theme', 'accent', 'neutral'].includes(tex);
-    fTex.set(tex);
-    texNote.textContent = custom ? 'custom: ' + tex : '';
+    const type = common(a => { const t = a.get('type'); return typeof t === 'string' && t ? t : 'none'; });
+    const pic = common(a => (typeof a.get('texture') === 'string' ? a.get('texture') : ''));
+    fTex.set(type);
+    texNote.textContent = pic ? 'texture: ' + pic : '';
     const bare = common(a => a.has('bare'));
     fBare.checked = bare === true;
     fBare.classList.toggle('ax-edit-mixed', bare === null);
@@ -1442,24 +1400,6 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     fId.disabled = !canWrite() || multi;
   }
 
-  // Themes: always written in the fixed order dark, light (the first
-  // checked one is the start theme, so a first write normalises the file);
-  // the last one cannot go. theme= is dropped.
-  function writeThemes(changed) {
-    const a = deckAttrs();
-    const next = THEMES.filter(t => themeChecks[t].checked);
-    if (!next.length) {
-      themeChecks[changed].checked = true;
-      say('At least one theme.', 'warn');
-      return Promise.resolve({ ok: false, message: 'At least one theme.' });
-    }
-    const ops = [{ op: 'set-attr', target: 'deck', name: 'themes', value: next.join(' ') }];
-    if (a.has('theme')) ops.push({ op: 'set-attr', target: 'deck', name: 'theme', value: false });
-    return run(ops, { apply: () => {
-      themes.splice(0, themes.length, ...next);
-      if (setTheme && !themes.includes(root.dataset.axTheme)) setTheme(themes[0]);
-    } });
-  }
   // Footer and progress rebuild the print scaffolds, font switches the CSS,
   // speed is only written (liveApply).
   const writeDeck = (name, value) => {
@@ -1488,7 +1428,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
   commitOn(fId, v => writeSlide('id', v === '' ? false : v));
   fTr.pick(v => writeSlide('transition', v === 'auto' ? false : v));
   fLayout.pick(v => writeSlide('layout', v === 'auto' ? false : v));
-  fTex.pick(v => writeSlide('texture', v === 'none' ? false : v === 'theme' ? true : v));
+  fTex.pick(v => writeSlide('type', v === 'none' ? false : v));
   fBare.addEventListener('change', () => { fBare.blur(); writeSlide('bare', fBare.checked); });
   // Backup: the same as a drop at the rule, so the slide also moves there.
   fBackup.addEventListener('change', async () => {
@@ -1606,7 +1546,7 @@ export function setupEdit({ slides, ids, hidden = [], current = 0, themes = [], 
     srcState();
   }
   // Ctrl+S: writes the field. A plain slide is rendered live, anything else
-  // (or a change of bare, hidden or texture, which the engine sets up on
+  // (or a change of bare, hidden, type or texture, which the engine sets up on
   // load) reloads. Promise of success; true when there is nothing to save.
   async function save() {
     if (!dirty()) return true;

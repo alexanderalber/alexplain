@@ -40,7 +40,7 @@
   --ax-cmap: #2a7a62, #4f9a72, #8fae66, #d4b462, #f6e6b8;
   --ax-series: #ddb866, #6fc4a6, #f4ecd8, #9a7a3a, #5c6a62;
   --ax-grade: #f4ecd8 1, #b8ad92 2, #7a7462 2, #3a3d30 2, #18201c 3, #0d1412 3, #ddb866 1, #6fc4a6 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: none;
   --ax-ambient: 0.4;
   --ax-ambient-spread: 300px;
@@ -66,7 +66,7 @@
   --ax-cmap: #e0c27a, #c49a45, #8f7024, #2f6b55, #0f3b30;
   --ax-series: #8a6514, #1d5c48, #15130e, #c9a55a, #9a9078;
   --ax-grade: #f6f0e1 4, #e9dfc6 2, #d8ccae 2, #9a9078 2, #574f3c 2, #15130e 2, #8a6514 1, #1d5c48 1;
-  --ax-texture: neutral;
+  --ax-texture-chapter: neutral;
   --ax-shadow: none;
   --ax-ambient: 0.45;
   --ax-ambient-spread: 300px;
@@ -90,7 +90,7 @@
      in three even steps; in the pocket between the steps and the heavy
      rule sits a quarter fan (hub, five rays, an arc). One per corner,
      because masks cannot be rotated. Sun disc (--ax-deco-fan, 260 x 80,
-     bare title slides only): a half fan of nine rays with hub and arc,
+     title slides only): a half fan of nine rays with hub and arc,
      the corners' pitch, ray width and line weights; it stands on the fine
      rule: its centre is the rule's centre line (10 px above the box's
      foot), so the arc's ends and the hub's flat side lie in the rule and
@@ -214,7 +214,7 @@ html:is(.ax-print, .ax-edit, .ax-edit-loading) slide:not([data-ax-demo-only])::a
   -webkit-mask: var(--ax-deco-frame); mask: var(--ax-deco-frame);
 }
 
-/* --- Rising sun on bare title slides ------------------------------------------- */
+/* --- Rising sun on title slides ------------------------------------------- */
 /* Rays, two rings and the sun disc share one centre at the foot: on the
    centre line of the frame's fine rule (26px above the window edge),
    centred on the window; everything below that line is covered, so rays
@@ -232,10 +232,10 @@ html:is(.ax-print, .ax-edit, .ax-edit-loading) slide:not([data-ax-demo-only])::a
    content and glow out). Behind the slide's content (the slide is its own
    layer). Not on picture slides, textured slides or slides with an
    ambient glow. */
-slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2) {
+slide[type="title"]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)) {
   isolation: isolate; overflow: clip; overflow-clip-margin: var(--ax-bleed, 0px);
 }
-slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2)::before {
+slide[type="title"]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient))::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   inset: calc(-1 * var(--ax-bleed-y, 0px)) calc(-1 * var(--ax-bleed-x, 0px));
   --o: 50% calc(100% - 26px);
@@ -245,14 +245,14 @@ slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2
     radial-gradient(circle at var(--o), var(--ax-bg) 104px, transparent 105px 330px, var(--ax-bg) 980px),
     repeating-conic-gradient(from -90.8deg at var(--o), var(--ax-deco-ray) 0deg 1.6deg, transparent 1.6deg 9deg);
 }
-html:not(.ax-print, .ax-edit, .ax-edit-loading) slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2)::after {
+html:not(.ax-print, .ax-edit, .ax-edit-loading) slide[type="title"]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient))::after {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   inset: calc(var(--ax-deco-in) - var(--ax-bleed-y, 0px)) calc(var(--ax-deco-in) - var(--ax-bleed-x, 0px));
   background: var(--ax-deco-gold);
   -webkit-mask: var(--ax-deco-fan) center bottom / var(--ax-deco-fw) var(--ax-deco-fh) no-repeat;
   mask: var(--ax-deco-fan) center bottom / var(--ax-deco-fw) var(--ax-deco-fh) no-repeat;
 }
-html:is(.ax-print, .ax-edit, .ax-edit-loading) slide[bare]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient)):has(> h2)::after {
+html:is(.ax-print, .ax-edit, .ax-edit-loading) slide[type="title"]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient))::after {
   -webkit-mask: var(--ax-deco-frame), var(--ax-deco-fan) center bottom / var(--ax-deco-fw) var(--ax-deco-fh) no-repeat;
   mask: var(--ax-deco-frame), var(--ax-deco-fan) center bottom / var(--ax-deco-fw) var(--ax-deco-fh) no-repeat;
 }
@@ -342,3 +342,6 @@ diagram > box[double] { outline: 0; }
   --ax-panel-glass-shadow: none;
   --ax-panel-glass-halo: 0 0 1px rgb(11 16 14 / .8), 0 0 6px rgb(11 16 14 / .55), 0 2px 16px rgb(11 16 14 / .4);
 }
+
+/* Quote slides (<slide type="quote">): engraved serif italic, a gold mark. */
+:root { --ax-quote-font: var(--ax-serif); --ax-quote-weight: 400; --ax-quote-style: italic; --ax-cite-font: var(--ax-serif); --ax-quote-mark-color: var(--ax-deco-gold, var(--ax-accent)); }

@@ -30,7 +30,7 @@
   --ax-cmap: #4a3a9e, #8a46b8, #e8338a, #ff8fb8, #fff07a;
   --ax-series: #ff6cba, #4cb8ff, #ffe14d, #bdb8cf, #6f739e;
   --ax-grade: #f5eedf 1, #bdb8cf 2, #6f739e 2, #3d4170 2, #1c1f3a 4, #ff6cba 1, #4cb8ff 1, #ffe14d 1;
-  --ax-texture: neutral;
+  --ax-texture-chapter: neutral;
   --ax-shadow: none;
   --ax-ambient: 0.4;
   --ax-ambient-lift: 0.1;
@@ -61,7 +61,7 @@
   --ax-cmap: #ffc569, #ff8fb8, #e8338a, #7a3c9e, #1d2452;
   --ax-series: #e8338a, #0078bf, #f2b705, #1d2452, #9aa0bd;
   --ax-grade: #f4efe4 4, #d9d1c0 2, #9aa0bd 2, #474d74 2, #1d2452 2, #e8338a 1, #0078bf 1, #f2b705 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: none;
   --ax-ambient: 0.45;
   --ax-ambient-lift: 0.6;
@@ -306,3 +306,6 @@ diagram > box.muted { background: transparent; }
 }
 /* A glass panel with bare text (no child elements to carry a band): a navy halo instead. */
 :is(slide, .ax-morph) .glass:not(:has(> *)) { text-shadow: 2px 2px 0 rgb(255 92 180 / .7), 0 0 1px #1d2452, 0 0 6px rgb(29 36 82 / .8), 0 2px 16px rgb(29 36 82 / .6); }
+
+/* Quote slides (<slide type="quote">): bold, the mark in the second ink. */
+:root { --ax-quote-weight: 600; --ax-quote-mark-color: var(--ax-accent-2); }

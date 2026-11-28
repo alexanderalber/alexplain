@@ -1,8 +1,7 @@
 /* fjord: cool blue-greys of water and rock under an overcast sky, with one
-   icy cyan accent. Dark is a low-chroma slate blue-grey (deliberately not a
-   saturated navy), light a cold paper white. Colours only, no structural
-   rules. Charts: ice and deep water (dark) or ice and ink (light), then
-   rock greys; the colormap runs from deep water to ice.
+   icy cyan accent, dark only: a low-chroma slate blue-grey (deliberately not
+   a saturated navy). Colours only, no structural rules. Charts: ice and deep
+   water, then rock greys; the colormap runs from deep water to ice.
 
    This file is the reference skin: a complete example to copy when writing a
    skin of your own. A skin is one CSS file that the engine loads directly
@@ -11,12 +10,16 @@
    It wins over the default skin (slate, inline in alexplain.css) by load order
    alone, so keep exactly these selectors: no extra classes, no !important.
    A skin may be partial; every variable it leaves out keeps slate's value.
+   A skin is dark or light, chosen by its name: a file with only the
+   :root[data-ax-theme="dark"] block (as this one) is a dark skin; a file
+   that also has a :root[data-ax-theme="light"] block comes in two names,
+   NAME-dark and NAME-light (paper.css is such a pair). A light block
+   builds on slate's light defaults in alexplain.css.
 
    Contrast targets (WCAG ratio): fg on bg at least 7, muted on bg 4.5, accent
    on bg 3; white text on the two middle colours of each texture ramp 4.5.
-   This skin: dark fg 13.1, muted 7.3, accent 10.3, accent-2 6.2; light fg
-   14.2, muted 5.8, accent 4.9, accent-2 7.5; texture accent ramp 8.8 and
-   6.2, neutral ramp 15.7 and 10.3.
+   This skin: fg 13.1, muted 7.3, accent 10.3, accent-2 6.2; texture accent
+   ramp 8.8 and 6.2, neutral ramp 15.7 and 10.3.
 
    The variables are explained at the top of alexplain.css ("Themes and
    skins"). Every colour of the deck comes from them, so a skin needs no JS. */
@@ -37,8 +40,8 @@
   --ax-cmap: #34536a, #3f7390, #5fa6c4, #a6dcef, #eefaff;
   --ax-series: #9be3ff, #4f86a6, #a9b9c4, #74889a, #4d5f6d;   /* accent, deeper blue, greys */
   --ax-grade: #eef3f6 1, #c9d5dd 2, #a9b9c4 2, #74889a 2, #4d5f6d 2, #2c3a45 2, #1e2a33 3, #9be3ff 1;
-  /* <slide texture> without a value: accent or neutral. */
-  --ax-texture: neutral;
+  /* The texture of <slide type="chapter">: accent or neutral. */
+  --ax-texture-chapter: neutral;
   --ax-shadow: rgb(0 0 0 / .4);  /* drop shadow under scatter points, or none */
   /* The glow of <img ambient>. */
   --ax-ambient: 0.5;
@@ -47,29 +50,6 @@
   --ax-ambient-saturate: 1;
   --ax-ambient-lift: 0.15;
   color-scheme: dark;
-}
-
-/* --- light: ink on cold paper white, deep ice accents -------------------- */
-:root[data-ax-theme="light"] {
-  --ax-bg: #f3f6f8;
-  --ax-fg: #1a2630;
-  --ax-muted: #52626f;
-  --ax-line: #1a2630;
-  --ax-faint: #cfd9e0;
-  --ax-accent: #0b7499;
-  --ax-accent-2: #0a566f;
-  /* Pale to deep: the high end carries the most ink on white. */
-  --ax-cmap: #a9d3e6, #7fbfd8, #4fa3c4, #1d7398, #0f3f55;
-  --ax-series: #0b7499, #1a2630, #9fb0bc, #61717d, #cfd9e0;
-  --ax-grade: #f3f6f8 4, #e2e9ee 2, #cfd9e0 2, #b4c2cc 2, #7d8d99 2, #52626f 2, #1a2630 2, #0b7499 1;
-  --ax-texture: accent;
-  --ax-shadow: none;
-  --ax-ambient: 0.5;
-  --ax-ambient-spread: 320px;
-  --ax-ambient-blur: 120px;
-  --ax-ambient-saturate: 1.2;
-  --ax-ambient-lift: 0.7;
-  color-scheme: light;
 }
 
 /* --- Texture ramps ------------------------------------------------------- */
@@ -99,7 +79,7 @@
 
 /* --- Panels over pictures: .smoke, .milk, .glass -------------------------
    The one part of a skin outside the themes: these three look the same in
-   dark and light (over a photo the photo decides, not T), so they go into a
+   dark and light (over a photo the photo decides, not the skin), so they go into a
    plain :root block and never into [data-ax-theme] (the selftest refuses
    that). The engine keeps the promise of .smoke and .milk, 7:1 for text and
    4.5:1 for .muted over any picture; the skin brings the material. Every
@@ -138,3 +118,6 @@
   --ax-panel-glass-radius: 14px;
   --ax-panel-glass-halo: 0 0 1px rgb(16 24 30 / .8), 0 0 6px rgb(16 24 30 / .55), 0 2px 16px rgb(16 24 30 / .4);
 }
+
+/* Quote slides (<slide type="quote">): the default, a calm sans. */
+:root { --ax-quote-weight: 300; }

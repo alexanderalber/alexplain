@@ -12,7 +12,7 @@
    muted 11.5, accent 6.9.
 
    Structural CSS: halftone ground (deck pseudo-elements on screen, slide
-   backgrounds on paper), a halftone spotlight on bare title slides,
+   backgrounds on paper), a halftone spotlight on title slides,
    caption-box titles, bubble panels, outlined diagram boxes and tables with
    hard shadows, a heavier footer and progress bar, section slides as a
    graded two-screen halftone drawn in CSS inside an outlined panel with
@@ -32,7 +32,7 @@
   --ax-cmap: #7b2fbf, #d0127a, #ff5a36, #ffb000, #ffe98a;
   --ax-series: #ff5a6e, #5cc8ff, #ffd23a, #c6c9dc, #7d86b3;
   --ax-grade: #fff9e8 1, #c6c9dc 2, #7d86b3 2, #4a56a0 2, #263070 3, #0b1026 2, #ff5a6e 1, #5cc8ff 1, #ffd23a 1;
-  --ax-texture: neutral;
+  --ax-texture-chapter: neutral;
   --ax-shadow: none;
   /* Bubbles: nearly opaque, flat, no blur. */
   --ax-ambient: 0.45;
@@ -64,7 +64,7 @@
   --ax-cmap: #ffc21a, #ff7a00, #e0102b, #8f0a4a, #2b0b3d;
   --ax-series: #e0102b, #1452d1, #ffc21a, #4d4a45, #a8a294;
   --ax-grade: #fffdf6 4, #f2ecdc 2, #d3ccbc 2, #a8a294 2, #4d4a45 2, #141414 2, #e0102b 1, #1452d1 1, #ffc21a 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: none;
   --ax-ambient: 0.5;
   --ax-ambient-spread: 280px;
@@ -289,7 +289,7 @@ slide:is([data-ax-texture="accent"], [data-ax-texture="neutral"])::after {
    a halftone spotlight behind the middle, dots fading out toward the edge.
    Not on picture slides (layout) or slides with an ambient glow, whose glow
    lies under the slide and would be covered by the fade. */
-slide[bare]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)):has(> h2) {
+slide[type="title"]:not([layout], [data-ax-texture], :has(> canvas.ax-ambient)) {
   background-image: radial-gradient(ellipse 760px 460px at 50% 50%, transparent 20%, var(--ax-bg) 100%),
     radial-gradient(circle, var(--ax-comic-dot) 0 9px, transparent 9.6px);
   background-size: auto, 26px 26px;
@@ -392,3 +392,6 @@ diagram > box.muted { box-shadow: none; }
   --ax-panel-glass-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 10px 10px 0 0 #141414, 0 0 0 0 transparent;
   --ax-panel-glass-halo: -2px -2px 0 #141414, 2px -2px 0 #141414, -2px 2px 0 #141414, 2px 2px 0 #141414, 0 4px 0 #141414;
 }
+
+/* Quote slides (<slide type="quote">): bold italic as a speech balloon line. */
+:root { --ax-quote-weight: 800; --ax-quote-style: italic; --ax-quote-mark-color: var(--ax-accent-2); }

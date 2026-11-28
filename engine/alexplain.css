@@ -16,11 +16,12 @@
 @font-face { font-family: 'AX Modern Serif'; font-style: italic; font-weight: 700; font-display: block; src: url('fonts/modern-serif-bolditalic.woff') format('woff'); }
 
 /* --- Themes and skins ----------------------------------------------------- */
-/* Two themes, dark and light (T switches between them, <deck themes>). A skin
-   is the look of both: one CSS file loaded after this one (<deck skin>,
-   engine/core/skins.js) that sets the variables below in
-   :root[data-ax-theme="dark"] and :root[data-ax-theme="light"], with the same
-   selectors as here, so it wins by load order alone. A skin may also set the
+/* A skin is the look of a talk, dark or light: one CSS file loaded after this
+   one (<deck skin>, engine/core/skins.js) that sets the variables below in
+   :root[data-ax-theme="dark"] or :root[data-ax-theme="light"] (or both: then
+   it comes in two names, NAME-dark and NAME-light), with the same selectors
+   as here, so it wins by load order alone. The engine marks the theme of the
+   skin in force on <html>; there is no theme switch of its own. A skin may also set the
    texture ramps in a plain :root block and the text colours on textured slides
    (:is(slide, .ax-hud)[data-ax-texture="accent"] and "neutral", further down).
    It may be partial: what it leaves out comes from the default skin, slate,
@@ -34,7 +35,9 @@
    --ax-series   colours of the series in <bars> and the slices of <pie>, in
                  order: accent, darker accent, then greys (ordinal)
    --ax-grade    palette that <img grade> is graded toward: "#hex share, ..."
-   --ax-texture  colour of <slide texture> without a value: accent or neutral
+   --ax-texture-chapter, --ax-texture-title, --ax-texture-quote  the texture
+                 of <slide type="chapter|title|quote">: accent, neutral or
+                 unset (none); slate gives only chapters one
                  (engine/texture.js). The ramps themselves are below the themes.
    --ax-texture-params  the skin's texture scene, "kind pleats, cell 120"
                  (engine/core/scene.js), per theme or in :root; unset: pleats.
@@ -87,7 +90,7 @@
   --ax-cmap: ax-teal;
   --ax-series: #6fe3d2, #629e98, #c9cfd2, #9aa1a6, #7b8086;
   --ax-grade: #ffffff 2, #c9cfd2 2, #9aa1a6 2, #7b8187 2, #55595f 3, #3a3d41 2, #22262b 2, #6fe3d2 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: rgb(0 0 0 / .45);
   --ax-ambient: 0.55;
   --ax-ambient-spread: 320px;
@@ -96,7 +99,9 @@
   --ax-ambient-lift: 0.2;
   color-scheme: dark;
 }
-/* slate, light: slate text on white, a dark teal accent, slate greys. */
+/* Light: slate has no light side, but these are the defaults a light skin
+   builds on (what it leaves out): slate text on white, a dark teal accent,
+   slate greys. */
 :root[data-ax-theme="light"] {
   --ax-bg: #ffffff;
   --ax-fg: #22262b;
@@ -108,7 +113,7 @@
   --ax-cmap: #8fd9cd, #4fc0b0, #23a392, #0f8f80, #0b5f56, #123c37;
   --ax-series: #0f8f80, #0a5f56, #b8bec2, #858c92, #555b61;
   --ax-grade: #ffffff 4, #f1f3f4 2, #d5dadd 2, #b8bec2 2, #858c92 2, #55595f 2, #33373c 1, #22262b 2, #0f8f80 1, #0a6b60 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: none;
   --ax-ambient: 0.5;
   --ax-ambient-spread: 320px;
@@ -188,7 +193,11 @@ deck > slide[hidden] { display: none; }
 /* Path morph: one SVG per shape pair, placed and sized by engine/shape.js in world pixels. */
 .ax-shape-morph { position: absolute; overflow: visible; }
 
-/* --- Theme switch (T) ---------------------------------------------------- */
+/* The hidden frame deck.js reads the next skin's palette in (warmAhead):
+   never on paper, where it would add a blank page at the end. */
+@media print { .ax-palette-probe { display: none !important; } }
+
+/* --- Skin switch (Shift+T) ---------------------------------------------- */
 /* As on alber.me: the old look holds still, the new one sweeps in from the
    top right under an oversized gradient mask whose stops approximate a
    smoothstep, so the edge is a soft ramp. deck.js starts the view transition. */
@@ -203,7 +212,7 @@ deck > slide[hidden] { display: none; }
 }
 @keyframes ax-theme-sweep { from { mask-position: 0% 100%; } to { mask-position: 100% 0%; } }
 
-/* --- Texture: interlude slides (<slide texture>) ------------------------ */
+/* --- Texture: section slides (<slide type="chapter">, texture="x.jpg") -- */
 /* The relief is one canvas behind the stage; a textured slide is a window onto
    it (engine/texture.js). On them the text is light in every theme. */
 .ax-texture { position: absolute; inset: 0; pointer-events: none; display: none; }
@@ -219,15 +228,15 @@ deck > slide[hidden] { display: none; }
   --ax-fg: #ffffff; --ax-muted: #c9cfd2; --ax-line: #ffffff; --ax-faint: #5d636a;
   --ax-accent: #6fe3d2; --ax-accent-2: #b4f2e9; color: var(--ax-fg);
 }
-/* slate's bare title slides (<slide bare> with an h2; not on layout,
-   textured, ambient or demo-only slides): a hairline frame in --ax-faint
+/* slate's title slides (<slide type="title">; not on layout, textured,
+   ambient or demo-only slides): a hairline frame in --ax-faint
    64 px inside the slide edge, with corner angles in --ax-accent like
    registration marks, as on a technical sheet. Only while no skin file is
    loaded (deck.js links a skin as link[data-ax-skin]), so a skin that
-   leaves bare title slides plain keeps them plain. Same on screen, on
+   leaves title slides plain keeps them plain. Same on screen, on
    paper and in ?edit. */
-:root:not(:has(link[data-ax-skin])) slide[bare]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient)):has(> h2) { isolation: isolate; }
-:root:not(:has(link[data-ax-skin])) slide[bare]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient)):has(> h2)::before {
+:root:not(:has(link[data-ax-skin])) slide[type="title"]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient)) { isolation: isolate; }
+:root:not(:has(link[data-ax-skin])) slide[type="title"]:not([layout], [data-ax-texture], [data-ax-demo-only], :has(> canvas.ax-ambient))::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   inset: 64px;
   --ax-slate-mark: linear-gradient(var(--ax-accent), var(--ax-accent));
@@ -239,6 +248,32 @@ deck > slide[hidden] { display: none; }
     var(--ax-slate-mark) 100% 100% / 72px 4px, var(--ax-slate-mark) 100% 100% / 4px 72px;
   background-repeat: no-repeat; background-origin: border-box;
 }
+/* <slide type="quote">: a quotation in large type. The text in a direct
+   <blockquote>, its source in a direct <cite>. Left-aligned block in the
+   middle of the slide, a large opening mark hanging in the margin. A skin
+   gives it its own typography through these, in :root or per theme:
+   --ax-quote-font, --ax-quote-size (1.2em), --ax-quote-weight (300),
+   --ax-quote-style (normal), --ax-quote-mark (the opening mark, "none" for
+   none), --ax-quote-mark-font, --ax-quote-mark-size (2.6em),
+   --ax-quote-mark-color (--ax-accent),
+   --ax-cite-font, --ax-cite-style; or its own rules on these selectors. */
+:is(slide, .ax-morph) blockquote { margin: 0; }
+slide[type="quote"] { gap: 56px; }
+slide[type="quote"] > blockquote {
+  position: relative; max-width: 1440px; text-align: left; text-wrap: pretty;
+  font-family: var(--ax-quote-font, inherit); font-size: var(--ax-quote-size, 1.2em);
+  font-weight: var(--ax-quote-weight, 300); font-style: var(--ax-quote-style, normal); line-height: 1.32;
+}
+slide[type="quote"] > blockquote::before {
+  content: var(--ax-quote-mark, "\201C"); position: absolute; right: 100%; top: -0.12em; margin-right: 0.12em;
+  font-family: var(--ax-quote-mark-font, var(--ax-serif)); font-size: var(--ax-quote-mark-size, 2.6em); line-height: 1; font-style: normal; font-weight: 400;
+  color: var(--ax-quote-mark-color, var(--ax-accent));
+}
+slide[type="quote"] > cite {
+  align-self: center; max-width: 1440px; width: 100%; text-align: left; box-sizing: border-box;
+  font-family: var(--ax-cite-font, inherit); font-style: var(--ax-cite-style, normal); font-size: 0.6em; color: var(--ax-muted);
+}
+slide[type="quote"] > blockquote:has(+ cite) { width: 100%; }
 /* A texture the skin draws itself (--ax-texture-params: kind css, see
    engine/texture.js): no canvas. On screen the engine puts one .ax-texture-css
    per window (a run of neighbouring slides of one colour) into
@@ -459,11 +494,11 @@ slide[layout="full"] > :not(img, video, [class*="ax-print"]) { z-index: 1; }
    lines on bands of the glass tint (brutal, riso) keeps the light text on
    its bands. Not on morph stand-ins: they do not know whether their slide
    holds a picture (colour and shadow of the panel itself are copied). */
-slide:not([layout="full"], :has(img, video, demo), [texture]:not([texture="none"])) .glass {
+slide:not([layout="full"], :has(img, video, demo), [data-ax-texture]) .glass {
   --ax-panel-accent: var(--ax-accent); color: var(--ax-fg); text-shadow: none;
 }
-slide:not([layout="full"], :has(img, video, demo), [texture]:not([texture="none"])) :is(.glass .muted, .muted.glass) { color: var(--ax-muted); }
-slide:not([layout="full"], :has(img, video, demo), [texture]:not([texture="none"])) .accent.glass { color: var(--ax-accent); }
+slide:not([layout="full"], :has(img, video, demo), [data-ax-texture]) :is(.glass .muted, .muted.glass) { color: var(--ax-muted); }
+slide:not([layout="full"], :has(img, video, demo), [data-ax-texture]) .accent.glass { color: var(--ax-accent); }
 
 /* layout="split": two columns side by side, the title above both. */
 slide[layout="split"] {
@@ -973,10 +1008,6 @@ details[open] > .ax-edit-sec-h { margin-bottom: 12px; }
   border-radius: 4px; }
 .ax-edit-field:focus { outline: 1px solid var(--ax-edit-marker); outline-offset: -1px; }
 .ax-edit-field.ax-edit-num { width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
-.ax-edit-check { display: inline-flex; align-items: center; gap: 4px; accent-color: var(--ax-edit-marker); }
-.ax-edit-check > input { margin: 0; }
-.ax-edit-start { margin-left: 2px; padding: 0 4px; font-size: 10px; line-height: 14px; color: var(--ax-edit-marker);
-  border: 1px solid var(--ax-edit-marker); border-radius: 3px; }
 /* Segmented control: joined buttons, accent outline on the pressed one. */
 .ax-edit-seg { display: flex; }
 .ax-edit-seg > button { position: relative; margin: 0 0 0 -1px; padding: 3px 10px; font: 12px/1.3 var(--ax-sans);
@@ -1059,8 +1090,6 @@ html.ax-edit .ax-edit-tpl-view > slide { position: absolute; left: 0 !important;
 .ax-edit-msg { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.4em; }
 /* Read-only, or reload needed: controls dimmed. */
 .ax-edit-panel :is(input, button, textarea):disabled, .ax-edit-panel .ax-edit-src[readonly] { opacity: 0.5; cursor: default; }
-.ax-edit-check:has(input:disabled) { opacity: 0.5; }
-.ax-edit-check > input:disabled { opacity: 1; }
 
 /* --- HUD: footer, progress, overlays --------------------------------- */
 .ax-hud { position: absolute; inset: 0; pointer-events: none; }

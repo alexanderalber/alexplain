@@ -1,22 +1,18 @@
-/* aurora: dark first. A deep night-blue ground with large, blurred fields of
+/* aurora: dark only. A deep night-blue ground with large, blurred fields of
    green, teal and violet light (a mesh-gradient look), white text and
-   luminous mint and lilac accents that glow faintly. The light mode is its
-   pastel counterpart: the same fields as mint, lilac and rose washes on
-   near-white, with deep teal and violet accents.
+   luminous mint and lilac accents that glow faintly.
 
    Beyond colours this skin adds:
    - the light fields behind the slides (on <deck>, so they stay put while
      the slides travel; on paper and in the overview on each slide)
    - a soft glow around accent text, accent arrows, coloured diagram boxes
-     and the progress bar (dark mode only; in light the glow variables are
-     transparent)
+     and the progress bar
    - a gradient progress bar, mint to lilac
-   - scatter points with a faint glow instead of a drop shadow (dark)
+   - scatter points with a faint glow instead of a drop shadow
 
    Skin-private variables: --ax-aurora-*.
-   Contrast (WCAG, worst point of the light fields): dark fg 18.8 (8.4),
-   muted 11.1 (4.9), accent 14.0 (6.2); light fg 17.4 (13.9), muted 7.4
-   (6.0), accent 4.6 (3.7). Section slides (a lake at night, see the texture
+   Contrast (WCAG, worst point of the light fields): fg 18.8 (8.4),
+   muted 11.1 (4.9), accent 14.0 (6.2). Section slides (a lake at night, see the texture
    section), behind the title and subtitle, 98th percentile of the
    ground: white 15.0 (accent) and 18.0 (neutral), muted 13.8 and 10.2,
    neutral accent 12.8; only single star pixels are brighter. */
@@ -33,7 +29,7 @@
   --ax-cmap: #2a1d6b, #4b3bc2, #2f86d0, #2fd0b0, #b8ffe4;
   --ax-series: #5ff2c2, #2a9f86, #b6c4d6, #7d8ba0, #4f5c72;
   --ax-grade: #f4fbff 1, #b6c4d6 2, #7d8ba0 2, #4f5c72 2, #1c2538 3, #070b18 3, #5ff2c2 1, #c3a6ff 1;
-  --ax-texture: neutral;
+  --ax-texture-chapter: neutral;
   --ax-shadow: rgb(95 242 194 / .35);
   --ax-ambient: 0.6;
   --ax-ambient-spread: 360px;
@@ -54,38 +50,6 @@
   --ax-aurora-glow-2: rgb(195 166 255 / .45);
   --ax-aurora-track: rgb(255 255 255 / .1);
   color-scheme: dark;
-}
-
-/* --- light -------------------------------------------------------------- */
-:root[data-ax-theme="light"] {
-  --ax-bg: #f8f9fc;
-  --ax-fg: #0e1426;
-  --ax-muted: #485268;
-  --ax-line: #0e1426;
-  --ax-faint: #cfd6e2;
-  --ax-accent: #00806a;
-  --ax-accent-2: #6a3fd0;
-  --ax-cmap: #9ce6cf, #6bd3b9, #3fc0a3, #00806a, #0d4f5e, #1d1a52;
-  --ax-series: #00806a, #0b5a4c, #b9c2d0, #8590a3, #586377;
-  --ax-grade: #ffffff 4, #f8f9fc 2, #cfd6e2 2, #b9c2d0 2, #8590a3 2, #586377 2, #0e1426 2, #00806a 1, #6a3fd0 1;
-  --ax-texture: accent;
-  --ax-shadow: none;
-  --ax-ambient: 0.5;
-  --ax-ambient-spread: 340px;
-  --ax-ambient-blur: 130px;
-  --ax-ambient-saturate: 1.4;
-  --ax-ambient-lift: 0.8;
-  --ax-aurora-wall:
-    radial-gradient(70% 55% at 18% 0%, #cff5e8 0%, transparent 70%),
-    radial-gradient(55% 60% at 88% 8%, #e4dcff 0%, transparent 72%),
-    radial-gradient(65% 55% at 72% 100%, #d3ecfb 0%, transparent 70%),
-    radial-gradient(40% 45% at 4% 88%, #fbdcef 0%, transparent 72%),
-    #f8f9fc;
-  --ax-aurora-card: rgb(255 255 255 / .5);
-  --ax-aurora-glow: transparent;
-  --ax-aurora-glow-2: transparent;
-  --ax-aurora-track: rgb(14 20 38 / .1);
-  color-scheme: light;
 }
 
 /* --- Texture: polar light, drawn in CSS ------------------------------------ */
@@ -477,3 +441,6 @@ html[data-ax-flow="column"] .ax-texture-css::after {
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor; mask-composite: exclude;
 }
+
+/* Quote slides (<slide type="quote">): mint text, a lilac mark. */
+:root { --ax-quote-weight: 300; --ax-quote-mark-color: var(--ax-accent-2); }

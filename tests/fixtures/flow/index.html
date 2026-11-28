@@ -10,6 +10,7 @@
     /* A thin stripe every 240 px, to see that the band stands still in column flow. */
     .stripe { width: 240px; background: linear-gradient(90deg, var(--ax-faint) 0 4px, transparent 4px); }
   </style>
+<style>/* The neutral ramp: quotes take it on this page (there is no texture="neutral" any more). */ :root { --ax-texture-quote: neutral; }</style>
 </head>
 <body>
 <!-- Test deck for the vertical flow (--ax-flow: column): skin/skin.css lays
@@ -18,7 +19,7 @@
      skin/css.css with a texture drawn in CSS. A run of two textured slides,
      a lone neutral one, a morph pair, a parallax band. Driven by
      tests/browser_check.mjs, section "flow". -->
-<deck themes="dark light" skin="skin/skin.css" footer="flow | {n} / {total}" progress>
+<deck skin="skin/skin.css" footer="flow | {n} / {total}" progress>
   <backdrop layer="bg"><div class="stripe"></div></backdrop>
   <slide id="one">
     <h1>Top to bottom</h1>
@@ -31,10 +32,10 @@
       <li>Or a terminal that scrolls</li>
     </ul>
   </slide>
-  <slide id="chapter" texture>
+  <slide id="chapter" type="chapter">
     <h2>A run of texture</h2>
   </slide>
-  <slide id="chapter-2" texture>
+  <slide id="chapter-2" type="chapter">
     <h2>Same colour, one surface</h2>
   </slide>
   <slide id="placed">
@@ -49,7 +50,7 @@
     <h1>Morph</h1>
     <div morph="box" at="1120 260 560 560" style="background: var(--ax-accent)"></div>
   </slide>
-  <slide id="neutral" texture="neutral">
+  <slide id="neutral" type="quote">
     <h2>Neutral, alone</h2>
   </slide>
   <slide id="last">

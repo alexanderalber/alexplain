@@ -1,6 +1,6 @@
 """Exports an alexplain deck as PDF and as PPTX (one image per slide).
 
-    python export.py [DECK_FOLDER] [--pdf] [--pptx] [--theme light] [--skin fjord] [--scale 2] [--page NAME.html]
+    python export.py [DECK_FOLDER] [--pdf] [--pptx] [--skin paper-light] [--scale 2] [--page NAME.html]
 
 Without arguments (Run button) it exports the deck that holds this engine copy,
 in both formats, to export/ inside the deck folder. In the framework repo that
@@ -23,6 +23,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import shutil
 import socket
 import struct
@@ -448,15 +449,23 @@ def write_pptx(path, pngs, title):
 # --- Flow ---------------------------------------------------------------------------
 
 def shipped_skins():
-    """The skins of this engine copy: slate (inline in alexplain.css), every
-    engine/skins/NAME.css (as engine/core/skins.js lists them) and every skin
-    of the extras, engine/extras/skins/NAME.css (git-ignored, see REFERENCE.md)."""
+    """The skin names of this engine copy: the shipped ones as
+    engine/core/skins.js lists them (slate, the dark-only ones, NAME-dark and
+    NAME-light for the rest) and, for every skin of the extras,
+    engine/extras/skins/NAME.css (git-ignored, see REFERENCE.md), NAME,
+    NAME-dark and NAME-light."""
     here = pathlib.Path(__file__).resolve().parent
-    names = {p.stem for p in (here / "skins").glob("*.css")} | {p.stem for p in (here / "extras" / "skins").glob("*.css")}
-    return ["slate"] + sorted(names)
+    src = (here / "core" / "skins.js").read_text(encoding="utf-8")
+    def listed(var):
+        m = re.search(r"const " + var + r" = \[([^\]]*)\]", src)
+        return re.findall(r"'([a-z0-9-]+)'", m.group(1)) if m else []
+    names = ["slate"] + listed("DARK_ONLY") + [n + s for n in listed("BOTH") for s in ("-dark", "-light")]
+    for p in sorted((here / "extras" / "skins").glob("*.css")):
+        names += [p.stem, p.stem + "-dark", p.stem + "-light"]
+    return names
 
 
-def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html", log=None, json_out=None, skin=None):
+def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, json_out=None, skin=None):
     deck = deck.resolve()
     if not (deck / page).exists():
         raise SystemExit(f"Aborted: {deck} contains no {page}.")
@@ -468,7 +477,7 @@ def export(deck, pdf=True, pptx=True, theme=None, scale=1.0, page="index.html", 
     log = out / f"{name}.log" if log is True else pathlib.Path(log) if log else None
     json_out = out / f"{name}.json" if json_out is True else pathlib.Path(json_out) if json_out else None
     server, url = start_server(deck, page)
-    url += "?print" + (f"&theme={theme}" if theme else "") + (f"&skin={skin}" if skin else "")
+    url += "?print" + (f"&skin={skin}" if skin else "")
     sweep_profiles()
     profile = new_profile("export")
     proc, cdp = open_browser(find_browser(), profile)
@@ -544,15 +553,14 @@ def main():
     ap.add_argument("deck", nargs="?", type=pathlib.Path, default=None, help="deck folder (default: the one holding this engine)")
     ap.add_argument("--pdf", action="store_true", help="PDF only")
     ap.add_argument("--pptx", action="store_true", help="PPTX only")
-    ap.add_argument("--theme", choices=["dark", "light"], help="theme for the export (default: the deck's own)")
-    ap.add_argument("--skin", choices=shipped_skins(), help="a shipped skin for the export (default: the deck's own)")
+    ap.add_argument("--skin", choices=shipped_skins(), help="another skin for the export, e.g. paper-light (default: the deck's own)")
     ap.add_argument("--scale", type=float, default=1.0, help="image size for PPTX: 1 = 1920x1080, 2 = 3840x2160")
     ap.add_argument("--page", default="index.html", help="another page in the deck folder, e.g. pptx-source.html (images go to export/pptx-source-png/)")
     ap.add_argument("--log", nargs="?", const=True, metavar="FILE", help="also write the messages to a text file, one per line (without a name: export/<deck>.log)")
     ap.add_argument("--json", nargs="?", const=True, metavar="FILE", help="result and messages as JSON (without a name: export/<deck>.json)")
     a = ap.parse_args()
     both = not a.pdf and not a.pptx
-    export(a.deck or default_deck(), pdf=a.pdf or both, pptx=a.pptx or both, theme=a.theme, scale=a.scale, page=a.page,
+    export(a.deck or default_deck(), pdf=a.pdf or both, pptx=a.pptx or both, scale=a.scale, page=a.page,
            log=a.log, json_out=a.json, skin=a.skin)
 
 

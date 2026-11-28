@@ -21,7 +21,7 @@ import urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 TOUR = REPO / "examples" / "tour" / "index.html"
-N = 166   # slides of the tour
+N = 165   # slides of the tour
 
 
 def load(name, path):
@@ -294,11 +294,11 @@ def test_rev_state(html):
     check("rev is stable", de._rev(html) == de._rev(str(html)))
     check("rev changes with the content", de._rev(html) != de._rev(html + " "))
     st = de.state(html)
-    check("state: deck tag", st["deck"] == '<deck themes="dark light" skin="riso" footer="alexplain · Tour | {n} / {total}" progress>',
+    check("state: deck tag", st["deck"] == '<deck skin="riso-dark" footer="alexplain · Tour | {n} / {total}" progress>',
           st["deck"])
     check("state: one source per slide", len(st["slides"]) == N and [s["id"] for s in st["slides"]] == ids_of(html))
     s0 = st["slides"][0]["source"]
-    check("state: slide 0 source", s0.startswith('<slide id="title" bare>') and s0.endswith("</slide>"), s0[:40])
+    check("state: slide 0 source", s0.startswith('<slide id="title" type="title">') and s0.endswith("</slide>"), s0[:40])
     shapes = next(s["source"] for s in st["slides"] if s["id"] == "shapes")
     check("state: lead comment not in the source", shapes.startswith("<slide") and "Shapes: path morph" not in shapes)
     small = de.state(SMALL)["slides"]
@@ -510,7 +510,7 @@ def test_server_v2(html, tmp):
         with urllib.request.urlopen(base + "/_alexplain/edit?file=/index.html", timeout=10) as r:
             got = json.loads(r.read())
         check("server: GET ?file state", got.get("version") == 2 and got.get("rev") == de._rev(html)
-              and got["slides"][0]["source"].startswith('<slide id="title" bare>'), got.get("rev"))
+              and got["slides"][0]["source"].startswith('<slide id="title" type="title">'), got.get("rev"))
         body = json.dumps({"file": "/index.html", "rev": got["rev"], "slides": [s["id"] for s in got["slides"]],
                            "ops": [{"op": "insert", "to": 1, "source": NEW}]}).encode()
         req = urllib.request.Request(base + "/_alexplain/edit", data=body,

@@ -441,3 +441,24 @@ Engine version: `engine/VERSION`.
   was never drawn. Such a rule for the windows now counts as naming the variable. **Visible changes:** the looks
   above. Tests: browser section `skin-textures` checks the blueprint neutral mask and the soft pillow (the channel
   checks are gone).
+- 0.61.0 done: slide types and skins without a theme switch. **`<slide type="title|chapter|quote">`**
+  (`engine/core/slidetype.js`): slides named by what they are for, each designed by the skin; all three hide footer
+  and progress bar. `chapter` gets the skin's texture; which ramp each type gets is the skin's
+  (`--ax-texture-chapter`, `--ax-texture-title`, `--ax-texture-quote`: `accent`, `neutral` or none; `--ax-texture`
+  is gone). The title decorations of `slate`, `brutal`, `comic` and `deco` hang on `type="title"` instead of "bare
+  with an `<h2>`". `quote`: `<blockquote>` and `<cite>` in large type with a hanging opening mark, tuned per skin
+  through `--ax-quote-*` and `--ax-cite-*` (every shipped skin sets its own). `<slide texture>` takes only a picture
+  (or `none`); `texture`, `texture="accent|neutral"` warn with a hint. `?edit`: Type (none, title, chapter, quote)
+  instead of Texture, live; a new template Quote (eleven). **No theme switch:** a skin is dark or light. `slate`,
+  `aurora`, `fjord` are dark only (their light blocks are gone; slate's light block stays as the defaults light skins
+  build on); the other eleven come as `NAME-dark` and `NAME-light` from one file (the bare name works as the dark
+  side, with a warning). Skins of the extras: `NAME`/`NAME-dark`, `NAME-light`; a path skin is light if its file
+  name ends in `-light.css`. Gone: the T key, `<deck theme>`, `<deck themes>` (both warn), `?theme=`,
+  `alexplain.setTheme`, `export.py --theme`, the Themes checkboxes in `?edit`. The engine marks
+  `<html data-ax-theme>` from the skin's name together with its sheet; `alexplain.theme`, the module event `theme`
+  and the theme message to demos stay. `forest` is removed. The panel lint counts a typed slide the skin gives a
+  texture as textured (as the CSS does). Fix: the hidden frame that reads the next skin's palette ahead is kept off
+  paper (printed, it added a blank last page). **Visible changes:** all of the above; the tour is `riso-dark`, its
+  section slides are chapters (textured), a quote slide replaces the accent/neutral demo slides; README: a fold-out
+  per skin (`docs/readme/skins/`, `node tests/readme_gifs.mjs cards`). Tests: fixture companions `*-light.css`
+  (import the dark-and-light file) stand in for a theme switch, `own/slate-light.css` for slate's light defaults.

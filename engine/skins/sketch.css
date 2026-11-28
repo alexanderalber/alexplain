@@ -53,7 +53,7 @@
   --ax-cmap: #2f4a7a, #4f86c9, #9cc7a0, #f5d257, #fff3c4;
   --ax-series: #f5d257, #93bdf0, #f29b7e, #9fd08a, #bcc3b8;
   --ax-grade: #f1efe6 1, #bcc3b8 2, #7f8a83 2, #4b5650 2, #2a3430 3, #1f2724 3, #f5d257 1, #93bdf0 1;
-  --ax-texture: neutral;
+  --ax-texture-chapter: neutral;
   --ax-shadow: none;
   --ax-ambient: 0.4;
   --ax-ambient-spread: 300px;
@@ -82,7 +82,7 @@
   --ax-cmap: #f7c600, #f08a24, #e0402a, #9a2a1a, #3b1712;
   --ax-series: #e0402a, #2f6fc0, #f7c600, #6fb34f, #8a8790;
   --ax-grade: #f4f1e8 4, #e6e0d0 2, #cfc8b8 2, #8a8790 2, #4f4c56 2, #1c1b22 2, #e0402a 1, #2f6fc0 1, #f7c600 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: none;
   --ax-ambient: 0.45;
   --ax-ambient-spread: 300px;
@@ -428,3 +428,6 @@ slide .smoke[at]::after, .ax-morph > .smoke[data-ax-at]::after {
 }
 /* The sticky note sits a little askew (a morph stand-in stays straight). */
 slide .milk { transform: rotate(-1.5deg); }
+
+/* Quote slides (<slide type="quote">): in the hand, the mark written too. */
+:root { --ax-quote-weight: 400; --ax-quote-mark-font: inherit; --ax-quote-mark-size: 2em; }

@@ -62,7 +62,7 @@ The `<data>` block holds the numbers once; each slide shows them its own way. Be
 donut and the bars share `morph="unroll"` and the same data, stepping to the second slide
 unrolls the ring into the row `Nature` and lets the other rows grow in (the animation is
 [further down](#whats-in-the-box)). The second slide looks like this in the
-[tour](examples/tour/), the example deck in this repository, which uses the `riso` skin; a new
+[tour](examples/tour/), the example deck in this repository, which uses the `riso-dark` skin; a new
 deck starts in the default skin `slate`:
 
 ![The second slide: stacked horizontal bars, one per topic, from very important to unimportant, with a legend on top](docs/readme/unroll-bars.png)
@@ -135,7 +135,7 @@ my-talk/
 Then, in the deck folder:
 
 ```
-python serve.py           present: F for full screen, T dark/light, Shift+T next skin, E slide overview
+python serve.py           present: F for full screen, Shift+T next skin, E slide overview
 python export.py          export/my-talk.pdf and export/my-talk.pptx
 python export.py --pptx   every slide as a picture in export/png/, plus a list of mistakes
 python standalone.py      export/my-talk.html, one file that runs from a double click, for handing in
@@ -178,17 +178,18 @@ Every item links to its section of the reference. The tour has slides for each.
   when to the talk ([`<demo>`](engine/REFERENCE.md#live-demos-demo)). `python demo_import.py
   <address>` copies a web page with everything it loads into the deck, so it runs offline
   ([import](engine/REFERENCE.md#importing-a-web-page-as-a-demo)).
-- **Pictures and look:** dark and light mode, switched with T
+- **Pictures and look:** a skin per talk, dark or light
   ([colours and themes](engine/REFERENCE.md#colours-and-themes)); photos matched to the
   palette (`<img grade>`) and a background that takes up a photo's colours (`<img ambient>`);
   text over photos on panels that hold their contrast over any picture ([panels](engine/REFERENCE.md#panels-over-pictures-smoke-milk-glass));
-  *texture*, a static pattern behind section title slides; your own font from the talk folder
+  title, chapter and quote slides that each skin designs, with *texture*, a static pattern
+  behind chapter slides ([slide types](engine/REFERENCE.md#slide-types-slide-type)); your own font from the talk folder
   ([custom font](engine/REFERENCE.md#custom-font-eg-a-corporate-typeface)).
 - **Sound:** a sound on arriving at a slide, a player with play, pause and volume
   ([sound](engine/REFERENCE.md#sound-slide-sound-and-player)).
 - **Slide overview:** press E during the talk for all slides as a grid. Drag slides to reorder
   them, move spare ones to a backup section that is kept in the file but not shown, change
-  slide and deck settings, edit a slide's source with live preview, insert slides from ten
+  slide and deck settings, edit a slide's source with live preview, insert slides from eleven
   templates, undo. Changes are written back to `index.html` by `serve.py`
   ([`?edit`](engine/REFERENCE.md#slide-overview-and-reordering-edit)).
 - **Export and import:** PDF with vector text and charts, and a PowerPoint file of pictures
@@ -210,14 +211,101 @@ A formula slide, and the slide overview of the tour:
 
 ## Skins
 
-A skin decides what both modes look like: colours, data colours, the texture on section
-slides, sometimes fonts and frames. Pick one with `<deck skin="paper">`, try others with
-`?skin=paper` in the address, or press Shift+T during the talk to go through them. The
-shipped skins:
-
-`slate` (default) · `aurora` · `blueprint` · `brutal` · `comic` · `deco` · `fjord` · `forest` · `glass` · `paper` · `riso` · [`scholar`](engine/REFERENCE.md#skins) (formulas and theorems for an audience used to LaTeX beamer) · `sketch` · `soft` · `terminal`
+A skin is the finished look of a talk, dark or light: colours, data colours, the design of
+title, chapter and quote slides with the texture on chapter slides, sometimes fonts and
+frames. `slate` (the default), `aurora` and `fjord` are dark; every other skin comes in two
+names, such as `paper-dark` and `paper-light`. Pick one with `<deck skin="paper-light">`, try
+others with `?skin=paper-light` in the address, or press Shift+T during the talk to go
+through them.
 
 ![The same diagram slide, boxes joined by labelled arrows, in every shipped skin, one tile per skin](docs/readme/skins.png)
+
+Each skin up close (title, chapter and a content slide):
+
+<details>
+<summary><code>slate</code>: the default, dark only: white on slate grey, a turquoise accent</summary>
+
+![The title, a chapter and a diagram slide of the tour in slate, one row per side (dark, light)](docs/readme/skins/slate.png)
+
+</details>
+<details>
+<summary><code>aurora</code>: dark only: night blue with soft fields of light, a lake under polar light on chapter slides</summary>
+
+![The title, a chapter and a diagram slide of the tour in aurora, one row per side (dark, light)](docs/readme/skins/aurora.png)
+
+</details>
+<details>
+<summary><code>fjord</code>: dark only: cool blue-grey, an icy accent, ripples on chapter slides; the commented reference skin</summary>
+
+![The title, a chapter and a diagram slide of the tour in fjord, one row per side (dark, light)](docs/readme/skins/fjord.png)
+
+</details>
+<details>
+<summary><code>blueprint</code>: technical drawing on a 24 px grid, white on blue or blue on drafting paper</summary>
+
+![The title, a chapter and a diagram slide of the tour in blueprint, one row per side (dark, light)](docs/readme/skins/blueprint.png)
+
+</details>
+<details>
+<summary><code>brutal</code>: neo-brutalism: lime, magenta, thick borders, hard shadows</summary>
+
+![The title, a chapter and a diagram slide of the tour in brutal, one row per side (dark, light)](docs/readme/skins/brutal.png)
+
+</details>
+<details>
+<summary><code>comic</code>: comic page: caption boxes, halftone dots, speech bubbles</summary>
+
+![The title, a chapter and a diagram slide of the tour in comic, one row per side (dark, light)](docs/readme/skins/comic.png)
+
+</details>
+<details>
+<summary><code>deco</code>: Art Deco: double frames, fans, a rising sun on the title slide</summary>
+
+![The title, a chapter and a diagram slide of the tour in deco, one row per side (dark, light)](docs/readme/skins/deco.png)
+
+</details>
+<details>
+<summary><code>glass</code>: frosted glass: colour fields, translucent cards, sheets of glass on chapter slides</summary>
+
+![The title, a chapter and a diagram slide of the tour in glass, one row per side (dark, light)](docs/readme/skins/glass.png)
+
+</details>
+<details>
+<summary><code>paper</code>: editorial: warm paper, serif titles, fine rules</summary>
+
+![The title, a chapter and a diagram slide of the tour in paper, one row per side (dark, light)](docs/readme/skins/paper.png)
+
+</details>
+<details>
+<summary><code>riso</code>: risograph print: blue ink and fluorescent pink, grain</summary>
+
+![The title, a chapter and a diagram slide of the tour in riso, one row per side (dark, light)](docs/readme/skins/riso.png)
+
+</details>
+<details>
+<summary><code>scholar</code>: formulas and theorems for an audience used to LaTeX beamer</summary>
+
+![The title, a chapter and a diagram slide of the tour in scholar, one row per side (dark, light)](docs/readme/skins/scholar.png)
+
+</details>
+<details>
+<summary><code>sketch</code>: hand-drawn: handwriting, marker swipes, ink on paper or chalk on a board</summary>
+
+![The title, a chapter and a diagram slide of the tour in sketch, one row per side (dark, light)](docs/readme/skins/sketch.png)
+
+</details>
+<details>
+<summary><code>soft</code>: soft relief: recessed fields, raised panels, one blue accent</summary>
+
+![The title, a chapter and a diagram slide of the tour in soft, one row per side (dark, light)](docs/readme/skins/soft.png)
+
+</details>
+<details>
+<summary><code>terminal</code>: a terminal: monospace, green phosphor or a printout on green-bar paper</summary>
+
+![The title, a chapter and a diagram slide of the tour in terminal, one row per side (dark, light)](docs/readme/skins/terminal.png)
+
+</details>
 
 A skin of your own is a CSS file in the talk folder (`<deck skin="skin/mine.css">`); start from
 a copy of [engine/skins/fjord.css](engine/skins/fjord.css), which is commented as the reference.
@@ -236,8 +324,9 @@ ways that would break it.
 
 To move a talk to a newer engine, run `python update_deck.py path/to/my-talk`. It swaps
 `engine/`, keeps the old one in `engine.bak/` and leaves slides, assets and demos alone. Read
-[CHANGELOG.md](CHANGELOG.md) first: version 0.48.0, for example, renamed the texture colours
-and dropped a theme, so older decks need small edits after the update.
+[CHANGELOG.md](CHANGELOG.md) first: version 0.61.0, for example, replaced the theme switch by
+dark and light skins and `<slide texture>` by `<slide type>`, so older decks need small edits
+after the update.
 
 ## Writing decks with an AI assistant
 

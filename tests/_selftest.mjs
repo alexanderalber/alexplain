@@ -22,6 +22,7 @@ import { existsSync } from 'node:fs';
 import { spill, overlaps, union, sides, quote, overflowMessage, checkText } from '../engine/core/overflow.js';
 import { parseAmbient, pictureRect, blurPlanes, ambientField } from '../engine/core/ambient.js';
 import { parseFontSources } from '../engine/core/font.js';
+import { slideType, isBare } from '../engine/core/slidetype.js';
 import { parseSceneParams, resolveScene, SCENE, KINDS, KIND_SCENE, KIND_USES, WINDOWS, textureWindows, sceneKinds, registerKind, BUILTIN_KINDS } from '../engine/core/scene.js';
 import { LEAVE, DUCK, leaveGain, parseVolume, formatTime } from '../engine/core/sound.js';
 import { spread, bandwidth, boxesForGauss, densityGrid, densityLine, contourSegments } from '../engine/core/density.js';
@@ -1404,8 +1405,7 @@ test('checkAttrs: typos and bad values warn, known and global attributes do not'
   assert.deepEqual(checkAttrs('arrow', [['colour', 'x']]), ['<arrow>: unknown attribute colour']);
   assert.deepEqual(checkAttrs('scatter', [['x-lable', 'a']]), ['<scatter>: unknown attribute x-lable (did you mean x-label?)']);
   assert.deepEqual(checkAttrs('p', [['whatever', '1']]), [], 'plain HTML is not checked');
-  assert.deepEqual(checkAttrs('slide', [['texture', 'accent']]), []);
-  assert.deepEqual(checkAttrs('slide', [['texture', 'neutral']]), []);
+  assert.deepEqual(checkAttrs('slide', [['type', 'chapter']]), []);
   assert.deepEqual(checkAttrs('deck', [['texture', 'folds']]), ['<deck>: texture no longer exists, the texture is now set per slide: <slide texture>']);
   assert.equal(closest('slied', ['slide', 'deck']), 'slide');
   assert.equal(closest('banana', ['slide', 'deck']), null);
@@ -1482,12 +1482,25 @@ test('checkPanel: glass on a slide without a picture is flagged, over a picture 
   assert.deepEqual(panel({ classes: ['smoke'] }), [], 'smoke and milk may stand anywhere');
 });
 
-test('checkAttrs: <slide texture> takes accent, neutral, none, no value or a picture path', () => {
+test('checkAttrs: <slide type> takes title, chapter, quote; <slide texture> a picture path', () => {
+  for (const t of ['title', 'chapter', 'quote']) assert.deepEqual(checkAttrs('slide', [['type', t]]), [], `type="${t}"`);
+  assert.deepEqual(checkAttrs('slide', [['type', 'section']]), ['<slide type="section">: allowed are title, chapter, quote']);
   assert.deepEqual(checkAttrs('slide', [['texture', 'red']]),
-    ['<slide texture="red">: allowed are accent, neutral, none, no value, or the path of a picture']);
-  for (const v of ['accent', 'neutral', 'none', '', 'assets/x.jpg']) {
-    assert.deepEqual(checkAttrs('slide', [['texture', v]]), [], `texture="${v}"`);
+    ['<slide texture="red">: give the path of a picture, such as assets/ground.jpg']);
+  for (const v of ['accent', 'neutral', '']) {
+    assert.match(checkAttrs('slide', [['texture', v]])[0], /is now <slide type="chapter">/, `texture="${v}"`);
   }
+  for (const v of ['none', 'assets/x.jpg']) assert.deepEqual(checkAttrs('slide', [['texture', v]]), [], `texture="${v}"`);
+});
+
+test('slide types: slideType, isBare', () => {
+  const el = attrs => ({ getAttribute: n => (n in attrs ? attrs[n] : null), hasAttribute: n => n in attrs });
+  assert.equal(slideType(el({ type: 'quote' })), 'quote');
+  assert.equal(slideType(el({ type: 'other' })), null);
+  assert.equal(isBare(el({ type: 'chapter' })), true);
+  assert.equal(isBare(el({ bare: '' })), true);
+  assert.equal(isBare(el({})), false);
+  assert.equal(isBare(null), false);
 });
 
 test('extendTags: effect modules add tags, attributes and value lists', () => {
@@ -3617,7 +3630,7 @@ test('editops history: push, undo, redo, prune, cap', () => {
 
 // Warnings for a template source as the deck would give them: every opening tag
 // through checkAttrs (attributes from parseTag at the tag), unknown tags.
-const TPL_HTML = new Set(['slide', 'h1', 'h2', 'h3', 'p', 'ul', 'ol', 'li', 'img', 'div', 'span', 'b', 'i', 'small', 'br']);
+const TPL_HTML = new Set(['slide', 'h1', 'h2', 'h3', 'p', 'ul', 'ol', 'li', 'img', 'div', 'span', 'b', 'i', 'small', 'br', 'blockquote', 'cite']);
 function lintTemplate(source) {
   const out = [];
   for (const m of source.matchAll(/<([a-zA-Z][\w-]*)/g)) {
@@ -3629,8 +3642,8 @@ function lintTemplate(source) {
   return out;
 }
 
-test('templates: ten different ones, each one <slide> block, no id, no linter warning, no hex colour', () => {
-  assert.equal(TEMPLATES.length, 10);
+test('templates: eleven different ones, each one <slide> block, no id, no linter warning, no hex colour', () => {
+  assert.equal(TEMPLATES.length, 11);
   assert.equal(TEMPLATES[0].id, 'text', 'the first is what New after (N) inserts');
   assert.equal(new Set(TEMPLATES.map(t => t.id)).size, TEMPLATES.length, 'ids unique');
   assert.equal(new Set(TEMPLATES.map(t => t.source)).size, TEMPLATES.length, 'sources differ');
@@ -3650,10 +3663,10 @@ test('templates: ten different ones, each one <slide> block, no id, no linter wa
 
 test('templates: live insert or reload (isPlain, texture allowed as in edit.js)', () => {
   const live = { text: true, list: true, statement: true, split: true, picture: true, panel: true, notes: true,
-    section: false, columns: true, demo: false };
+    section: false, quote: false, columns: true, demo: false };
   for (const t of TEMPLATES) assert.equal(isPlain(t.source), live[t.id], t.id);
-  // The section is plain apart from its texture, which ?edit redoes live.
-  assert.ok(isPlain(templateById('section').source.replace(' texture', '')));
+  // Section and quote are plain apart from their type, which ?edit redoes live.
+  for (const id of ['section', 'quote']) assert.ok(isPlain(templateById(id).source.replace(/ type="\w+"/, '')), id);
 });
 
 test('templates: placeholders point into the engine, withEngine follows the deck', () => {
@@ -3994,6 +4007,20 @@ test('skins: parseSkin, isSkinPath', () => {
   assert.deepEqual(SK.parseSkin('Red'), { kind: 'unknown', name: 'Red' }, 'names are case sensitive');
   assert.deepEqual(SK.parseSkin('house'), { kind: 'extra', name: 'house' }, 'another name: engine/extras/skins/');
   assert.deepEqual(SK.parseSkin('my-skin2'), { kind: 'extra', name: 'my-skin2' });
+  // A skin that comes dark and light: two names, one file; the bare file name is its dark side.
+  assert.deepEqual(SK.parseSkin('paper-light'), { kind: 'builtin', name: 'paper-light' });
+  assert.deepEqual(SK.parseSkin('paper'), { kind: 'builtin', name: 'paper-dark', bare: true });
+  assert.deepEqual(SK.parseSkin('fjord-light'), { kind: 'extra', name: 'fjord-light' }, 'fjord has no light side');
+  assert.equal(SK.skinFile('paper-light'), 'paper');
+  assert.equal(SK.skinFile('fjord'), 'fjord');
+  assert.equal(SK.skinTheme('paper-light'), 'light');
+  assert.equal(SK.skinTheme('paper-dark'), 'dark');
+  assert.equal(SK.skinTheme('slate'), 'dark');
+  assert.equal(SK.skinTheme(''), 'dark');
+  assert.equal(SK.skinTheme('skin/own-light.css'), 'light');
+  assert.equal(SK.skinTheme('skin/own.css'), 'dark');
+  assert.equal(SK.skinKey('paper'), 'paper-dark');
+  assert.equal(SK.skinKey(''), 'slate');
   assert.deepEqual(SK.parseSkin('2skin'), { kind: 'unknown', name: '2skin' });
   assert.equal(SK.isSkinName('house'), true);
   assert.equal(SK.isSkinName('Ho use'), false);
@@ -4006,6 +4033,8 @@ test('skins: parseSkin, isSkinPath', () => {
 test('skins: skinUrl, ?skin= takes names only, no paths', () => {
   const engine = 'http://h/talk/engine/', page = 'http://h/talk/index.html';
   assert.equal(SK.skinUrl('fjord', engine, page), 'http://h/talk/engine/skins/fjord.css');
+  assert.equal(SK.skinUrl('paper-light', engine, page), 'http://h/talk/engine/skins/paper.css', 'both sides in one file');
+  assert.equal(SK.skinUrl('house-light', engine, page), 'http://h/talk/engine/extras/skins/house.css');
   assert.equal(SK.skinUrl('skin/own.css', engine, page), 'http://h/talk/skin/own.css', 'relative to the page');
   assert.equal(SK.skinUrl('../shared/x.css', engine, page), 'http://h/shared/x.css');
   assert.equal(SK.skinUrl('', engine, page), null, 'slate needs no file');
@@ -4030,17 +4059,19 @@ test('skins: parseSlideClip (--ax-slide-clip: slide or window)', () => {
   assert.equal(bad.problem, '--ax-slide-clip: "screen" is not slide or window; using slide');
 });
 
-test('skins: skinProblem and the <deck> checks (theme, themes, skin)', () => {
+test('skins: skinProblem and the <deck> checks (skin, skins; theme and themes are gone)', () => {
   assert.equal(SK.skinProblem('fjord'), null);
   assert.equal(SK.skinProblem(''), null);
   assert.equal(SK.skinProblem('slate'), null);
   assert.equal(SK.skinProblem('skin/own.css'), null);
   assert.match(SK.skinProblem('Signl'), /^<deck skin="Signl">: unknown skin; shipped are slate, /);
-  assert.deepEqual(checkAttrs('deck', [['skin', 'fjord'], ['themes', 'dark light'], ['theme', 'light']]), []);
+  assert.deepEqual(checkAttrs('deck', [['skin', 'fjord']]), []);
+  assert.deepEqual(checkAttrs('deck', [['skin', 'paper-light']]), []);
+  assert.deepEqual(checkAttrs('deck', [['skin', 'paper']]), ['<deck skin="paper">: the skin comes dark and light, name one: paper-dark or paper-light (using paper-dark)']);
   assert.deepEqual(checkAttrs('deck', [['skin', 'skin/own.css']]), []);
   assert.equal(checkAttrs('deck', [['skin', 'Signl']]).length, 1);
-  assert.deepEqual(checkAttrs('deck', [['theme', 'grey']]), ['<deck theme="grey">: allowed are dark, light']);
-  assert.deepEqual(checkAttrs('deck', [['themes', 'grey light dark']]), ['<deck themes="grey light dark">: unknown theme grey; allowed are dark, light']);
+  assert.match(checkAttrs('deck', [['theme', 'light']])[0], /^<deck>: theme no longer exists: a skin is dark or light/);
+  assert.match(checkAttrs('deck', [['themes', 'dark light']])[0], /^<deck>: themes no longer exists/);
   // skins: the Shift+T cycle, each entry checked as skin is.
   assert.deepEqual(checkAttrs('deck', [['skins', 'slate fjord own/x.css']]), []);
   const bad = checkAttrs('deck', [['skins', 'fjord Signl Comc']]);
@@ -4055,24 +4086,26 @@ test('skins: skinCycle, nextSkin (the Shift+T cycle)', () => {
   assert.deepEqual(SK.skinCycle('', ''), SK.SKINS);
   assert.deepEqual(SK.skinCycle('  Signl ', null), SK.SKINS, 'only unknown names: the default cycle');
   assert.notEqual(SK.skinCycle(null, null), SK.SKINS, 'a copy, not the shared list');
-  assert.deepEqual(SK.skinCycle(null, 'comic'), SK.SKINS, 'a shipped start skin is in the default cycle already');
+  assert.deepEqual(SK.skinCycle(null, 'comic-light'), SK.SKINS, 'a shipped start skin is in the default cycle already');
+  assert.deepEqual(SK.skinCycle(null, 'comic'), SK.SKINS, 'the bare name stands for comic-dark');
   assert.deepEqual(SK.skinCycle(null, 'own/x.css'), ['own/x.css', ...SK.SKINS], 'a path of the deck\'s own goes first');
   // The list as written, unknown names and repeats out, '' and slate the same.
-  assert.deepEqual(SK.skinCycle('slate comic deco', null), ['slate', 'comic', 'deco']);
-  assert.deepEqual(SK.skinCycle(' deco  comic deco Signl ', 'deco'), ['deco', 'comic']);
+  assert.deepEqual(SK.skinCycle('slate comic-dark deco-light', null), ['slate', 'comic-dark', 'deco-light']);
+  assert.deepEqual(SK.skinCycle(' deco-light  comic-dark deco-light Signl ', 'deco-light'), ['deco-light', 'comic-dark']);
+  assert.deepEqual(SK.skinCycle('comic deco-dark', null), ['slate', 'comic-dark', 'deco-dark'], 'bare names as their dark side, repeats out');
   assert.deepEqual(SK.skinCycle('fjord own/x.css', 'own/x.css'), ['fjord', 'own/x.css'], 'a listed start skin keeps its place');
   // The start skin (<deck skin>, slate without) is always in the cycle.
-  assert.deepEqual(SK.skinCycle('comic deco', null), ['slate', 'comic', 'deco']);
-  assert.deepEqual(SK.skinCycle('comic deco', 'fjord'), ['fjord', 'comic', 'deco']);
-  assert.deepEqual(SK.skinCycle('comic deco', 'own/x.css'), ['own/x.css', 'comic', 'deco']);
-  assert.deepEqual(SK.skinCycle('comic deco', 'Signl'), ['slate', 'comic', 'deco'], 'an unknown start skin is slate');
+  assert.deepEqual(SK.skinCycle('comic-dark deco-dark', null), ['slate', 'comic-dark', 'deco-dark']);
+  assert.deepEqual(SK.skinCycle('comic-dark deco-dark', 'fjord'), ['fjord', 'comic-dark', 'deco-dark']);
+  assert.deepEqual(SK.skinCycle('comic-dark deco-dark', 'own/x.css'), ['own/x.css', 'comic-dark', 'deco-dark']);
+  assert.deepEqual(SK.skinCycle('comic-dark deco-dark', 'Signl'), ['slate', 'comic-dark', 'deco-dark'], 'an unknown start skin is slate');
   // next: wraps; slate and '' are the same; a skin outside the cycle goes to the first.
   const c = ['slate', 'fjord', 'own/x.css'];
   assert.equal(SK.nextSkin(c, 'slate'), 'fjord');
   assert.equal(SK.nextSkin(c, ''), 'fjord');
   assert.equal(SK.nextSkin(c, 'fjord'), 'own/x.css');
   assert.equal(SK.nextSkin(c, 'own/x.css'), 'slate');
-  assert.equal(SK.nextSkin(c, 'comic'), 'slate');
+  assert.equal(SK.nextSkin(c, 'comic-dark'), 'slate');
   assert.equal(SK.nextSkin(['fjord'], 'fjord'), 'fjord');
   let s = 'slate';
   const seen = [];
@@ -4081,22 +4114,22 @@ test('skins: skinCycle, nextSkin (the Shift+T cycle)', () => {
 });
 
 test('skins: startSkinOf, storeSkin, storedSkin (the skin of a reload)', () => {
-  const cycle = SK.skinCycle('slate fjord comic', 'fjord');
+  const cycle = SK.skinCycle('slate fjord comic-dark', 'fjord');
   // ?skin= over the stored skin over <deck skin>.
-  assert.equal(SK.startSkinOf({ param: 'deco', stored: ['fjord', 'comic'], attr: 'fjord', cycle }), 'deco');
-  assert.equal(SK.startSkinOf({ stored: ['fjord', 'comic'], attr: 'fjord', cycle }), 'comic');
+  assert.equal(SK.startSkinOf({ param: 'deco-dark', stored: ['fjord', 'comic-dark'], attr: 'fjord', cycle }), 'deco-dark');
+  assert.equal(SK.startSkinOf({ stored: ['fjord', 'comic-dark'], attr: 'fjord', cycle }), 'comic-dark');
   assert.equal(SK.startSkinOf({ stored: null, attr: 'fjord', cycle }), 'fjord');
   assert.equal(SK.startSkinOf({ attr: '', cycle: SK.SKINS }), '');
   // The stored skin counts only while <deck skin> is what it was then (Write
   // to deck in ?edit or an edit of the file wins) and it is in the cycle or
   // shipped (a shipped skin outside the cycle: a preview of the ?edit Skin
   // select); a path outside the cycle does not count.
-  assert.equal(SK.startSkinOf({ stored: ['', 'comic'], attr: 'fjord', cycle }), 'fjord');
-  assert.equal(SK.startSkinOf({ stored: ['fjord', 'deco'], attr: 'fjord', cycle }), 'deco');
+  assert.equal(SK.startSkinOf({ stored: ['', 'comic-dark'], attr: 'fjord', cycle }), 'fjord');
+  assert.equal(SK.startSkinOf({ stored: ['fjord', 'deco-light'], attr: 'fjord', cycle }), 'deco-light');
   assert.equal(SK.startSkinOf({ stored: ['fjord', 'own/x.css'], attr: 'fjord', cycle: ['fjord', 'own/x.css'] }), 'own/x.css');
   assert.equal(SK.startSkinOf({ stored: ['fjord', 'own/y.css'], attr: 'fjord', cycle }), 'fjord');
   assert.equal(SK.startSkinOf({ stored: ['fjord', 'Signl'], attr: 'fjord', cycle }), 'fjord', 'an unknown stored name does not count');
-  assert.equal(SK.startSkinOf({ stored: [' fjord ', 'comic'], attr: 'fjord', cycle }), 'fjord', 'storeSkin trims, the stored attr is compared as written');
+  assert.equal(SK.startSkinOf({ stored: [' fjord ', 'comic-dark'], attr: 'fjord', cycle }), 'fjord', 'storeSkin trims, the stored attr is compared as written');
   assert.equal(SK.startSkinOf({ stored: ['fjord', 'slate'], attr: ' fjord ', cycle }), 'slate');
   // Round trip; anything else reads back as null.
   assert.equal(SK.storeSkin(' own/x.css ', ''), '["own/x.css","slate"]');
@@ -4107,8 +4140,8 @@ test('skins: startSkinOf, storeSkin, storedSkin (the skin of a reload)', () => {
 test('skins: skinChoice (the Skin row of ?edit: preview select, Write to deck)', () => {
   const vals = c => c.options.map(o => o.value);
   // File and view agree: nothing to write.
-  const same = SK.skinChoice({ file: 'riso', view: 'riso', cycle: SK.SKINS });
-  assert.equal(same.value, 'riso');
+  const same = SK.skinChoice({ file: 'riso-dark', view: 'riso-dark', cycle: SK.SKINS });
+  assert.equal(same.value, 'riso-dark');
   assert.equal(same.differs, false);
   assert.deepEqual(vals(same), SK.SKINS, 'the shipped skins, slate first');
   assert.deepEqual(same.options[0], { value: 'slate', label: 'slate' });
@@ -4116,9 +4149,10 @@ test('skins: skinChoice (the Skin row of ?edit: preview select, Write to deck)',
   assert.equal(SK.skinChoice({ file: '', view: 'slate' }).differs, false);
   assert.equal(SK.skinChoice({ file: ' slate ', view: '' }).differs, false);
   // A preview: the select shows the view, the file is named, write is the view.
-  const prev = SK.skinChoice({ file: 'riso', view: 'brutal' });
-  assert.deepEqual([prev.value, prev.differs, prev.file, prev.fileLabel, prev.write], ['brutal', true, 'riso', 'riso', 'brutal']);
-  const toSlate = SK.skinChoice({ file: 'riso', view: 'slate' });
+  const prev = SK.skinChoice({ file: 'riso-dark', view: 'brutal-light' });
+  assert.deepEqual([prev.value, prev.differs, prev.file, prev.fileLabel, prev.write], ['brutal-light', true, 'riso-dark', 'riso-dark', 'brutal-light']);
+  assert.equal(SK.skinChoice({ file: 'riso', view: 'riso-dark' }).differs, false, 'the bare name is its dark side');
+  const toSlate = SK.skinChoice({ file: 'riso-dark', view: 'slate' });
   assert.deepEqual([toSlate.differs, toSlate.write], [true, false], 'slate is written as no attribute');
   assert.deepEqual([SK.skinChoice({ file: '', view: 'fjord' }).file, SK.skinChoice({ file: '', view: 'fjord' }).write], ['slate', 'fjord']);
   // Paths of the file, the cycle and the view become "own:" options, once each.
@@ -4223,22 +4257,32 @@ test('skins: the helpers of the contrast check (WCAG values, colour forms, casca
   assert.equal(themeVars(rules, 'light')['--ax-fg'], '#000000');
 });
 
-test('skins: SKINS in core/skins.js are slate plus the files in engine/skins/', () => {
-  assert.deepEqual([...SK.SKINS].sort(), ['slate', ...SKIN_FILES].sort());
+test('skins: SKINS in core/skins.js are slate plus the files in engine/skins/, each dark or both', () => {
+  assert.deepEqual([...new Set(SK.SKINS.map(SK.skinFile))].sort(), ['slate', ...SKIN_FILES].sort());
   assert.ok(!SKIN_FILES.includes('slate'), 'slate lives in alexplain.css, not in a file');
+  for (const f of SKIN_FILES) {
+    const names = SK.SKINS.filter(n => SK.skinFile(n) === f);
+    assert.ok(names.join() === f || names.join() === `${f}-dark,${f}-light`, `${f}: ${names.join(', ')}`);
+  }
 });
 
 // Minimum contrast (WCAG ratio) against --ax-bg. slate dark's muted is 4.48 by
 // design, hence 4 rather than the 4.5 of the comment in alexplain.css.
 const CONTRAST = [['--ax-fg', 7], ['--ax-muted', 4], ['--ax-accent', 3]];
+// The themes a skin file has: dark only for slate and the shipped skins
+// listed without -dark/-light, both for the others and for every skin of
+// the extras. (slate's light block in alexplain.css stays: the defaults a
+// light skin builds on, checked through the light skins.)
+const themesOf = name => (SK.SKINS.includes(name) ? ['dark'] : ['dark', 'light']);
 for (const name of ['slate', ...ALL_SKIN_FILES]) {
-  if (name !== 'slate') test(`skin ${name}: sets both themes and both texture ramps`, () => {
+  if (name !== 'slate') test(`skin ${name}: sets its themes (${themesOf(name).join(', ')}) and both texture ramps`, () => {
     const rules = skinRules(name);
-    for (const t of ['dark', 'light']) {
+    for (const t of themesOf(name)) {
       const block = rules.filter(r => selectors(r.sel).includes(SEL[t]));
       assert.ok(block.length, `no ${SEL[t]} block`);
       assert.ok(block.some(r => r.vars['--ax-bg']), `${t}: no --ax-bg`);
     }
+    if (themesOf(name).length === 1) assert.ok(!rules.some(r => r.sel.includes('data-ax-theme="light"')), 'a dark-only skin has no light rules');
     const vars = Object.assign({}, ...rules.map(r => r.vars));
     for (const ramp of ['--ax-texture-accent', '--ax-texture-neutral']) {
       assert.ok(vars[ramp], `no ${ramp}`);
@@ -4247,9 +4291,9 @@ for (const name of ['slate', ...ALL_SKIN_FILES]) {
       stops.forEach(s => assert.ok(cssColor(s, vars), `${ramp}: ${s} is no colour`));
     }
   });
-  test(`skin ${name}: contrast in dark and light (fg 7, muted 4, accent 3 on --ax-bg)`, () => {
+  test(`skin ${name}: contrast in ${themesOf(name).join(' and ')} (fg 7, muted 4, accent 3 on --ax-bg)`, () => {
     const low = [];
-    for (const t of ['dark', 'light']) {
+    for (const t of themesOf(name)) {
       // The skin's rules after slate's: by specificity every plain :root of
       // both comes first, then every theme block of both.
       const vars = themeVars([...SLATE_RULES, ...skinRules(name)], t);
@@ -4270,7 +4314,7 @@ for (const name of ['slate', ...ALL_SKIN_FILES]) {
   // unless they are alexplain's own.
   test(`skin ${name}: default colormap is monotone in lightness and visible on --ax-bg`, () => {
     const bad = [];
-    for (const t of ['dark', 'light']) {
+    for (const t of themesOf(name)) {
       const vars = themeVars([...SLATE_RULES, ...skinRules(name)], t);
       const bg = cssColor(vars['--ax-bg'], vars);
       const value = vars['--ax-cmap'];

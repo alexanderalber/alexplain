@@ -11,11 +11,11 @@ repo) and checks:
     url() a data URL, the engine source unchanged by the build;
   * in headless Chrome (or Edge with --edge) over file://, the file alone in
     an empty folder: every slide walked with the arrow key, no console error,
-    the slide count of the served tour, T switches the theme, Shift+T, E,
+    the slide count of the served tour, T, Shift+T, E,
     ?edit and ?skin= do nothing, a formula typeset, the imported demo loads
-    every part and follows the theme (theme bridge), a <data src> chart has
+    every part and starts in the deck's theme (theme bridge), a <data src> chart has
     its data, the player of the fixture plays (audio muted);
-  * pixels: ten slides of different kinds, dark and light, against the served
+  * pixels: ten slides of different kinds, in the tour's skin, against the served
     tour (http).
 --keep DIR keeps the built files and the screenshots of differing slides.
 Standard library only (the DevTools client of engine/export.py), exits
@@ -263,10 +263,10 @@ WIDGET_ALL = "data: ok, lib: ok, module asset: ok, module: ok, relative: ok, ser
 
 def tour_checks(page, url, served_total):
     p = page
-    check("tour: loads over file://", p.open(url + "?theme=light"))
+    check("tour: loads over file://", p.open(url))
     info = p.js("({ total: alexplain.total, skin: alexplain.skin, theme: alexplain.theme })")
     check("tour: slide count as served", info["total"] == served_total, f"{info['total']} vs {served_total}")
-    check("tour: the deck's skin (riso)", info["skin"] == "riso", info["skin"])
+    check("tour: the deck's skin (riso-dark), dark", info["skin"] == "riso-dark" and info["theme"] == "dark", json.dumps(info))
     check("tour: no console error on load", not p.cdp.errors, p.errors())
 
     # Formula, <data src> chart, demo with theme bridge.
@@ -283,13 +283,10 @@ def tour_checks(page, url, served_total):
     p.wait(f"(() => {{ const s = {WIDGET_STATE}; return s && s.parts.split(', ').length >= 7; }})()", 10)
     s = p.js(WIDGET_STATE) or {}
     check("tour: imported demo loads every part from the file (srcdoc)", s.get("srcdoc") and s.get("parts") == WIDGET_ALL, json.dumps(s))
-    check("tour: demo starts in the deck theme (bridge, frameElement)", s.get("skin") == "light" and s.get("marked"), json.dumps(s))
-    p.key("t", "KeyT", 84, text="t")
-    p.wait("alexplain.theme === 'dark' && !alexplain.moving", 5)
-    p.wait(f"(({WIDGET_STATE}) || {{}}).changes === 1", 3)
-    s = p.js(WIDGET_STATE) or {}
-    check("tour: T switches the theme", p.js("alexplain.theme") == "dark")
-    check("tour: the theme message reaches the demo (one themechange, skin grey)", s.get("changes") == 1 and s.get("skin") == "grey", json.dumps(s))
+    check("tour: demo starts in the deck theme (bridge, frameElement; dark is the site's grey), no themechange needed",
+          s.get("skin") == "grey" and s.get("marked") and s.get("changes") == 0, json.dumps(s))
+    p.key("t", "KeyT", 84, text="t"); time.sleep(0.8)
+    check("tour: T does nothing (no theme switch)", p.js("alexplain.theme") == "dark" and p.js("alexplain.skin") == "riso-dark")
     counter = index_of(p, "#demo")
     p.js(f"alexplain.go({counter})"); p.settle(counter)
     p.wait(f"!!document.querySelector('slide#demo iframe').contentDocument?.getElementById('n')", 5)
@@ -300,7 +297,7 @@ def tour_checks(page, url, served_total):
     # Switches that are off. Proof of absence needs a fixed wait: the time a
     # wrong reaction (skin sweep, navigation to ?edit) would take to show.
     p.key("T", "KeyT", 84, shift=True, text="T"); time.sleep(0.8)
-    check("tour: Shift+T keeps the skin", p.js("alexplain.skin") == "riso" and p.js("alexplain.skins.join()") == "riso",
+    check("tour: Shift+T keeps the skin", p.js("alexplain.skin") == "riso-dark" and p.js("alexplain.skins.join()") == "riso-dark",
           p.js("alexplain.skins.join()"))
     href = p.js("location.href")
     p.key("e", "KeyE", 69, text="e"); time.sleep(0.8)
@@ -311,7 +308,7 @@ def tour_checks(page, url, served_total):
     p.open(url + "?edit")
     check("tour: ?edit does nothing", p.js("!document.documentElement.classList.contains('ax-edit') && !alexplain.edit && alexplain.total") == served_total)
     p.open(url + "?skin=fjord")
-    check("tour: ?skin=fjord does nothing", p.js("alexplain.skin") == "riso" and not p.cdp.warnings, p.js("alexplain.skin"))
+    check("tour: ?skin=fjord does nothing", p.js("alexplain.skin") == "riso-dark" and not p.cdp.warnings, p.js("alexplain.skin"))
 
     # Every slide with the arrow key.
     p.open(url + "?speed=100")
@@ -344,7 +341,7 @@ def player_checks(page, url):
 
 # --- Pixels against the served tour -----------------------------------------------------
 
-KINDS = [("title", ":first-child"), ("section (texture)", "[texture]"), ("scatter", ":has(scatter[data])"),
+KINDS = [("title", ":first-child"), ("section (texture)", "[type=chapter]"), ("scatter", ":has(scatter[data])"),
          ("bars", ":has(bars)"), ("pie", ":has(pie)"), ("diagram", ":has(diagram)"), ("formula", ":has(tex)"),
          ("table", ":has(table)"), ("graded picture", ":has(img[grade])"), ("demo", "#demo-import")]
 
@@ -389,9 +386,9 @@ def pixel_checks(page, http_url, file_url, keep):
             picks.append((label, i))
     indices = sorted(i for _, i in picks)
     demo = index_of(page, "#demo-import")
-    for theme in ("dark", "light"):
-        served, e1 = shoot(page, f"{http_url}?theme={theme}&speed=100", indices, demo)
-        built, e2 = shoot(page, f"{file_url}?theme={theme}&speed=100", indices, demo)
+    for theme in ("dark",):   # the tour's skin, riso-dark; the built file cannot switch it
+        served, e1 = shoot(page, f"{http_url}?speed=100", indices, demo)
+        built, e2 = shoot(page, f"{file_url}?speed=100", indices, demo)
         check(f"pixels {theme}: no console error, served and built", not e1 and not e2, "; ".join((e1 + e2)[:3]))
         page.navigate("about:blank")
         for label, i in picks:

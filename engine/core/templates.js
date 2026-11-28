@@ -73,9 +73,16 @@ export const TEMPLATES = [
 </slide>`,
   },
   {
-    id: 'section', label: 'Section', hint: 'chapter title on the texture',
-    source: `<slide texture bare>
+    id: 'section', label: 'Section', hint: 'chapter title, in the look the skin gives chapters',
+    source: `<slide type="chapter">
   <h2>Chapter</h2>
+</slide>`,
+  },
+  {
+    id: 'quote', label: 'Quote', hint: 'a quotation in large type, with its source',
+    source: `<slide type="quote">
+  <blockquote>A sentence worth quoting.</blockquote>
+  <cite>Name, where it was said</cite>
 </slide>`,
   },
   {

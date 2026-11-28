@@ -34,7 +34,7 @@
   --ax-cmap: #33247a, #5b43d6, #3f8fe8, #5fd8e2, #dcf7ff;
   --ax-series: #8fd8ff, #4f8ad0, #cfcbef, #908cc0, #5e5a8c;
   --ax-grade: #ffffff 1, #cfcbef 2, #908cc0 2, #5e5a8c 2, #2d2a5c 3, #13162e 3, #8fd8ff 1, #f0b0ff 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: rgb(6 6 30 / .55);
   --ax-ambient: 0.5;
   --ax-ambient-spread: 320px;
@@ -71,7 +71,7 @@
   --ax-cmap: #c4d1ff, #a9bbff, #6d7bf2, #4636d6, #2a1d8c, #160f4a;
   --ax-series: #4636d6, #2a1d8c, #bdb9d6, #8a86ab, #5b5877;
   --ax-grade: #ffffff 4, #f4f1fa 2, #c9c6de 2, #8a86ab 2, #5b5877 2, #2e2c45 1, #15182b 2, #4636d6 1, #a3207a 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: none;
   --ax-ambient: 0.5;
   --ax-ambient-spread: 320px;
@@ -348,3 +348,6 @@ html[data-ax-flow="column"] .ax-texture-css::after {
     inset 0 0 22px 2px rgb(255 255 255 / .16), 0 30px 70px -20px rgb(4 4 24 / .35);
   --ax-panel-glass-halo: 0 0 1px rgb(8 8 30 / .8), 0 0 6px rgb(8 8 30 / .55), 0 2px 16px rgb(8 8 30 / .4);
 }
+
+/* Quote slides (<slide type="quote">): thin sans. */
+:root { --ax-quote-weight: 200; }

@@ -2,7 +2,7 @@
 
 Runs without arguments (Run button). Needs Chrome or Edge, otherwise only the
 standard library. The actual work is done by engine/export.py; its options
-(PDF only, PPTX only, theme, image size) are listed there:
+(PDF only, PPTX only, skin, image size) are listed there:
 
     python export.py --help
 """

@@ -13,24 +13,24 @@ import { setupDiagrams } from './diagram.js';
 import { setupCharts, chartLayout, theme as themeColors, markup } from './chart.js';
 import { setupTables } from './table.js';
 import { setupTexture, setRamp } from './texture.js';
+import { isBare, slideType } from './core/slidetype.js';
 import { setupGrading } from './grade.js';
 import { setupAmbient } from './ambient.js';
 import { setupSounds } from './sound.js';
 import { warn, checkDeck, checkLayout } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
-import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinCycle, nextSkin, startSkinOf, storeSkin, storedSkin, parseSlideClip } from './core/skins.js';
+import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinTheme, skinKey, skinCycle, nextSkin, startSkinOf, storeSkin, storedSkin, parseSlideClip } from './core/skins.js';
 import { parseSnap, snapAt, slideSpace, parseSlideSpacing } from './core/snap.js';
 import { readTurnLook, turnPlan, turnDirection, MIN_GAP } from './core/turn.js';
 
-export const VERSION = '0.60.0';
+export const VERSION = '0.61.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
   ['← ↑ PgUp', 'previous slide'],
   ['Home / End', 'first / last slide'],
   ['number + Enter', 'go to slide'],
-  ['T', 'switch theme'],
   ['Shift+T', 'next skin'],
   ['E', 'slide overview (editing)'],
   ['F', 'fullscreen'],
@@ -57,17 +57,18 @@ export async function boot() {
 // --- Skin -------------------------------------------------------------------
 // A skin is one stylesheet after alexplain.css that sets the theme variables
 // (engine/core/skins.js, engine/skins/). It wins by load order alone, so its
-// <link> goes directly after the one of alexplain.css.
+// <link> goes directly after the one of alexplain.css. The skin's name gives
+// the theme, <html data-ax-theme="dark|light">, set together with the sheet.
 let skinName = DEFAULT_SKIN;   // the value in force ('slate', a shipped name or a path)
 let skinLink = null;           // its <link>, null for slate
 const brokenSkins = new Set();  // URLs of skin sheets that failed to load (not preloaded again)
 
-// The skin in force is kept per page for this tab, as the theme is, under
+// The skin in force is kept per page for this tab, under
 // alexplain-skin:<path> as [<deck skin> at the time, skin] (core/skins.js).
 const skinKeyOf = () => 'alexplain-skin:' + location.pathname;
 // The single file of engine/standalone.py marks <html data-ax-standalone>:
 // one skin, fixed at build time (no Shift+T, no ?skin=), no ?edit and no E.
-// T, the other keys and everything else behave as in any deck.
+// The other keys and everything else behave as in any deck.
 const standalone = () => document.documentElement.hasAttribute('data-ax-standalone');
 // The cycle of Shift+T, from the deck's attributes as they are now (?edit
 // changes skin live). Standalone: the deck's skin alone.
@@ -104,10 +105,9 @@ async function setSkinSheet(value, { boot = false } = {}) {
     if (p.kind === 'unknown' && !boot) warn(`skin ${v}: unknown skin (${SKINS.join(', ')}, or a path to a .css file); using slate`);
     old?.remove();
     skinLink = null;
-    skinName = DEFAULT_SKIN;
-    return skinName;
+    return markSkin(DEFAULT_SKIN);
   }
-  if (old && old.href === url) { skinName = v; return skinName; }
+  if (old && old.href === url) return markSkin(v);
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.dataset.axSkin = v;
@@ -119,19 +119,27 @@ async function setSkinSheet(value, { boot = false } = {}) {
       .find(l => l !== old && /(^|\/)alexplain\.css([?#].*)?$/.test(l.getAttribute('href')));
     if (base) base.after(link); else document.head.append(link);
   });
-  old?.remove();
   if (!ok) {
+    old?.remove();
     brokenSkins.add(url);
     link.remove();
     skinLink = null;
-    skinName = DEFAULT_SKIN;
+    markSkin(DEFAULT_SKIN);
     warn(p.kind === 'path' ? `<deck skin="${v}">: stylesheet cannot be loaded (check the path, relative to index.html); using slate`
       : p.kind === 'extra' ? `skin ${v}: unknown skin, neither shipped (${SKINS.join(', ')}) nor installed as engine/extras/skins/${v}.css; using slate`
       : `skin ${v}: engine/skins/${v}.css cannot be loaded; using slate`);
     return skinName;
   }
+  // The theme flips in the same frame as the old sheet goes.
+  markSkin(v);
+  old?.remove();
   skinLink = link;
-  skinName = v;
+  return skinName;
+}
+// The skin in force and its theme on <html>.
+function markSkin(v) {
+  skinName = skinKey(v);
+  document.documentElement.dataset.axTheme = skinTheme(skinName);
   return skinName;
 }
 
@@ -155,8 +163,8 @@ async function loadEffects(names) {
 }
 
 function build(deck, effects) {
-  // ?print shows the print layout on screen (export.py uses it), ?theme=light
-  // starts in that theme (?skin=fjord in that skin, see boot), ?dev shows slide number and id, ?edit the slide
+  // ?print shows the print layout on screen (export.py uses it), ?skin=fjord
+  // starts in that skin (see boot), ?dev shows slide number and id, ?edit the slide
   // overview (engine/edit.js, built on the print layout; ?print wins).
   // ?speed=100 overrides <deck speed> for this page load (for checking a deck
   // quickly); it is written into the attribute so every module that reads
@@ -566,41 +574,23 @@ function build(deck, effects) {
   }
 
   // --- Theme ------------------------------------------------------------
-  // themes="dark light" is the cycle for the T key; theme="..." the start.
-  const themes = (deck.getAttribute('themes') || 'dark light').split(/\s+/).filter(Boolean);
-  const startTheme = deck.getAttribute('theme');
-  if (startTheme && !themes.includes(startTheme)) themes.unshift(startTheme);
-  const themeKey = 'alexplain-theme:' + location.pathname;
-  const savedTheme = sessionStorage.getItem(themeKey);
-  const urlTheme = params.get('theme');
-  let theme = urlTheme && /^(dark|light)$/.test(urlTheme) ? urlTheme
-    : themes.includes(savedTheme) ? savedTheme : (startTheme || themes[0]);
-  let graded = null;      // grading for the current theme, see grade.js
+  // The theme (dark or light) is the skin's: setSkinSheet marks it on <html>
+  // with the sheet. It changes only with the skin.
+  let theme = document.documentElement.dataset.axTheme || 'dark';
+  let relooked = false;   // the first relook fires the theme event once
+  let graded = null;      // grading for the current colours, see grade.js
   // <img ambient> glows (ambient.js) follow the graded pixels, so they are
   // painted after grading; the first time once everything is loaded and laid
-  // out (ready below), from then on with every theme switch and ?edit change.
+  // out (ready below), from then on with every skin switch and ?edit change.
   let glowing = false;
   const restyle = () => (graded = glowing ? grading.apply().then(() => ambient.apply()) : grading.apply());
-  let themeMove = null;   // the running theme sweep
-  // With T the new theme sweeps in from the top right, as on alber.me: the
-  // browser snapshots the old look, the new one is revealed under a soft
-  // moving mask (view transition, CSS in alexplain.css). The snapshot of the
-  // new look waits until graded pictures are ready, at most 1.5 s.
-  function setTheme(t, { sweep = false } = {}) {
-    theme = t;
-    sessionStorage.setItem(themeKey, t);
-    const apply = () => {
-      document.documentElement.dataset.axTheme = t;
-      return relook();
-    };
-    if (!sweep || !document.startViewTransition || printed || matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return; }
-    const vt = document.startViewTransition(() => Promise.race([apply(), new Promise(r => setTimeout(r, 1500))]));
-    const done = themeMove = vt.finished.catch(() => {}).then(() => { if (themeMove === done) themeMove = null; });
-  }
+  let themeMove = null;   // the running skin sweep
   // Everything that holds resolved colours follows the variables in force:
   // demos, texture, scatter plots, charts, graded pictures and their glows,
-  // print pictures of the relief, effect modules. After a theme or skin switch.
+  // print pictures of the relief, effect modules. After a skin switch.
   function relook() {
+    const was = theme;
+    theme = document.documentElement.dataset.axTheme || 'dark';
     demos?.broadcast(themeMessage(theme));
     relayout();
     readClip();
@@ -613,15 +603,18 @@ function build(deck, effects) {
     restyle();
     if (printed) printTextures();
     readTurn();
-    emit('theme', theme);
+    if (theme !== was || !relooked) emit('theme', theme);
+    relooked = true;
     return graded;
   }
   // The skin at run time: setSkin('fjord'), a path relative to the page, or
   // '' / 'slate' for the default. Resolves with the name in force once the
   // stylesheet is in and everything is redrawn. Fires the module event skin
-  // (and theme, the colours changed) and alexplain:skin on document. The
-  // skin is kept for a reload (skinKeyOf). Calls run one after the other.
-  // sweep (Shift+T): the new skin sweeps in as a new theme does.
+  // (and theme, if the skin's theme differs) and alexplain:skin on document.
+  // The skin is kept for a reload (skinKeyOf). Calls run one after the other.
+  // sweep (Shift+T): the new skin sweeps in from the top right, as on
+  // alber.me: the browser snapshots the old look, the new one is revealed
+  // under a soft moving mask (view transition, CSS in alexplain.css).
   let skinJob = Promise.resolve();
   function setSkin(value, { sweep = false } = {}) {
     const job = skinJob.then(() => swapSkin(value, sweep));
@@ -643,7 +636,7 @@ function build(deck, effects) {
     else {
       // The sheet is fetched before the old look is snapshotted, so the
       // frozen frame of the transition only waits for the swap and the
-      // grading (at most 1.5 s, as for T).
+      // grading (at most 1.5 s).
       await preloadSkin(value);
       let vt;
       const swapped = new Promise(resolve => {
@@ -860,7 +853,7 @@ function build(deck, effects) {
   // Footer and progress bar take the text colours of a textured slide: of
   // the slide nearest to the camera, so they switch halfway through a travel.
   // With them the HUD carries that slide's essentials, for a skin's frame
-  // drawn on it: data-ax-layout, data-ax-bare, data-ax-demo-only,
+  // drawn on it: data-ax-layout, data-ax-bare, data-ax-type, data-ax-demo-only,
   // data-ax-picture (layout full or a picture texture) and the ramp of a
   // textured slide (--ax-ramp-0..3, texture.js puts it on the slide).
   let hudKey = '';
@@ -872,11 +865,13 @@ function build(deck, effects) {
     if (!s) return;
     const layout = s.getAttribute('layout');
     const ramp = [0, 1, 2, 3].map(n => s.style.getPropertyValue('--ax-ramp-' + n));
-    const key = [i, layout, s.hasAttribute('bare'), s.hasAttribute('data-ax-demo-only'), k, ...ramp].join('|');
+    const key = [i, layout, isBare(s), slideType(s), s.hasAttribute('data-ax-demo-only'), k, ...ramp].join('|');
     if (key === hudKey) return;
     hudKey = key;
     if (layout === null) hud.removeAttribute('data-ax-layout'); else hud.setAttribute('data-ax-layout', layout);
-    hud.toggleAttribute('data-ax-bare', s.hasAttribute('bare'));
+    hud.toggleAttribute('data-ax-bare', isBare(s));
+    const type = slideType(s);
+    if (type) hud.setAttribute('data-ax-type', type); else hud.removeAttribute('data-ax-type');
     hud.toggleAttribute('data-ax-demo-only', s.hasAttribute('data-ax-demo-only'));
     hud.toggleAttribute('data-ax-picture', layout === 'full' || k === 'picture');
     setRamp(hud, ramp.every(Boolean) ? ramp : null);
@@ -890,7 +885,7 @@ function build(deck, effects) {
     if (dev) dev.textContent = `${talkNo(current)} / ${talkTotal}` + (ids[current] ? `  #${ids[current]}` : '') + (guest === slides[current] ? '  backup' : '');
     progress.firstChild.style.width = progressWidth(current);
     markProgress(hud, current);
-    hud.classList.toggle('ax-bare', slides[current].hasAttribute('bare'));
+    hud.classList.toggle('ax-bare', isBare(slides[current]));
     if (pager) {
       hud.toggleAttribute('data-ax-has-demo', !!slides[current].querySelector('demo'));
       pager[0].disabled = current <= 0;
@@ -918,7 +913,7 @@ function build(deck, effects) {
   }
 
   const demos = setupDemos(slides, { onNav: a => (a === 'next' ? go(current + 1) : go(current - 1)), onKey: moduleKey });
-  setTheme(theme);
+  relook();
 
   // --- Print and export ----------------------------------------------------
   // Printing (Ctrl+P, or ?print for export.py) stacks the slides one per page,
@@ -980,7 +975,7 @@ function build(deck, effects) {
       }
       add(box);
     }
-    if (slide.hasAttribute('bare')) return;
+    if (isBare(slide)) return;
     const h = el('div', 'ax-hud ax-print-hud');
     markProgress(h, i);
     const tpl = deck.getAttribute('footer');
@@ -1005,7 +1000,7 @@ function build(deck, effects) {
   // The texture of each slide, still: the relief as a picture, or with kind
   // css an .ax-texture-css of the page that the skin paints, at the pattern
   // offset of the standing camera. Again after a theme or skin switch in
-  // print mode (?edit has T): the theme picks the colour of <slide texture>.
+  // print mode (?edit has T): the skin picks the colour per slide type.
   let printTex = [];
   // printTex and the texture count by the index a slide had at the start
   // (data-ax-index): ?edit reorders slides in place after a move.
@@ -1082,10 +1077,10 @@ function build(deck, effects) {
         const root = document.documentElement;
         root.classList.add('ax-edit');
         return import('./edit.js').then(({ setupEdit }) => {
-          window.alexplain.edit = setupEdit({ slides, ids, hidden, current, themes, setTheme, setSkin, cycleSkin, renumber, adopt,
+          window.alexplain.edit = setupEdit({ slides, ids, hidden, current, setSkin, cycleSkin, renumber, adopt,
             skinNow: () => skinName, skinList: () => skinsOf(deck),
             scaffold: i => printScaffold(slides[i], i), scaffoldAll: () => slides.forEach(printScaffold), printTextures,
-            retexture: (slide, value) => texture.retexture(Number(slide.dataset.axIndex), value, slide),
+            retexture: slide => texture.retexture(Number(slide.dataset.axIndex), slide),
             textureCss: () => texture.cssDrawn,
             restyle,
             add: (i, node) => { slides[i].append(node); printed.push(node); } });
@@ -1103,29 +1098,17 @@ function build(deck, effects) {
   if (printParam === null) ready.then(() => (window.requestIdleCallback || (f => setTimeout(f, 200)))(() => {
     for (const v of skinsOf(deck)) if (v !== skinName) preloadSkin(v);
   }));
-  // Then grade the pictures for the other themes of the T cycle ahead (again
-  // after a skin switch). The theme attribute is swapped only to read their
-  // palettes, nothing is painted. After that the same for the next skin of
-  // the Shift+T cycle, in the current theme only: grading is most of what a
-  // skin switch costs (on the tour about 0.6 to 0.8 s of main thread for a
-  // skin not graded yet, 0.1 to 0.2 s with every picture ready).
+  // Then grade the pictures for the next skin of the Shift+T cycle ahead
+  // (again after a skin switch): grading is most of what a skin switch costs
+  // (on the tour about 0.6 to 0.8 s of main thread for a skin not graded
+  // yet, 0.1 to 0.2 s with every picture ready). Nothing is painted.
   ready.then(() => warmAhead());
-  function warmAhead() {
+  async function warmAhead() {
     if (printParam !== null || editParam) return;
-    const root = document.documentElement, was = root.dataset.axTheme, jobs = [];
-    for (const t of themes) {
-      if (t === was) continue;
-      root.dataset.axTheme = t;
-      jobs.push(...grading.plan());
-    }
-    root.dataset.axTheme = was;
-    grading.warm(jobs).then(warmNextSkin);
-  }
-  async function warmNextSkin() {
     if (!deck.querySelector('img[grade]')) return;
     const next = nextSkin(skinsOf(deck), skinName);
     if (next === skinName) return;
-    const text = await skinPalette(next, theme);
+    const text = await skinPalette(next, skinTheme(next));
     if (text) grading.warm(grading.plan(text));
   }
   // The --ax-grade of a skin in theme t without applying it: read in a
@@ -1142,6 +1125,7 @@ function build(deck, effects) {
       f.setAttribute('aria-hidden', 'true');
       f.tabIndex = -1;
       f.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;border:0;visibility:hidden';
+      f.className = 'ax-palette-probe';   // kept off paper (alexplain.css): printed, it added a blank page
       f.addEventListener('load', () => {
         let text = '';
         try { text = getComputedStyle(f.contentDocument.documentElement).getPropertyValue('--ax-grade').trim(); } catch {}
@@ -1195,8 +1179,7 @@ function build(deck, effects) {
       case 'End': go(guest ? live.at(-1) ?? 0 : total - 1); break;
       case 't': case 'T':
         // Shift decides, not the case: caps lock gives "T" without Shift.
-        if (e.shiftKey) { if (!standalone()) cycleSkin(); }
-        else setTheme(themes[(themes.indexOf(theme) + 1) % themes.length], { sweep: true });
+        if (e.shiftKey && !standalone()) cycleSkin(); else handled = false;
         break;
       case 'e': case 'E': if (!printed && !standalone()) openEdit(); break;
       case 'f': case 'F': toggleFullscreen(); break;
@@ -1263,7 +1246,6 @@ function build(deck, effects) {
     go: i => go(i),
     next: () => go(current + 1),
     prev: () => go(current - 1),
-    setTheme,
     setSkin,
     // The next skin of the Shift+T cycle (and the cycle itself).
     nextSkin: () => cycleSkin(),

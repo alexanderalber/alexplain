@@ -57,7 +57,7 @@
   --ax-cmap: #2f4580, #3f63c4, #6d93f0, #a9c2ff, #e3ebff;
   --ax-series: #8fb2ff, #4f74cf, #b4bbc9, #7f8798, #575e6c;
   --ax-grade: #eef1f6 1, #b4bbc9 2, #7f8798 2, #575e6c 2, #383d48 3, #22262d 3, #16191e 2, #8fb2ff 1;
-  --ax-texture: neutral;
+  --ax-texture-chapter: neutral;
   --ax-shadow: rgb(0 0 0 / .55);
   --ax-ambient: 0.45;
   --ax-ambient-spread: 320px;
@@ -91,7 +91,7 @@
   --ax-cmap: #9fb5ee, #8aa5ea, #6d8fe3, #2a58c8, #1d3f91, #0f2257;
   --ax-series: #2a58c8, #1d3f91, #a3acbc, #7d8698, #555d6e;
   --ax-grade: #ffffff 3, #eaedf3 3, #d6dbe4 2, #aeb6c4 2, #7d8698 2, #555d6e 2, #2a3142 1, #1b2030 2, #2a58c8 1, #1d3f91 1;
-  --ax-texture: accent;
+  --ax-texture-chapter: accent;
   --ax-shadow: rgb(70 82 112 / .4);
   --ax-ambient: 0.5;
   --ax-ambient-spread: 320px;
@@ -355,3 +355,6 @@ slide .ax-play { box-shadow: -4px -4px 9px var(--ax-soft-hi), 5px 5px 11px var(-
   --ax-panel-glass-shadow: inset 3px 3px 3px rgb(255 255 255 / .35), inset -3px -3px 4px rgb(0 0 0 / .3),
     0 4px 10px -4px rgb(0 0 0 / .25), 14px 18px 40px rgb(0 0 0 / .3);
 }
+
+/* Quote slides (<slide type="quote">): light sans. */
+:root { --ax-quote-weight: 300; }

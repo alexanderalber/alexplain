@@ -10,7 +10,7 @@
   <script type="module" src="../../engine/alexplain.js"></script>
 </head>
 <body>
-<deck themes="dark light" skin="riso" footer="alexplain · Tour | {n} / {total}" progress>
+<deck skin="riso-dark" footer="alexplain · Tour | {n} / {total}" progress>
 
   <!-- Data for the charts (assets/ and inline), all made up. -->
   <data id="hikes" src="assets/hikes.csv" key="name"></data>
@@ -172,7 +172,7 @@ Ghost,2,6,27,0
 Pumpkin,1,0,2,17
   </data>
 
-  <slide id="title" bare>
+  <slide id="title" type="title">
     <h2>alexplain</h2>
     <p class="muted">Presentations that do what you want.</p>
   </slide>
@@ -264,7 +264,7 @@ Pumpkin,1,0,2,17
 
   <!-- Shapes: path morph -->
 
-  <slide id="shapes" bare>
+  <slide id="shapes" type="chapter">
     <h2>Shapes</h2>
     <p class="muted">one turns into the other</p>
   </slide>
@@ -336,19 +336,20 @@ Pumpkin,1,0,2,17
     <p>morph="name" goes on the shape itself, not on the svg</p>
   </slide>
 
-  <!-- Colors and themes -->
+  <!-- Colors and skins -->
 
-  <slide id="colors" bare>
-    <h2>Colors and themes</h2>
-    <p class="muted">T switches between dark and light</p>
+  <slide id="colors" type="chapter">
+    <h2>Colors and skins</h2>
+    <p class="muted">Shift+T switches to the next skin</p>
   </slide>
 
-  <!-- Skins: the look of both themes. This tour is in riso (<deck skin="riso">)
-       and has no <deck skins>: Shift+T goes through every shipped skin. -->
+  <!-- Skins: a finished look, dark or light. This tour is in riso dark
+       (<deck skin="riso-dark">) and has no <deck skins>: Shift+T goes
+       through every shipped skin. -->
   <slide id="skins">
-    <h1>A skin is the look of both themes</h1>
+    <h1>A skin is the whole look, dark or light</h1>
     <ul>
-      <li><code>&lt;deck skin="riso"&gt;</code> picks one (this tour), slate is the default</li>
+      <li><code>&lt;deck skin="riso-dark"&gt;</code> picks one (this tour), slate is the default</li>
       <li>or Skin in the panel of <code>?edit</code></li>
       <li class="accent">a path to a .css file of the talk's own</li>
       <li>Shift+T switches to the next skin, <code>&lt;deck skins&gt;</code> sets the order</li>
@@ -366,7 +367,7 @@ Pumpkin,1,0,2,17
   </slide>
 
   <slide id="comparison" layout="split">
-    <h1>Left as delivered, right graded to the theme</h1>
+    <h1>Left as delivered, right graded to the skin</h1>
     <img src="assets/crate.webp" alt="">
     <img src="assets/crate.webp" grade alt="">
   </slide>
@@ -435,11 +436,11 @@ Pumpkin,1,0,2,17
     </div>
     <div class="smoke" at="740 300 440 480">
       <p>smoke</p>
-      <p class="muted">darkens, <span class="accent">the same in both themes</span></p>
+      <p class="muted">darkens, <span class="accent">the same on dark and light</span></p>
     </div>
     <div class="milk" at="1240 300 440 480">
       <p>milk</p>
-      <p class="muted">lightens, <span class="accent">the same in both themes</span></p>
+      <p class="muted">lightens, <span class="accent">the same on dark and light</span></p>
     </div>
   </slide>
 
@@ -493,19 +494,20 @@ Pumpkin,1,0,2,17
     </diagram>
   </slide>
 
-  <!-- Texture: only on section slides -->
+  <!-- Slide types: title, chapter, quote. The skin designs each; a chapter
+       gets its texture. -->
 
   <slide id="texture">
-    <h1>Texture only on section slides</h1>
-    <p>Normal slides stay plain.</p>
+    <h1>Slide types: title, chapter, quote</h1>
+    <p>Texture only on section slides. Normal slides stay plain.</p>
   </slide>
 
-  <slide id="chapter" texture>
+  <slide id="chapter" type="chapter">
     <h2>Chapter 1</h2>
-    <p class="muted">Color from the skin, per theme</p>
+    <p class="muted">type="chapter": the skin's texture</p>
   </slide>
 
-  <slide id="chapter-2" texture>
+  <slide id="chapter-2" type="chapter">
     <h2>Two textured slides in a row</h2>
     <p class="muted">one relief that drifts more slowly as you page</p>
   </slide>
@@ -518,13 +520,9 @@ Pumpkin,1,0,2,17
     </ul>
   </slide>
 
-  <slide id="neutral" texture="neutral">
-    <h2>Neutral, in every theme</h2>
-    <p class="accent">Accent on neutral</p>
-  </slide>
-
-  <slide id="accent" texture="accent">
-    <h2>Accent, in every theme</h2>
+  <slide id="quote" type="quote">
+    <blockquote>Make everything as simple as possible, but not simpler.</blockquote>
+    <cite>attributed to Albert Einstein</cite>
   </slide>
 
   <slide id="texture-image" texture="assets/crate.webp">
@@ -533,14 +531,14 @@ Pumpkin,1,0,2,17
 
   <!-- Charts: the parts below show every chart tag, all data made up. -->
 
-  <slide id="charts" texture>
+  <slide id="charts" type="chapter">
     <h2>Charts</h2>
     <p class="muted">Every chart tag, all data made up</p>
   </slide>
 
   <!-- Scatter plots -->
 
-  <slide id="scatter" bare>
+  <slide id="scatter" type="chapter">
     <h2>Scatter plots</h2>
     <p class="muted">300 made-up hikes</p>
   </slide>
@@ -601,7 +599,7 @@ Pumpkin,1,0,2,17
 
   <!-- Bars and pies -->
 
-  <slide id="bars" bare>
+  <slide id="bars" type="chapter">
     <h2>Bars and pies</h2>
     <p class="muted">made-up surveys on commuting and leisure</p>
   </slide>
@@ -752,7 +750,7 @@ South,64,61
 
   <!-- Boxes and arrows -->
 
-  <slide id="diagrams" bare>
+  <slide id="diagrams" type="chapter">
     <h2>Boxes and arrows</h2>
     <p class="muted">on a grid, without auto-layout</p>
   </slide>
@@ -904,7 +902,7 @@ South,64,61
 
   <!-- Formulas: <tex>, typeset by the vendored KaTeX -->
 
-  <slide id="formulas" bare>
+  <slide id="formulas" type="chapter">
     <h2>Formulas</h2>
     <p class="muted">TeX, typeset offline</p>
   </slide>
@@ -970,7 +968,7 @@ South,64,61
 
   <!-- Tables -->
 
-  <slide id="tables" bare>
+  <slide id="tables" type="chapter">
     <h2>Tables</h2>
     <p class="muted">the same 300 hikes</p>
   </slide>
@@ -1014,7 +1012,7 @@ South,64,61
 
   <!-- Joining tables -->
 
-  <slide id="join" bare>
+  <slide id="join" type="chapter">
     <h2>Joining tables</h2>
     <p class="muted">Houses, visits and loot of a made-up Halloween night</p>
   </slide>
@@ -1058,7 +1056,7 @@ South,64,61
 
   <!-- Confusion matrix and Sankey -->
 
-  <slide id="classifier" bare>
+  <slide id="classifier" type="chapter">
     <h2>Confusion matrix and Sankey</h2>
     <p class="muted">A made-up costume classifier at the front door</p>
   </slide>
@@ -1088,7 +1086,7 @@ South,64,61
     <sankey morph="costumes" data="costumes" label="actual" highlight="Vampire" x-label="recognised as" y-label="actual"></sankey>
   </slide>
 
-  <!-- cmap= forms: own stops, a JSON file, and accent (theme background to accent, follows T). -->
+  <!-- cmap= forms: own stops, a JSON file, and accent (background to accent, follows the skin). -->
   <slide id="matrix-stops">
     <h1 morph="title">Own colour stops</h1>
     <matrix morph="costumes-cmap" data="costumes" label="actual" cmap="#1a1a1a #d00000" x-label="recognised as" y-label="actual"></matrix>
@@ -1106,7 +1104,7 @@ South,64,61
 
   <!-- Sets: Venn and UpSet -->
 
-  <slide id="sets" bare>
+  <slide id="sets" type="chapter">
     <h2>Sets: Venn and UpSet</h2>
     <p class="muted">113 made-up children at the front door: got a treat, threatened a trick, wore a costume</p>
   </slide>
@@ -1148,7 +1146,7 @@ South,64,61
 
   <!-- Radar and histogram -->
 
-  <slide id="radar-part" bare>
+  <slide id="radar-part" type="chapter">
     <h2>Radar and histogram</h2>
     <p class="muted">Costumes by score, bags by weight</p>
   </slide>
@@ -1185,7 +1183,7 @@ South,64,61
 
   <!-- Dendrogram -->
 
-  <slide id="dendrogram-part" bare>
+  <slide id="dendrogram-part" type="chapter">
     <h2>Dendrogram</h2>
     <p class="muted">Which sweets end up in the bag together</p>
   </slide>
@@ -1216,7 +1214,7 @@ South,64,61
 
   <!-- Curves -->
 
-  <slide id="curves-part" bare>
+  <slide id="curves-part" type="chapter">
     <h2>Curves</h2>
     <p class="muted">How quickly children learn to carve pumpkins</p>
   </slide>
@@ -1280,7 +1278,7 @@ South,64,61
   </slide>
 
   <slide id="end" bare>
-    <p>T switches the theme, H shows all keys.</p>
+    <p>Shift+T switches the skin, H shows all keys.</p>
     <p class="muted">Parallax bands and the Halloween module: examples/halloween/</p>
   </slide>
 
