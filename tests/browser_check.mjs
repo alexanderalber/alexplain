@@ -4103,7 +4103,7 @@ section('edit', async () => {
     const r = s?.getBoundingClientRect(); return s?.id === 'chapter' && r.top >= -1 && r.bottom <= innerHeight + 1; })()`),
     await js(`JSON.stringify([document.querySelector('slide.ax-edit-selected')?.id, document.querySelector('slide.ax-edit-selected')?.getBoundingClientRect(), scrollY, innerHeight])`));
   check('?edit: html.ax-edit set', await js(`document.documentElement.classList.contains('ax-edit')`));
-  check('?edit: no overview corner in the overview', await js(`!document.querySelector('.ax-edit-corner')`));
+  check('?edit: no corner menu in the overview', await js(`!document.querySelector('.ax-menu')`));
   const grid = await js(`(() => { const r = [...document.querySelectorAll('slide')].map(s => s.getBoundingClientRect());
     return { n: r.length, rows: new Set(r.map(b => Math.round(b.top))).size, ok: r.every(b => b.width > 0 && b.height > 0 && b.width < 1920) }; })()`);
   check(`?edit: ${TOUR} slides in a grid of cells`, grid.n === TOUR && grid.rows > 1 && grid.ok, JSON.stringify(grid));
@@ -4279,23 +4279,49 @@ section('edit', async () => {
   check('?edit: Escape leaves the overview', await js(`!location.search.includes('edit') && !document.documentElement.classList.contains('ax-edit')`),
     await js('location.href'));
 
-  // From the talk into the overview: the corner and the E key.
+  // From the talk into the overview: the corner menu and the E key.
   await openUrl(tourUrl + '?dev#list');
-  const corner = await js(`(() => { const c = document.querySelector('.ax-edit-corner'); if (!c) return null;
+  const corner = await js(`(() => { const c = document.querySelector('.ax-menu'); if (!c) return null;
     const r = c.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
-  check('corner: invisible zone in the top left, about 64 px', corner && Math.abs(corner.x) < 2 && Math.abs(corner.y) < 2
+  check('corner: menu zone in the top left, about 64 px', corner && Math.abs(corner.x) < 2 && Math.abs(corner.y) < 2
     && Math.abs(corner.w - 64) < 3 && Math.abs(corner.h - 64) < 3, JSON.stringify(corner));
-  const op = () => js(`getComputedStyle(document.querySelector('.ax-edit-corner > span')).opacity`);
+  const op = () => js(`getComputedStyle(document.querySelector('.ax-menu-panel')).opacity`);
   const op0 = await op();
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 20, y: 20 });
   for (let t = 0; t < 2000 && (await op()) !== '1'; t += 50) await sleep(50);   // fades in after 0.4 s
   const op1 = await op();
   await shot('edit-corner');
-  check('corner: hovering fades in "Overview (E)"', op0 === '0' && op1 === '1'
-    && await js(`document.querySelector('.ax-edit-corner').textContent`) === 'Overview (E)', `${op0} -> ${op1}`);
-  await click(20, 20);
+  const entries = await js(`[...document.querySelectorAll('.ax-menu-item')].map(b => b.querySelector('kbd').textContent)`);
+  check('corner: hovering opens the menu with the keys beside the entries', op0 === '0' && op1 === '1'
+    && ['←', '→', 'E', 'F', 'B', 'D', 'S', 'C', 'Z', 'H'].every(k => entries.includes(k)), `${op0} -> ${op1} ${JSON.stringify(entries)}`);
+  const entryAt = kbd => js(`(() => { const b = [...document.querySelectorAll('.ax-menu-item')].find(b => b.querySelector('kbd').textContent === ${JSON.stringify(kbd)});
+    const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  const blankAt = await entryAt('B');
+  await click(blankAt.x, blankAt.y);
+  check('corner: Blank screen from the menu blanks and shuts the menu', await js(`document.querySelector('.ax-blank').classList.contains('ax-on')
+    && getComputedStyle(document.querySelector('.ax-menu-panel')).visibility === 'hidden'`));
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 900, y: 500 });
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 20, y: 20 });
+  for (let t = 0; t < 2000 && (await op()) !== '1'; t += 50) await sleep(50);
+  check('corner: the menu shows above the blank screen, Blank screen ticked', await js(`document.querySelector('.ax-menu-item.ax-on kbd')?.textContent === 'B'`));
+  await click(blankAt.x, blankAt.y);
+  check('corner: Blank screen again brings the slide back', await js(`!document.querySelector('.ax-blank').classList.contains('ax-on')`));
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 900, y: 500 });
+  await key('h');
+  const closeAt = await js(`(() => { const r = document.querySelector('.ax-help-close').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; })()`);
+  await shot('help-close');
+  check('help: the X sits in its top right corner and closes it', closeAt.w > 10 && await js(`document.querySelector('.ax-help').classList.contains('ax-on')`),
+    JSON.stringify(closeAt));
+  await click(closeAt.x, closeAt.y);
+  check('help: a click on the X closes the help', await js(`!document.querySelector('.ax-help').classList.contains('ax-on')`));
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 900, y: 500 });
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 20, y: 20 });
+  for (let t = 0; t < 2000 && (await op()) !== '1'; t += 50) await sleep(50);
+  const editAt = await entryAt('E');
+  await click(editAt.x, editAt.y);
   await waitEdit();
-  check('corner: a click opens ?edit on the same slide, ?dev kept', await js(`location.search === '?dev&edit' && location.hash === '#list'
+  check('corner: Slide overview opens ?edit on the same slide, ?dev kept', await js(`location.search === '?dev&edit' && location.hash === '#list'
     && document.querySelector('slide.ax-edit-selected')?.id === 'list'`), await js('location.href'));
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 900, y: 500 });
   await key('Escape');

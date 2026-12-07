@@ -495,3 +495,11 @@ Engine version: `engine/VERSION`.
   slides with a `<demo>`, on paper or in `?edit`. D, S, C and Z are now engine keys (`api.key` refuses them).
   `alexplain.ink` for tests. Tests: selftest (styles, widths, smoothing, fading, the skins' values), browser
   section `ink` (in `--full`; also the round trip through `?edit`).
+- 0.64.0: **Corner menu.** The top left corner of the screen, so far a single "Overview (E)" link, opens a menu with
+  every action of the talk's keys as a click, the key beside each entry: paging, overview, next skin, fullscreen,
+  blank screen, player and mute (decks with sound), draw, fading ink, clear, undo, keys of effects modules (with
+  their `api.key` help text) and the key help; ticks for what is on. Above the blank screen; a click closes it and
+  leaves the keyboard where it was. Also in standalone files (without overview and skins). `.ax-edit-corner` is
+  now `.ax-menu`. The key help gets a big X in its top right corner that closes it. Tests: browser section `edit`
+  (entries, blank on and off from the menu, the help's X, overview), standalone
+  selftest (menu without overview and skin).

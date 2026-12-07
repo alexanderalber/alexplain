@@ -1125,18 +1125,33 @@ html.ax-edit .ax-edit-tpl-view > slide { position: absolute; left: 0 !important;
 .ax-dev { position: absolute; right: calc(16px - var(--ax-bleed-x)); bottom: calc(12px - var(--ax-bleed-y));
   font-size: 0.3em; color: var(--ax-muted); white-space: pre; font-variant-numeric: tabular-nums; }
 
-/* Top left corner of the screen: hover shows "Overview (E)", a click opens
-   ?edit. 64 x 64 screen px (--ax-scale is the stage scale); not on touch
-   screens, not on paper (the stage HUD is hidden there). */
-.ax-edit-corner { position: absolute; left: calc(-1 * var(--ax-bleed-x)); top: calc(-1 * var(--ax-bleed-y));
-  width: calc(64px / var(--ax-scale, 1)); height: calc(64px / var(--ax-scale, 1)); pointer-events: auto;
-  cursor: pointer; z-index: 7; }
-.ax-edit-corner > span { position: absolute; left: calc(14px / var(--ax-scale, 1)); top: calc(12px / var(--ax-scale, 1));
-  font: calc(12px / var(--ax-scale, 1)) / 1.3 var(--ax-sans); white-space: nowrap; color: var(--ax-muted);
-  background: color-mix(in srgb, var(--ax-bg) 75%, transparent); padding: 0.2em 0.6em; border-radius: 0.3em;
-  opacity: 0; transition: opacity 0.2s; pointer-events: none; }
-.ax-edit-corner:hover > span { opacity: 1; transition: opacity 0.3s 0.4s; }
-@media (hover: none) { .ax-edit-corner { display: none; } }
+/* Top left corner of the screen: resting the mouse there opens a menu with
+   every key of the talk, the key beside each entry (engine/deck.js). The zone
+   is 64 x 64 screen px (--ax-scale is the stage scale, so every size here is
+   divided by it); above the blank screen and the help, so both can be undone
+   from it. Not on touch screens, not on paper (the stage HUD is hidden there). */
+.ax-menu { --ax-px: calc(1px / var(--ax-scale, 1));
+  position: absolute; left: calc(-1 * var(--ax-bleed-x)); top: calc(-1 * var(--ax-bleed-y));
+  width: calc(64 * var(--ax-px)); height: calc(64 * var(--ax-px)); pointer-events: auto; z-index: 9; }
+.ax-menu-panel { position: absolute; left: calc(14 * var(--ax-px)); top: calc(12 * var(--ax-px));
+  display: flex; flex-direction: column; min-width: calc(220 * var(--ax-px)); padding: calc(5 * var(--ax-px));
+  font: calc(13 * var(--ax-px)) / 1.3 var(--ax-sans); color: var(--ax-fg);
+  background: color-mix(in srgb, var(--ax-bg) 92%, transparent); border: var(--ax-px) solid var(--ax-line);
+  border-radius: calc(7 * var(--ax-px)); box-shadow: 0 calc(6 * var(--ax-px)) calc(24 * var(--ax-px)) rgb(0 0 0 / 0.25);
+  backdrop-filter: blur(calc(8 * var(--ax-px)));
+  opacity: 0; visibility: hidden; transition: opacity 0.2s 0.15s, visibility 0s 0.35s; }
+.ax-menu:hover > .ax-menu-panel { opacity: 1; visibility: visible; transition: opacity 0.2s 0.4s, visibility 0s 0.4s; }
+.ax-menu.ax-menu-shut > .ax-menu-panel { opacity: 0; visibility: hidden; transition: none; }
+.ax-menu-item { display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--ax-px));
+  padding: calc(5 * var(--ax-px)) calc(10 * var(--ax-px)); border: 0; border-radius: calc(4 * var(--ax-px));
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ax-menu-item:hover { background: color-mix(in srgb, var(--ax-fg) 10%, transparent); }
+.ax-menu-item > span::before { content: ""; display: inline-block; width: 1.2em; color: var(--ax-accent); }
+.ax-menu-item.ax-on > span::before { content: "\2713"; }
+.ax-menu-item kbd { font: inherit; font-size: 0.9em; color: var(--ax-muted); white-space: nowrap;
+  padding: 0 0.45em; border: var(--ax-px) solid var(--ax-faint); border-radius: calc(4 * var(--ax-px)); }
+.ax-menu-sep { height: var(--ax-px); margin: calc(4 * var(--ax-px)) calc(6 * var(--ax-px)); background: var(--ax-faint); }
+@media (hover: none) { .ax-menu { display: none; } }
 
 /* Slides with a <demo>: arrows in the bottom corners of the screen, always
    shown (engine/deck.js). 64 slide px, outside the footer's reach. */
@@ -1170,6 +1185,13 @@ html.ax-edit .ax-edit-tpl-view > slide { position: absolute; left: 0 !important;
 .ax-help table { border-collapse: collapse; }
 .ax-help td { padding: 6px 20px; text-align: left; }
 .ax-help td:first-child { color: var(--ax-muted); white-space: nowrap; }
+/* Close button of the help: a big bold X in its top right corner, two bars. */
+.ax-help-close { position: absolute; top: 14px; right: 14px; width: 64px; height: 64px; padding: 0;
+  border: 0; background: none; color: var(--ax-fg); cursor: pointer; opacity: 0.8; }
+.ax-help-close::before, .ax-help-close::after { content: ""; position: absolute; left: 6px; right: 6px; top: 50%;
+  height: 10px; margin-top: -5px; border-radius: 5px; background: currentColor; transform: rotate(45deg); }
+.ax-help-close::after { transform: rotate(-45deg); }
+.ax-help-close:hover { opacity: 1; color: var(--ax-accent); }
 
 .ax-error { position: fixed; left: 20px; bottom: 20px; max-width: 60vw; padding: 12px 18px;
   font: 14px/1.4 monospace; background: #7a1f1f; color: #fff; z-index: 9; white-space: pre-wrap; }

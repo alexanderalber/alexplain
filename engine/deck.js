@@ -25,7 +25,7 @@ import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinTheme, skinKey, skinCycle,
 import { parseSnap, snapAt, slideSpace, parseSlideSpacing } from './core/snap.js';
 import { readTurnLook, turnPlan, turnDirection, MIN_GAP } from './core/turn.js';
 
-export const VERSION = '0.63.0';
+export const VERSION = '0.64.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -263,6 +263,7 @@ function build(deck, effects) {
   // Keys an effect module adds with api.key: one letter each, listed in the
   // H help. RESERVED mirrors the switch in the keydown handler below.
   const moduleKeys = new Map();
+  const moduleHelp = new Map();   // key -> its help text, for the menu
   const helpRows = HELP.filter(([k]) => !standalone() || (k !== 'E' && k !== 'Shift+T'));
   const RESERVED = new Set(['t', 'e', 'f', 'b', '.', 'h', '?', 'p', 'm', 'd', 's', 'c', 'z', ' ', 'enter', 'escape', 'backspace', 'home', 'end', 'f5']);
   const api = {
@@ -287,6 +288,7 @@ function build(deck, effects) {
       if (k.length !== 1 || /[0-9\s]/.test(k) || RESERVED.has(k)) { warn(`api.key("${k}"): key is reserved or not a single letter or punctuation key`); return false; }
       if (moduleKeys.has(k)) { warn(`api.key("${k}"): key already taken by a module`); return false; }
       moduleKeys.set(k, fn);
+      moduleHelp.set(k, String(help ?? '').trim());
       helpRows.push([k.toUpperCase(), help]);
       return true;
     },
@@ -493,20 +495,16 @@ function build(deck, effects) {
   // also on bare slides and without a footer. Never on paper.
   const dev = params.has('dev') ? el('div', 'ax-dev') : null;
   if (dev) hud.append(dev);
-  // E or a click in the top left corner opens the slide overview (?edit) on
+  // E or the menu in the top left corner opens the slide overview (?edit) on
   // this slide; the other parameters (?dev, ?theme) stay, ?backup goes.
   function openEdit() {
     const q = location.search.replace(/^\?/, '').split('&').filter(p => p && p.split('=')[0] !== 'backup').join('&');
     location.href = location.pathname + '?' + (q ? q + '&' : '') + 'edit' + hashOf(current);
   }
-  if (printParam === null && !editParam && !standalone()) {
-    const corner = el('div', 'ax-edit-corner');
-    const label = el('span');
-    label.textContent = 'Overview (E)';
-    corner.append(label);
-    corner.addEventListener('click', openEdit);
-    hud.append(corner);
-  }
+  // The menu in the top left corner (built further down, after blank, help
+  // and ink exist): every key of the talk as a click, with its key beside it.
+  const menu = printParam === null && !editParam ? el('div', 'ax-menu') : null;
+  if (menu) hud.append(menu);
   // Slides with a <demo>: arrows in the bottom corners, always shown, to
   // page on with the mouse while the demo holds the keyboard. The button
   // never takes focus, so the keys stay where they were.
@@ -541,10 +539,92 @@ function build(deck, effects) {
     tr.insertCell().textContent = k;
     tr.insertCell().textContent = v;
   }
-  help.append(helpTable);
+  // A big X in the top right corner closes the help (as H, ? and Esc do).
+  const helpClose = el('button', 'ax-help-close');
+  helpClose.type = 'button';
+  helpClose.tabIndex = -1;
+  helpClose.setAttribute('aria-label', 'Close the help');
+  helpClose.addEventListener('mousedown', e => e.preventDefault());
+  helpClose.addEventListener('click', e => { e.stopPropagation(); help.classList.remove('ax-on'); });
+  help.append(helpClose, helpTable);
   hud.append(gotoBox, blank, help);
   // D and S: ink on the current slide (engine/ink.js), during the talk only.
   const ink = printParam === null && !editParam ? setupInk({ slides, warn }) : null;
+
+  // The actions behind the keys, shared by the keyboard and the menu.
+  const toggleBlank = () => blank.classList.toggle('ax-on');
+  const toggleHelp = () => help.classList.toggle('ax-on');
+  const hasSound = !!deck.querySelector('slide[sound], slide player');
+  // The menu's entries, built anew each time it opens (the state marks and
+  // the player entry depend on the moment). Groups are split by a line.
+  function menuEntries() {
+    const talking = !printed;
+    const canSkin = !standalone() && nextSkin(skinsOf(deck), skinName) !== skinName;
+    const groups = [
+      [
+        ['Previous slide', '←', () => go(current - 1)],
+        ['Next slide', '→', () => go(current + 1)],
+        ['First slide', 'Home', () => go(guest ? live[0] ?? 0 : 0)],
+        ['Last slide', 'End', () => go(guest ? live.at(-1) ?? 0 : total - 1)],
+      ],
+      [
+        !standalone() && talking && ['Slide overview', 'E', openEdit],
+        canSkin && ['Next skin', 'Shift+T', () => cycleSkin()],
+        ['Fullscreen', 'F', toggleFullscreen, !!document.fullscreenElement],
+        ['Blank screen', 'B', toggleBlank, blank.classList.contains('ax-on')],
+      ],
+      hasSound && talking ? [
+        slides[current]?.querySelector('player') && ['Player: play / pause', 'P', () => sounds.toggleHere(current)],
+        ['Mute all sounds', 'M', () => sounds.toggleMute(), document.documentElement.classList.contains('ax-muted')],
+      ] : [],
+      ink && talking ? [
+        ['Draw', 'D', () => ink.press('draw'), ink.mode === 'draw'],
+        ['Draw fading ink', 'S', () => ink.press('show'), ink.mode === 'show'],
+        ['Clear the ink', 'C', () => ink.clear()],
+        ['Undo the last stroke', 'Z', () => ink.undo()],
+      ] : [],
+      talking ? [...moduleKeys.keys()].map(k => [moduleHelp.get(k) || 'Key ' + k.toUpperCase(), k.toUpperCase(), () => moduleKey(k)]) : [],
+      [['Key help', 'H', toggleHelp, help.classList.contains('ax-on')]],
+    ];
+    return groups.map(g => g.filter(Boolean)).filter(g => g.length);
+  }
+  if (menu) {
+    // A 64 x 64 screen-pixel zone; resting on it opens the panel (CSS
+    // :hover with a short delay), a click on an entry runs it and shuts the
+    // panel until the mouse has left. Buttons never take focus, so the keys
+    // stay where they were (a demo keeps its keyboard).
+    const panel = el('div', 'ax-menu-panel');
+    panel.setAttribute('role', 'menu');
+    menu.append(panel);
+    const fill = () => {
+      panel.replaceChildren();
+      menuEntries().forEach((group, n) => {
+        if (n) panel.append(el('div', 'ax-menu-sep'));
+        for (const [label, keyName, run, on] of group) {
+          const b = el('button', 'ax-menu-item' + (on ? ' ax-on' : ''));
+          b.type = 'button';
+          b.tabIndex = -1;
+          b.setAttribute('role', on === undefined ? 'menuitem' : 'menuitemcheckbox');
+          if (on !== undefined) b.setAttribute('aria-checked', String(on));
+          const name = el('span');
+          name.textContent = label;
+          const kbd = el('kbd');
+          kbd.textContent = keyName;
+          b.append(name, kbd);
+          b.addEventListener('mousedown', e => e.preventDefault());
+          b.addEventListener('click', e => {
+            e.stopPropagation();
+            menu.classList.add('ax-menu-shut');
+            try { run(); } catch (err) { console.error(err); }
+          });
+          panel.append(b);
+        }
+      });
+    };
+    menu.addEventListener('pointerenter', fill);
+    menu.addEventListener('pointerleave', () => menu.classList.remove('ax-menu-shut'));
+    fill();
+  }
 
   // --- Scaling ----------------------------------------------------------
   // The slide keeps its 16:9 and is scaled to fit. On screens with another
@@ -1196,8 +1276,8 @@ function build(deck, effects) {
         break;
       case 'e': case 'E': if (!printed && !standalone()) openEdit(); break;
       case 'f': case 'F': toggleFullscreen(); break;
-      case 'b': case 'B': case '.': blank.classList.toggle('ax-on'); break;
-      case 'h': case 'H': case '?': help.classList.toggle('ax-on'); break;
+      case 'b': case 'B': case '.': toggleBlank(); break;
+      case 'h': case 'H': case '?': toggleHelp(); break;
       case 'p': case 'P': if (!printed) sounds.toggleHere(current); break;
       case 'm': case 'M': if (!printed) sounds.toggleMute(); break;
       case 'd': case 'D': if (!printed) ink?.press('draw'); break;

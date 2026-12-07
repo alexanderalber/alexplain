@@ -302,8 +302,9 @@ def tour_checks(page, url, served_total):
     href = p.js("location.href")
     p.key("e", "KeyE", 69, text="e"); time.sleep(0.8)
     check("tour: E does not open the overview", p.js("location.href") == href and not p.js("document.documentElement.classList.contains('ax-edit')"))
-    check("tour: no overview corner, E and Shift+T not in the help",
-          p.js("!document.querySelector('.ax-edit-corner') && !/Shift\\+T|slide overview/.test(document.querySelector('.ax-help')?.textContent || '')"))
+    check("tour: corner menu there, E and Shift+T neither in it nor in the help",
+          p.js("!!document.querySelector('.ax-menu') && !/Shift\\+T|slide overview/i.test((document.querySelector('.ax-help')?.textContent || '')"
+               " + (document.querySelector('.ax-menu')?.textContent || ''))"))
     check("tour: no console error after the keys", not p.cdp.errors, p.errors())
     p.open(url + "?edit")
     check("tour: ?edit does nothing", p.js("!document.documentElement.classList.contains('ax-edit') && !alexplain.edit && alexplain.total") == served_total)

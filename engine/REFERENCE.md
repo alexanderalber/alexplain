@@ -2528,10 +2528,9 @@ build writes nothing into it, not even for a moment, except the output file in `
 python serve.py                  in the talk folder, then open index.html?edit
 ```
 
-From the talk: press **E**, or rest the mouse in the top left corner of the screen until
-"Overview (E)" appears and click there. Both open the overview on the current slide and keep
-the other URL parameters (`?dev`, `?skin`). The corner is invisible, not on touch screens and
-not on paper.
+From the talk: press **E**, or choose "Slide overview" in the corner menu (see Keys during the
+talk). Both open the overview on the current slide and keep the other URL parameters (`?dev`,
+`?skin`).
 
 - All slides as a grid of small cells, the order of `index.html`. Above every cell a badge:
   number, `#id`, the `transition` if set and, for slides in a chain, `chain 2/5`.
@@ -2715,7 +2714,7 @@ python pptx_import.py SOURCE.pptx --list           only list the slides
 | Home / End | first / last slide |
 | number, then Enter | jump to that slide |
 | Shift+T | next skin (`<deck skins>`, see Skins) |
-| E | slide overview (`?edit`) on this slide, also by clicking the top left corner |
+| E | slide overview (`?edit`) on this slide |
 | F | fullscreen on/off (F11 works too) |
 | B or . | blank screen (empty canvas), again: back on |
 | P | player on this slide: play/pause |
@@ -2725,7 +2724,18 @@ python pptx_import.py SOURCE.pptx --list           only list the slides
 | C | clear the ink of this slide |
 | Z | undo the last stroke of D on this slide |
 | Esc | stop drawing; take the keyboard back from a demo or a filter field |
-| H or ? | key help |
+| H or ? | key help (closes again with H, Esc or its X in the top right) |
+
+**Corner menu.** Rest the mouse in the top left corner of the screen: a menu opens with every
+action of the table above as a click, the key beside each entry (so it doubles as a reminder).
+Previous / next / first / last slide, slide overview, next skin (only with `<deck skins>`),
+fullscreen, blank screen, the player of this slide and mute (only in decks with sound), draw,
+fading ink, clear, undo, the keys of effects modules (`api.key`, with their help text) and the
+key help. A tick marks what is on (fullscreen, blank, mute, draw, fading ink, help). A click
+runs the entry and closes the menu; the keyboard stays where it was, so a demo keeps its keys.
+The menu sits above the blank screen, so blanking can be undone from it. The corner is
+invisible until then, not on touch screens, not on paper and not in `?edit`; in a standalone
+file it lacks the overview and the skin entries. Going to a slide by number is keys only.
 
 **Drawing on a slide.** D switches drawing on: the mouse (or a pen, its pressure sets the width)
 draws on the current slide, the cursor is a dot of the ink. S does the same with ink that fades:
