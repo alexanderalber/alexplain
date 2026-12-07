@@ -459,6 +459,12 @@ export function setupTexture(deck, slides, { world = null } = {}) {
     const k = column ? 1 : 0, left = origin[k] - margin, right = origin[k] + (column ? H : W) / s + margin;
     const onScreen = allSpans.filter(sp => sp[1] > left && sp[0] < right).slice(0, 4);
     inView = onScreen.length > 0;
+    // No textured slide in reach: no GL call and the layer hidden, else the
+    // compositor blends a full-screen clear canvas every frame of a ride
+    // (doubles the frame time on weak GPUs). Coming back, it is drawn before
+    // it is shown again, in the same task, so no stale picture flashes.
+    box.classList.toggle('ax-idle', !inView);
+    if (!inView) return;
     gl.draw({
       unit: 1 / (s * RES), origin, shift: column ? 0 : par.x * PARAMS.parallax - cam.x,
       spans: onScreen, bulge: travel(cam.x), ramps, column, camY: column ? cam.y : 0,

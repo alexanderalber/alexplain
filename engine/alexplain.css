@@ -217,6 +217,7 @@ deck > slide[hidden] { display: none; }
    it (engine/texture.js). On them the text is light in every theme. */
 .ax-texture { position: absolute; inset: 0; pointer-events: none; display: none; }
 .ax-texture.ax-on { display: block; }
+.ax-texture.ax-idle { visibility: hidden; }   /* no textured slide on screen (texture.js) */
 .ax-texture > canvas { display: block; width: 100%; height: 100%; }
 /* Text colours on the two ramps (slate). A skin with other ramps sets these
    blocks too, with the same selectors. */

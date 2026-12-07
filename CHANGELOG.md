@@ -480,3 +480,7 @@ Engine version: `engine/VERSION`.
   shoots with `?still`. Tests: selftest (scene parameters, the shipped modules and their list), browser section
   `texture-motion` (moves with the clock, still with motion 0 and `?still`, the root mark of kind css, aurora's
   overlay on screen and on paper).
+- 0.62.1: **Faster rides past the relief.** With no textured slide on screen (bleed and edge shadow included) the
+  relief canvas is no longer cleared every frame of a ride and its layer is hidden (`.ax-texture.ax-idle`), so the
+  compositor stops blending a full-screen transparent canvas; on a weak integrated GPU this roughly halved the
+  frame time of plain-to-plain rides in decks with a chapter slide. Drawn again before it shows, no visible change.
