@@ -4811,5 +4811,79 @@ test('checkAttrs: icon', () => {
   assert.match(checkAttrs('icon', [['nmae', 'alert']])[0], /did you mean name/);
 });
 
+// --- Ink of D and S (core/ink.js) ---------------------------------------------
+const INK = await import('../engine/core/ink.js');
+
+test('ink: style and width of the skin', () => {
+  assert.deepEqual(INK.parseInkStyle(''), { style: 'pen' });
+  assert.deepEqual(INK.parseInkStyle(' Glow '), { style: 'glow' });
+  assert.deepEqual(INK.parseInkStyle('"chalk"'), { style: 'chalk' });
+  const bad = INK.parseInkStyle('crayon');
+  assert.equal(bad.style, 'pen');
+  assert.match(bad.problem, /crayon is unknown \(pen, marker, glow, chalk, pencil\)/);
+  assert.deepEqual(INK.parseInkWidth('', 'marker'), { width: INK.INK_WIDTH.marker });
+  assert.deepEqual(INK.parseInkWidth(' 8px'), { width: 8 });
+  assert.deepEqual(INK.parseInkWidth('4.5', 'pencil'), { width: 4.5 });
+  for (const v of ['0', '81', 'wide', '3em']) assert.match(INK.parseInkWidth(v, 'pen').problem, /from 1 to 80; using 6/, v);
+  for (const s of INK.INK_STYLES) assert.ok(INK.INK_WIDTH[s] > 0, s);
+});
+
+test('ink: modes, pressure, points', () => {
+  assert.equal(INK.nextMode(null, 'draw'), 'draw');
+  assert.equal(INK.nextMode('draw', 'draw'), null);
+  assert.equal(INK.nextMode('draw', 'show'), 'show');
+  assert.equal(INK.pressureWidth(false, 0.5), 1);
+  assert.equal(INK.pressureWidth(true, 0), 0.35);
+  assert.ok(Math.abs(INK.pressureWidth(true, 1) - 1.65) < 1e-9);
+  assert.equal(INK.pressureWidth(true, 7), INK.pressureWidth(true, 1));
+  const pts = [];
+  assert.ok(INK.addPoint(pts, { x: 0, y: 0, w: 1 }));
+  assert.ok(!INK.addPoint(pts, { x: 1, y: 0, w: 1 }));
+  assert.ok(INK.addPoint(pts, { x: 2, y: 0, w: 1 }));
+  assert.equal(pts.length, 2);
+});
+
+test('ink: the smoothed stroke runs through first and last point', () => {
+  assert.deepEqual(INK.inkPieces([]), []);
+  assert.deepEqual(INK.inkPieces([{ x: 5, y: 6 }]), [{ x0: 5, y0: 6, cx: 5, cy: 6, x1: 5, y1: 6, w: 1 }]);
+  assert.deepEqual(INK.inkPieces([{ x: 0, y: 0, w: 1 }, { x: 10, y: 0, w: 2 }]), [{ x0: 0, y0: 0, cx: 5, cy: 0, x1: 10, y1: 0, w: 1.5 }]);
+  const p = INK.inkPieces([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 10 }, { x: 30, y: 10 }]);
+  assert.equal(p.length, 2);
+  assert.deepEqual([p[0].x0, p[0].y0, p[0].cx, p[0].cy, p[0].x1, p[0].y1], [0, 0, 10, 0, 15, 5]);
+  assert.deepEqual([p[1].x0, p[1].y0, p[1].cx, p[1].cy, p[1].x1, p[1].y1], [15, 5, 20, 10, 30, 10]);
+});
+
+test('ink: fading, colours', () => {
+  assert.equal(INK.fadeAlpha(0), 1);
+  assert.equal(INK.fadeAlpha(INK.FADE_HOLD), 1);
+  const mid = INK.fadeAlpha(INK.FADE_HOLD + INK.FADE_MS / 2);
+  assert.ok(Math.abs(mid - 0.5) < 1e-9, String(mid));
+  assert.equal(INK.fadeAlpha(INK.FADE_HOLD + INK.FADE_MS), null);
+  assert.deepEqual(INK.towardWhite([0, 100, 255], 0.5), [128, 178, 255]);
+  assert.deepEqual(INK.parseRgb('rgb(1, 2, 3)'), [1, 2, 3, 1]);
+  assert.deepEqual(INK.parseRgb('rgba(1, 2, 3, 0.5)'), [1, 2, 3, 0.5]);
+  assert.deepEqual(INK.parseRgb('rgb(1 2 3 / 50%)'), [1, 2, 3, 0.5]);
+  assert.equal(INK.parseRgb('color(srgb 1 0 0)'), null);
+});
+
+test('ink: kept across a page load: keys by id or text, packed strokes', () => {
+  assert.deepEqual(INK.slideKeys([{ id: 'a', text: 'x' }, { id: '', text: ' Hello  world ' }, { id: '', text: 'Hello world' }, { id: 'a', text: '' }]),
+    ['#a', 't' + INK.textHash('Hello world'), 't' + INK.textHash('Hello world') + '~1', '#a~1']);
+  assert.equal(INK.textHash(''), '811c9dc5');
+  assert.notEqual(INK.textHash('ab'), INK.textHash('ba'));
+  const text = INK.packInk({ '#a': [{ pen: true, pts: [{ x: 1.234, y: 2, w: 0.5 }, { x: 3, y: 4.06, w: 1 }] }], '#b': [] });
+  assert.deepEqual(JSON.parse(text), { '#a': [{ pen: true, p: [1.2, 2, 0.5, 3, 4.1, 1] }] });
+  assert.deepEqual(INK.unpackInk(text), { '#a': [{ pen: true, fade: false, pts: [{ x: 1.2, y: 2, w: 0.5 }, { x: 3, y: 4.1, w: 1 }] }] });
+  for (const bad of ['', 'nonsense', '[1]', 'null', '{"#a": 5}', '{"#a": [{"p": [1, 2]}]}', '{"#a": [{"p": ["x", 1, 1]}]}']) assert.deepEqual(INK.unpackInk(bad), {}, bad);
+});
+
+test('ink: the shipped skins pick known looks', () => {
+  for (const f of readDir(new URL('../engine/skins/', import.meta.url)).filter(f => f.endsWith('.css'))) {
+    const css = readFile0(new URL('../engine/skins/' + f, import.meta.url), 'utf8');
+    for (const [, v] of css.matchAll(/--ax-ink-style:\s*([^;]+);/g)) assert.equal(INK.parseInkStyle(v).problem, undefined, `${f}: ${v}`);
+    for (const [, v] of css.matchAll(/--ax-ink-width:\s*([^;]+);/g)) assert.equal(INK.parseInkWidth(v).problem, undefined, `${f}: ${v}`);
+  }
+});
+
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1); }
 console.log('\nall tests ok');

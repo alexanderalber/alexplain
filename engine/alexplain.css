@@ -74,6 +74,11 @@
                  colour boost, --ax-ambient-lift 0..1 how far its colours move
                  toward the lightness of --ax-bg (on white a dark glow looks
                  like dirt, so light lifts them to pastel).
+   --ax-ink      colour of the ink drawn during the talk (D, S; engine/ink.js),
+                 read on the slide; unset: the slide's --ax-accent.
+                 --ax-ink-style its look: pen (unset), marker, glow, chalk or
+                 pencil; --ax-ink-width its width in slide px (unset: the
+                 style's own, 4 to 26).
    Elements that need an opaque backing (tooltips, table headers) use --ax-bg.
    Contrast targets for a skin (WCAG): fg on bg at least 7, muted on bg 4.5,
    accent on bg 3; white text on the middle colours of the texture ramps 4.5. */
@@ -376,6 +381,16 @@ slide img, slide video, slide canvas, slide > svg {
 slide > canvas.ax-ambient, .ax-layer > canvas.ax-ambient-ghost {
   position: absolute; z-index: -1; max-width: none; max-height: none; flex: none; margin: 0; pointer-events: none;
 }
+
+/* Ink of D and S (engine/ink.js): a canvas over the whole slide, above its
+   content. It takes the pointer only while drawing on the current slide;
+   never on paper. */
+slide > canvas.ax-ink {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  flex: none; margin: 0; z-index: 6; pointer-events: none; touch-action: none; user-select: none;
+}
+slide > canvas.ax-ink.ax-ink-on { pointer-events: auto; }
+html.ax-print slide > canvas.ax-ink { display: none !important; }
 
 /* layout="full": one picture, edge to edge. A title floats on top of it. */
 /* On screens that are not 16:9 the picture also fills the strips beside or

@@ -17,6 +17,7 @@ import { isBare, slideType } from './core/slidetype.js';
 import { setupGrading } from './grade.js';
 import { setupAmbient } from './ambient.js';
 import { setupSounds } from './sound.js';
+import { setupInk } from './ink.js';
 import { warn, checkDeck, checkLayout } from './warn.js';
 import { extendTags } from './core/check.js';
 import { parseFontSources } from './core/font.js';
@@ -24,7 +25,7 @@ import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinTheme, skinKey, skinCycle,
 import { parseSnap, snapAt, slideSpace, parseSlideSpacing } from './core/snap.js';
 import { readTurnLook, turnPlan, turnDirection, MIN_GAP } from './core/turn.js';
 
-export const VERSION = '0.62.1';
+export const VERSION = '0.63.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -37,7 +38,10 @@ const HELP = [
   ['B or .', 'blank screen'],
   ['P', 'player on this slide: play/pause'],
   ['M', 'mute / unmute all sounds'],
-  ['Esc', 'take the keyboard back from a demo or filter field'],
+  ['D', 'draw on the slide (again: stop)'],
+  ['S', 'show: draw ink that fades (again: stop)'],
+  ['C / Z', 'clear the ink of this slide / undo its last stroke'],
+  ['Esc', 'stop drawing; take the keyboard back from a demo or filter field'],
   ['H or ?', 'this help'],
 ];
 
@@ -260,7 +264,7 @@ function build(deck, effects) {
   // H help. RESERVED mirrors the switch in the keydown handler below.
   const moduleKeys = new Map();
   const helpRows = HELP.filter(([k]) => !standalone() || (k !== 'E' && k !== 'Shift+T'));
-  const RESERVED = new Set(['t', 'e', 'f', 'b', '.', 'h', '?', 'p', 'm', ' ', 'enter', 'escape', 'backspace', 'home', 'end', 'f5']);
+  const RESERVED = new Set(['t', 'e', 'f', 'b', '.', 'h', '?', 'p', 'm', 'd', 's', 'c', 'z', ' ', 'enter', 'escape', 'backspace', 'home', 'end', 'f5']);
   const api = {
     version: VERSION, deck, slides, hud, overlay,
     get index() { return current; },
@@ -539,6 +543,8 @@ function build(deck, effects) {
   }
   help.append(helpTable);
   hud.append(gotoBox, blank, help);
+  // D and S: ink on the current slide (engine/ink.js), during the talk only.
+  const ink = printParam === null && !editParam ? setupInk({ slides, warn }) : null;
 
   // --- Scaling ----------------------------------------------------------
   // The slide keeps its 16:9 and is scaled to fit. On screens with another
@@ -559,6 +565,7 @@ function build(deck, effects) {
     // and max() do not work (overflow-clip-margin in Chrome).
     stage.style.setProperty('--ax-bleed', Math.max(bx, by) + 'px');
     stage.style.setProperty('--ax-scale', String(s));
+    ink?.fit(s);
     if (camera) { scatters.refresh(slides[current], duration); diagrams.refresh(); charts.refresh(); emit('fit'); }
     // A row is spaced by the side strips; a column by the strips above and
     // below, and its bands (tiled across the width) follow the side strips.
@@ -601,6 +608,7 @@ function build(deck, effects) {
     diagrams.refresh();
     charts.refresh();
     restyle();
+    ink?.relook();
     if (printed) printTextures();
     readTurn();
     if (theme !== was || !relooked) emit('theme', theme);
@@ -896,6 +904,7 @@ function build(deck, effects) {
     sounds.prepare(current);
     if (!printed) { sounds.show(current); sounds.arrive(current, jump ? null : from); }
     if (!printed && !editParam) write(from, jump, arrive);
+    if (!printed) ink?.show(current);
     document.dispatchEvent(new CustomEvent('alexplain:slide', { detail: { index: current, slide: slides[current] } }));
     emit('slide', { index: current, slide: slides[current], from, step: from === null ? 0 : current - from, jump, kind });
   }
@@ -925,6 +934,7 @@ function build(deck, effects) {
     endTurn();
     endTransition();
     printed = [];
+    ink?.stop();
     document.documentElement.classList.add('ax-print');
     help.classList.remove('ax-on');
     blank.classList.remove('ax-on');
@@ -1190,7 +1200,11 @@ function build(deck, effects) {
       case 'h': case 'H': case '?': help.classList.toggle('ax-on'); break;
       case 'p': case 'P': if (!printed) sounds.toggleHere(current); break;
       case 'm': case 'M': if (!printed) sounds.toggleMute(); break;
-      case 'Escape': help.classList.remove('ax-on'); blank.classList.remove('ax-on'); handled = false; break;
+      case 'd': case 'D': if (!printed) ink?.press('draw'); break;
+      case 's': case 'S': if (!printed) ink?.press('show'); break;
+      case 'c': case 'C': if (!printed) ink?.clear(); break;
+      case 'z': case 'Z': if (!printed) ink?.undo(); break;
+      case 'Escape': help.classList.remove('ax-on'); blank.classList.remove('ax-on'); ink?.off(); handled = false; break;
       case 'F5':
         // Clickers send F5 to "start the show". In fullscreen that would
         // reload the page mid-talk; outside fullscreen F5 reloads as usual.
@@ -1258,6 +1272,8 @@ function build(deck, effects) {
     tuneTexture: p => texture.tune(p),
     // Sounds and players: [{ src, slide, paused, volume, muted }].
     get sounds() { return sounds.state(); },
+    // Ink of D and S: { mode, slides: [[kept, fading], ...] }.
+    get ink() { return ink ? { mode: ink.mode, slides: ink.state() } : null; },
     ready,
     printOnly,
   };

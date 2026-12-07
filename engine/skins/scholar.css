@@ -57,6 +57,7 @@
   --ax-faint: #dbd9d3;         /* grid lines, the title hairline */
   --ax-accent: #1748b0;        /* deep blue, saturated */
   --ax-accent-2: #b4401f;      /* vermilion: highlights inside formulas */
+  --ax-ink-width: 5;
   /* Mid blue to near-navy, even steps in OKLab lightness. */
   --ax-cmap: #98c3e8, #7ca7cf, #628bb6, #49709e, #315585, #1b3b6e, #082256;
   /* accent, light blue, dark grey, mid grey, pale grey (greyscale-safe). */
@@ -86,6 +87,7 @@
   --ax-faint: #3e3d3a;
   --ax-accent: #86b6ff;
   --ax-accent-2: #e89a78;
+  --ax-ink-width: 5;
   /* Navy to pale ice, even steps in OKLab lightness. */
   --ax-cmap: #1d3666, #33537f, #4d7099, #698fb4, #87aece, #a7cee9, #c9eeff;
   --ax-series: #86b6ff, #456a9f, #e0deda, #94928e, #575552;

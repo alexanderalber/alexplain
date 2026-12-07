@@ -30,7 +30,7 @@ own CSS files itself (`<link>` with `new URL('./name.css', import.meta.url)`), e
 | `markup(frame)` | SVG markup from a frame of drawing primitives (`rect`, `path`, `band`, `line`, `text`, see `engine/chart.js`), as the charts draw it |
 | `registerMorph(tagA, tagB, prepare)` | morph between two tags, see `morph.js`; asked before the built-in cases and applies in reverse too |
 | `warn(msg, node)` | warning with slide number |
-| `key(key, fn, help)` | binds a letter or punctuation key: `fn({ index, slide })` runs when the key is pressed, never in the print view; `help` appears in the H key help. Keys of the engine (`T F B . H ? P M`, digits, Enter, Esc, Space) and keys already taken are refused with a warning (returns `false`). Also applies inside a demo as long as no control there has the focus and it does not have `keys="demo"` |
+| `key(key, fn, help)` | binds a letter or punctuation key: `fn({ index, slide })` runs when the key is pressed, never in the print view; `help` appears in the H key help. Keys of the engine (`T F B . H ? P M D S C Z`, digits, Enter, Esc, Space) and keys already taken are refused with a warning (returns `false`). Also applies inside a demo as long as no control there has the focus and it does not have `keys="demo"` |
 
 Events for `api.on`:
 

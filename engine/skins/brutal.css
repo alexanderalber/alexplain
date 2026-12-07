@@ -34,6 +34,7 @@
   --ax-faint: #3d3d3d;
   --ax-accent: #ff4fa3;
   --ax-accent-2: #7d87ff;
+  --ax-ink-width: 10;
   --ax-cmap: #4b2a9a, #8f1fc4, #e4007a, #ff7a1a, #ffe14a;
   --ax-series: #ff4fa3, #7d87ff, #b6f03c, #b9b6ad, #6e6b64;
   --ax-grade: #f7f7f2 1, #b9b6ad 2, #6e6b64 2, #3d3d3d 2, #151515 4, #ff4fa3 1, #7d87ff 1, #b6f03c 1;
@@ -61,6 +62,8 @@
   --ax-faint: #d6cfbf;
   --ax-accent: #d4006f;
   --ax-accent-2: #2a36f0;
+  --ax-ink: #2a36f0;           /* ink (D, S): the electric blue */
+  --ax-ink-width: 10;
   --ax-cmap: #ffc93b, #ff7a1a, #d4006f, #7a12c4, #1d0a5c;
   --ax-series: #d4006f, #2a36f0, #ff8a1f, #0d0d0d, #9a9384;
   --ax-grade: #f6f1e7 4, #d6cfbf 2, #9a9384 2, #4a4740 2, #0d0d0d 2, #d4006f 1, #2a36f0 1, #b6f03c 1;

@@ -31,6 +31,7 @@
   --ax-faint: #4a4b78;
   --ax-accent: #8fd8ff;
   --ax-accent-2: #f0b0ff;
+  --ax-ink-style: glow;
   --ax-cmap: #33247a, #5b43d6, #3f8fe8, #5fd8e2, #dcf7ff;
   --ax-series: #8fd8ff, #4f8ad0, #cfcbef, #908cc0, #5e5a8c;
   --ax-grade: #ffffff 1, #cfcbef 2, #908cc0 2, #5e5a8c 2, #2d2a5c 3, #13162e 3, #8fd8ff 1, #f0b0ff 1;

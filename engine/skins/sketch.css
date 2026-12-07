@@ -50,6 +50,7 @@
   --ax-faint: #4b5650;
   --ax-accent: #f5d257;
   --ax-accent-2: #93bdf0;
+  --ax-ink-style: chalk;
   --ax-cmap: #2f4a7a, #4f86c9, #9cc7a0, #f5d257, #fff3c4;
   --ax-series: #f5d257, #93bdf0, #f29b7e, #9fd08a, #bcc3b8;
   --ax-grade: #f1efe6 1, #bcc3b8 2, #7f8a83 2, #4b5650 2, #2a3430 3, #1f2724 3, #f5d257 1, #93bdf0 1;
@@ -79,6 +80,8 @@
   --ax-faint: #cfc8b8;
   --ax-accent: #b52d1a;
   --ax-accent-2: #2f6fc0;
+  --ax-ink-style: pencil;
+  --ax-ink-width: 6;
   --ax-cmap: #f7c600, #f08a24, #e0402a, #9a2a1a, #3b1712;
   --ax-series: #e0402a, #2f6fc0, #f7c600, #6fb34f, #8a8790;
   --ax-grade: #f4f1e8 4, #e6e0d0 2, #cfc8b8 2, #8a8790 2, #4f4c56 2, #1c1b22 2, #e0402a 1, #2f6fc0 1, #f7c600 1;

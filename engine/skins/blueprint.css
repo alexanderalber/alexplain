@@ -42,6 +42,9 @@
   --ax-faint: #4f7aa6;
   --ax-accent: #ffa286;        /* red pencil, lightened for the blue ground */
   --ax-accent-2: #a9e4ff;      /* a pale cyan second ink */
+  --ax-ink: #ffd84a;           /* ink (D, S): the checker's yellow pencil */
+  --ax-ink-style: pencil;
+  --ax-ink-width: 6;
   --ax-cmap: #3f7cbc, #6fa3d6, #a3c8ec, #d8eaf9, #ffffff;
   --ax-series: #ffa286, #a9e4ff, #ffffff, #9dbbdb, #6a91ba;
   --ax-grade: #ffffff 2, #c6daef 2, #8fb2d6 2, #4f7aa6 2, #134274 3, #0b2c50 2, #ffa286 1;
@@ -67,6 +70,9 @@
   --ax-faint: #b9cde0;
   --ax-accent: #c2410c;
   --ax-accent-2: #1d63b0;
+  --ax-ink: #3a3f47;           /* ink (D, S): graphite */
+  --ax-ink-style: pencil;
+  --ax-ink-width: 6;
   --ax-cmap: #c3daf0, #9cc2e6, #5b95cf, #2a64a6, #0f2f5c;
   --ax-series: #c2410c, #1d63b0, #0f2f5c, #7f9bbb, #b9cde0;
   --ax-grade: #f7f9f6 4, #dde8f2 2, #b9cde0 2, #7f9bbb 2, #4a6382 2, #1d63b0 1, #0f2f5c 2, #c2410c 1;

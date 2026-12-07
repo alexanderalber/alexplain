@@ -1490,6 +1490,106 @@ section('bands', async () => {
   await key('End'); await settle();
 });
 
+section('ink', async () => {
+  // D draws on the slide, S shows ink that fades, C clears, Z undoes, Esc
+  // stops (engine/ink.js). Strokes by mouse; a look of each style is shot.
+  await open('tour', '#heading');
+  await settle();
+  const i = await js('window.alexplain.index');
+  const ink = () => js('JSON.stringify(window.alexplain.ink)').then(JSON.parse);
+  // A wavy stroke across the middle of the current slide, from fx0 to fx1 of its width.
+  const scribble = async (fx0 = 0.3, fx1 = 0.7, fy = 0.6) => {
+    const r = await js(`(() => { const r = document.querySelectorAll('slide')[window.alexplain.index].getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()`);
+    const pt = t => [r[0] + r[2] * (fx0 + (fx1 - fx0) * t), r[1] + r[3] * (fy + 0.08 * Math.sin(t * 2 * Math.PI))];
+    let [x, y] = pt(0);
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+    for (let k = 1; k <= 24; k++) { [x, y] = pt(k / 24); await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1 }); await sleep(8); }
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
+    await sleep(80);
+    return pt(0.25);   // a point on the line (the crest of the wave)
+  };
+  check('ink: off at start, no canvas', (await ink()).mode === null && await js(`!document.querySelector('canvas.ax-ink')`));
+  check('ink: D, S, C, Z in the help', await js(`['D', 'S', 'C / Z'].every(k => [...document.querySelectorAll('.ax-help td')].some(td => td.textContent === k))`));
+  const at = await js(`(() => { const r = document.querySelectorAll('slide')[window.alexplain.index].getBoundingClientRect();
+    return [Math.round(r.left + r.width * 0.4), Math.round(r.top + r.height * 0.52)]; })()`);
+  const before = await pixelAt(...at);
+  // Without D the mouse draws nothing.
+  await scribble();
+  await js('getSelection().removeAllRanges(), true');
+  check('ink: no stroke without D', (await ink()).slides[i][0] === 0);
+  await key('d');
+  check('ink: D draws, the current slide takes the pointer', (await ink()).mode === 'draw'
+    && await js(`!!document.querySelectorAll('slide')[window.alexplain.index].querySelector(':scope > canvas.ax-ink.ax-ink-on')`));
+  check('ink: a cursor of its own while drawing', await js(`getComputedStyle(document.querySelector('canvas.ax-ink-on')).cursor.startsWith('url(')`));
+  const on = await scribble();
+  await sleep(50);
+  const after = await pixelAt(Math.round(on[0]), Math.round(on[1]));
+  const was = await pixelAt(...at);
+  check('ink: a stroke is kept and painted', (await ink()).slides[i][0] === 1 && JSON.stringify(after) !== JSON.stringify(before), JSON.stringify([before, after, was]));
+  await shot('ink-slate');
+  await key('z'); await sleep(80);
+  check('ink: Z takes the stroke back', (await ink()).slides[i][0] === 0);
+  await scribble(); await scribble(0.2, 0.5, 0.4);
+  await key('c'); await sleep(80);
+  check('ink: C clears the slide', (await ink()).slides[i][0] === 0);
+  await scribble();
+  await key('ArrowRight'); await settle();
+  check('ink: drawing stays on while paging, on the new slide', (await ink()).mode === 'draw'
+    && await js(`!!document.querySelectorAll('slide')[window.alexplain.index].querySelector(':scope > canvas.ax-ink-on') && document.querySelectorAll('canvas.ax-ink-on').length === 1`));
+  check('ink: an empty pad goes when the talk moves on', await js(`document.querySelectorAll('canvas.ax-ink').length`) === 2);
+  await key('ArrowLeft'); await settle();
+  check('ink: the stroke is still there after coming back', (await ink()).slides[i][0] === 1);
+  // S: ink that fades after the lift.
+  await key('s');
+  check('ink: S switches to show', (await ink()).mode === 'show');
+  await scribble(0.2, 0.6, 0.35);
+  check('ink: S ink is fading, D ink stays', JSON.stringify((await ink()).slides[i]) === '[1,1]', JSON.stringify((await ink()).slides[i]));
+  await sleep(2400);
+  check('ink: S ink is gone after about 2 s', JSON.stringify((await ink()).slides[i]) === '[1,0]', JSON.stringify((await ink()).slides[i]));
+  await key('s');
+  check('ink: S again stops', (await ink()).mode === null && await js(`!document.querySelector('canvas.ax-ink-on')`));
+  await key('d'); await key('Escape');
+  check('ink: Esc stops drawing', (await ink()).mode === null);
+  // No ink on a slide with a demo.
+  await goId('demo'); await settle();
+  await key('d');
+  check('ink: no canvas on a slide with a demo', await js(`!document.querySelectorAll('slide')[window.alexplain.index].querySelector('canvas.ax-ink')`));
+  await key('Escape');
+  // Paper: drawing ends, the canvases are hidden.
+  await js(`window.alexplain.go(${i})`); await settle();
+  await key('d');
+  await js(`window.dispatchEvent(new Event('beforeprint'))`);
+  check('ink: printing ends drawing and hides the ink', (await ink()).mode === null
+    && await js(`[...document.querySelectorAll('canvas.ax-ink')].every(c => getComputedStyle(c).display === 'none')`));
+  await js(`window.dispatchEvent(new Event('afterprint'))`); await settle();
+  // The looks, one shot per style (they follow a skin switch).
+  for (const [skin, name] of [['aurora', 'glow'], ['riso-light', 'marker'], ['sketch-dark', 'chalk'], ['sketch-light', 'pencil'], ['comic-light', 'pen']]) {
+    await js(`window.alexplain.setSkin('${skin}').then(() => true)`); await settle();
+    await key('d');
+    await key('c');
+    await scribble(0.25, 0.75, 0.55);
+    await key('Escape');
+    await sleep(100);
+    await shot(`ink-${name}`);
+  }
+  check('ink: a stroke in each look', (await ink()).slides[i][0] === 1);
+  // The ink of D is kept for the tab across a page load (the overview and back), by slide.
+  await js(`window.alexplain.go(${i + 1})`); await settle();
+  await key('d'); await scribble(); await scribble(0.2, 0.5, 0.4); await key('Escape');
+  // Read-only ?edit on the plain test server: its probe for the write endpoint 404s.
+  const editErrFrom = errors.length;
+  await open('tour', '?edit#heading'); await waitFor('window.alexplain?.edit', 'the overview');
+  await js('window.alexplain.edit.ready.then(() => true)');
+  for (let k = errors.length - 1; k >= editErrFrom; k--) if (/_alexplain\/edit|status of 404/.test(errors[k])) errors.splice(k, 1);
+  await open('tour', '#heading'); await js('window.alexplain.ready.then(() => true)'); await settle();
+  const back = (await ink()).slides;
+  check('ink: kept across ?edit and back, per slide', back[i][0] === 1 && back[i + 1][0] === 2 && await js(`document.querySelectorAll('canvas.ax-ink').length`) === 2, JSON.stringify(back.slice(i, i + 2)));
+  await key('c');
+  await open('tour', '#heading'); await js('window.alexplain.ready.then(() => true)'); await settle();
+  check('ink: C clears for the next load too', JSON.stringify((await ink()).slides.slice(i, i + 2)) === '[[0,0],[2,0]]', JSON.stringify((await ink()).slides.slice(i, i + 2)));
+});
+
 section('hash', async () => {
   // Editing only the hash of an open deck (#3 -> #join-sources) is a fragment
   // navigation: the browser scrolls <deck> to the element with that id and
@@ -5318,7 +5418,7 @@ const QUICK = new Set(['nav', 'walk', 'theme', 'morph', 'bands', 'hash', 'print'
 const SERIAL = new Set([]);
 // Rough seconds per section (one job): the queue starts with the long ones,
 // so no long section is left over for the end.
-const COST = { 'edit-writable': 78, walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, ambient: 26, lines: 25, scatter: 20, edit: 30, print: 21, tex: 33, shapes: 18, 'demo-import': 10, skins: 55, turn: 32, morph: 30 };
+const COST = { 'edit-writable': 78, walk: 35, halloween: 47, bars: 38, matrix: 29, join: 27, venn: 26, ambient: 26, lines: 25, scatter: 20, edit: 30, print: 21, tex: 33, shapes: 18, 'demo-import': 10, skins: 55, turn: 32, morph: 30, ink: 32 };
 
 if (LIST) {
   console.log(SECTIONS.map(s => s.name + (QUICK.has(s.name) ? '   (quick)' : '')).join('\n'));

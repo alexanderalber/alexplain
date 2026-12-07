@@ -1581,6 +1581,7 @@ Use only these variables:
 | `--ax-texture-params` | the skin's own texture scene: pattern (`kind`) and parameters, the syntax of `<deck texture-params>` (see Texture). Set by the skin, in `:root` or per theme |
 | `--ax-axis` | colour of the axis lines, baselines and ticks of `<scatter>`, `<bars>`, `<histogram>`, `<lines>` and `<dendrogram>`; unset, they take `--ax-line`. Grid lines are `--ax-faint`. Set by the skin per theme (a skin may draw its axes as quietly as its grid); read by the engine |
 | `--ax-shadow` | drop shadow under scatter points, or `none` (see `shadow` under Scatter plots). Set by the skin per theme |
+| `--ax-ink`, `--ax-ink-style`, `--ax-ink-width` | the ink drawn during the talk (D, S; see Keys during the talk): its colour (unset: the slide's `--ax-accent`), its look (`pen`, unset; `marker`, `glow`, `chalk`, `pencil`) and its width in slide px (unset: the look's own, pen 6, marker 26, glow 7, chalk 12, pencil 4). Read on the slide, so the text colours of a textured slide may set an ink of their own. Set by the skin per theme |
 | `--ax-slide-spacing` | `grid`: the slide spacing is rounded up to whole steps of `--ax-snap` (see Skins, "A drawing grid"); unset: off. Set by the skin in `:root`; read by the engine |
 | `--ax-slide-clip` | `slide` (default) or `window`: where slides clip on screen, at their own edge or at the window edge (see Skins, "The bleed"). Set by the skin, in `:root` or per theme; read by the engine |
 | `--ax-bleed-x`, `--ax-bleed-y`, `--ax-bleed` | set by the engine on the stage: the width of the strips beside the slide (x) or above and below it (y) when the screen is not 16:9, in slide px, and the larger of the two; `0px` on paper and in `?edit`. For a skin's decoration that reaches to the window edge. Do not set yourself |
@@ -2719,8 +2720,30 @@ python pptx_import.py SOURCE.pptx --list           only list the slides
 | B or . | blank screen (empty canvas), again: back on |
 | P | player on this slide: play/pause |
 | M | mute all sounds, again: unmute |
-| Esc | take the keyboard back from a demo or a filter field |
+| D | draw on the slide with the mouse or a pen, again: stop |
+| S | show: draw ink that fades, again: stop |
+| C | clear the ink of this slide |
+| Z | undo the last stroke of D on this slide |
+| Esc | stop drawing; take the keyboard back from a demo or a filter field |
 | H or ? | key help |
+
+**Drawing on a slide.** D switches drawing on: the mouse (or a pen, its pressure sets the width)
+draws on the current slide, the cursor is a dot of the ink. S does the same with ink that fades:
+it stands about a second after the last stroke is lifted, then fades out, all strokes of one
+gesture together (a pointer that leaves a trace). D and S switch to each other; the same key
+again, or Esc, stops. While drawing stays on, paging on draws on the next slide. The ink of D
+stays on its slide: it travels with the slide and is there again when the talk comes back, also
+after a reload or a visit to the overview (`?edit`) in the same browser tab (kept per slide, by
+its `id` or else its text; a slide whose text was changed loses its ink). C clears the slide,
+Z takes back its last stroke. Colour, look and
+width are the skin's (`--ax-ink`, `--ax-ink-style`, `--ax-ink-width`, see Colours and themes):
+a pen in most skins, `glow` in `aurora`, `fjord`, `glass-dark` and `terminal-dark`, a
+highlighter in `riso`, a pencil in `blueprint` (yellow on blue, graphite on paper) and `sketch-light`,
+chalk in `sketch-dark`.
+A skin switch redraws the ink in the new look. Not on a slide with a `<demo>` (the demo keeps the
+mouse), never on paper, in the export or in `?edit`; a morph does not carry the ink across, it
+fades with its slide. While drawing, the mouse does not reach links, tooltips or table filters
+on the slide.
 
 Effects modules (`<deck fx>`) can assign further letter keys; they then appear in the key help
 as well. Such keys also work in a demo as long as no control there has focus (not with
@@ -2733,7 +2756,7 @@ the canvas.
 ## For scripts and demos: `window.alexplain`
 
 `alexplain.index`, `.total`, `.theme`, `.skin`, `.go(i)`, `.next()`, `.prev()`,
-`.setSkin(value)`, `.nextSkin()` (Promises, see Skins), `.skins`, `.sounds` (list `{src, slide, paused, volume, muted}` of all sounds and players).
+`.setSkin(value)`, `.nextSkin()` (Promises, see Skins), `.skins`, `.sounds` (list `{src, slide, paused, volume, muted}` of all sounds and players), `.ink` (`{mode, slides}`: `'draw'`, `'show'` or `null`, and per slide `[kept, fading]` strokes; `null` in print and `?edit`).
 `.total` and `.index` count the live slides only: backup slides (`<slide hidden>`) are not
 part of the talk (in `?edit` both count every slide in file order; with `?backup=` they count
 the guest too, at its place).

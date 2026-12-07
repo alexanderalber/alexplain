@@ -34,6 +34,11 @@
   --ax-faint: #3c4d5a;           /* grid lines, inactive marks */
   --ax-accent: #9be3ff;          /* ice */
   --ax-accent-2: #5fb3d4;        /* a second, deeper accent */
+  /* Ink drawn during the talk (D, S): colour (unset: the accent), look
+     (pen, marker, glow, chalk, pencil) and width in slide px. */
+  --ax-ink: #bdefff;
+  --ax-ink-style: glow;
+  --ax-ink-width: 6;
   /* Data. --ax-cmap: a colormap name (plasma, ax-teal, ..._r) or hex stops,
      low to high. Here stops from deep water to ice, so the low end still
      shows on the dark background. */

@@ -484,3 +484,14 @@ Engine version: `engine/VERSION`.
   relief canvas is no longer cleared every frame of a ride and its layer is hidden (`.ax-texture.ax-idle`), so the
   compositor stops blending a full-screen transparent canvas; on a weak integrated GPU this roughly halved the
   frame time of plain-to-plain rides in decks with a chapter slide. Drawn again before it shows, no visible change.
+- 0.63.0: **Drawing during the talk.** D draws on the current slide with the mouse or a pen (pressure sets the
+  width), S draws ink that fades about two seconds after the last stroke of a gesture, C clears the slide, Z
+  undoes its last stroke, Esc stops (`engine/ink.js`, maths in `core/ink.js`). The ink of D stays on its slide,
+  in a canvas of the slide's own, so it travels with the slide; kept per tab across a reload and `?edit`
+  (sessionStorage, by slide id or text). The look is the skin's: new
+  variables `--ax-ink` (colour, unset: the slide's accent), `--ax-ink-style` (`pen`, `marker`, `glow`, `chalk`,
+  `pencil`) and `--ax-ink-width`; set in the shipped skins (glow in aurora, fjord, glass-dark, terminal-dark;
+  marker in riso; pencil in blueprint (yellow, graphite) and sketch-light; electric blue in brutal-light; chalk in sketch-dark; widths for the others). No ink on
+  slides with a `<demo>`, on paper or in `?edit`. D, S, C and Z are now engine keys (`api.key` refuses them).
+  `alexplain.ink` for tests. Tests: selftest (styles, widths, smoothing, fading, the skins' values), browser
+  section `ink` (in `--full`; also the round trip through `?edit`).
