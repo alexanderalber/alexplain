@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { clamp, parseHash, formatHash, fillTemplate, parseAt, layoutSlides, widenRange,
          parseParallax, parseLayer, tileSpan, demoOnly, parseFlow, flowAxis, nearestSlide } from '../engine/core/nav.js';
 import { Camera, animate, easeInOutCubic, easeOutCubic } from '../engine/core/tween.js';
-import { transitionKind, cameraPairs, matchPairs, parseColor, mixColor, mixNumbers, mixLayers, mixPaint, lerpRect, progressAlong, standInSides } from '../engine/core/morph.js';
+import { transitionKind, cameraPairs, matchPairs, parseColor, mixColor, mixNumbers, mixLayers, mixPaint, lerpRect, progressAlong, standInSides, proofOpacities } from '../engine/core/morph.js';
 import { parsePath, arcCurves, ellipseShape, rectShape, polyShape, transformShape, pathData, refine, alignShapes,
          makeShapeBlend, curveCount, curvesFor } from '../engine/core/path.js';
 import { COLORMAPS, colormap, sampleColormap, colormapFromHex } from '../engine/core/colormaps.js';
@@ -257,6 +257,14 @@ test('camera: retarget mid-flight continues from the current pose', () => {
   tick(200);
   assert.equal(cam.pose.x, 2000);
   assert.equal(settles.length, 1, 'the abandoned move must not settle');
+});
+
+test('proof: the theorem moves through a clear middle third', () => {
+  assert.deepEqual(proofOpacities(0), [1, 0]);
+  assert.deepEqual(proofOpacities(1 / 6), [0.5, 0]);
+  for (const t of [1 / 3, 0.5, 2 / 3]) assert.deepEqual(proofOpacities(t), [0, 0]);
+  assert.deepEqual(proofOpacities(5 / 6), [0, 0.5]);
+  assert.deepEqual(proofOpacities(1), [0, 1]);
 });
 
 test('transitionKind: attribute wins, morph pairs default to stay', () => {
@@ -1943,25 +1951,17 @@ test('stripPoint: curvature 1/R runs along the ring, 0 along a line', () => {
   assert.equal(rectPath(0, 0, 10, 4, 0), 'M-5,-2L5,-2L5,2L-5,2Z');
 });
 
-test('unroll: pie row/of into its stacked row, pie over rows into simple bars', () => {
+test('unroll: only a pie over rows and simple bars', () => {
   const P = resolvePie(layoutPie(L5, { label: 'thema', row: 'Natur', of: ['sehr', 'mittel', 'wenig'], where: [], highlight: [], labels: true, hole: 0.5 }, BOX), THEME);
   const B = resolveBars(layoutBars(L5, bspec({ label: 'thema', mode: 'stack', series: ['sehr', 'mittel', 'wenig'] }), BOX), THEME);
-  assert.equal(unrollPairs(P, B).steps, 1);
-  assert.equal(unrollPairs(P, B).pairs.length, 3);
-  const u = makeUnrollBlend(P, B, O, O);
-  assert.deepEqual(u(0), makePieBlend(P, P, O, O)(1));
-  assert.deepEqual(u(1), still(B));
-  // Just before the end the three strips cover the bar of Natur.
-  const strips = u(0.999).prims.filter(p => p.t === 'path' && !p.key);
-  assert.equal(strips.length, 3);
-  const xs = strips.flatMap(p => p.d.match(/-?[\d.]+,-?[\d.]+/g).map(s => +s.split(',')[0]));
-  const rects = still(B).prims.filter(p => p.t === 'rect' && p.id?.startsWith('Natur\u0001'));
-  assert.ok(Math.abs(Math.min(...xs) - Math.min(...rects.map(r => r.x))) < 3 && Math.abs(Math.max(...xs) - Math.max(...rects.map(r => r.x + r.w))) < 3);
-  assert.equal(shown(u(0.3)).filter(p => p.t === 'rect').length, 0, 'the other rows come at the end');
+  assert.equal(unrollPairs(P, B), null);
+  assert.equal(makeUnrollBlend(P, B, O, O), null);
 
   const T = resolvePie(layoutPie(W, pspec(), BOX), THEME), V = resolveBars(layoutBars(W, bspec({ orient: 'v' }), BOX), THEME);
-  assert.equal(unrollPairs(T, V).steps, 2);
+  assert.equal(unrollPairs(T, V).length, 5);
   const w = makeUnrollBlend(T, V, O, O);
+  assert.deepEqual(w(0), makePieBlend(T, T, O, O)(1));
+  assert.deepEqual(w(1), still(V));
   for (const e of [0.2, 0.5, 0.7, 0.95]) assert.equal(w(e).prims.filter(p => p.t === 'path' && !p.key).length, 5, 'frame ' + e);
   assert.equal(unrollPairs(T, B), null, 'pie over rows and stacked bars do not fit');
 });

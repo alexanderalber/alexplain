@@ -503,3 +503,7 @@ Engine version: `engine/VERSION`.
   now `.ax-menu`. The key help gets a big X in its top right corner that closes it. Tests: browser section `edit`
   (entries, blank on and off from the menu, the help's X, overview), standalone
   selftest (menu without overview and skin).
+- 0.65.0: **Slide transitions.** With reduced motion, neighbouring slides cut immediately.
+  When a theorem glides into or out of a proof with `stay`, the surrounding content fades
+  out before the next content appears. Pies and stacked bars now crossfade in place with
+  a shared morph name. The two-stage transition between pies and simple bars is unchanged.

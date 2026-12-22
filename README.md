@@ -49,13 +49,13 @@ Culture,17,31,34,18
 
 <slide>
   <h1 morph="title">Nature</h1>
-  <pie morph="unroll" data="leisure" row="Nature"
+  <pie data="leisure" row="Nature"
        of="very important, important, less important, unimportant" hole="0.5"></pie>
 </slide>
 
-<slide>
+<slide transition="stay">
   <h1 morph="title">Nature compared</h1>
-  <bars morph="unroll" data="leisure" label="topic"
+  <bars data="leisure" label="topic"
         stack="very important, important, less important, unimportant" value-label="Share in %"></bars>
 </slide>
 ```
@@ -63,8 +63,8 @@ Culture,17,31,34,18
 Both charts read from the same `<data>` block. The doughnut chart uses just the `Nature` row.
 The bar chart uses all five rows, with one bar per topic.
 
-Both charts have the attribute `morph="unroll"`. When you advance to the second slide, the
-ring straightens into the bar labelled *Nature*. The other four bars then fade in.
+With `transition="stay"`, the charts crossfade in place. The first bar shows the same
+four percentages as the doughnut.
 
 Here's the second slide from the [tour](examples/tour/), the example deck included in this
 repository. The tour uses the `riso-dark` skin. A new deck uses `slate` by default.

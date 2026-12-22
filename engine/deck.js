@@ -25,7 +25,7 @@ import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinTheme, skinKey, skinCycle,
 import { parseSnap, snapAt, slideSpace, parseSlideSpacing } from './core/snap.js';
 import { readTurnLook, turnPlan, turnDirection, MIN_GAP } from './core/turn.js';
 
-export const VERSION = '0.64.0';
+export const VERSION = '0.65.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -915,8 +915,10 @@ function build(deck, effects) {
     // A single step uses the transition set on the later slide of the pair,
     // in both directions; without one morph pairs stay, else the skin's
     // default (--ax-transition, travel without). Jumps are always cuts.
-    const pairs = jump ? [] : findPairs(slides[from], slides[i]);
-    const kind = jump ? 'cut' : transitionKind(slides[Math.max(from, i)].getAttribute('transition'), cameraPairs(pairs).length > 0, turnLook.kind);
+    // Keep an adjacent step a step for sound and effect hooks, even when it cuts.
+    const cut = jump || reducedMotion.matches;
+    const pairs = cut ? [] : findPairs(slides[from], slides[i]);
+    const kind = cut ? 'cut' : transitionKind(slides[Math.max(from, i)].getAttribute('transition'), cameraPairs(pairs).length > 0, turnLook.kind);
     let time = duration;
     if (kind === 'stay' || (kind === 'travel' && pairs.length)) {
       // With stay the camera cuts, but the backdrops still glide over, so

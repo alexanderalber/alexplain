@@ -468,7 +468,10 @@ Three classes on a `<div>`, as the blocks of LaTeX beamer:
   if the slide has less room), text left-aligned, so stacked blocks line up. In
   `layout="split"` a block fills its column; `at="x y w h"` places it like any element.
 - **Morph:** a block with `morph` stays or glides like any element. The classic use, a theorem
-  that stays while its proof appears below it:
+  that stays while its proof appears below it. With `stay`, if both paired blocks have
+  class `theorem` and either slide contains a `proof` block, unpaired content fades out
+  in the first third and back in during the last third. This leaves the theorem room
+  to move in either direction.
 
   ```html
   <slide>
@@ -588,6 +591,9 @@ on the **later** slide and applies in both directions:
 | `travel` | the camera travels sideways to the next slide (default; down, if the skin lays the slides out in a column, see Skins, "Which way the slides lie") |
 | `stay` | the camera stays put, the slides crossfade in place |
 | `cut` | hard cut, no animation |
+
+With the system setting "reduce motion", every slide change is an immediate cut,
+including explicit `travel`, `stay` and slides with morph pairs.
 
 **Which one runs** on a slide without `transition`: if the two slides share morph pairs,
 `stay` (see Morph below); otherwise the skin's default, which is `travel` unless the skin sets
@@ -982,8 +988,6 @@ important"` finds the column `very important`. With commas it is unambiguous.
   rotation and angle glide (pie → donut → half circle). With simple bars the bars pair up by
   row, so `value="2020"` → `value="2025"` shows the change.
 - **Morph between kinds** (same `data`, same `morph`, in both directions):
-  - `<pie row="Nature" of="a b c">` ↔ `<bars label="topic" stack="a b c">`: the ring unrolls
-    and becomes the row `Nature` of the stacked bars; the other rows fade in at the end.
   - `<pie label="mode" value="2025">` ↔ `<bars label="mode" value="2025">`: first a 100 %
     strip, then the pieces stand up one after another as bars (prettiest with `orient="v"`).
   - `<scatter>` ↔ `<pie label="mode">` (without `value`, counts rows): each point flies into
@@ -993,7 +997,7 @@ important"` finds the column `very important`. With commas it is unambiguous.
     The same columns in a different order (`levels="region type"` → `levels="type region"`,
     both without `focus`): regrouping, the leaves travel along the ring.
 - Otherwise (simple against stacked or grouped, horizontal against vertical, pie against
-  sunburst) there is no morph; the slides crossfade.
+  stacked bars or sunburst) there is no chart morph. With `stay`, the slides crossfade.
 - Example: `examples/tour/` in the framework repo, section "Bars and pies".
 
 ## Curves: `<lines>`

@@ -783,6 +783,13 @@ section('ultrawide', async () => {
 
 section('morph', async () => {
   await ensureTour();
+  await goId('morph-a'); await settle();
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  for (const id of ['morph-b', 'morph-travel', 'morph-b', 'morph-a']) {
+    await goId(id);
+    check('reduced motion: cut to ' + id, await js(`location.hash === '#${id}' && !alexplain.moving && (${clean}) === '0 0 0'`));
+  }
+  await cdp('Emulation.setEmulatedMedia', { features: [] });
   // Morph, stay (default): camera cuts, stand-ins glide, originals hidden.
   const boxLeft = `document.querySelector('.ax-morph div') ? document.querySelector('.ax-morph div').getBoundingClientRect().left : null`;
   await js(`window.alexplain.go(${await idx('morph-a')})`); await settle(); await sleep(100);
@@ -2364,6 +2371,11 @@ section('blocks', async () => {
   const tmid = await js(`[...document.querySelector('.ax-morph').children].map(c => c.localName + '.' + c.className + ' ' + Number(c.style.opacity || 1).toFixed(1)).join()`);
   check('tour: the theorem glides as one stand-in while the proof appears', tmid.split(',').filter(s => s.startsWith('div.theorem 1.0')).length === 1, tmid);
   await shot('blocks-tour-morph-mid');
+  const clearPath = `['blocks', 'blocks-proof'].every(id => document.getElementById(id).style.opacity === '0')`;
+  check('tour: definition and proof clear the moving theorem', await js(clearPath));
+  await thaw();
+  await midway(() => key('ArrowLeft'), Math.round((await deckSpeed()) * 0.5));
+  check('tour: the theorem also has a clear path going back', await js(clearPath));
   await thaw();
 });
 
@@ -2457,8 +2469,15 @@ section('bars', async () => {
   const chartsDrawn = await js(`[...document.querySelectorAll('bars, pie')].map(c => [c.closest('slide').id, c.dataset.axError || '',
     c.querySelectorAll('svg rect, svg path').length].join(':')).filter(s => !/^[^:]+::[1-9]/.test(s)).join(' ')`);
   check('bars and pies: all drawn, no errors', chartsDrawn === '', chartsDrawn);
+  await goId('unroll-ring'); await settle();
+  for (const dir of ['next', 'prev']) {
+    await midway(() => js(`alexplain.${dir}()`), Math.round((await deckSpeed()) * 0.5));
+    check('ring and stacked bars crossfade ' + dir, await js(`!document.querySelector('.ax-chart-morph')
+      && ['unroll-ring', 'unroll-bars'].every(id => document.getElementById(id).style.opacity === '0.5')`));
+    await thaw();
+  }
   for (const [from, to] of [['highlight', 'earlier'], ['stacked', 'stacked-sorted'], ['donut', 'turn'], ['turn', 'half-circle'],
-    ['unroll-ring', 'unroll-bars'], ['stand-up-pie', 'stand-up-bars'], ['sunburst', 'sunburst-food'], ['by-region', 'by-type']]) {
+    ['stand-up-pie', 'stand-up-bars'], ['sunburst', 'sunburst-food'], ['by-region', 'by-type']]) {
     await js(`window.alexplain.go([...document.querySelectorAll('slide')].findIndex(s => s.id === '${from}'))`); await settle(); await sleep(100);
     const still = await js(boxesOf(`slide#${from} svg.ax-chart`));
     // go() draws frame 0 of the stand-in synchronously.

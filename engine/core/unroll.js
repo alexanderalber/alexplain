@@ -2,12 +2,7 @@
 // Every slice keeps its place along the strip while the curvature runs to 0,
 // so arcs never wobble the way a morph of path points would.
 //
-//   <pie row="Natur" of="…">  <-> <bars stack="…">  one step: the ring becomes
-//                                 the row "Natur" of the stacked bars;
-//   <pie label value>         <-> <bars value>      two steps: first a 100 %
-//                                 strip, then the pieces stand up one after
-//                                 the other and become the bars.
-//
+// A pie over rows becomes a 100 % strip, then each piece becomes a simple bar.
 // A strip is a centre line with an anchor (the middle of its length), the
 // tangent angle th there and a curvature k (1 / radius, > 0 turns clockwise
 // on screen, like the pie). Angles as in chart.js for the pie (0 = 12 o'clock),
@@ -50,29 +45,23 @@ export function rectPath(cx, cy, len, w, th) {
   }).join('L') + 'Z';
 }
 
-// Which slices become which bars. One step: pie row= of= against the same row
-// of stacked bars, slice = column. Two steps: pie over rows against simple
-// bars, slice = row. null when the two do not fit together.
+// Match by row. A pie over columns has no simple bar counterpart.
 export function unrollPairs(P, B) {
-  let find;
-  if (P.mode === 'of' && B.mode === 'stack') find = it => B.bars.find(b => b.row === P.row && b.col === it.key);
-  else if (P.mode !== 'of' && B.mode === 'value') find = it => B.bars.find(b => b.id === it.key);
-  else return null;
+  if (P.mode === 'of' || B.mode !== 'value') return null;
   const pairs = [];
   for (const it of P.items) {
-    const bar = it.frac > 0 ? find(it) : null;
+    const bar = it.frac > 0 ? B.bars.find(b => b.id === it.key) : null;
     if (bar) pairs.push({ it, bar });
   }
-  return pairs.length ? { steps: P.mode === 'of' ? 1 : 2, pairs } : null;
+  return pairs.length ? pairs : null;
 }
 
 // makeUnrollBlend(P, B, op, ob) returns u => frame: u = 0 is the pie P,
 // u = 1 the bars B (layouts with colours resolved). op / ob: where each box's
 // top left corner sits in frame coordinates. null when they cannot morph.
 export function makeUnrollBlend(P, B, op, ob) {
-  const match = unrollPairs(P, B);
-  if (!match) return null;
-  const { steps, pairs } = match;
+  const pairs = unrollPairs(P, B);
+  if (!pairs) return null;
   const pieF = makePieBlend(P, P, op, op)(1), barF = makeBarsBlend(B, B, ob, ob)(1);
   const paired = new Set(pairs.map(p => p.it.key)), pairedBars = new Set(pairs.map(p => p.bar.id));
 
@@ -100,44 +89,30 @@ export function makeUnrollBlend(P, B, op, ob) {
   const barExtra = barF.prims.filter(p => !(p.t === 'rect' && pairedBars.has(p.id)));
   const fade = (list, alpha) => list.map(p => ({ ...p, alpha: p.alpha * alpha(p) }));
 
-  // One step: the strip ends as the row of the stacked bars.
-  let end = null;
-  if (steps === 1) {
-    const row = B.bars.filter(b => b.row === P.row), top = Math.max(...row.map(b => b.v1));
-    const c = oc + (row[0].c0 + row[0].c1) / 2, zero = pos(0);
-    const [x, y] = at((zero + pos(top)) / 2, c);
-    end = { mx: x, my: y, len: Math.abs(pos(top) - zero), w: row[0].c1 - row[0].c0, th: thBar };
-    for (const p of pairs) p.e = [Math.abs(pos(p.bar.v0) - zero), Math.abs(pos(p.bar.v1) - zero)];
-  } else {
-    // Two steps: a 100 % strip across the middle of the plot, as thick as a bar.
-    const pl = B.plot, bar = pairs[0].bar;
-    end = { mx: ob.x + pl.x + pl.w / 2, my: ob.y + pl.y + pl.h / 2, len: pl.w, w: bar.c1 - bar.c0, th: 0 };
-    for (const p of pairs) p.e = [p.it.f0 * end.len, (p.it.f0 + p.it.frac) * end.len];
-  }
+  // A 100 % strip across the middle of the plot, as thick as a bar.
+  const pl = B.plot, bar = pairs[0].bar;
+  const end = { mx: ob.x + pl.x + pl.w / 2, my: ob.y + pl.y + pl.h / 2, len: pl.w, w: bar.c1 - bar.c0 };
+  for (const p of pairs) p.e = [p.it.f0 * end.len, (p.it.f0 + p.it.frac) * end.len];
   // Turn the short way; from 6 o'clock (a full ring) the strip opens upwards.
-  const th1 = nearAngle(end.th, ph - 1e-6);
+  const th1 = nearAngle(0, ph - 1e-6);
 
-  const ringToStrip = (t, color) => {
+  const ringToStrip = t => {
     const len = lerp(S0, end.len, t), w = lerp(W0, end.w, t);
     const strip = { mx: lerp(mx0, end.mx, t), my: lerp(my0, end.my, t), th: lerp(ph, th1, t), k: (1 - t) / Rm, len, w };
     return pairs.map(p => {
-      let s0 = lerp(p.s[0], p.e[0], t), s1 = lerp(p.s[1], p.e[1], t);
-      // Stacked bars keep a seam between segments; the ring has a stroke.
-      const g = steps === 1 && s1 - s0 > 6 ? 1.5 * t : 0;
-      s0 += g; s1 -= g;
+      const s0 = lerp(p.s[0], p.e[0], t), s1 = lerp(p.s[1], p.e[1], t);
       const d = stripPath({ ...strip, mx: strip.mx + p.pull[0] * (1 - t), my: strip.my + p.pull[1] * (1 - t) }, s0, s1);
-      return { t: 'path', d, rgb: color(p), alpha: 1, sep: { rgb: B.ink.bg, w: lerp(sep0, steps === 1 ? 0 : 2, t) } };
+      return { t: 'path', d, rgb: p.it.rgb, alpha: 1, sep: { rgb: B.ink.bg, w: lerp(sep0, 2, t) } };
     });
   };
 
   return u => {
     if (u <= 0) return pieF;
     if (u >= 1) return barF;
-    const pieA = 1 - clamp01(u / (steps === 1 ? 0.2 : 0.1)), sliceA = 1 - clamp01(u / 0.3);
-    const barA = clamp01((u - (steps === 1 ? 0.6 : 0.8)) / (steps === 1 ? 0.4 : 0.2));
+    const pieA = 1 - clamp01(u / 0.1), sliceA = 1 - clamp01(u / 0.3);
+    const barA = clamp01((u - 0.8) / 0.2);
     let shapes;
-    if (steps === 1) shapes = ringToStrip(u, p => mixRgb(p.it.rgb, p.bar.rgb, u));
-    else if (u <= 0.5) shapes = ringToStrip(ease(u * 2), p => p.it.rgb);
+    if (u <= 0.5) shapes = ringToStrip(ease(u * 2));
     else {
       // The pieces leave the strip one after the other, stand up (senkrecht)
       // or slide (waagrecht) and become their bars.

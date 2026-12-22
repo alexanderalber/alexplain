@@ -24,6 +24,11 @@ export function cameraPairs(pairs) {
   return pairs.filter(([a, b]) => !(isTitle(a) && isTitle(b)));
 }
 
+// For a moving theorem, leave the middle third free of surrounding text.
+export function proofOpacities(phase) {
+  return [Math.max(0, 1 - 3 * phase), Math.max(0, 3 * phase - 2)];
+}
+
 // Which side of the change each stand-in of a pair shows, as its
 // data-ax-side mark, in the order the engine makes them: different content
 // gets two, the incoming one (the new element, first) and the outgoing one

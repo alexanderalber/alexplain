@@ -7,7 +7,7 @@
 // the old box to the new one, blending colours and opacity. The arithmetic
 // lives in core/morph.js.
 import { animate, lerp, easeInOutCubic } from './core/tween.js';
-import { matchPairs, mixColor, mixLayers, lerpRect, progressAlong, standInSides } from './core/morph.js';
+import { matchPairs, mixColor, mixLayers, lerpRect, progressAlong, standInSides, proofOpacities } from './core/morph.js';
 import { prepareScatterMorph } from './scatter.js';
 import { prepareDiagramMorph } from './diagram.js';
 import { prepareChartMorph, prepareDotsMorph, prepareFallMorph, CHART_TAGS } from './chart.js';
@@ -66,6 +66,9 @@ export function startTransition({ kind, pairs, from, to, overlay, duration, pose
   // transparent and looks restless. Travel stays tied to the camera.
   const long = items.map(it => (it.duration || 0) > speed);
   const share = speed / duration;
+  // Clear the theorem's path before it glides into or out of a proof.
+  const proof = stay && pairs.some(([a, b]) => a.matches('.theorem') && b.matches('.theorem'))
+    && (from.slide.querySelector('.proof') || to.slide.querySelector('.proof'));
 
   if (stay) {
     // Put the old slide on top of the new one.
@@ -78,10 +81,12 @@ export function startTransition({ kind, pairs, from, to, overlay, duration, pose
     for (const it of items) it.render(e);
   }
   function renderStay(t) {
-    const quick = easeInOutCubic(Math.min(1, t / share)), slow = easeInOutCubic(t);
+    const phase = Math.min(1, t / share);
+    const quick = easeInOutCubic(phase), slow = easeInOutCubic(t);
     items.forEach((it, k) => it.render(long[k] ? slow : quick));
-    from.slide.style.opacity = String(1 - quick);
-    to.slide.style.opacity = String(quick);
+    const [outgoing, incoming] = proof ? proofOpacities(phase) : [1 - quick, quick];
+    from.slide.style.opacity = String(outgoing);
+    to.slide.style.opacity = String(incoming);
     glide(quick);
   }
 
