@@ -333,6 +333,8 @@ export function layoutLines(table, spec, box, opts = {}) {
     }
   } else if (spec.xRange) {
     [x0, x1] = spec.xRange;
+    if (raw.some(s => s.pts[0]?.x < x0 || s.pts.at(-1)?.x > x1))
+      problems.push(`x-range="${x0} ${x1}" excludes data points`);
     for (const s of raw) {
       s.pts = clipX(s.pts, x0, x1);
       for (const b of s.bands) b.pts = clipX(b.pts, x0, x1, ['lo', 'hi']);
@@ -353,6 +355,8 @@ export function layoutLines(table, spec, box, opts = {}) {
     for (const p of s.pts) { ylo = Math.min(ylo, p.lo ?? p.y); yhi = Math.max(yhi, p.y); }
     for (const b of s.bands) for (const p of b.pts) { ylo = Math.min(ylo, p.lo, p.hi); yhi = Math.max(yhi, p.lo, p.hi); }
   }
+  if (spec.range && !percent && !wiggle && (ylo < spec.range[0] || yhi > spec.range[1]))
+    problems.push(`range="${spec.range.join(' ')}" clips the plot (data extent ${ylo} to ${yhi})`);
   if (density || spec.fill || (stack && !wiggle)) { ylo = Math.min(ylo, 0); yhi = Math.max(yhi, 0); }
   const fmtTicks = t => {
     const grouping = Math.max(...t.ticks.map(Math.abs)) >= 10000;

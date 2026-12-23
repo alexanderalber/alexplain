@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Progress</title>
+<style>
+  :root { --ax-bg: Canvas; --ax-fg: CanvasText; --ax-accent: Highlight; }
+  body { margin: 0; height: 100vh; display: grid; place-items: center;
+    background: var(--ax-bg); color: var(--ax-fg); font: 5vw system-ui; }
+  main { width: 75vw; text-align: center; }
+  .track { margin-top: 4vh; height: 1vh; background: var(--ax-fg); }
+  .dot { width: 5vh; height: 5vh; border-radius: 50%; background: var(--ax-accent);
+    position: relative; transform: translate(-50%, -40%); }
+</style>
+<main>
+  <output></output>
+  <div class="track"><div class="dot"></div></div>
+</main>
+<script>
+  const root = document.documentElement;
+  const still = 0.75;
+  let active, printing, frame, start;
+  function draw(progress) {
+    document.querySelector('output').textContent = Math.round(progress * 100) + '%';
+    document.querySelector('.dot').style.left = (progress * 100) + '%';
+  }
+  function tick(now) {
+    start ??= now;
+    const progress = Math.min(1, (now - start) / 4000);
+    draw(progress);
+    if (progress < 1) frame = requestAnimationFrame(tick);
+  }
+  function receive(m) {
+    if (!m?.alexplain) return;
+    if (m.type === 'theme') {
+      for (const key of ['bg', 'fg', 'accent']) root.style.setProperty('--ax-' + key, m.colors[key]);
+    }
+    if (m.type !== 'slide' || (active === m.active && printing === m.printing)) return;
+    active = m.active;
+    printing = m.printing;
+    cancelAnimationFrame(frame);
+    start = null;
+    if (printing || matchMedia('(prefers-reduced-motion: reduce)').matches) draw(still);
+    else {
+      draw(0);
+      if (active) frame = requestAnimationFrame(tick);
+    }
+  }
+  addEventListener('message', e => { if (e.source === parent) receive(e.data); });
+  receive(frameElement?.alexplainTheme);
+  receive(frameElement?.alexplainState ?? { alexplain: true, type: 'slide', active: parent === window, printing: false });
+</script>
+</html>

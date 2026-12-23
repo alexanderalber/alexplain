@@ -2933,6 +2933,12 @@ const RUNS = tableFromCSV(['runde,methode,lauf,minuten,q05,q95,q25,q75',
   '2,Messer,1,30,20,44,26,34', '1,Messer,1,40,30,52,36,44', '1,Messer,2,44,30,52,36,44', '2,Messer,2,34,20,44,26,34', '3,Messer,1,24,16,36,21,28',
   '1,Säge,1,50,38,64,45,55', '2,Säge,1,30,22,40,27,33', '3,Säge,1,-6,-12,0,-8,-4'].join('\n'));
 const WIDE = tableFromCSV(['monat,Hokkaido,Butternut', '1,3,5', '2,4,', '3,6,7', '4,5,8'].join('\n'));
+{
+  const series = { x: 'monat', y: ['Hokkaido'] };
+  assert.match(lLay(WIDE, { ...series, range: [0, 5] }).problems.join(), /clips the plot/);
+  assert.match(lLay(WIDE, { ...series, xRange: [2, 4] }).problems.join(), /excludes data/);
+  assert.doesNotMatch(lLay(WIDE, { ...series, range: [3, 6] }).problems.join(), /clips/);
+}
 
 test('lines: kde has area 1, peaks at the mode, Silverman bandwidth, factor scales', () => {
   const vals = [1, 2, 2.5, 3, 3, 3.2, 3.5, 4, 5, 9];

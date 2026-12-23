@@ -48,6 +48,7 @@
 // The scene in force: the engine defaults, the skin's --ax-texture-params,
 // <deck texture-params>, tuning (resolveScene in core/scene.js).
 import { parseColor } from './core/morph.js';
+import { colormapFromHex } from './core/colormaps.js';
 import { SCENE, KINDS, BUILTIN_KINDS, SHIPPED_KINDS, parseSceneParams, resolveScene, textureWindows, sceneKinds, registerKind } from './core/scene.js';
 import { warn } from './warn.js';
 import { SLIDE_TYPES, slideType } from './core/slidetype.js';
@@ -419,7 +420,10 @@ export function setupTexture(deck, slides, { world = null } = {}) {
     return c ? c.slice(0, 3) : null;
   }
   function readRamp(name) {
-    const list = getComputedStyle(document.documentElement).getPropertyValue(name).split(',').map(s => rgb(s.trim()));
+    // Theme extensions can repaint a temporary text probe. Decode literal
+    // stops directly so the shader and the fallback use the skin's colours.
+    const stops = getComputedStyle(document.documentElement).getPropertyValue(name).split(',').map(s => s.trim());
+    const list = colormapFromHex(stops) || stops.map(rgb);
     return list.length === 4 && list.every(Boolean) ? list : null;
   }
 

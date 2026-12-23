@@ -16,8 +16,13 @@ python serve.py                      in the talk folder: starts the server and o
    what the audience needs to understand.
 2. Replace the example slides and data in `index.html`. Use Contents to look up just the
    tags you need. F5 reloads the current slide.
-3. Run `python export.py --pptx`. Fix reported issues, review `export/overview.png` in
-   reading order, then inspect changed slides in `export/png/`. Repeat after edits.
+3. Run `python export.py --pptx --json --transitions`. Read all messages. Review
+   `export/overview.png` in order, then check individual slides and transitions.
+4. Do a separate [factual review](#factual-review) before handing over the deck.
+
+In the deck folder, `python export.py --guide` lists headings. Add a heading or a
+unique fragment like `--guide Storyboard` to read one section without a browser.
+Ambiguous fragments list matches. Subheadings can be read separately.
 
 ## Storyboard
 
@@ -42,6 +47,21 @@ in and the handoff to the next slide.
 slides look alike, ask what changes between them. Keep a stable scene for a developing
 idea. If only the words change, try showing the relationship once. A question, a pause
 or a decision can stand alone as text. Check the last slide answers the opening question.
+
+## Factual review
+
+Start a second pass from the evidence. Cover the caption, read the data or run the
+generator, write down what it actually shows, then compare with the slide.
+
+- Keep generators in `tools/` inside the deck. Record inputs, units, seeds, dependencies
+  and commands in `README.md`. Rebuild from the deck folder and check the exported result.
+- List all changed inputs, including derived values, initial conditions and controller
+  targets. Claim a single cause only if the others stayed fixed. Name any information
+  supplied to the model that a real participant would lack.
+- Check numbers, scales, units and time windows across slides and demos. Test a second
+  measure that could expose a misleading result. Label assumptions and cite sources.
+- Play transitions, revisit demos, try controls and check keyboard focus. Time the talk.
+  Compare live and printed frames. Fix issues and rerun checks. Report anything unverified.
 
 ## Contents
 
@@ -97,6 +117,7 @@ Export).
 index.html     the slides (the only thing you normally edit)
 assets/        images, data (CSV/JSON), SVG graphics
 demos/         live demos as separate HTML pages; imported web pages in demos/NAME/
+tools/         optional generators for data and figures, documented in README.md
 engine/        copy of the engine, do not edit
 serve.py       start the server: python serve.py (opens the browser)
 export.py      PDF and PPTX into export/ (see Export)
@@ -904,6 +925,18 @@ a triangle becomes a circle, a star becomes a ring. Shapes are `<path>`, `<circl
 - Example: `examples/tour/` in the framework repo, section "Shapes".
 
 ## Live demos: `<demo>`
+
+Copy `engine/demo-template.html` to `demos/progress.html` and use
+`<demo src="demos/progress.html"></demo>`. Replace `draw` with your own scene.
+The example follows the theme, restarts on entry, stops on exit and draws a fixed
+frame for export or reduced motion. Use `still=` for a separate export image.
+
+Same-origin demos can read `frameElement.alexplainState` on startup and listen for
+`message` from `parent` with `data = {alexplain: true, type: 'slide', active, printing}`.
+The engine repeats the state after load. Restart only on a change to active.
+Both flags are false when preloaded or off screen. During export `printing` is true
+and `active` false. Draw the still synchronously. A demo with a separate still
+can be skipped entirely on export. Demos that ignore these messages keep their state.
 
 ```html
 <slide>
@@ -1846,7 +1879,13 @@ light (`skin="paper-dark"`, `skin="paper-light"`, see Skins), and the engine mar
 A colormap that follows every skin: `cmap="accent"` on `<scatter>` or `<matrix>`
 runs from `--ax-bg` to `--ax-accent` (see "Colormaps" under Scatter plots).
 
-**Texture: only for section slides.** Chapter titles, breaks, transitions; never behind
+### Texture on section slides
+
+Use the skin's default for a chapter. If the background looks different live and
+in the export, compare the same skin in a clean browser profile with colour
+extensions disabled. Check both foreground and background before overriding either.
+
+Use texture only for chapter titles, breaks and transitions. Never behind
 images, charts or other complex content, never with much text. Static: no animation except the
 parallax while paging. Two ramps per skin, `accent` and `neutral`. All other slides stay plain.
 
@@ -1929,7 +1968,9 @@ parallax while paging. Two ramps per skin, `accent` and `neutral`. All other sli
 - At run time (tuning): `window.alexplain.tuneTexture({ kind: 'dots', cell: 60 })` sets values
   over skin and talk, `tuneTexture(null)` drops them; `tune.html` has a pattern select.
 
-**Matching photos to the skin: `<img grade>`.** Decide per image: without `grade` an image
+### Matching photos to the skin with `<img grade>`
+
+Decide per image. Without `grade` an image
 stays as delivered. With `grade` it is matched to the skin's colours (greys plus accent, the
 skin's `--ax-grade`), anew on every skin switch. The file stays unchanged; the matching happens on load in the
 browser.
@@ -1954,7 +1995,9 @@ browser.
 - Example: `examples/tour/` in the framework repo, sections "Colors and skins" (`#colors`) and
   "Slide types: title, chapter, quote" (`#texture`).
 
-**Background around a picture: `<img ambient>`.** The slide background takes up the
+### Background around a picture with `<img ambient>`
+
+The slide background takes up the
 picture's colours around it, softly, like a television that lights the wall behind it: each
 side in the colours of the nearest edge of the picture, strongest right at it, gone after
 about 300 slide pixels.
@@ -1980,7 +2023,9 @@ about 300 slide pixels.
 - No effect on `<video>`, on pictures in a `<backdrop>` or on a `layout="full"` slide (no
   background is left there); the engine warns. Example: `examples/tour/`, slide `#ambient`.
 
-**Cutout photos on a white background** (product shots, people cut out): on a dark skin the
+### Cutout photos on a white background
+
+For cutouts such as product shots or people on a dark skin the
 white becomes a bright card. Neither `grade` nor `ambient` takes it away, both treat the white
 as part of the picture. Use the cutout with a transparent background (PNG or WebP with an
 alpha channel): then it stands directly on the slide. Without `ambient` on it, since a
@@ -2686,7 +2731,17 @@ python export.py --pdf           PDF only
 python export.py --skin paper-light   in another skin, shipped or of the extras (default: the deck's own), say a light one for printing
 python export.py --scale 2       PPTX images in 3840 × 2160 instead of 1920 × 1080
 python export.py --log --json    messages additionally to export/<talk>.log and .json
+python export.py --pptx --transitions   also inspect live slide changes
 ```
+
+`--transitions` opens the live deck after export and saves one PNG per adjacent pair,
+starting at `export/transitions/001-002.png` (JSON field `transitions`). It advances the
+engine clock halfway through the change. Cuts show the destination. Independent CSS
+animations and demo clocks keep running. Check timing and interaction live.
+
+Read the complete report. A fixed `<lines>` range can hide peaks. Check clipping
+warnings, arrow labels overlapping boxes or other labels, and invalid SVG paths.
+Layout checks cover resting slides. They cannot verify a claim or detect every collision.
 
 - Needs Chrome or Edge (runs invisibly in the background), nothing else.
 - Every slide becomes one page, as it looks when you stand on it: with parallax bands in
@@ -2717,8 +2772,7 @@ python export.py --log --json    messages additionally to export/<talk>.log and 
   paths as JSON; both optionally with a custom file name (`--log messages.txt`). The output
   is always UTF-8, also in PowerShell.
 - **Viewing slides without a browser** (say as an AI assistant): `python export.py --pptx`
-  writes every slide as `export/png/001.png` etc. and takes only seconds. It does not show
-  transitions and morph, only the state of every slide.
+  writes resting slides as `export/png/001.png` etc. Add `--transitions` for midpoints.
 - Ctrl+P in the browser prints the same view. There, however, demos that have never been
   loaded are missing; `export.py` waits for everything.
 - `export/` does not belong in the talk's repo (the template ships a `.gitignore`).
@@ -3012,7 +3066,8 @@ the canvas.
 part of the talk (in `?edit` both count every slide in file order; with `?backup=` they count
 the guest too, at its place).
 On every slide change `document` fires the event `alexplain:slide` with
-`detail = {index, slide}`, after a skin switch `alexplain:skin` with `detail = {skin}`. `alexplain.ready` is a promise that resolves when fonts, data and
+`detail = {index, slide, kind, duration}` (transition kind and arrival time in ms),
+after a skin switch `alexplain:skin` with `detail = {skin}`. `alexplain.ready` is a promise that resolves when fonts, data and
 images are loaded. `.theme` (read-only) is `'dark'` or `'light'`, the side of the skin in force; it
 changes only with the skin.
 

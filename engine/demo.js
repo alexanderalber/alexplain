@@ -36,6 +36,22 @@ export function setupDemos(slides, { onNav, onKey = () => false }) {
       : origin && origin !== 'null' ? origin : null;
     if (target) iframe.contentWindow?.postMessage({ alexplain: true, ...message }, target);
   };
+  // State belongs to a single frame, unlike the theme. Publish before
+  // assigning src so local demos can paint their export frame synchronously.
+  let current = -1, printing = false;
+  function state() {
+    perSlide.forEach((demos, i) => {
+      for (const demo of demos) {
+        const iframe = demo.querySelector('iframe');
+        if (origins.get(iframe) !== location.origin) continue;
+        const active = !printing && i === current;
+        const prev = iframe.alexplainState;
+        if (prev && prev.active === active && prev.printing === printing) continue;
+        iframe.alexplainState = { alexplain: true, type: 'slide', active, printing };
+        if (loaded.has(iframe)) post(iframe, iframe.alexplainState);
+      }
+    });
+  }
 
   for (const demos of perSlide) {
     for (const demo of demos) {
@@ -59,6 +75,7 @@ export function setupDemos(slides, { onNav, onKey = () => false }) {
       iframe.addEventListener('load', () => {
         hookKeys(iframe, onNav, onKey, demo.getAttribute('keys') === 'demo');
         for (const message of sticky.values()) post(iframe, message);
+        if (iframe.alexplainState) post(iframe, iframe.alexplainState);
       });
     }
   }
@@ -82,11 +99,19 @@ export function setupDemos(slides, { onNav, onKey = () => false }) {
     // Load demos on the current slide and its neighbours. Once loaded, a demo
     // stays loaded, so its state survives going back and forth.
     prepare(index) {
+      current = index;
+      state();
       for (let i = index - 1; i <= index + 1; i++) for (const demo of perSlide[i] || []) load(demo);
+    },
+    print(value) {
+      printing = value;
+      state();
     },
     // For export: load every demo that has no still image. Resolves once all
     // of them have loaded (or after `timeout` ms, a demo may never finish).
     loadAll(timeout = 10000) {
+      printing = true;
+      state();
       const waits = allDemos.filter(d => !d.hasAttribute('still')).map(demo => {
         const iframe = demo.querySelector('iframe');
         const done = loaded.has(iframe) && iframe.contentDocument?.readyState === 'complete';

@@ -506,7 +506,66 @@ def shipped_skins():
     return names
 
 
-def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, json_out=None, skin=None):
+def open_deck(cdp, url):
+    cdp.js("window.__axPreviousPage = true")
+    cdp.call("Page.navigate", url=url)
+    for _ in range(300):
+        if cdp.js("!window.__axPreviousPage && document.readyState === 'complete' && !!window.alexplain"):
+            break
+        time.sleep(0.1)
+    else:
+        raise SystemExit(f"Deck does not load: {url}")
+    cdp.js("window.alexplain.ready")
+
+
+def transition_frames(cdp, url, folder, total):
+    """Step the live engine's clock, including morph pairs with a longer duration."""
+    open_deck(cdp, url)
+    folder.mkdir(exist_ok=True)
+    for old in folder.iterdir():
+        if re.fullmatch(r"\d{3,}-\d{3,}\.png", old.name) and old.is_file():
+            old.unlink()
+    cdp.js("""(() => {
+        const clock = window.__axReview = { now: performance.now(), duration: 0 };
+        performance.now = () => clock.now;
+        document.addEventListener('alexplain:slide', e => {
+            clock.duration = e.detail.duration;
+            clock.cut = e.detail.kind === 'cut';
+        });
+        clock.midpoint = async () => {
+            // A skin can delay a cut with a real timer for its outgoing effect.
+            if (clock.cut && clock.duration) await new Promise(r => setTimeout(r, clock.duration));
+            return clock.step(clock.duration / 2);
+        };
+        clock.step = ms => {
+            clock.now += ms;
+            return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))));
+        };
+    })()""")
+    frames = []
+    for i in range(1, total):
+        cdp.js(f"alexplain.go({i}); __axReview.midpoint()")
+        target = folder / f"{i:03d}-{i + 1:03d}.png"
+        target.write_bytes(base64.b64decode(cdp.call("Page.captureScreenshot", format="png")["data"]))
+        frames.append(str(target))
+        cdp.js("__axReview.step(__axReview.duration / 2 + 1000)")
+    print(f"  Transitions: {len(frames)} images in {folder}")
+    return frames
+
+
+def locate_error(error, warnings):
+    """Match Chromium's path diagnostics to source checks, only for a unique slide."""
+    if "<path> attribute d:" in error:
+        slides = {n for warning in warnings
+                  for n, path in re.findall(r'alexplain: Slide (\d+): invalid SVG path d="(.+)"', warning)
+                  if f'"{path}"' in error}
+        if len(slides) == 1:
+            return f"Slide {slides.pop()}: {error}"
+    return error
+
+
+def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, json_out=None, skin=None,
+           transitions=False):
     deck = deck.resolve()
     if not (deck / page).exists():
         raise SystemExit(f"Aborted: {deck} contains no {page}.")
@@ -522,20 +581,13 @@ def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, js
     server, url = start_server(deck, page)
     proc = None
     try:
-        url += "?print" + (f"&skin={skin}" if skin else "")
-        print(f"  Export server: {url}")
+        print_url = url + "?print" + (f"&skin={skin}" if skin else "")
+        print(f"  Export server: {print_url}")
         proc, cdp = open_browser(find_browser(), profile)
         for d in ("Runtime", "Log", "Page"):
             cdp.call(d + ".enable")
         cdp.call("Emulation.setDeviceMetricsOverride", width=W, height=H, deviceScaleFactor=scale, mobile=False)
-        cdp.call("Page.navigate", url=url)
-        for _ in range(300):
-            if cdp.js("document.readyState === 'complete' && !!window.alexplain"):
-                break
-            time.sleep(0.1)
-        else:
-            raise SystemExit(f"Deck does not load: {url}")
-        cdp.js("window.alexplain.ready")
+        open_deck(cdp, print_url)
         total = cdp.js("window.alexplain.total")
         title = cdp.js("document.title") or name
         print(f"{name}: {total} slides")
@@ -563,7 +615,12 @@ def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, js
             write_pptx(target, pngs, title)
             print(f"  PPTX: {target}  (images in {pngdir})")
             overviews = write_overviews(cdp, url, deck, page, pngs)
-        errors, warnings = list(dict.fromkeys(cdp.errors)), list(dict.fromkeys(cdp.warnings))
+        frames = []
+        if transitions:
+            folder = out / ("transitions" if page == "index.html" else f"{name}-transitions")
+            frames = transition_frames(cdp, url + (f"?skin={skin}" if skin else ""), folder, total)
+        warnings = list(dict.fromkeys(cdp.warnings))
+        errors = list(dict.fromkeys(locate_error(e, warnings) for e in cdp.errors))
         for e in errors:
             print("  Error in deck:", e, file=sys.stderr)
         for w in warnings:
@@ -573,7 +630,7 @@ def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, js
         # that read the result instead of watching the terminal.
         report = {"deck": str(deck), "title": title, "slides": total, "pdf": str(out / f"{name}.pdf") if pdf else None,
                   "pptx": str(out / f"{name}.pptx") if pptx else None, "overviews": overviews,
-                  "errors": errors, "warnings": warnings}
+                  "transitions": frames, "errors": errors, "warnings": warnings}
         if log:
             lines = [f"{name}: {total} slides"] + [f"Error: {e}" for e in errors] + [f"Warning: {w}" for w in warnings]
             log.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -581,6 +638,7 @@ def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, js
         if json_out:
             json_out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             print(f"  JSON: {json_out}")
+        print(f"  Review: {len(errors)} errors, {len(warnings)} warnings")
     finally:
         if proc:
             proc.kill()
@@ -588,6 +646,29 @@ def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, js
         server.shutdown()
         server.server_close()
         shutil.rmtree(profile, ignore_errors=True)
+
+
+def guide(topic):
+    """Look up headings in this engine copy, including in an updated deck."""
+    lines = (ENGINE / "REFERENCE.md").read_text(encoding="utf-8").splitlines()
+    headings = []
+    fenced = False
+    for i, line in enumerate(lines):
+        if line.startswith("```"):
+            fenced = not fenced
+        if not fenced and line.startswith(("## ", "### ")):
+            headings.append((i, line.lstrip("# ").replace("`", "")))
+    key = topic.strip().casefold()
+    matches = [(i, title) for i, title in headings if key in title.casefold()]
+    exact = [h for h in matches if h[1].casefold() == key]
+    matches = exact or matches
+    if not matches:
+        raise SystemExit("No matching section. Use --guide to list headings.")
+    if not key or len(matches) > 1:
+        return "\n".join(title for _, title in matches)
+    start = matches[0][0]
+    end = next((i for i, _ in headings if i > start), len(lines))
+    return "\n".join(lines[start:end]).strip()
 
 
 def main():
@@ -601,15 +682,20 @@ def main():
     ap.add_argument("deck", nargs="?", type=pathlib.Path, default=None, help="deck folder (default: the one holding this engine)")
     ap.add_argument("--pdf", action="store_true", help="PDF only")
     ap.add_argument("--pptx", action="store_true", help="PPTX only")
+    ap.add_argument("--transitions", action="store_true", help="also save a live midpoint PNG for each slide change")
+    ap.add_argument("--guide", nargs="?", const="", metavar="TOPIC", help="list or read reference sections without exporting")
     ap.add_argument("--skin", choices=shipped_skins(), help="another skin for the export, e.g. paper-light (default: the deck's own)")
     ap.add_argument("--scale", type=float, default=1.0, help="image size for PPTX: 1 = 1920x1080, 2 = 3840x2160")
     ap.add_argument("--page", default="index.html", help="another page in the deck folder, e.g. pptx-source.html (images go to export/pptx-source-png/)")
     ap.add_argument("--log", nargs="?", const=True, metavar="FILE", help="also write the messages to a text file, one per line (without a name: export/<deck>.log)")
     ap.add_argument("--json", nargs="?", const=True, metavar="FILE", help="result and messages as JSON (without a name: export/<deck>.json)")
     a = ap.parse_args()
+    if a.guide is not None:
+        print(guide(a.guide))
+        return
     both = not a.pdf and not a.pptx
     export(a.deck or default_deck(), pdf=a.pdf or both, pptx=a.pptx or both, scale=a.scale, page=a.page,
-           log=a.log, json_out=a.json, skin=a.skin)
+           log=a.log, json_out=a.json, skin=a.skin, transitions=a.transitions)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,9 @@ Slides live in `index.html`, images and data in `assets/`, live demos in `demos/
 from the alexplain repo.
 
 **Start with Quickstart, Storyboard and Style in `engine/REFERENCE.md`.** For a new talk,
-plan the sequence before writing HTML. See Content library for paths and state changes,
+write down question, answer and visual for each step before writing HTML.
+Use `python export.py --guide` to list sections or add a heading to read one.
+See Content library for paths and state changes,
 Visual recipes for other ideas and the sections for the tags
 you choose via Contents. For a local edit, check how the neighbouring slides connect.
 The reference lists every tag and attribute and matches exactly the engine version in
@@ -16,10 +18,11 @@ Start: `python serve.py` (standard library only), opens the browser and runs unt
 A web page as a live demo (say a tool from a website): `python demo_import.py <address or file>`
 copies it to `demos/` and prints the slide; see `engine/REFERENCE.md`, "Importing a web page as a demo".
 
-Check in a headless browser: `python export.py --pptx` reports errors and warnings with slide numbers
-(including text that does not fit its box or runs into the footer) and writes every slide as an
-image to `export/png/`. Review the overview sheets listed by the export, starting with
-`export/overview.png`, then inspect the changed slides.
+Keep generators in `tools/` and rebuild instructions in `README.md`.
+Run `python export.py --pptx --json --transitions` and read every error and warning
+in the JSON report. Review `export/overview.png`, individual slides and transitions.
+**Do a separate Factual review** as described in the reference. Verify each caption
+against its data and code, including derived parameters in comparisons.
 
 ## House font
 

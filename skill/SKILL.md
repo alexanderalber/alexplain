@@ -16,7 +16,8 @@ description: Build talks and slides with alexplain (HTML presentation framework,
    deck's own instructions. The reference is the only
    documentation, matches the deck's engine version and defines tags, attributes and
    style. Do not invent anything that is not in there.
-3. Edit only `index.html`, `assets/` and `demos/`. **Never change `engine/`**: if the engine
+3. Edit `index.html`, `assets/` and `demos/`. Keep generators in `tools/` with rebuild
+   instructions in `README.md`. **Never change `engine/`**: if the engine
    lacks something, tell the user (it belongs in the alexplain repo) instead of rebuilding it
    inside the deck.
    To put a web page (for example a tool from a website) on a slide, import it with
@@ -27,4 +28,5 @@ description: Build talks and slides with alexplain (HTML presentation framework,
    slide as an image to `export/png/`. Review any overview sheets the export lists
    and inspect the changed slides before reporting done.
    `serve.py` is for humans: it opens a browser and runs until stopped, so do not start it in
-   the foreground. Morph and transitions can only be judged by the user in the browser.
+   the foreground. Where available, use `--guide` for sections and `--transitions`
+   for midpoints. Follow the reference's separate Factual review before handover.

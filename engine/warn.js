@@ -2,7 +2,7 @@
 // starts with "alexplain:", so the text has to stand on its own; the node goes
 // along as a second argument for the browser's developer tools.
 
-import { checkText, overflowMessage, union } from './core/overflow.js';
+import { checkText, overflowMessage, overlaps, union } from './core/overflow.js';
 import { TAGS, checkAttrs, checkBlock, checkPanel, closest, duplicateIds, placeholderKind, placeholderWarning } from './core/check.js';
 
 export function warn(msg, node) {
@@ -22,6 +22,11 @@ export function checkDeck(deck) {
   const names = Object.keys(TAGS);
   for (const node of [deck, ...deck.querySelectorAll('*')]) {
     const tag = node.localName;
+    if (tag === 'path' && node.hasAttribute('d') && CSS.supports('d', 'path("M0 0")')) {
+      const d = node.getAttribute('d').trim().replace(/\s+/g, ' ');
+      if (d && d !== 'none' && !CSS.supports('d', 'path(' + JSON.stringify(d) + ')'))
+        warn(`invalid SVG path d="${d.slice(0, 90)}"`, node);
+    }
     if (node instanceof HTMLUnknownElement && !names.includes(tag)) {
       const near = closest(tag, names);
       warn(`unknown tag <${tag}>` + (near ? ` (did you mean <${near}>?)` : ''), node);
@@ -74,6 +79,20 @@ export function checkLayout(slides) {
     const foot = slide.querySelector(':scope > .ax-print-hud > .ax-footer');
     const footer = foot && foot.textContent.trim() ? local(foot.getBoundingClientRect()) : null;
     const frame = { l: 0, t: 0, r: slide.offsetWidth, b: slide.offsetHeight };
+    for (const diagram of slide.querySelectorAll('diagram')) {
+      const boxes = [...diagram.querySelectorAll(':scope > box')];
+      const labels = [...diagram.querySelectorAll(':scope > arrow:not(.ax-empty)')];
+      const rect = el => local(el.getBoundingClientRect());
+      const name = el => el.getAttribute('name') || el.textContent.trim().slice(0, 50);
+      for (const [i, label] of labels.entries()) {
+        if (getComputedStyle(label).visibility === 'hidden') continue;
+        const area = rect(label);
+        for (const other of [...boxes, ...labels.slice(0, i)]) {
+          if (overlaps(area, rect(other)))
+            warn(`arrow label "${name(label)}" overlaps ${other.localName} "${name(other)}". Try flip or leave more room.`, label);
+        }
+      }
+    }
     const groups = new Map();
     const walk = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
     for (let t = walk.nextNode(); t; t = walk.nextNode()) {

@@ -485,7 +485,8 @@ def serve_repo():
         def log_message(self, *args):
             pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(REPO)))
+    # Match the exporter's queue size for simultaneous module requests.
+    server = ex.QuietServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(REPO)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}"
 

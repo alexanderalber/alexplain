@@ -511,3 +511,7 @@ Engine version: `engine/VERSION`.
   starter deck. PPTX exports include numbered PNG contact sheets, listed in the JSON report.
 - 0.67.0: **Content library.** Place dots along diagram arrows and trace a walk through
   named boxes with an input tape. Both follow slide changes and keep their state in exports.
+- 0.68.0: **Deck review.** Export live transition midpoints, look up individual guide
+  sections and check clipped curves, arrow labels and SVG paths. Local demos receive
+  slide and print state. Added a working demo template and a separate factual review.
+  Literal texture colours bypass text probes that browser extensions can recolour.

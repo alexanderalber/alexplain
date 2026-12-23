@@ -25,7 +25,7 @@ import { SKINS, DEFAULT_SKIN, parseSkin, skinUrl, skinTheme, skinKey, skinCycle,
 import { parseSnap, snapAt, slideSpace, parseSlideSpacing } from './core/snap.js';
 import { readTurnLook, turnPlan, turnDirection, MIN_GAP } from './core/turn.js';
 
-export const VERSION = '0.67.0';
+export const VERSION = '0.68.0';
 
 const HELP = [
   ['→ ↓ PgDn Space', 'next slide'],
@@ -982,12 +982,12 @@ function build(deck, effects) {
       pager[1].disabled = current >= total - 1;
     }
     history.replaceState(null, '', hashOf(current) || location.pathname + location.search);
-    if (!editParam) demos.prepare(current);
+    if (!editParam && printParam === null && !printed) demos.prepare(current);
     sounds.prepare(current);
     if (!printed) { sounds.show(current); sounds.arrive(current, jump ? null : from); }
     if (!printed && !editParam) write(from, jump, arrive);
     if (!printed) ink?.show(current);
-    document.dispatchEvent(new CustomEvent('alexplain:slide', { detail: { index: current, slide: slides[current] } }));
+    document.dispatchEvent(new CustomEvent('alexplain:slide', { detail: { index: current, slide: slides[current], kind, duration: arrive } }));
     emit('slide', { index: current, slide: slides[current], from, step: from === null ? 0 : current - from, jump, kind });
   }
 
@@ -1016,6 +1016,7 @@ function build(deck, effects) {
     endTurn();
     endTransition();
     printed = [];
+    demos.print(true);
     ink?.stop();
     document.documentElement.classList.add('ax-print');
     help.classList.remove('ax-on');
@@ -1140,6 +1141,7 @@ function build(deck, effects) {
     if (!printed || printParam !== null || editParam) return;
     for (const n of printed) n.remove();
     printed = null;
+    demos.print(false);
     guest?.classList.remove('ax-print-hidden');
     document.documentElement.classList.remove('ax-print');
     emit('print', { printing: false });
