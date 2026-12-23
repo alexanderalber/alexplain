@@ -745,6 +745,21 @@ diagram > arrow.ax-empty { display: none; }
 .ax-diagram-grid { stroke: var(--ax-faint); stroke-width: 1px; fill: var(--ax-muted); font-size: 24px; }
 .ax-diagram-grid text { stroke: none; }
 .ax-diagram-morph { position: absolute; }
+.ax-path-dot { fill: var(--ax-accent); stroke: var(--ax-bg); stroke-width: 4px; }
+:is(diagram, .ax-diagram-morph) > box[data-ax-here] {
+  outline: 6px solid var(--ax-accent); outline-offset: 6px;
+}
+.ax-tape {
+  position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 10px; white-space: nowrap; font-size: 38px; line-height: 1;
+}
+.ax-tape[hidden] { display: none; }
+.ax-tape > span {
+  display: grid; place-items: center; min-width: 78px; height: 78px;
+  box-sizing: border-box; padding: 0 18px; border: 3px solid var(--ax-faint); color: var(--ax-muted);
+}
+.ax-tape > .ax-read { color: var(--ax-fg); border-color: var(--ax-line); }
+.ax-tape > [aria-current] { color: var(--ax-bg); background: var(--ax-accent); border-color: var(--ax-accent); }
 
 /* --- Tables --------------------------------------------------------------- */
 /* Hand-written <table>s and <datatable> share these rules. Tables are the

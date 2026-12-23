@@ -12,7 +12,8 @@ import { parseCSV, readNumber, tableFromCSV, tableFromJSON } from '../engine/cor
 import { parseAxis, parseRange, parseList, parseWhere, matchWhere, linearTicks, logTicks, scaleValue,
          formatNumber, beeswarm, layoutScatter, resolveFills, blendScatter, axisMode } from '../engine/core/scatter.js';
 import { parseGrid, parseCells, parseEnd, parseVia, parseBend, extent, layoutDiagram, route, bendRoute, loopRoute, exitDistance,
-         arrowPaths, labelAt, makeDiagramBlend, boxKeys, padPoints, spreadPoints, CURVE_POINTS } from '../engine/core/diagram.js';
+         arrowPaths, labelAt, makeDiagramBlend, boxKeys, padPoints, spreadPoints, CURVE_POINTS,
+         parseDots, pathDots, diagramWalk, walkMove } from '../engine/core/diagram.js';
 import { parseColumns, parseSort, decimals, formatCell, makeFilter, sortRows, buildTable } from '../engine/core/table.js';
 import { DEFAULT_LOCALE, pickLocale } from '../engine/core/locale.js';
 import { rgbToLab, labToRgb, hexToRgb, parsePalette, parseGrade, sampleLab, makeGrade, buildLattice, applyLattice } from '../engine/core/grade.js';
@@ -721,6 +722,31 @@ const dspec = (arrows = [], boxes = null) => ({
   boxes: boxes || [{ name: 'a', cells: { x: 0, y: 0, w: 2, h: 1 } }, { name: 'b', cells: { x: 4, y: 0, w: 2, h: 1 } },
     { name: 'c', cells: { x: 4, y: 3, w: 2, h: 1 } }],
   arrows,
+});
+
+test('path dots: distance along unequal segments, duplicate points, ends and malformed positions', () => {
+  const p = [{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 9 }];
+  assert.deepEqual(pathDots(p, parseDots('0 .25, .5 1')), [p[0], p[1], { x: 3, y: 3 }, p[3]]);
+  assert.deepEqual(pathDots([p[0], p[0]], [0.7]), [p[0]]);
+  assert.deepEqual(parseDots(null), []);
+  for (const bad of ['', '-.01', '1.1', '0 x', 'Infinity']) assert.equal(parseDots(bad), null);
+});
+
+test('walk: rewind uses the same edge, including a loop, and invalid traces are reported', () => {
+  const edges = ['ab', 'ba', 'aa'].map(([from, to]) => ({ from: { name: from }, to: { name: to } }));
+  const walk = (step, names = 'a a b', list = edges) => diagramWalk(names, 'x y', step, dspec().boxes, list);
+  const a = walk(null), b = walk('1'), c = walk('2');
+  assert.equal(a.here, 'n:a');
+  assert.equal(c.here, 'n:b');
+  assert.deepEqual(walkMove(a, b), { index: 2, reverse: false });
+  assert.deepEqual(walkMove(c, b), { index: 0, reverse: true });
+  assert.equal(walkMove(a, c), null);
+  assert.equal(walkMove(a, walk('1', 'a b a')), null);
+  for (const bad of ['-1', '3', '1.5', '', 'x']) assert.ok(walk(bad).error);
+  for (const bad of ['a a', 'a a z', 'a b c']) assert.ok(walk('0', bad).error);
+  assert.ok(walk('0', 'a a b', [...edges, edges[0]]).error);
+  assert.deepEqual(checkAttrs('diagram', [['walk', 'a a'], ['tape', 'x'], ['step', '1']]), []);
+  assert.deepEqual(checkAttrs('arrow', [['dots', '.4']]), []);
 });
 
 test('layoutDiagram: grid from content, uniform scale, centred, gutter', () => {

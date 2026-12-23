@@ -5,7 +5,8 @@ Slides live in `index.html`, images and data in `assets/`, live demos in `demos/
 from the alexplain repo.
 
 **Start with Quickstart, Storyboard and Style in `engine/REFERENCE.md`.** For a new talk,
-plan the sequence before writing HTML. Read Visual recipes and the sections for the tags
+plan the sequence before writing HTML. See Content library for paths and state changes,
+Visual recipes for other ideas and the sections for the tags
 you choose via Contents. For a local edit, check how the neighbouring slides connect.
 The reference lists every tag and attribute and matches exactly the engine version in
 `engine/VERSION`. What is not in there does not exist.

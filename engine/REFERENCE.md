@@ -12,7 +12,8 @@ python serve.py                      in the talk folder: starts the server and o
 ```
 
 1. For a new talk, sketch the [storyboard](#storyboard). Read Style and choose
-   [visual recipes](#visual-recipes) by what the audience needs to understand.
+   [visual recipes](#visual-recipes) or [content library](#content-library) entries by
+   what the audience needs to understand.
 2. Replace the example slides and data in `index.html`. Use Contents to look up just the
    tags you need. F5 reloads the current slide.
 3. Run `python export.py --pptx`. Fix reported issues, review `export/overview.png` in
@@ -44,7 +45,7 @@ or a decision can stand alone as text. Check the last slide answers the opening 
 
 ## Contents
 
-- [Storyboard](#storyboard) · [Visual recipes](#visual-recipes)
+- [Storyboard](#storyboard) · [Visual recipes](#visual-recipes) · [Content library](#content-library)
 
 - **Start:** [What alexplain does not do](#what-alexplain-does-not-do) · [Not yet available (do not use)](#not-yet-available-do-not-use)
 - **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Written text: `write`](#written-text-write) · [Icons: `<icon>`](#icons-icon) · [Formulas: `<tex>`](#formulas-tex) · [Blocks: definition, theorem, proof](#blocks-definition-theorem-proof) · [Free placement: `at`](#free-placement-at) · [Layout recipes](#layout-recipes) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
@@ -713,6 +714,104 @@ warns with the slide number when text is cut off in a diagram box, reaches far p
 frameless box (`shape="none"`), runs out of its `at` box, off the slide or into the footer.
 Fix those before looking at the pictures.
 
+## Content library
+
+These are complete sequences. Copy a block into a deck, keep its diagram and
+`morph` name stable and change the inputs. Each slide is a stopping point you
+can return to. The dots move during the transition. A cut, reduced motion or
+export shows the chosen position immediately. Use [Diagrams](#diagrams-diagram-box-arrow)
+for grid placement, bends and loops.
+
+![Three stages of two transfers, then a review with a retry and approval](library.png)
+
+### Where are things moving?
+
+Use **path dots** for packets, material or parallel journeys. Here two batches
+start together. Pause on the second slide to ask which one will arrive first.
+The positions are illustrative. Use a chart for quantitative speed comparisons.
+
+```html
+<slide>
+  <h1 morph="question">Which batch pulls ahead?</h1>
+  <diagram grid="12 5" morph="transfer">
+    <box name="a" at="0 1.5 2 2">Start</box>
+    <box name="b" at="10 1.5 2 2">Finish</box>
+    <arrow from="a" to="b" bend="0.22" dots=".08 .16"></arrow>
+    <arrow from="a" to="b" bend="-0.22" dots=".08 .16"></arrow>
+  </diagram>
+</slide>
+<slide>
+  <h1 morph="question">Which batch pulls ahead?</h1>
+  <diagram grid="12 5" morph="transfer">
+    <box name="a" at="0 1.5 2 2">Start</box>
+    <box name="b" at="10 1.5 2 2">Finish</box>
+    <arrow from="a" to="b" bend="0.22" dots=".63 .71"></arrow>
+    <arrow from="a" to="b" bend="-0.22" dots=".25 .33"></arrow>
+  </diagram>
+</slide>
+<slide>
+  <h1 morph="question">Which batch pulls ahead?</h1>
+  <diagram grid="12 5" morph="transfer">
+    <box name="a" at="0 1.5 2 2">Start</box>
+    <box name="b" at="10 1.5 2 2">Finish</box>
+    <arrow from="a" to="b" bend="0.22" dots=".88 .96"></arrow>
+    <arrow from="a" to="b" bend="-0.22" dots=".46 .54"></arrow>
+  </diagram>
+</slide>
+```
+
+Set `dots` on an arrow to one or more positions from 0 (tail) to 1 (tip),
+separated by spaces. Fractions follow the path length through bends, waypoints
+and loops. Leave room for arrowheads. Matching arrows pair dots in list order.
+Keep parallel arrows in the same order. A different number of dots crossfades.
+
+### Which input changes the state?
+
+Use a **graph walk with an input tape** for a process, a retry or an automaton.
+Ask what changes after the first input. The outline returns to the same box,
+but one more cell has been read. The next input moves the marker to another box.
+
+```html
+<slide>
+  <h1 morph="review">What happens when an order needs revision?</h1>
+  <diagram grid="10 4" morph="order" walk="check check send" tape="revise approve" step="0">
+    <box name="check" at="1 2 2 1">Check</box>
+    <box name="send" at="7 2 2 1">Send</box>
+    <arrow from="check" to="check" loop="above">revise</arrow>
+    <arrow from="check" to="send">approve</arrow>
+  </diagram>
+</slide>
+<slide>
+  <h1 morph="review">What happens when an order needs revision?</h1>
+  <diagram grid="10 4" morph="order" walk="check check send" tape="revise approve" step="1">
+    <box name="check" at="1 2 2 1">Check</box>
+    <box name="send" at="7 2 2 1">Send</box>
+    <arrow from="check" to="check" loop="above">revise</arrow>
+    <arrow from="check" to="send">approve</arrow>
+  </diagram>
+</slide>
+<slide>
+  <h1 morph="review">What happens when an order needs revision?</h1>
+  <diagram grid="10 4" morph="order" walk="check check send" tape="revise approve" step="2">
+    <box name="check" at="1 2 2 1">Check</box>
+    <box name="send" at="7 2 2 1">Send</box>
+    <arrow from="check" to="check" loop="above">revise</arrow>
+    <arrow from="check" to="send">approve</arrow>
+  </diagram>
+</slide>
+```
+
+| Diagram attribute | Meaning |
+|---|---|
+| `walk` | Start box name, then one box name per input. Separate names by spaces. Each pair needs exactly one directed arrow. Repeat a name for a self-loop. |
+| `tape` | Space-separated input symbols or short words. Allow 110 px below the graph for the tape. |
+| `step` | Number of inputs already read, starting at 0 (default). The last input read is filled and the current box outlined. |
+
+Keep the walk and tape identical on successive slides and increment the step by
+one for each move. Going back retraces that arrow. A jump across several steps
+changes the selection without tracing a route. The walk illustrates a supplied
+trace. It does not infer a transition from the arrow label or run an automaton.
+
 ## Transitions and morph
 
 Between two consecutive slides there are three transitions. The `transition` attribute goes
@@ -1231,6 +1330,8 @@ between them, legend as for curves. The data stays the same (long or wide).
 
 Boxes sit on a grid, arrows connect them. You decide the positions; there is no auto-layout.
 Arrows dock onto the edge of their boxes by themselves.
+For moving dots on an arrow (`dots`) or a diagram with a runner (`walk`, `tape`,
+`step`), see the [content library](#content-library).
 
 ```html
 <slide>

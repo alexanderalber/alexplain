@@ -509,3 +509,5 @@ Engine version: `engine/VERSION`.
   a shared morph name. The two-stage transition between pies and simple bars is unchanged.
 - 0.66.0: **Planning and reviewing a talk.** A storyboard, visual recipes and a worked
   starter deck. PPTX exports include numbered PNG contact sheets, listed in the JSON report.
+- 0.67.0: **Content library.** Place dots along diagram arrows and trace a walk through
+  named boxes with an input tape. Both follow slide changes and keep their state in exports.

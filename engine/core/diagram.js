@@ -508,6 +508,51 @@ function backAlong(pts, d) {
   return { index: 0, point: { ...pts[0] } };
 }
 
+// Fractions refer to distance, including all legs and sampled arcs.
+export function pathDots(points, fractions) {
+  if (!fractions.length || !points.length) return [];
+  let length = 0;
+  for (let i = 1; i < points.length; i++) {
+    length += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+  }
+  return fractions.map(t => backAlong(points, length * (1 - t)).point);
+}
+
+export function parseDots(value) {
+  if (value == null) return [];
+  const p = nums(value);
+  return p && p.every(t => t >= 0 && t <= 1) ? p : null;
+}
+
+// Cells are read left to right. State zero precedes the first input.
+export function diagramWalk(walk, tape, step, boxes, arrows) {
+  if (walk == null && tape == null && step == null) return null;
+  const words = s => (s || '').trim().split(/\s+/).filter(Boolean);
+  const names = words(walk), cells = words(tape), n = Number(step ?? 0);
+  if (!cells.length || names.length !== cells.length + 1)
+    return { error: 'give one box name for the start and one per tape entry' };
+  if (!Number.isInteger(n) || n < 0 || n > cells.length || step?.trim() === '')
+    return { error: 'step must be an integer from 0 to ' + cells.length };
+  const edges = [];
+  for (const [i, name] of names.entries()) {
+    if (boxes.filter(b => b.name === name && b.cells).length !== 1)
+      return { error: 'expected one placed box named ' + name };
+    if (!i) continue;
+    const prev = names[i - 1];
+    const matches = arrows.filter(a => a.from?.name === prev && a.to?.name === name);
+    if (matches.length !== 1) return { error: 'expected one arrow from ' + prev + ' to ' + name };
+    edges.push(arrows.indexOf(matches[0]));
+  }
+  return { names, cells, edges, step: n, here: 'n:' + names[n] };
+}
+
+// Always use the authored edge, including when both directions exist.
+export function walkMove(a, b) {
+  if (!a || !b || Math.abs(a.step - b.step) !== 1 ||
+      a.names.join(' ') !== b.names.join(' ') || a.cells.join(' ') !== b.cells.join(' ')) return null;
+  return { index: a.edges[Math.min(a.step, b.step)], reverse: a.step > b.step };
+}
+
 // Centre of a label of size {w, h} that sits beside point p in the unit
 // direction n, just clear of it.
 function beside(p, n, size, gap = 12) {

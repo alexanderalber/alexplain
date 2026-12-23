@@ -11,8 +11,8 @@ description: Build talks and slides with alexplain (HTML presentation framework,
    (for example on a company machine), embed it as described under "House font" in the
    deck folder's `AGENTS.md`.
 2. **Read `engine/REFERENCE.md` in the deck folder** before writing slides. Start with
-   Quickstart, Storyboard and Style. Plan the sequence, then consult Visual recipes and
-   the sections for what you use. On older versions without Storyboard, follow the
+   Quickstart, Storyboard and Style. Plan the sequence, then consult Visual recipes,
+   Content library (when present) and the tags you use. On older versions without Storyboard, follow the
    deck's own instructions. The reference is the only
    documentation, matches the deck's engine version and defines tags, attributes and
    style. Do not invent anything that is not in there.
