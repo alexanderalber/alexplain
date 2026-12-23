@@ -14,9 +14,27 @@
     <h2>{{TITLE}}</h2>
   </slide>
 
+  <!-- Replace this fictional example, including its data. Plan the story first. -->
+  <data id="returns" key="step">
+step,minutes
+Check in,2
+Sort,12
+Shelve,6
+  </data>
   <slide>
-    <h1>Heading</h1>
-    <p>One statement per slide.</p>
+    <h1>Where do the 20 minutes go?</h1>
+    <diagram grid="8 3">
+      <box name="in" at="0 1 2 1">Check in</box>
+      <box name="sort" at="3 1 2 1">Sort</box>
+      <box name="out" at="6 1 2 1">Shelve</box>
+      <arrow from="in" to="sort"></arrow>
+      <arrow from="sort" to="out"></arrow>
+    </diagram>
+  </slide>
+  <slide>
+    <h1>Sorting takes more than half the time</h1>
+    <bars data="returns" value="minutes" sort="none" highlight="Sort"></bars>
+    <small>Illustrative times for one batch of returned books</small>
   </slide>
 
 </deck>

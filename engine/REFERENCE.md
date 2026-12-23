@@ -11,13 +11,40 @@ python new_deck.py C:\path\to\talk   in the framework repo: new talk folder (Run
 python serve.py                      in the talk folder: starts the server and opens the browser
 ```
 
-1. Edit `index.html`, see Skeleton.
-2. F5 in the browser shows the current state and stays on the same slide.
-3. `python export.py --pptx` after every change: all slides as images in `export/png/` within
-   seconds, plus a list of unknown tags, attributes and values with slide number. Use it as a
-   linter.
+1. For a new talk, sketch the [storyboard](#storyboard). Read Style and choose
+   [visual recipes](#visual-recipes) by what the audience needs to understand.
+2. Replace the example slides and data in `index.html`. Use Contents to look up just the
+   tags you need. F5 reloads the current slide.
+3. Run `python export.py --pptx`. Fix reported issues, review `export/overview.png` in
+   reading order, then inspect changed slides in `export/png/`. Repeat after edits.
+
+## Storyboard
+
+Start with one sentence in your working notes. “After this talk, [audience] can [explain
+or decide what?]”. For each step jot down **question → answer → what the audience sees**.
+The answer should raise the next question. Try reading just the answers aloud. If they
+sound like a list of topics, connect them or cut a detour before writing HTML.
+
+For example, a library team needs to decide what to try at the returns desk.
+
+| Question | Answer | Show |
+|---|---|---|
+| Where do the 20 minutes go? | Sorting takes 12. | Three bars in process order |
+| What could we change? | Try separating reserved books at check-in. | Current route, then a branch to pickup |
+| How will we know? | Time comparable batches from check-in to destination. | A short closing proposal |
+
+Use supplied evidence. Mark hypotheses and missing measurements. Never invent a result,
+image, quote or source to fill a layout. For a local edit, check just the question coming
+in and the handoff to the next slide.
+
+**Review the grid.** Can you point to the evidence for the main claim? Where several
+slides look alike, ask what changes between them. Keep a stable scene for a developing
+idea. If only the words change, try showing the relationship once. A question, a pause
+or a decision can stand alone as text. Check the last slide answers the opening question.
 
 ## Contents
+
+- [Storyboard](#storyboard) · [Visual recipes](#visual-recipes)
 
 - **Start:** [What alexplain does not do](#what-alexplain-does-not-do) · [Not yet available (do not use)](#not-yet-available-do-not-use)
 - **Basics:** [Style: this is intentional, not negotiable](#style-this-is-intentional-not-negotiable) · [Layout of a talk folder](#layout-of-a-talk-folder) · [Skeleton](#skeleton) · [`<deck>`: attributes](#deck-attributes) · [`<slide>`: attributes and layouts](#slide-attributes-and-layouts) · [Text](#text) · [Custom font (e.g. a corporate typeface)](#custom-font-eg-a-corporate-typeface) · [Written text: `write`](#written-text-write) · [Icons: `<icon>`](#icons-icon) · [Formulas: `<tex>`](#formulas-tex) · [Blocks: definition, theorem, proof](#blocks-definition-theorem-proof) · [Free placement: `at`](#free-placement-at) · [Layout recipes](#layout-recipes) · [Transitions and morph](#transitions-and-morph) · [Path morph: one shape becomes another](#path-morph-one-shape-becomes-another)
@@ -520,6 +547,111 @@ pixels, measured from the top left:
 Mixing free placement with normal flow on the same slide works, but is rarely needed.
 Exception: for boxes in a `<diagram>`, `at` counts in grid cells, not in pixels
 (see Diagrams).
+
+## Visual recipes
+
+Copy a block into `<deck>`. The examples below form one short talk with fictional data.
+Replace the example facts and keep data IDs unique. For placement see Layout recipes.
+
+![Six exported slides showing the evidence, route change, batch and trial](recipes.png)
+
+**Compare amounts.** Keep a meaningful order and include the unit. Highlight the part
+that answers the question. Without measured values, show the process instead.
+
+```html
+<data id="times" key="step">
+step,minutes
+Check in,2
+Sort,12
+Shelve,6
+</data>
+<slide>
+  <h1>Where do the 20 minutes go?</h1>
+  <bars data="times" value="minutes" sort="none" highlight="Sort"></bars>
+  <small>Illustrative times for one batch of returned books</small>
+</slide>
+```
+
+**Explain a change in a process.** Establish the original route, then change one
+connection. Keep the grid, morph name and names of surviving boxes stable. The
+reserved space above the route lets the new destination appear without moving the rest.
+Check both frames in the grid. A caption on just one slide can shift the entire
+diagram. Give both frames the same title and caption space, then test the move live.
+
+```html
+<slide>
+  <h1>Today even reserved books go through sorting</h1>
+  <diagram grid="10 5" morph="returns">
+    <box name="desk" at="0 3 2 1">Check in</box>
+    <box name="sort" at="4 3 2 1">Sort</box>
+    <box name="shelf" at="8 3 2 1">Shelve</box>
+    <arrow from="desk" to="sort"></arrow>
+    <arrow from="sort" to="shelf"></arrow>
+  </diagram>
+</slide>
+<slide>
+  <h1>Could reserved books skip sorting?</h1>
+  <diagram grid="10 5" morph="returns">
+    <box name="desk" at="0 3 2 1">Check in</box>
+    <box name="sort" at="4 3 2 1">Sort</box>
+    <box name="shelf" at="8 3 2 1">Shelve</box>
+    <box name="hold" at="4 0 2 1" class="accent">Pickup</box>
+    <arrow from="desk" to="sort"></arrow>
+    <arrow from="sort" to="shelf"></arrow>
+    <arrow from="desk" to="hold" class="accent">reserved</arrow>
+  </diagram>
+</slide>
+```
+
+**Make a fraction tangible.** Draw one mark per item for a small count. Keep the
+denominator visible and identify the subset in words as well as colour. Here the
+marks stand for books in a hypothetical test batch.
+
+```html
+<slide layout="split">
+  <h1>How many books would take the shortcut?</h1>
+  <svg viewBox="0 0 480 300" role="img" aria-label="Two of ten books reserved">
+    <path fill="var(--ax-accent)" d="M20 30h68v108H20z M113 30h68v108h-68z"/>
+    <path stroke="var(--ax-line)" stroke-width="3" fill="none"
+          d="M206 30h68v108h-68z M299 30h68v108h-68z M392 30h68v108h-68z
+             M20 162h68v108H20z M113 162h68v108h-68z M206 162h68v108h-68z
+             M299 162h68v108h-68z M392 162h68v108h-68z"/>
+  </svg>
+  <p>Suppose two of ten are reserved.</p>
+</slide>
+```
+
+**Compare options.** Align like with like. Here the table makes the controls in a
+proposed experiment explicit. Drop rows that play no part in the decision.
+
+```html
+<slide>
+  <h1>Keep the mix of books constant</h1>
+  <table>
+    <tr><th>Per batch</th><th>Current route</th><th>Trial route</th></tr>
+    <tr><td>Books</td><td>10</td><td>10</td></tr>
+    <tr><td>Reserved</td><td>2</td><td>2</td></tr>
+    <tr><td>Sent to sorting</td><td>10</td><td class="accent">8</td></tr>
+  </table>
+</slide>
+```
+
+**Close with a decision.** Return to the measure that opened the talk. Give the
+audience a concrete next step. A projected saving here would require new evidence.
+
+```html
+<slide bare>
+  <p>Time both routes on <span class="accent">comparable batches</span>.</p>
+</slide>
+```
+
+**Other starting points**
+
+| Audience question | Show | Avoid |
+|---|---|---|
+| What changed over time? | A `<lines>` chart, then the same axes with the turning point called out | Changing the scale mid-comparison |
+| What should I notice? | A real image, then a detail beside a short observation using `layout="split"` | An unrelated stock image |
+| How does it behave? | Ask for a prediction, run a `<demo>`, then state the observation | A demo with no question or usable still |
 
 ## Layout recipes
 
@@ -2462,6 +2594,10 @@ python export.py --log --json    messages additionally to export/<talk>.log and 
 - The glow of `<img ambient>` is a small picture of its own and is exported as on screen.
 - **PPTX:** every slide one image, not editable. Meant for other people's machines on which
   only PowerPoint runs. The images are additionally available as PNG in `export/png/`.
+- **Contact sheet:** every PPTX export also writes `export/overview.png` with numbered
+  thumbnails of the exported slides in order. After 60 slides the next sheets are
+  `overview-2.png`, etc. With `--page sample.html` the first sheet is `sample-overview.png`.
+  The `overviews` array in `--json` lists the sheets from this run. PDF-only runs skip them.
 - Demos: set `still` if the state right after loading shows nothing.
 - An inline `<svg>` may appear on several slides with the same ids in its `<defs>` (gradients,
   clip paths, masks, markers), as a morph pair does: live, in the morph and in the export it

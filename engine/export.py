@@ -448,6 +448,47 @@ def write_pptx(path, pngs, title):
 
 # --- Flow ---------------------------------------------------------------------------
 
+def write_overviews(cdp, url, deck, page, pngs):
+    """Reduce the actual PPTX frames in the same browser, one decoded image at a time."""
+    sheets = []
+    prefix = "" if page == "index.html" else pathlib.Path(page).stem + "-"
+    # Resolve relative to the deck folder even for --page subfolder/foo.html.
+    base = urllib.parse.urljoin(url, "../" * (len(pathlib.Path(page).parts) - 1) + "./")
+    for start in range(0, len(pngs), 60):
+        batch = pngs[start:start + 60]
+        urls = [base + urllib.parse.quote(p.relative_to(deck).as_posix()) for p in batch]
+        data = cdp.js("""(async (urls, start) => {
+            const cols = Math.min(4, Math.ceil(Math.sqrt(urls.length)));
+            const canvas = document.createElement('canvas');
+            canvas.width = cols * 336 + 16;
+            canvas.height = Math.ceil(urls.length / cols) * 216 + 16;
+            const ctx = canvas.getContext('2d');
+            const style = getComputedStyle(document.documentElement);
+            ctx.fillStyle = style.getPropertyValue('--ax-bg');
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = style.getPropertyValue('--ax-fg');
+            ctx.strokeStyle = style.getPropertyValue('--ax-muted');
+            ctx.font = '14px sans-serif';
+            ctx.imageSmoothingQuality = 'high';
+            for (const [i, url] of urls.entries()) {
+                const img = new Image();
+                img.src = url;
+                await img.decode();
+                const x = 16 + i % cols * 336, y = 16 + Math.floor(i / cols) * 216;
+                ctx.fillText(start + i + 1, x, y + 13);
+                ctx.strokeRect(x - .5, y + 19.5, 321, 181);
+                ctx.drawImage(img, x, y + 20, 320, 180);
+            }
+            return canvas.toDataURL().split(',')[1];
+        })(""" + json.dumps(urls) + f", {start})")
+        suffix = f"-{len(sheets) + 1}" if start else ""
+        target = deck / "export" / f"{prefix}overview{suffix}.png"
+        target.write_bytes(base64.b64decode(data))
+        sheets.append(str(target))
+        print(f"  Overview: {target}")
+    return sheets
+
+
 def shipped_skins():
     """The skin names of this engine copy: the shipped ones as
     engine/core/skins.js lists them (slate, the dark-only ones, NAME-dark and
@@ -476,12 +517,14 @@ def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, js
     # --log / --json without a file name: next to the output.
     log = out / f"{name}.log" if log is True else pathlib.Path(log) if log else None
     json_out = out / f"{name}.json" if json_out is True else pathlib.Path(json_out) if json_out else None
-    server, url = start_server(deck, page)
-    url += "?print" + (f"&skin={skin}" if skin else "")
     sweep_profiles()
     profile = new_profile("export")
-    proc, cdp = open_browser(find_browser(), profile)
+    server, url = start_server(deck, page)
+    proc = None
     try:
+        url += "?print" + (f"&skin={skin}" if skin else "")
+        print(f"  Export server: {url}")
+        proc, cdp = open_browser(find_browser(), profile)
         for d in ("Runtime", "Log", "Page"):
             cdp.call(d + ".enable")
         cdp.call("Emulation.setDeviceMetricsOverride", width=W, height=H, deviceScaleFactor=scale, mobile=False)
@@ -502,6 +545,7 @@ def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, js
             target = out / f"{name}.pdf"
             target.write_bytes(base64.b64decode(r["data"]))
             print(f"  PDF:  {target}")
+        overviews = []
         if pptx:
             pngdir = out / ("png" if page == "index.html" else f"{name}-png")
             if pngdir.exists():
@@ -518,6 +562,7 @@ def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, js
             target = out / f"{name}.pptx"
             write_pptx(target, pngs, title)
             print(f"  PPTX: {target}  (images in {pngdir})")
+            overviews = write_overviews(cdp, url, deck, page, pngs)
         errors, warnings = list(dict.fromkeys(cdp.errors)), list(dict.fromkeys(cdp.warnings))
         for e in errors:
             print("  Error in deck:", e, file=sys.stderr)
@@ -527,7 +572,8 @@ def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, js
         # the log (no wrapping, no colours), everything as JSON. For sessions
         # that read the result instead of watching the terminal.
         report = {"deck": str(deck), "title": title, "slides": total, "pdf": str(out / f"{name}.pdf") if pdf else None,
-                  "pptx": str(out / f"{name}.pptx") if pptx else None, "errors": errors, "warnings": warnings}
+                  "pptx": str(out / f"{name}.pptx") if pptx else None, "overviews": overviews,
+                  "errors": errors, "warnings": warnings}
         if log:
             lines = [f"{name}: {total} slides"] + [f"Error: {e}" for e in errors] + [f"Warning: {w}" for w in warnings]
             log.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -536,9 +582,11 @@ def export(deck, pdf=True, pptx=True, scale=1.0, page="index.html", log=None, js
             json_out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             print(f"  JSON: {json_out}")
     finally:
-        proc.kill()
-        proc.wait()
+        if proc:
+            proc.kill()
+            proc.wait()
         server.shutdown()
+        server.server_close()
         shutil.rmtree(profile, ignore_errors=True)
 
 

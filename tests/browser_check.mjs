@@ -2338,8 +2338,11 @@ section('blocks', async () => {
       proof: Number(getComputedStyle(b).opacity) }; })()`);
   check('blocks morph: the theorem is one opaque stand-in between its two places, rule and italic kept', mid.n === 1 && mid.op[0] === 1
     && mid.top < top0 - 10 && mid.top > mid.t1 + 10 && mid.italic === 'italic' && mid.rule, JSON.stringify([top0, mid]));
-  check('blocks morph: the proof fades in with its slide', mid.proof > 0.05 && mid.proof < 0.95, JSON.stringify(mid));
+  check('blocks morph: the proof stays hidden at halfway', mid.proof === 0, JSON.stringify(mid));
   await shot('blocks-morph-mid');
+  await js(`(__axStep(${Math.round((await deckSpeed()) / 3)}), ${frames2})`);
+  const proofOpacity = await js("Number(getComputedStyle(document.querySelector('slide#stay-b')).opacity)");
+  check('blocks morph: the proof fades in during the last third', Math.abs(proofOpacity - 0.5) < 0.05, proofOpacity);
   await thaw(); await sleep(100);
   check('blocks morph: cleaned up afterwards', (await js(clean)) === '0 0 0', await js(clean));
 

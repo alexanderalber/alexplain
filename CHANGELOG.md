@@ -507,3 +507,5 @@ Engine version: `engine/VERSION`.
   When a theorem glides into or out of a proof with `stay`, the surrounding content fades
   out before the next content appears. Pies and stacked bars now crossfade in place with
   a shared morph name. The two-stage transition between pies and simple bars is unchanged.
+- 0.66.0: **Planning and reviewing a talk.** A storyboard, visual recipes and a worked
+  starter deck. PPTX exports include numbered PNG contact sheets, listed in the JSON report.
